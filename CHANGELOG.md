@@ -13,11 +13,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Barres empilées 100 %** (`type: 'barres-empilees100'`) : chaque barre vaut 100 % et se partage entre les valeurs
   de la série (répartition de la série dans chaque catégorie) ; part écrite dans le segment quand elle tient, infobulle
   « catégorie : total — série A x % (n) / série B y % (n) » ; `series` obligatoire, mesure additive.
+- **Palettes nommées** (`StatsKit.PALETTES`, `palette: 'nom'`) : defaut, daltonisme (Okabe & Ito), contrastee, vive,
+  pastel, terre, et séquentielles bleus, verts, chaude, viridis, gris. `imposerPalette: true` : la palette remplace toutes
+  les couleurs écrites dans la configuration (séries, catégories, couleur unique, ligne), détail compris. Pyramide : avec
+  une palette autre que celle par défaut, le 2ᵉ côté prend sa 2ᵉ couleur.
 - **Orientation** (`orientation: 'horizontale' | 'verticale'`) pour les barres, barres empilées (et 100 %), barres en % et
   l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
 ### Démonstration
+- **Palette** au choix pour toute la page (🎨, gardée dans les préférences, avec aperçu) et par tuile (formulaire,
+  prioritaire sur celle de la page) ; une palette choisie remplace les couleurs fixées dans les tuiles.
 - Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme
   pour une colonne numérique (au lieu de barres par tranche).
 - **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés

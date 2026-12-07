@@ -217,6 +217,32 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → ' + JSON.stringify(ori.c100));
   A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
 
+  // Palettes : nom (PALETTES) ou liste ; sans imposerPalette, les couleurs écrites gardent la main ; avec, la palette remplace tout
+  // (séries, catégories, couleur unique, détail compris)
+  const pal = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '420px'; document.body.appendChild(d);
+    const L = [{ c: 'a', s: 'x' }, { c: 'b', s: 'y' }, { c: 'b', s: 'x' }];
+    const SE = { champ: 's', valeurs: { x: { libelle: 'X', couleur: '#123456' }, y: { libelle: 'Y', couleur: '#654321' } } };
+    const fonds = () => [...d.querySelectorAll('.sk-barre, .sk-legende i')].map(e => getComputedStyle(e).backgroundColor);
+    const r = {};
+    StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, palette: 'daltonisme' });
+    r.garde = fonds().includes('rgb(18, 52, 86)');
+    StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, palette: 'daltonisme', imposerPalette: true });
+    r.impose = fonds(); 
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c', couleurs: { a: '#123456' } }, couleur: '#654321', palette: ['#ff0000'], imposerPalette: true,
+      detail: { type: 'donut', dimension: { champ: 's' } } });
+    r.liste = fonds();
+    d.querySelector('.sk-ligne.sk-clic').click();
+    r.detail = [...d.querySelectorAll('.sk-detail circle')].map(c => c.getAttribute('stroke'));
+    StatsKit.bloc(d, L, { type: 'donut', titre: 't', dimension: { champ: 'c' }, palette: 'nom-inconnu' });
+    r.inconnue = [...d.querySelectorAll('circle')].map(c => c.getAttribute('stroke'))[0];
+    r.noms = Object.keys(StatsKit.PALETTES).length;
+    d.remove(); return r;
+  });
+  A(pal.garde && pal.impose.every(c => c !== 'rgb(18, 52, 86)' && c !== 'rgb(101, 67, 33)') && pal.impose.includes('rgb(0, 114, 178)') && pal.impose.includes('rgb(230, 159, 0)')
+    && pal.liste.every(c => c === 'rgb(255, 0, 0)') && pal.detail.length === 2 && pal.detail.every(c => c === '#ff0000') && pal.inconnue === '#1a237e' && pal.noms >= 10,
+    'palettes : couleurs écrites gardées par défaut ; imposerPalette → séries, catégories, couleur unique et détail en couleurs de la palette ; nom inconnu → palette par défaut → ' + JSON.stringify(pal));
+
   // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé
   const div = await p.evaluate(() => {
     const d = document.createElement('div'); d.style.width = '400px'; document.body.appendChild(d);
@@ -547,6 +573,25 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await pp.reload(); await pp.waitForSelector('#grille .carte');
   A(await pp.evaluate(() => document.getElementById('selJeu').value === 'A' && document.documentElement.dataset.theme === 'light'),
     'préférences illisibles : ignorées, page par défaut (jeu A, thème clair)');
+
+  // Palette de la page : appliquée à toutes les tuiles (couleurs fixées comprises), gardée après rechargement ; une tuile garde la sienne
+  await pp.selectOption('#selPalette', 'bleus');
+  const couleursPage = () => pp.evaluate(() => [...document.querySelectorAll('#grille .sk-barre, #grille svg rect:not(.sk-bande), #grille circle, #grille path[fill]:not([fill="none"])')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor).filter(c => c && c !== 'none' && !/^rgba?\(0, 0, 0, 0\)|transparent/.test(c)));
+  const bleus = await pp.evaluate(() => StatsKit.PALETTES.bleus.map(c => { const e = document.createElement('i'); e.style.color = c; document.body.appendChild(e); const r = getComputedStyle(e).color; e.remove(); return [c, r]; }).flat());
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const cp1 = await couleursPage();
+  A(await pp.inputValue('#selPalette') === 'bleus' && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
+    'palette de la page « bleus » : toutes les tuiles en bleus, aperçu affiché, gardée après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
+  const t0 = await pp.evaluate(() => window.Demo.courant().tuiles[0].palette);
+  const c0 = await pp.evaluate(() => [...document.querySelectorAll('#grille .carte:nth-child(1) .sk-barre, #grille .carte:nth-child(1) svg rect:not(.sk-bande), #grille .carte:nth-child(1) circle')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor));
+  A(t0 === 'chaude' && c0.some(c => /#7f0000|#b30000|rgb\(127, 0, 0\)|rgb\(179, 0, 0\)/.test(c)), 'palette propre à une tuile (« chaude ») : prioritaire sur celle de la page → ' + c0.slice(0, 3).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
+  await pp.selectOption('#selPalette', '');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles[0].palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette),
+    'retour à « Palette de la page » puis « Couleurs des tuiles » : rien ne reste');
 
   // Configuration des jeux A / B / C gardée d'une ouverture à l'autre (ex. le détail au clic d'une tuile) ; « ↺ Tuiles d'origine » l'efface
   const detail0 = () => pp.evaluate(() => { const t = window.Demo.courant().tuiles[0]; return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; });

@@ -2,6 +2,8 @@
  * Une tuile s'écrit en JSON pur (aucune fonction) pour pouvoir être EXPORTÉE dans la feuille « configuration » d'un classeur Excel
  * et réimportée telle quelle :
  *   { type, titre, sousTitre?, large?, couleur?, format?: 'euros' | 'entier' | 'decimal',
+ *     palette?: 'defaut' | 'daltonisme' | … (StatsKit.PALETTES) | [couleurs], imposerPalette?: false   (une palette choisie remplace
+ *       les couleurs fixées dans la tuile, sauf imposerPalette: false)
  *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres empilées 100 %, barres en %, histogramme)
  *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
  *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
@@ -45,6 +47,7 @@
   function versConfig(t) {
     var c = {}, k;
     for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles'].indexOf(k) < 0) c[k] = t[k];
+    if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
     if (format(t.format)) c.format = format(t.format);
@@ -171,6 +174,12 @@
     }
     erreursInfobulle(t.infobulle, e, cols);
     if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
+    if (t.palette != null) {
+      var noms = root.StatsKit ? Object.keys(root.StatsKit.PALETTES) : [];
+      if (Array.isArray(t.palette)) { if (!t.palette.length || !t.palette.every(couleur)) e.push('Palette : une liste de couleurs lisibles (ex. ["#1a237e", "#00897b"]).'); }
+      else if (noms.indexOf(t.palette) < 0) e.push('Palette inconnue « ' + t.palette + ' » (' + noms.join(', ') + ').');
+    }
+    if (t.imposerPalette != null && typeof t.imposerPalette !== 'boolean') e.push('imposerPalette : true ou false.');
     if (t.format != null && !format(t.format)) e.push('Format inconnu « ' + t.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
     if (t.largeurLibelles != null && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30 && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');

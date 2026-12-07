@@ -1,7 +1,7 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
  * fenêtre « Ajouter / Modifier une tuile » (onglets Formulaire et JSON) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
- *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, jeu A / B / C ;
+ *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
  *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees.
@@ -50,6 +50,14 @@
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
     lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)' };
   var AXES = { lignes: 1, aires: 1, combine: 1 };
+  // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
+  var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
+    terre: 'Terre', bleus: 'Bleus (dégradé)', verts: 'Verts (dégradé)', chaude: 'Chaude (dégradé)', viridis: 'Viridis (dégradé)', gris: 'Gris (dégradé)' };
+  function optionsPalette(vide) {
+    return '<option value="">' + esc(vide) + '</option>' + Object.keys(StatsKit.PALETTES).map(function (k) { return '<option value="' + esc(k) + '">' + esc(PALETTES_LIB[k] || k) + '</option>'; }).join('');
+  }
+  function apercu(el, nom) { el.innerHTML = nom && StatsKit.PALETTES[nom] ? StatsKit.PALETTES[nom].slice(0, 8).map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') : ''; }
+  var palettePage = '';
   // Champs du formulaire selon le type : nuage → axes x / y (la dimension colore les points) ; combine → mesure de la ligne.
   function selonType() {
     var type = $('fType').value;
@@ -113,6 +121,7 @@
       var bloc = carte.querySelector('.bloc');
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
       var conf = DemoSpec.versConfig(t);
+      if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
       conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
       try { StatsKit.bloc(bloc, DemoSpec.lignesDe(t, courant.lignes), conf); }
       catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
@@ -198,6 +207,7 @@
       }
     }
     if ($('fOrient').value && DemoSpec.ORIENTABLES.indexOf(type) >= 0) t.orientation = $('fOrient').value;
+    if ($('fPalette').value) t.palette = $('fPalette').value;
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
       if (!StatsKit.compatible(type, { type: mes, champ: champ })) {
@@ -276,6 +286,8 @@
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
     } else delete r.mesureLigne;
     r.type = t.type; r.titre = t.titre;
+    // Palette : celle du formulaire ; une liste de couleurs (JSON) que le formulaire n'affiche pas est gardée s'il dit « de la page ».
+    if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
     if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
     // Passage barres ↔ histogramme : la dimension du formulaire (tranches « et + » d'un côté, intervalles automatiques de l'autre).
     var basculeHisto = (orig.type === 'histogramme') !== (t.type === 'histogramme');
@@ -387,7 +399,7 @@
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
     majFormulaire(); selonType(); modeDlg = 'form'; erreurDlg(''); afficherPanneaux();
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; if (o) remplir(o); }
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
     $('dlgTitre').textContent = o ? '✏️ Modifier ' + quoi + ' « ' + nomDe(o) + ' »' : (genre === 'kpi' ? '➕ Ajouter un KPI' : '➕ Ajouter une tuile');
@@ -426,6 +438,7 @@
     var dType = t.detail && t.detail.type, dansListe = [].some.call($('fDetailType').options, function (o) { return o.value === dType; });
     $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
     $('fOrient').value = t.orientation === 'horizontale' || t.orientation === 'verticale' ? t.orientation : '';
+    $('fPalette').value = typeof t.palette === 'string' && StatsKit.PALETTES[t.palette] ? t.palette : ''; apercu($('apercuFPalette'), $('fPalette').value);
     val('fMesure', t.mesure ? t.mesure.type : 'compte');
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
   }
@@ -512,6 +525,11 @@
     $('grille').setAttribute('data-cols', String(n));
     document.querySelectorAll('#choixCols button').forEach(function (x) { x.classList.toggle('actif', x === b); });
   }
+  $('selPalette').innerHTML = optionsPalette('Couleurs des tuiles');
+  $('fPalette').innerHTML = optionsPalette('Palette de la page');
+  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage; apercu($('apercuPalette'), palettePage); }
+  $('selPalette').addEventListener('change', function () { palette(this.value); retenir('palette', palettePage); rendu(); });
+  $('fPalette').addEventListener('change', function () { apercu($('apercuFPalette'), this.value); });
   $('choixCols').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-cols]'); if (!b) return;
     colonnes(b.getAttribute('data-cols')); retenir('cols', b.getAttribute('data-cols'));
@@ -520,6 +538,7 @@
   // Reprise des préférences (valeurs inconnues ignorées)
   if (prefs.theme === 'dark' || prefs.theme === 'light') theme(prefs.theme);
   if (['1', '2', '3'].indexOf(String(prefs.cols)) >= 0) colonnes(prefs.cols);
+  if (typeof prefs.palette === 'string') palette(prefs.palette);
   if (prefs.onglet === 'graphes' || prefs.onglet === 'tableau') onglet = prefs.onglet;
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 

@@ -50,7 +50,9 @@
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
  *   (documentation complète, additivité et accessibilité : README.md du dépôt)
- *   couleur (barres simples), couleurNegative (barres négatives, axe zéro), palette, textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
+ *   couleur (barres simples), couleurNegative (barres négatives, axe zéro), palette ([couleurs] ou nom de PALETTES : 'defaut',
+ *   'daltonisme', 'contrastee', 'vive', 'pastel', 'terre', 'bleus', 'verts', 'chaude', 'viridis', 'gris'), imposerPalette: true (la palette
+ *   remplace les couleurs écrites dans la configuration, détail compris), textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
  */
 (function (root) {
   'use strict';
@@ -61,6 +63,36 @@
   // Palette catégorielle stable (15 couleurs contrastées).
   var PALETTE = ['#1a237e', '#00897b', '#f9a825', '#6a1b9a', '#c62828', '#2e7d32', '#0277bd',
     '#ef6c00', '#5d4037', '#ad1457', '#558b2f', '#4527a0', '#00838f', '#9e9d24', '#d84315'];
+  // Palettes nommées (config.palette: 'nom') : catégorielles (couleurs distinctes) ou séquentielles (du foncé au clair, pour des
+  // catégories ORDONNÉES : tranches, intervalles, mois). « daltonisme » : couleurs distinguables par les daltoniens (Okabe & Ito).
+  var PALETTES = {
+    defaut: PALETTE,
+    daltonisme: ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9', '#d55e00', '#f0e442', '#999999'],
+    contrastee: ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'],
+    vive: ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00', '#a65628', '#f781bf', '#999999'],
+    pastel: ['#8dd3c7', '#bebada', '#fb8072', '#80b1d3', '#fdb462', '#b3de69', '#fccde5', '#bc80bd', '#ccebc5', '#ffed6f'],
+    terre: ['#8c510a', '#bf812d', '#35978f', '#01665e', '#dfc27d', '#80cdc1', '#543005', '#003c30'],
+    bleus: ['#08306b', '#08519c', '#2171b5', '#4292c6', '#6baed6', '#9ecae1', '#c6dbef'],
+    verts: ['#00441b', '#006d2c', '#238b45', '#41ab5d', '#74c476', '#a1d99b', '#c7e9c0'],
+    chaude: ['#7f0000', '#b30000', '#d7301f', '#ef6548', '#fc8d59', '#fdbb84', '#fdd49e'],
+    viridis: ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'],
+    gris: ['#252525', '#525252', '#737373', '#969696', '#bdbdbd', '#d9d9d9'],
+  };
+  function lirePalette(p) { return Array.isArray(p) && p.length ? p : typeof p === 'string' && propre(PALETTES, p) ? PALETTES[p] : PALETTE; }
+  // imposerPalette : la palette remplace TOUTES les couleurs écrites dans la configuration (couleur, couleurLigne, couleurs d'une
+  // dimension ou d'un niveau, couleurs des séries), détail compris ; couleurNegative (sens) est gardée.
+  function sansCouleurs(cfg) {
+    var dim = function (d) { if (!d || typeof d !== 'object') return d; var o = Object.assign({}, d); delete o.couleurs; delete o.couleur; return o; };
+    var r = Object.assign({}, cfg); delete r.couleur; delete r.couleurLigne;
+    if (r.dimension) r.dimension = dim(r.dimension);
+    if (Array.isArray(r.niveaux)) r.niveaux = r.niveaux.map(dim);
+    if (r.series && r.series.valeurs) {
+      var v = {}; Object.keys(r.series.valeurs).forEach(function (k) { var x = Object.assign({}, r.series.valeurs[k] || {}); delete x.couleur; v[k] = x; });
+      r.series = Object.assign({}, r.series, { valeurs: v });
+      if (r.series.autres) { r.series.autres = Object.assign({}, r.series.autres); delete r.series.autres.couleur; }
+    }
+    return r;
+  }
 
   // Textes par défaut (français) ; chacun se remplace par config.textes ou config.traduire(cle, defaut).
   var TEXTES = {
@@ -146,7 +178,7 @@
       catch (e) { return n.toFixed(dec); }
     }
     return {
-      palette: cfg.palette && cfg.palette.length ? cfg.palette : PALETTE,
+      palette: lirePalette(cfg.palette),
       T: function (cle, vars) {
         var s = typeof cfg.traduire === 'function' ? cfg.traduire(cle, textes[cle]) : textes[cle];
         if (s == null) s = textes[cle] != null ? textes[cle] : cle;
@@ -462,7 +494,7 @@
   function htmlPyramide(items, o) {
     var S = o.series || [];
     if (S.length < 2 || !items.length) return htmlVide(o);
-    var G = S[0], D = S[1], cg = G.couleur || o.palette[0], cd = D.couleur || o.palette[4 % o.palette.length];
+    var G = S[0], D = S[1], cg = G.couleur || o.palette[0], cd = D.couleur || o.palette[(o.palette === PALETTE ? 4 : 1) % o.palette.length];
     var v = function (it, s) { return (it.series && it.series[s.cle]) || 0; };
     var max = maxListe(items.map(function (d) { return Math.max(v(d, G), v(d, D)); })) || 1;
     var totG = items.reduce(function (s, d) { return s + v(d, G); }, 0), totD = items.reduce(function (s, d) { return s + v(d, D); }, 0);
@@ -470,7 +502,8 @@
     var tete = function (s, n) { return typeof s.entete === 'function' ? s.entete(n, o.fmt(n)) : s.libelle + ' : ' + o.fmt(n); };
     var rows = items.slice().reverse().map(function (d) {
       var g = v(d, G), dr = v(d, D);
-      // Infobulle de la LIGNE (toucher hors des barres, focus clavier) : les chiffres de la tranche, puis l'indice (« Cliquer : … »).
+      // 2ᵉ côté : 5ᵉ couleur de la palette par défaut (rouge, contraste avec le bleu) ; 2ᵉ couleur d'une autre palette (la plus distincte).
+    // Infobulle de la LIGNE (toucher hors des barres, focus clavier) : les chiffres de la tranche, puis l'indice (« Cliquer : … »).
       var tipLigne = d.libelle + ' : ' + o.fmt(g) + ' ' + mot(G, g) + ' · ' + o.fmt(dr) + ' ' + mot(D, dr) + ' (' + pctTxt(g + dr, totG + totD) + ')'
         + (d.info ? '\n' + d.info : '') + '\n' + o.indice;
       return '<div class="sk-pyr-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, d) + (o.indice ? attrTip(tipLigne) : '') + '>'
@@ -988,7 +1021,7 @@
   }
 
   // ── Bloc complet ─────────────────────────────────────────────────────────────
-  var HERITE = ['palette', 'textes', 'traduire', 'format', 'langue', 'adaptatif'];
+  var HERITE = ['palette', 'imposerPalette', 'textes', 'traduire', 'format', 'langue', 'adaptatif'];
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
     var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
@@ -1027,32 +1060,33 @@
       });
     }
     function tracer() {
-      var o = optionsRendu(cfg, C, corps);
+      var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
+      var o = optionsRendu(cf, C, corps);
       // Couple graphique / mesure impossible, ou valeurs négatives dans un graphique de parts : message à la place du graphique,
       // rien de faux n'est dessiné (cf. compatible()).
       var refus = function (txt) { api.items = []; corps.innerHTML = '<p class="sk-erreur">' + esc(txt) + '</p>'; };
-      if (!compatible(cfg.type, cfg.mesure || {})) { refus(C.T(cfg.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cfg.mesure || {}).type)); return; }
-      if (cfg.type === 'nuage') { api.items = []; corps.innerHTML = htmlNuage(preparerNuage(lignes, cfg, C), o); return; }
-      if (cfg.type === 'aires' && cfg.series && !additive(cfg.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cfg.mesure || {}).type)); return; }   // couches empilées
-      if (cfg.type === 'sankey') {
-        var sk = preparerSankey(lignes, cfg, C); api.items = [];
+      if (!compatible(cf.type, cf.mesure || {})) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
+      if (cf.type === 'nuage') { api.items = []; corps.innerHTML = htmlNuage(preparerNuage(lignes, cf, C), o); return; }
+      if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }   // couches empilées
+      if (cf.type === 'sankey') {
+        var sk = preparerSankey(lignes, cf, C); api.items = [];
         if (sk.negatif) { refus(C.T('negatif')); return; }
         corps.innerHTML = htmlSankey(sk, o); return;
       }
-      api.items = typeof cfg.preparer === 'function' ? (cfg.preparer(lignes, api) || []) : AXES[cfg.type] ? preparerAxes(lignes, cfg, C)
-        : agreger(lignes, cfg.type === 'histogramme' ? cfgHistogramme(lignes, cfg, C) : cfg, C);
+      api.items = typeof cf.preparer === 'function' ? (cf.preparer(lignes, api) || []) : AXES[cf.type] ? preparerAxes(lignes, cf, C)
+        : agreger(lignes, cf.type === 'histogramme' ? cfgHistogramme(lignes, cf, C) : cf, C);
       // Mesure dédoublonnée : additive seulement sans clé partagée entre catégories ; sinon parts refusées, barres sans pourcentage.
       if (api.items.doublons === 0) o.additif = true;
-      if (api.items.doublons > 0 && PARTS[cfg.type]) {
-        var cu = cleUnique(cfg.mesure);
+      if (api.items.doublons > 0 && PARTS[cf.type]) {
+        var cu = cleUnique(cf.mesure);
         refus(C.T('doublons').replace('{n}', api.items.doublons).replace('{cle}', typeof cu === 'string' ? cu : C.T('cleUnique'))); return;
       }
       // Négatifs : barres simples (divergentes), lignes, combine et aire seule les placent sous l'axe zéro ; ailleurs → message.
-      var negOk = cfg.type === 'barres' || cfg.type === 'lignes' || cfg.type === 'combine' || (cfg.type === 'aires' && !cfg.series);
+      var negOk = cf.type === 'barres' || cf.type === 'lignes' || cf.type === 'combine' || (cf.type === 'aires' && !cf.series);
       if (!negOk && api.items.some(function (i) { return i.valeur < 0 || (i.series && Object.keys(i.series).some(function (k) { return i.series[k] < 0; })); })) {
         refus(C.T('negatif')); return;
       }
-      corps.innerHTML = rendre(cfg.type, api.items, o);
+      corps.innerHTML = rendre(cf.type, api.items, o);
     }
 
     // Détail : bloc dessiné sous le graphique, sur les lignes de l'élément cliqué (un second clic sur le même élément le referme).
@@ -1107,7 +1141,7 @@
   }
 
   root.StatsKit = {
-    version: VERSION, PALETTE: PALETTE, TEXTES: TEXTES,
+    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },

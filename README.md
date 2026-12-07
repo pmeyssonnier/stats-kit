@@ -73,7 +73,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `compatible(type, mesure)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration) | booléen |
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
-| `PALETTE`, `TEXTES`, `version` | palette par défaut, textes par défaut, numéro de version | |
+| `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
 | `encreSur(couleur)`, `pctTxt(n, total)` | encre lisible sur un fond, pourcentage arrondi (« <1 % ») | texte |
 
 `el` est un élément ou son `id`.
@@ -102,7 +102,8 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
-| `palette` | couleurs des catégories (sinon `PALETTE`) |
+| `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
+| `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
 | `legende: false` | sans légende (barres empilées) |
 | `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut) |
 | `indice` (pyramide), `libelles: 'classique'`, `infobulleRubans: false` (Sankey) | réglages propres à un type |
@@ -172,6 +173,20 @@ suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par 
 
 `orientation: 'verticale'` dessine les barres en colonnes (axe des valeurs à gauche, valeur au-dessus de chaque colonne si
 elle tient) ; `orientation: 'horizontale'` dessine l'histogramme en lignes jointives.
+
+## Palettes
+
+`palette: 'daltonisme'` (ou une liste `['#…', …]`) ; `StatsKit.PALETTES` les contient toutes :
+
+| Nom | Genre | Usage |
+|---|---|---|
+| `defaut` | catégorielle, 15 couleurs | palette de StatsKit |
+| `daltonisme` | catégorielle, 8 couleurs (Okabe & Ito) | distinguable par les daltoniens |
+| `contrastee`, `vive`, `pastel`, `terre` | catégorielles | catégories sans ordre |
+| `bleus`, `verts`, `chaude`, `viridis`, `gris` | séquentielles (du foncé au clair) | catégories **ordonnées** : tranches, intervalles, mois |
+
+Sans `imposerPalette`, les couleurs écrites dans la configuration (ex. Hommes en bleu, Femmes en rose) gardent la main et la
+palette colore le reste. Le détail hérite de la palette du bloc.
 
 ## Additivité : quels graphiques pour quelles mesures
 
@@ -256,8 +271,9 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `demo/index.html` : jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
 tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
-tranches, couleurs, formats, couple graphique / mesure). Préférences d'affichage gardées dans le navigateur
-(`statskit-demo.prefs`), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
+tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).
+Préférences d'affichage gardées dans le navigateur
+(`statskit-demo.prefs`, palette comprise), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
 (`statskit-demo.config`, bouton « ↺ Tuiles d'origine » pour revenir à l'origine) ; un jeu importé n'est pas gardé
 (l'export Excel conserve sa configuration). Aucune donnée n'est envoyée.
 
