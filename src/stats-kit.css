@@ -50,7 +50,7 @@
 g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 
 /* Détail (sous-population de l'élément cliqué) calé en BAS du bloc : dans une rangée de cartes de même hauteur, les détails s'alignent. */
-.sk-detail:not(:empty) { margin-top: auto; padding-top: 10px; }
+.sk-detail:not(:empty) { padding-top: 10px; }   /* juste sous le graphique, même dans une carte étirée par sa voisine */
 .sk-detail-tete { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sk-encre-2); margin: 2px 0 4px; }
 .sk-detail-tete > span { flex: 1; min-width: 0; }
 .sk-detail-tete b { color: var(--sk-encre); }
@@ -131,7 +131,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-carte { overflow: hidden; }
 .sk-zone:not([fill]) { fill: var(--sk-piste); }
 .sk-zone { stroke: var(--sk-surface); stroke-width: .7; stroke-linejoin: round; }
-.sk-bulle-txt { fill: var(--sk-encre-2); }
+.sk-bulle-txt { fill: var(--sk-encre-2); paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; stroke-linejoin: round; }   /* halo : lisible sur une bulle ou une frontière */
 /* Échelle de couleur (heatmap, carte) : min ▭ max, « sans donnée » */
 .sk-echelle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
 .sk-echelle > i { width: 120px; height: 10px; border-radius: 3px; border: 1px solid var(--sk-bordure); }

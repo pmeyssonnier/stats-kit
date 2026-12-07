@@ -61,13 +61,19 @@
     if (typeof t.fond === 'string') c.fond = fond(t.fond) ? fond(t.fond).geo : null;
     if (format(t.format)) c.format = format(t.format);
     if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
-    if (t.detail) {
-      c.detail = {};
-      for (k in t.detail) c.detail[k] = t.detail[k];
-      c.detail.dimension = dimension(t.detail.dimension);
-      if (format(t.detail.format)) c.detail.format = format(t.detail.format);
-      else if (format(t.format) && t.detail.mesure) c.detail.format = format(t.format);
-    }
+    if (t.detail) c.detail = versDetail(t.detail, t);
+    return c;
+  }
+  // Détail JSON → détail StatsKit ; un détail peut avoir le sien (hiérarchie, ex. région → province → commune), MAX_NIVEAUX au plus.
+  function versDetail(d, parent) {
+    var c = {}, k;
+    for (k in d) c[k] = d[k];
+    c.dimension = dimension(d.dimension);
+    if (d.colonnes) c.colonnes = dimension(d.colonnes);
+    if (typeof d.fond === 'string') c.fond = fond(d.fond) ? fond(d.fond).geo : null;   // carte en détail
+    if (format(d.format)) c.format = format(d.format);
+    else if (format(parent.format) && d.mesure) c.format = format(parent.format);
+    if (d.detail) c.detail = versDetail(d.detail, d.format ? d : parent);
     return c;
   }
 
@@ -86,6 +92,7 @@
     });
   }
 
+  var MAX_NIVEAUX = 3;   // détails imbriqués : tuile → détail → détail → détail
   var ORIENTABLES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme'];
   var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
 
@@ -141,7 +148,7 @@
     l.forEach(function (m, i) { erreursMesure(m, 'Infobulle, ligne ' + (i + 1), e, cols); });
   }
   // Tuile : liste des erreurs (vide = valide). `cols` (facultatif) : colonnes du jeu de données, chaque colonne citée doit y figurer.
-  // `profondeur` (interne) : le détail est vérifié comme une tuile, sans détail imbriqué.
+  // `profondeur` (interne) : le détail est vérifié comme une tuile ; il peut avoir son propre détail, sur MAX_NIVEAUX niveaux au plus.
   function erreurs(t, cols, profondeur) {
     var e = [];
     if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
@@ -224,8 +231,8 @@
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
     else if (t.filtre != null) colonne(t.filtre.champ, 'Filtre', e, cols);
     if (t.detail != null) {
-      if (profondeur) e.push('Un détail ne peut pas avoir lui-même de détail.');
-      else erreurs(t.detail, cols, 1).forEach(function (x) { e.push('Détail — ' + x); });
+      if ((profondeur || 0) >= MAX_NIVEAUX) e.push('Trop de niveaux de détail : ' + MAX_NIVEAUX + ' au plus (ex. région → province → commune).');
+      else erreurs(t.detail, cols, (profondeur || 0) + 1).forEach(function (x) { e.push('Détail — ' + x); });
     }
     return e;
   }

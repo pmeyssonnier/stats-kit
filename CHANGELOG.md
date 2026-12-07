@@ -32,11 +32,19 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
+- Bulles et carte : étiquettes posées sur 8 positions autour de la bulle (côtés et diagonales), jamais sur une autre
+  bulle ni hors du dessin ni sur l'axe y, avec un halo ; au-delà de 8 étiquettes, celle qui ne trouve pas de place est
+  omise (son nom reste dans l'infobulle). Rayon des bulles réduit quand elles sont nombreuses ; étiquettes jusqu'à 40 bulles.
+- Bulles : axes x / y et infobulle au format neutre (décimales gardées) ; le `format` du bloc ne vaut que pour la taille.
+- Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
+- Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
+
 ### Démonstration
-- **Jeu C : la Flandre au complet** : 8 communes flamandes ajoutées (Bruges, Courtrai, Ostende, Malines, Hasselt, Genk,
-  Alost, Saint-Nicolas), soit au moins une par province flamande — 17 communes, 408 lignes ; nouvelle colonne `province`
-  et tuile « Naissances par province » (carte) ; chômage et revenu propres à chaque commune (les bulles ne se
-  superposent plus).
+- **Jeu C : région → province → commune** : les plus grandes villes de chaque province ajoutées (Brabant wallon
+  compris) — 31 communes, 744 lignes, nouvelle colonne `province` ; chômage et revenu propres à chaque commune. Tuiles
+  hiérarchiques : bulles, barres et carte par région, clic = provinces de la région, puis clic = communes de la province ;
+  heatmap province × mois ; cartes des communes et des provinces.
+- **Détails imbriqués** dans le JSON des tuiles : un `detail` peut avoir le sien (3 niveaux au plus), format hérité.
 - **Infobulle au formulaire** (tuile : onglet Apparence ; KPI) : une ligne par mesure — mesure, colonne, valeur comptée
   (pour une part), libellé (`{n}` = la valeur, automatique s'il est vide), décimales — avec ＋ / ✕ ; synchronisée avec le
   JSON. Elle ne se réglait jusqu'ici que dans le JSON.
