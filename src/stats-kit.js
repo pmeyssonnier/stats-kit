@@ -898,32 +898,38 @@
   // Écran tactile (doigt) : cases de heatmap d'au moins 34 px de haut (36 avec l'espacement), comme les lignes de barres.
   function tactile() { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; }
   // Étiquettes de bulles posées APRÈS les bulles (jamais recouvertes) : à droite, à gauche, au-dessus ou au-dessous de la bulle,
-  // à la première place libre ; sans place libre, l'étiquette est omise (le nom reste dans l'infobulle).
+  // à la première place qui ne touche ni une autre étiquette ni une autre bulle (à défaut : ni une autre étiquette) ; sans place
+  // libre, l'étiquette est omise (le nom reste dans l'infobulle).
   function etiquettes() {
-    var boites = [], s = '';
-    var libre = function (b) { return boites.every(function (a) { return b.x1 <= a.x0 || b.x0 >= a.x1 || b.y1 <= a.y0 || b.y0 >= a.y1; }); };
+    var bulles = [], demandes = [];
+    var separees = function (b, a) { return b.x1 <= a.x0 || b.x0 >= a.x1 || b.y1 <= a.y0 || b.y0 >= a.y1; };
+    // une bulle gêne si le rectangle coupe son cercle élargi (point du rectangle le plus proche du centre à moins du rayon + 4)
+    var horsBulle = function (b, c) { var dx = Math.max(b.x0 - c.x, 0, c.x - b.x1), dy = Math.max(b.y0 - c.y, 0, c.y - b.y1); return dx * dx + dy * dy >= (c.r + 4) * (c.r + 4); };   // 4 px d'écart : une étiquette ne colle pas à la bulle voisine
     return {
-      ajouter: function (cx, cy, rr, txt) {
-        if (!txt) return;
-        var w = String(txt).length * 6.2, h = 12, places = [[cx + rr + 3, cy - h / 2, 'start'], [cx - rr - 3 - w, cy - h / 2, 'end'], [cx - w / 2, cy - rr - 2 - h, 'middle'], [cx - w / 2, cy + rr + 2, 'middle']];
-        for (var k = 0; k < places.length; k++) {
-          var b = { x0: places[k][0], y0: places[k][1], x1: places[k][0] + w, y1: places[k][1] + h };
-          if (!libre(b)) continue;
-          boites.push(b);
-          var ax = places[k][2], tx = ax === 'start' ? b.x0 : ax === 'end' ? b.x1 : cx;
-          s += txtX(tx, b.y1 - 2.5, txt, ax, 'sk-axe-txt sk-bulle-txt');
-          return;
-        }
+      ajouter: function (cx, cy, rr, txt) { bulles.push({ x: cx, y: cy, r: rr }); if (txt) demandes.push({ x: cx, y: cy, r: rr, t: txt }); },
+      svg: function () {
+        var poses = [], s = '';
+        demandes.forEach(function (d) {
+          var w = String(d.t).length * 6.2, h = 12, places = [[d.x + d.r + 3, d.y - h / 2, 'start'], [d.x - d.r - 3 - w, d.y - h / 2, 'end'],
+            [d.x - w / 2, d.y - d.r - 2 - h, 'middle'], [d.x - w / 2, d.y + d.r + 2, 'middle']].map(function (p) { return { x0: p[0], y0: p[1], x1: p[0] + w, y1: p[1] + h, a: p[2] }; });
+          var libre = function (b) { return poses.every(function (a) { return separees(b, a); }); };
+          var b = places.filter(function (p) { return libre(p) && bulles.every(function (c) { return (c.x === d.x && c.y === d.y) || horsBulle(p, c); }); })[0] || places.filter(libre)[0];
+          if (!b) return;
+          poses.push(b);
+          s += txtX(b.a === 'start' ? b.x0 : b.a === 'end' ? b.x1 : d.x, b.y1 - 2.5, d.t, b.a, 'sk-axe-txt sk-bulle-txt');
+        });
+        return s;
       },
-      svg: function () { return s; },
     };
   }
   // Heatmap : lignes = dimension, colonnes = config.colonnes (une dimension) ; une case par couple, colorée selon la mesure (toute
   // mesure : la couleur ne s'additionne pas). Ordre par défaut : par clé (mois, codes…) ou par tranches.
   function preparerHeatmap(lignes, cfg, C) {
-    var dimDe = function (d) { d = d || {}; return Object.assign({ ordre: d.classes ? 'classes' : 'cle' }, d); };
-    var L = agreger(lignes, { dimension: dimDe(cfg.dimension) }, C), K = agreger(lignes, { dimension: dimDe(cfg.colonnes) }, C);
-    var idx = new Map(), mesure = cfg.mesure || { type: 'compte' }, cases = [];
+    // Ordre par défaut : tranches, sinon clé (mois, années…) ; avec un « top N », les plus fortes valeurs de la MESURE d'abord.
+    var mesure = cfg.mesure || { type: 'compte' };
+    var dimDe = function (d) { d = d || {}; return Object.assign({ ordre: d.classes ? 'classes' : d.top ? 'valeur' : 'cle' }, d); };
+    var L = agreger(lignes, { dimension: dimDe(cfg.dimension), mesure: mesure }, C), K = agreger(lignes, { dimension: dimDe(cfg.colonnes), mesure: mesure }, C);
+    var idx = new Map(), cases = [];
     K.forEach(function (k) { k.lignes.forEach(function (r) { idx.set(r, k.cle); }); });
     L.forEach(function (l, i) {
       var par = dico(); K.forEach(function (k) { par[k.cle] = []; });
@@ -986,7 +992,8 @@
     var pts = d.points; if (!pts.length) return htmlVide(o);
     var mt = maxListe(pts.map(function (p) { return Math.abs(p.t); })) || 1;
     var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
-    var pad = function (l) { var a = minListe(l), b = maxListe(l), m = (b - a || Math.abs(a) || 1) * 0.08; return [a - m, b + m]; };
+    // Marge de 8 % autour des valeurs, sans passer sous zéro quand elles sont toutes positives (un PIB n'est jamais négatif).
+    var pad = function (l) { var a = minListe(l), b = maxListe(l), m = (b - a || Math.abs(a) || 1) * 0.08; return [a >= 0 ? Math.max(0, a - m) : a - m, b + m]; };
     var px = pad(xs), py = pad(ys), ex = echelleY(px[0], px[1], false, 6), eY = echelleY(py[0], py[1], false, 5);
     var r = cadre(o, eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var nb = d.points.length, R = Math.max(nb > 40 ? 6 : 10, Math.min(nb > 40 ? 16 : 36, (r.x1 - r.x0) / (nb > 40 ? 30 : 14))), rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
@@ -998,7 +1005,7 @@
       var tip = (p.libelle ? p.libelle + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
-      if (etiq) eti.ajouter(cx, cy, rr, couper(p.libelle, 120));
+      eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
     });
     s += eti.svg();
     s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');
@@ -1061,7 +1068,7 @@
         var q = P(p.p), it = p.item, rr = Math.max(2.5, Math.sqrt(Math.abs(it.valeur) / mt) * R), coul = it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (o.couleur || p.couleur || o.palette[0]);
         s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip((it.libelle ? it.libelle + ' : ' : '') + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
-        if (etiq) eti.ajouter(q[0], q[1], rr, couper(it.libelle, 110));
+        eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
       });
       s += eti.svg();
     }

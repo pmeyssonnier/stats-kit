@@ -47,6 +47,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   état civil, carte du monde des nationalités), jeu C (heatmap chômage commune × mois, bulles par commune, naissances
   placées sur la Belgique, chômage par région). Jeu A : nationalités en codes ISO3 ; jeu C : vraies communes belges, avec
   `lat` / `lon`.
+- **Jeu D — indicateurs par pays** (fictifs, ordres de grandeur plausibles) : 45 pays × 10 années (2016 – 2025),
+  codes ISO3, continent, capitale (latitude / longitude), population, PIB / habitant, espérance de vie, accès à internet,
+  urbanisation, CO₂ / habitant, niveau de revenu ; 8 tuiles : carte de l'espérance de vie, bulles « richesse et santé »
+  (un pays par bulle) et par continent, heatmaps internet (continent × année), CO₂ (15 premiers pays × année) et
+  continent × niveau de revenu, carte des capitales, courbes par continent.
+- Heatmap : un « top N » garde les plus fortes valeurs de la mesure, triées par valeur. Bulles : axe sans valeurs
+  négatives quand toutes les données sont positives ; étiquettes qui évitent aussi les bulles voisines.
 - **Fonds de carte embarqués** (`demo/fonds/monde.js`, `demo/fonds/belgique.js`) : Natural Earth (domaine public),
   simplifiés par `outils/fabriquer-fonds.py` (Douglas-Peucker) ; la démo reste utilisable hors ligne.
 - **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés

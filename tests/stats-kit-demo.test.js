@@ -392,6 +392,27 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(/XXX/.test(lim.hors) && lim.ok === 2 && lim.neg, 'carte : code sans zone signalé (« XXX »), valeur négative en couleur négative → ' + JSON.stringify(lim));
   A(lim.cases === 4 && lim.vides === 1, 'heatmap (moyenne) : case sans ligne laissée grise (2 × 2, une vide)');
   A(lim.videBulles, 'bulles sans données : message « rien à afficher »');
+  // ── Jeu D : indicateurs par pays (cartes, bulles, heatmaps) ──
+  await p.selectOption('#selJeu', 'D'); await p.waitForFunction(() => /450 lignes/.test(document.getElementById('resume').textContent));
+  const jd = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')];
+    const lignesCO2 = [...c[4].querySelectorAll('.sk-heatmap > text[text-anchor="end"]')].map(t => t.textContent);
+    return { n: c.length, kpis: [...document.querySelectorAll('#kpis .sk-kpi-val')].map(k => k.textContent), erreurs: document.querySelectorAll('#grille .sk-erreur, #grille .erreur').length,
+      invalides: DemoDonnees.jeux.map(j => j.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(j.lignes[0]))).map(t => j.id + ' ' + t.titre)).flat(),
+      pays: c[0].querySelectorAll('path.sk-zone-ok').length, hors: !!c[0].querySelector('.sk-note'),
+      bulles: c[1].querySelectorAll('.sk-axes circle').length, x0: (c[1].querySelector('.sk-axes text.sk-axe-txt[text-anchor="middle"]') || {}).textContent,
+      continents: c[2].querySelectorAll('.sk-axes circle').length, etiq: c[2].querySelectorAll('.sk-bulle-txt').length,
+      internet: c[3].querySelectorAll('rect.sk-case').length, co2: lignesCO2.length, co2Premier: lignesCO2[0],
+      capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length };
+  });
+  A(jd.n === 8 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === '45' && jd.kpis[1] === '10',
+    'jeu D : 8 tuiles, 45 pays sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
+  A(jd.pays === 45 && !jd.hors && jd.capitales === 45, 'jeu D : carte du monde — les 45 codes ISO3 trouvent leur pays, 45 capitales placées');
+  A(jd.bulles === 45 && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5, 'jeu D : bulles par pays en 2025 (axe du PIB à partir de 0), 5 continents tous étiquetés');
+  A(jd.internet === 50 && jd.co2 === 15 && jd.co2Premier === 'Arabie saoudite' && jd.niveaux === 15 && jd.courbes === 5,
+    'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : Arabie saoudite en tête), 5 courbes');
+  await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
+  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /216 lignes/.test(document.getElementById('resume').textContent));
   // Formulaire : champs propres aux nouveaux types
   const fo = await p.evaluate(() => {
     const vis = id => !document.getElementById(id).closest('label').hidden, r = {};
@@ -610,6 +631,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#kpis .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
     const r = { A: await deborde(), kA: await coupes() };
     await pv.selectOption('#selJeu', 'B'); r.B = await deborde(); r.kB = await coupes();
+    await pv.selectOption('#selJeu', 'D'); r.D = await deborde(); r.kD = await coupes();
     await pv.selectOption('#selJeu', 'C'); r.C = await deborde(); r.kC = await coupes();
     r.xC = await pv.evaluate(() => { const t = [...document.querySelectorAll('#grille .sk-axes')][0]; if (!t) return 'aucun axe';   // libellés de l'axe x sans chevauchement
       const b = [...t.querySelectorAll('text.sk-axe-txt[text-anchor="middle"]')].map(e => e.getBBox()); return b.some((x, i) => i && x.x < b[i - 1].x + b[i - 1].width) ? 'chevauchement' : b.length; });
@@ -617,7 +639,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     await pv.click('#tTableau'); r.tab = await deborde(); await pv.click('#tGraphes');
     await pv.click('#btnAjout'); r.dlg = await deborde();
     r.dlgDedans = await pv.evaluate(() => { const x = document.getElementById('dlgTuile').getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth; });
-    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4,
+    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4,
       w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre), aucune valeur de KPI coupée → ' + JSON.stringify(r));
     await cv.close();
   }
@@ -673,14 +695,14 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     '« ↺ Tuiles d’origine » : configuration d’origine rétablie et effacée du navigateur');
   // Tuiles automatiques de chaque jeu : acceptées à la relecture (même validation que l'onglet JSON) → gardées
   const auto = {};
-  for (const id of ['A', 'B', 'C']) {
+  for (const id of ['A', 'B', 'C', 'D']) {
     await pp.selectOption('#selJeu', id); await pp.click('#btnAuto');
     auto[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles }));
   }
   await pp.reload(); await pp.waitForSelector('#grille .carte');
   const relu = {};
-  for (const id of ['A', 'B', 'C']) { await pp.selectOption('#selJeu', id); relu[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles })); }
-  A(['A', 'B', 'C'].every(id => relu[id] === auto[id]), 'tuiles automatiques des jeux A, B et C gardées telles quelles après rechargement');
+  for (const id of ['A', 'B', 'C', 'D']) { await pp.selectOption('#selJeu', id); relu[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles })); }
+  A(['A', 'B', 'C', 'D'].every(id => relu[id] === auto[id]), 'tuiles automatiques des jeux A, B, C et D gardées telles quelles après rechargement');
   await pp.evaluate(() => localStorage.setItem('statskit-demo.config', JSON.stringify({ A: { kpis: [], tuiles: [{ type: 'barres', dimension: { champ: 'colonne_inconnue' } }] } })));
   await pp.reload(); await pp.waitForSelector('#grille .carte'); await pp.selectOption('#selJeu', 'A');
   A(await pp.evaluate(() => window.Demo.courant().tuiles.length > 1 && !JSON.parse(localStorage.getItem('statskit-demo.config') || '{}').A),

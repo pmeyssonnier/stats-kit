@@ -302,7 +302,7 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 ## Application de démonstration
 
-`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps, heatmap, bulles, cartes de Belgique), onglets Graphiques / Tableau (500 lignes par page), import CSV
+`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs mensuels : soldes négatifs, séries dans le temps, heatmap, bulles, cartes de Belgique) et D (45 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie / population, heatmaps continent × année), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
 tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire (onglets Données, Apparence, Détail au clic) le JSON, généré par le formulaire, s'affiche à côté sur demande (bouton « { } JSON ») et reste synchronisé en direct (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).
