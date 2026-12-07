@@ -5,6 +5,22 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+Version de développement : `0.4.0-dev` (`StatsKit.version`, `package.json`). La branche `main` ne s'identifie plus
+comme la v0.3.1 publiée.
+
+### Corrections (audit du 7 décembre 2026)
+- **Histogramme** : un pas trop fin pour la plage (ex. pas 1 de 0 à 1 000, soit 1 000 intervalles) n'est plus tronqué à
+  200 intervalles en perdant silencieusement des observations. Le bloc affiche un message avec le nombre d'intervalles
+  nécessaires et un pas conseillé ; `intervalles()` renvoie alors une liste vide avec `trop: { n, pas, conseil }`.
+- **Sécurité** : `hauteur` et `ratio` ne sont utilisés que si ce sont des nombres finis > 0 (10 000 au plus). Sinon, ils sont
+  ignorés : un texte n'entre plus tel quel dans un attribut SVG. L'éditeur JSON de la démo les refuse, comme un `pas` ou un
+  nombre d'`intervalles` qui ne serait pas un nombre > 0.
+- **Série « Autres »** dans les courbes, aires et barres + ligne : les valeurs non listées y sont affectées comme dans les
+  barres empilées (règle commune `affecteurSeries`). Elle n'affiche plus 0. Une série sans ligne garde sa valeur vide.
+- **Tuiles automatiques** de la démo : les lignes dont la série est vide vont dans une série « Non renseigné ». La barre
+  et son détail comptent désormais les mêmes lignes.
+- Carte en détail : le nom du fond était déjà converti sur `main` depuis l'audit. Un test le vérifie désormais.
+
 ### Graphiques
 - KPI : `infobulle` (liste de mesures, comme pour un bloc) est maintenant affichée au survol, sous `info` ; elle était
   acceptée par la validation de la démo mais jamais dessinée.

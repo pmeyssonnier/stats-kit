@@ -25,7 +25,8 @@ CSV et Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navi
 Ce dépôt est la **référence** de StatsKit. Chaque version est publiée (étiquette `vX.Y.Z`, *release* GitHub avec
 `stats-kit.js`, `stats-kit.css` et leurs empreintes sha256) ; un projet qui embarque StatsKit en **copie une version
 publiée sans la modifier** et vérifie l'empreinte par un test (« non-dérive »). Une évolution se fait ici, puis se recopie.
-`StatsKit.version` donne la version chargée. Historique : `CHANGELOG.md`.
+`StatsKit.version` donne la version chargée. Entre deux versions publiées, la branche `main` porte la version suivante
+suffixée de `-dev` (ex. `0.4.0-dev`) : elle ne se confond pas avec la dernière publiée. Historique : `CHANGELOG.md`.
 
 ## Démarrage
 

@@ -65,7 +65,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.3.1';
+  var VERSION = '0.4.0-dev';   // entre deux versions publiées : « -dev » (la branche main n'est pas la v0.3.1)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
@@ -115,6 +115,7 @@
     horsCarte: '{n} valeur(s) sans zone sur la carte : {liste}.',
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
+    tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
 
@@ -261,6 +262,7 @@
   // Intervalles d'un histogramme : même largeur, « ronde » (1, 2, 2,5, 5 × 10ⁿ), du multiple du pas sous le minimum jusqu'au maximum
   // compris. Nombre visé : opts.intervalles, sinon règle de Sturges (1 + log₂ n), entre 5 et 20 ; ou largeur imposée : opts.pas.
   // Libellés en notation d'intervalle : [a ; b[ (b dans l'intervalle suivant), le dernier fermé [a ; b].
+  var MAX_INTERVALLES = 200;
   function intervalles(valeurs, opts, langue) {
     opts = opts || {};
     var v = (valeurs || []).map(num).filter(function (x) { return x != null; });
@@ -270,11 +272,21 @@
     var pas = opts.pas > 0 ? opts.pas : pasRond((max - min) / k || 1);
     var dec = (String(Number(pas.toFixed(10))).split('.')[1] || '').length, rond = function (x) { return Number(x.toFixed(dec + 2)); };
     var f = function (x) { try { return x.toLocaleString(langue || 'fr', { maximumFractionDigits: dec }); } catch (e) { return String(x); } };
-    var debut = Math.floor(min / pas + 1e-9) * pas, out = [];
-    for (var i = 0; i < 200; i++) {
+    var debut = Math.floor(min / pas + 1e-9) * pas, out = [], fini = false;
+    // Pas trop fin pour la plage (ex. pas 1 de 0 à 1 000) : aucun intervalle plutôt qu'un histogramme tronqué qui perdrait des
+    // observations ; out.trop dit combien il en faudrait et propose un pas (le bloc l'affiche en message).
+    var besoin = Math.max(1, Math.ceil((max - debut) / pas - 1e-9));
+    if (besoin > MAX_INTERVALLES) {
+      var nk = opts.intervalles > 0 ? Math.min(MAX_INTERVALLES, k) : Math.max(5, Math.min(20, Math.ceil(Math.log2(v.length)) + 1));
+      var conseil = pasRond((max - min) / nk);
+      while (Math.ceil((max - Math.floor(min / conseil + 1e-9) * conseil) / conseil - 1e-9) > MAX_INTERVALLES) conseil = pasRond(conseil * 2.01);
+      out.trop = { n: besoin, pas: pas, conseil: conseil };
+      return out;
+    }
+    for (var i = 0; i <= MAX_INTERVALLES && !fini; i++) {
       var a = rond(debut + i * pas), b = rond(debut + (i + 1) * pas);
       out.push({ min: a, max: b });
-      if (b > max || (b === max && i > 0) || (b >= max && min === max)) break;
+      fini = b > max || (b === max && i > 0) || (b >= max && min === max);
     }
     out.forEach(function (c, j) { c.libelle = '[' + f(c.min) + ' ; ' + f(c.max) + (j === out.length - 1 ? ']' : '[') ; });
     return out;
@@ -315,17 +327,21 @@
     return Array.from(map.values());
   }
 
+  // Série d'une ligne — règle commune aux barres et aux graphiques à axes (courbes, aires, combine) : sa valeur si elle est listée,
+  // sinon « Autres » quand la configuration en prévoit une, sinon aucune (null : ligne hors séries).
+  function affecteurSeries(series, S) {
+    var lire = lecteur(series.champ), connues = S.map(function (s) { return s.cle; });
+    return function (r) {
+      var k = String(lire(r));
+      if (connues.indexOf(k) < 0 || k === CLE_AUTRES) k = series.autres ? CLE_AUTRES : null;
+      return k;
+    };
+  }
   // Agrégation complète d'un bloc : groupement, mesure (par série le cas échéant), tri, « top N + Autres », infobulle.
   function agreger(lignes, cfg, C) {
     cfg = cfg || {}; C = C || contexte(cfg);
     var dim = cfg.dimension || {}, mesure = cfg.mesure || { type: 'compte' };
-    var S = listeSeries(cfg.series), lireS = S ? lecteur(cfg.series.champ) : null;
-    var connues = S ? S.map(function (s) { return s.cle; }) : [];
-    function serieDe(r) {
-      var k = String(lireS(r));
-      if (connues.indexOf(k) < 0 || k === CLE_AUTRES) k = cfg.series.autres ? CLE_AUTRES : null;
-      return k;
-    }
+    var S = listeSeries(cfg.series), serieDe = S ? affecteurSeries(cfg.series, S) : null;
     function finir(g) {
       if (S) {
         var par = dico(); S.forEach(function (s) { par[s.cle] = []; });
@@ -672,11 +688,13 @@
   function preparerAxes(lignes, cfg, C) {
     var dim = Object.assign({ ordre: cfg.dimension && cfg.dimension.classes ? 'classes' : 'cle' }, cfg.dimension || {});
     var items = agreger(lignes, { dimension: dim, mesure: cfg.mesure, infobulle: cfg.infobulle }, C);
-    var S = listeSeries(cfg.series), lireS = S ? lecteur(cfg.series.champ) : null;
+    var S = listeSeries(cfg.series), serieDe = S ? affecteurSeries(cfg.series, S) : null;
     items.forEach(function (it) {
-      if (S) {
+      if (S) {   // même affectation que les barres (« Autres » compris) ; une série sans ligne garde la valeur de calculer([]) (vide d'une courbe)
+        var par = dico(); S.forEach(function (s) { par[s.cle] = []; });
+        it.lignes.forEach(function (r) { var k = serieDe(r); if (k != null) par[k].push(r); });
         it.series = dico();
-        S.forEach(function (s) { it.series[s.cle] = calculer(it.lignes.filter(function (r) { return String(lireS(r)) === s.cle; }), cfg.mesure); });
+        S.forEach(function (s) { it.series[s.cle] = calculer(par[s.cle], cfg.mesure); });
       }
       if (cfg.type === 'combine') it.valeur2 = calculer(it.lignes, cfg.mesureLigne || { type: 'compte' });
     });
@@ -1130,12 +1148,15 @@
   }
   // Options de rendu à partir d'une configuration (bloc) ou d'options directes (dessiner).
   function libMesure(m) { return (m.type || 'compte') + (typeof m.champ === 'string' ? ' ' + m.champ : ''); }
+  // Dimension réglable (hauteur, ratio) : un nombre fini > 0 (au plus 10 000), sinon ignorée (valeur par défaut). Jamais une chaîne :
+  // la valeur entre telle quelle dans un attribut SVG.
+  function positif(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.min(v, 10000) : undefined; }
   function optionsRendu(cfg, C, el) {
     var m = cfg.mesure || {}, l = el ? el.clientWidth : 0;
     // Treemap et Sankey sont dessinés dans un repère de 100 de large : à l'échelle 1, texte et hauteur sont réglés pour un bloc
     // d'environ 520 px. Bloc plus étroit (téléphone) → plus haut, texte plus grand ; bloc plus large → plus plat. adaptatif: false = échelle 1.
     var echelle = cfg.adaptatif !== false && l > 0 ? Math.max(0.45, Math.min(1.45, 520 / l)) : 1;
-    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative, legende: cfg.legende, ratio: cfg.ratio, hauteur: cfg.hauteur, indice: cfg.indice, libelles: cfg.libelles, infobulleRubans: cfg.infobulleRubans,
+    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative, legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles, infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,
       echelle: echelle, largeur: l,
@@ -1331,8 +1352,13 @@
         if (sk.negatif) { refus(C.T('negatif')); return; }
         corps.innerHTML = htmlSankey(sk, o); return;
       }
+      var hi = cf.type === 'histogramme' && !cf.preparer ? cfgHistogramme(lignes, cf, C) : null, trop = hi && hi.dimension.classes.trop;
+      if (trop) {
+        var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
+        refus(C.T('tropIntervalles').replace('{pas}', nb(trop.pas)).replace('{n}', nb(trop.n)).replace('{max}', MAX_INTERVALLES).replace('{conseil}', nb(trop.conseil))); return;
+      }
       api.items = typeof cf.preparer === 'function' ? (cf.preparer(lignes, api) || []) : AXES[cf.type] ? preparerAxes(lignes, cf, C)
-        : agreger(lignes, cf.type === 'histogramme' ? cfgHistogramme(lignes, cf, C) : cf, C);
+        : agreger(lignes, hi || cf, C);
       // Mesure dédoublonnée : additive seulement sans clé partagée entre catégories ; sinon parts refusées, barres sans pourcentage.
       if (api.items.doublons === 0) o.additif = true;
       if (api.items.doublons > 0 && PARTS[cf.type]) {
