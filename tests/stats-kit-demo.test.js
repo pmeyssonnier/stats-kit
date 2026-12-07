@@ -501,6 +501,9 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     const bb = [...svg.querySelectorAll(n === 0 ? 'path.sk-zone-ok' : 'circle')].map(e => e.getBBox()).reduce((a, b) => ({ x0: Math.min(a.x0, b.x), y0: Math.min(a.y0, b.y), x1: Math.max(a.x1, b.x + b.width), y1: Math.max(a.y1, b.y + b.height) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
     return { l: +((Math.min(bb.x1, vb.width) - Math.max(bb.x0, 0)) / vb.width).toFixed(2), h: +((Math.min(bb.y1, vb.height) - Math.max(bb.y0, 0)) / vb.height).toFixed(2) }; }, n);
   const cAm = await cadre(0), pAm = await cadre(5);
+  const seules = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), L = window.Demo.courant().lignes.filter(r => r.continent === 'Amériques');
+    return { ok: c.querySelectorAll('path.sk-zone-ok').length, autres: c.querySelectorAll('path.sk-zone:not(.sk-zone-ok)').length, sans: !!c.querySelector('.sk-sans'), attendu: new Set(L.map(r => r.iso3)).size }; });
+  A(seules.autres === 0 && !seules.sans && seules.ok >= seules.attendu, 'carte filtrée : seulement les pays du continent (aucun autre pays en gris, pas de « sans donnée ») → ' + JSON.stringify(seules));
   A(cAm.h >= 0.85 && pAm.h >= 0.85 && cAm.l >= 0.4 && pAm.l >= 0.4,   // Amériques : plus hautes que larges → toute la hauteur
     'cartes filtrées (Amériques) : cadrées sur la sélection, zones et capitales (cadrage « fond » remplacé) → ' + JSON.stringify({ zones: cAm, capitales: pAm }));
   await selD.locator('[data-v="Amériques"]').uncheck(); await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();

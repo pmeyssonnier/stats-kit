@@ -1089,7 +1089,9 @@
     var chemin = function (g) { return anneaux(g).map(function (a) { return 'M' + a.map(function (p) { var q = P(p); return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('L') + 'Z'; }).join(''); };
     var ech = choro ? echelleCouleur(d.items.map(function (i) { return i.valeur; }), o) : null, vus = dico(), s = '';
     d.feats.forEach(function (f) {
-      var c = cleDe(f), it = choro && c != null ? d.par[c] : null, e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
+      var c = cleDe(f), it = choro && c != null ? d.par[c] : null;
+      if (choro && !it && o.sansDonnee === false) return;   // seulement les zones renseignées (ex. les pays du continent sélectionné)
+      var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
       var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"' + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it)) + attrTip(it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
@@ -1107,7 +1109,7 @@
     }
     var hors = choro && d.horsCarte.length ? '<p class="sk-note">' + esc(o.T('horsCarte').replace('{n}', d.horsCarte.length).replace('{liste}', d.horsCarte.slice(0, 5).map(function (i) { return i.libelle; }).join(', ') + (d.horsCarte.length > 5 ? '…' : ''))) + '</p>' : '';
     return '<svg class="sk-svg sk-carte" viewBox="0 0 ' + W + ' ' + H + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaCarte')) + '">' + s + '</svg>'
-      + (choro ? htmlEchelle(ech, o, '<span class="sk-sans"><i></i>' + esc(o.T('sansDonnee')) + '</span>') : '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 0))) + '</p>') + hors;
+      + (choro ? htmlEchelle(ech, o, o.sansDonnee === false ? '' : '<span class="sk-sans"><i></i>' + esc(o.T('sansDonnee')) + '</span>') : '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 0))) + '</p>') + hors;
   }
 
   var MODES_BARRES = { 'barres': 'simple', 'barres-empilees': 'empilees', 'barres-empilees100': 'empilees100', 'barres100': 'cent' };
@@ -1144,7 +1146,7 @@
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage };
+      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
   }
   function elem(el) { return typeof el === 'string' ? (doc && doc.getElementById(el)) : el; }
 

@@ -282,6 +282,7 @@
       // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
       var f = actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(s.champ); });
       if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
+      if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
       conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
       try { StatsKit.bloc(bloc, DemoSpec.lignesDe(t, lignesPour(t)), conf); }
       catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
