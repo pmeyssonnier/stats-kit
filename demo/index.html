@@ -59,35 +59,47 @@
   <form id="formTuile" method="dialog">
     <div class="dlg-tete"><h2 id="dlgTitre">➕ Ajouter une tuile</h2>
       <button type="button" class="icone" id="dlgFermer" aria-label="Fermer sans enregistrer">✕</button></div>
-    <div class="onglets" id="ongletsDlg" role="tablist" aria-label="Mode de saisie">
-      <button type="button" role="tab" id="tForm" data-mode="form" aria-controls="pForm" aria-selected="true">Formulaire</button>
-      <button type="button" role="tab" id="tJson" data-mode="json" aria-controls="pJson" aria-selected="false" tabindex="-1">JSON (avancé)</button>
+    <div class="dlg-corps">
+    <div class="dlg-form">
+    <div id="pForm">
+      <div class="onglets sous-onglets" id="ongletsForm" role="tablist" aria-label="Réglages de la tuile">
+        <button type="button" role="tab" id="tDonnees" data-sous="donnees" aria-controls="sDonnees" aria-selected="true">Données</button>
+        <button type="button" role="tab" id="tApparence" data-sous="apparence" aria-controls="sApparence" aria-selected="false" tabindex="-1">Apparence</button>
+        <button type="button" role="tab" id="tDetail" data-sous="detail" aria-controls="sDetail" aria-selected="false" tabindex="-1">Détail au clic</button>
+      </div>
+      <div id="sDonnees" role="tabpanel" aria-labelledby="tDonnees" class="champs">
+        <label>Titre <input id="fTitre" type="text" placeholder="(nom de la colonne)"></label>
+        <label>Type <select id="fType"></select></label>
+        <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
+        <label class="sauf-nuage sauf-combine">Série <select id="fSerie"></select></label>
+        <label class="sauf-nuage">Mesure <select id="fMesure">
+          <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+          <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+        <label class="sauf-nuage">… sur la colonne <select id="fChamp"></select></label>
+        <label class="seul-nuage" hidden>Axe x (nombre) <select id="fX"></select></label>
+        <label class="seul-nuage" hidden>Axe y (nombre) <select id="fY"></select></label>
+        <label class="seul-combine" hidden>Ligne : mesure <select id="fMesureL">
+          <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+          <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+        <label class="seul-combine" hidden>… sur la colonne <select id="fChampL"></select></label>
+        <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points.</p>
+      </div>
+      <div id="sApparence" role="tabpanel" aria-labelledby="tApparence" class="champs" hidden>
+        <label class="seul-orientable">Orientation <select id="fOrient">
+          <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
+        <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
+        <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Libellés, couleurs une à une, tranches, infobulle, hauteur : dans le JSON, à droite.</p>
+      </div>
+      <div id="sDetail" role="tabpanel" aria-labelledby="tDetail" class="champs" hidden>
+        <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
+        <label class="sauf-nuage">Graphique du détail <select id="fDetailType">
+          <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
+          <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="histogramme">Histogramme</option><option value="lignes">Lignes</option></select></label>
+        <p class="aide seul-nuage" hidden>Un nuage de points n'a pas de détail au clic (un point = une ligne).</p>
+        <p class="aide sauf-nuage">Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, histogramme pour une colonne numérique, barres pour une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Sankey : la colonne du détail devient son 3ᵉ niveau.</p>
+      </div>
     </div>
-    <div id="pForm" role="tabpanel" aria-labelledby="tForm" class="champs">
-      <label>Titre <input id="fTitre" type="text" placeholder="(nom de la colonne)"></label>
-      <label>Type <select id="fType"></select></label>
-      <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
-      <label class="sauf-nuage sauf-combine">Série <select id="fSerie"></select></label>
-      <label class="seul-orientable">Orientation <select id="fOrient">
-        <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
-      <label class="sauf-nuage">Mesure <select id="fMesure">
-        <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
-        <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
-      <label class="sauf-nuage">… sur la colonne <select id="fChamp"></select></label>
-      <label class="seul-nuage" hidden>Axe x (nombre) <select id="fX"></select></label>
-      <label class="seul-nuage" hidden>Axe y (nombre) <select id="fY"></select></label>
-      <label class="seul-combine" hidden>Ligne : mesure <select id="fMesureL">
-        <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
-        <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
-      <label class="seul-combine" hidden>… sur la colonne <select id="fChampL"></select></label>
-      <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
-      <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
-      <label class="sauf-nuage">Graphique du détail <select id="fDetailType">
-        <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
-        <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="histogramme">Histogramme</option><option value="lignes">Lignes</option></select></label>
-      <p class="aide">Barres : une valeur par catégorie (texte ou tranche), barres séparées, triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, calculés automatiquement, tous affichés dans l'ordre (vides compris), barres jointives. Barres empilées 100 % : chaque barre vaut 100 % et montre la répartition de la série dans la catégorie (ex. la part de femmes par état civil) ; Barres en % : la part de chaque catégorie dans le total. Orientation : horizontale (libellés longs lisibles) ou verticale. Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…), triée par valeur ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, barres pour une colonne numérique, une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Les réglages fins (libellés, couleurs, tranches, infobulle) se font dans l'onglet JSON et sont gardés ici tant que la colonne ne change pas.</p>
-    </div>
-    <div id="pFormKpi" role="tabpanel" aria-labelledby="tForm" class="champs" hidden>
+    <div id="pFormKpi" class="champs" hidden>
       <label>Libellé <input id="kLibelle" type="text" placeholder="(ex. Âge moyen)"></label>
       <label>Mesure <select id="kMesure">
         <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
@@ -99,11 +111,14 @@
       <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
       <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
-      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans l'onglet JSON.</p>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans le JSON, à droite.</p>
     </div>
-    <div id="pJson" role="tabpanel" aria-labelledby="tJson" hidden>
-      <textarea id="fJson" spellcheck="false" aria-label="Configuration JSON de la tuile"></textarea>
-      <p class="aide">Format décrit en tête de <code>js/spec.js</code> : type, titre, dimension (libelles, classes, couleurs, top…), series, mesure, infobulle, detail, niveaux.</p>
+    </div>
+    <div id="pJson" class="dlg-json">
+      <div class="json-tete"><label for="fJson">JSON <span>(en direct, modifiable)</span></label><span id="jsonEtat" class="json-etat" role="status"></span></div>
+      <textarea id="fJson" spellcheck="false"></textarea>
+      <p class="aide">Le formulaire et le JSON restent synchronisés : une modification du formulaire réécrit le JSON ; un JSON valide met le formulaire à jour (les réglages avancés sont gardés). Format décrit en tête de <code>js/spec.js</code>.</p>
+    </div>
     </div>
     <p id="dlgErreur" class="erreur" role="alert" hidden></p>
     <div class="dlg-pied"><button type="button" id="fAnnuler" class="bouton clair">Annuler</button>

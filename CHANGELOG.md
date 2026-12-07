@@ -22,6 +22,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
 ### Démonstration
+- **Fenêtre « Ajouter / Modifier » réorganisée** : le formulaire de tuile en onglets **Données · Apparence · Détail au
+  clic**, et le **JSON à côté, synchronisé en direct** dans les deux sens (une saisie au formulaire réécrit le JSON et y
+  fait défiler la ligne changée ; un JSON valide met le formulaire à jour, réglages avancés gardés ; état « à jour /
+  incomplet / invalide »). JSON compact (petits tableaux et objets sur une ligne). Sur écran étroit, le JSON passe sous
+  le formulaire. Remplace les onglets « Formulaire » / « JSON (avancé) ».
 - **Palette** au choix pour toute la page (🎨, gardée dans les préférences, avec aperçu) et par tuile (formulaire,
   prioritaire sur celle de la page) ; une palette choisie remplace les couleurs fixées dans les tuiles.
 - Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme

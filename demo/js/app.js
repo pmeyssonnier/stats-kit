@@ -1,6 +1,6 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
- * fenêtre « Ajouter / Modifier une tuile » (onglets Formulaire et JSON) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
+ * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic, JSON synchronisé à côté) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
  *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
@@ -42,7 +42,8 @@
   }
   var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
-  var modeDlg = 'form';  // onglet de la fenêtre : 'form' | 'json'
+  var sousOnglet = 'donnees';   // onglet du formulaire de tuile : 'donnees' | 'apparence' | 'detail'
+  var dernierJson = '', dernierRefus = '';   // JSON écrit par le formulaire (ou dernier JSON valide appliqué) ; raison d'un formulaire incomplet
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
   var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', 'barres-empilees100': 'Barres empilées 100 % (répartition de la série)',
     barres100: 'Barres en % (part du total)',
@@ -169,7 +170,7 @@
   }
   // Formulaire → tuile JSON (null + message si incomplet).
   function construire(silencieux) {
-    var refus = function (txt) { if (!silencieux) erreurDlg(txt); return null; };
+    var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
     var type = $('fType').value, dim = $('fDim').value, serie = $('fSerie').value, mes = $('fMesure').value, champ = $('fChamp').value, det = $('fDetail').value;
     var t = { type: type, titre: $('fTitre').value.trim() || dim };
     if (type === 'nuage') {   // un point par ligne : deux colonnes numériques ; la dimension colore les points
@@ -316,7 +317,7 @@
   }
   // ── KPI : formulaire ↔ JSON ──────────────────────────────────────────────────
   function construireKpi(silencieux) {
-    var refus = function (txt) { if (!silencieux) erreurDlg(txt); return null; };
+    var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
     var mes = $('kMesure').value, champ = $('kChamp').value, k = { libelle: $('kLibelle').value.trim(), mesure: { type: mes } };
     if (mes !== 'compte') {
       if (!champ) return refus('Cette mesure porte sur une colonne : choisissez-la (« … de la colonne »).');
@@ -362,25 +363,50 @@
   function liste() { return genreDlg === 'kpi' ? courant.kpis : courant.tuiles; }
   function nomDe(o) { return genreDlg === 'kpi' ? o.libelle : (o.titre || o.type); }
   function erreurDlg(txt) { var e = $('dlgErreur'); e.textContent = txt || ''; e.hidden = !txt; }
+  // Panneaux : formulaire de tuile (avec ses onglets) ou de KPI, à gauche ; le JSON, toujours visible, à droite.
   function afficherPanneaux() {
-    document.querySelectorAll('#ongletsDlg [role="tab"]').forEach(function (b) {
-      var actif = b.dataset.mode === modeDlg; b.setAttribute('aria-selected', actif ? 'true' : 'false'); b.tabIndex = actif ? 0 : -1;
+    $('pForm').hidden = genreDlg !== 'tuile'; $('pFormKpi').hidden = genreDlg !== 'kpi';
+    document.querySelectorAll('#ongletsForm [role="tab"]').forEach(function (b) {
+      var actif = b.dataset.sous === sousOnglet; b.setAttribute('aria-selected', actif ? 'true' : 'false'); b.tabIndex = actif ? 0 : -1;
+      $(b.getAttribute('aria-controls')).hidden = !actif;
     });
-    $('pForm').hidden = !(modeDlg === 'form' && genreDlg === 'tuile');
-    $('pFormKpi').hidden = !(modeDlg === 'form' && genreDlg === 'kpi');
-    $('pJson').hidden = modeDlg !== 'json';
   }
-  function choisirMode(mode) {
-    if (mode === modeDlg) return;
-    if (mode === 'json') {   // formulaire → JSON : l'objet tel qu'il serait enregistré (ou le départ si le formulaire est incomplet)
-      var o = depuisFormulaire(true);
-      $('fJson').value = JSON.stringify(o || base || {}, null, 2);
-    } else {                 // JSON → formulaire : le JSON lisible devient le nouveau départ (ses réglages avancés sont gardés)
-      var j = lireJson(); if (!j) return;
-      base = j; if (genreDlg === 'kpi') { viderKpi(); remplirKpi(j); } else remplir(j);
-      depart = instantane();
-    }
-    modeDlg = mode; erreurDlg(''); afficherPanneaux();
+  function choisirSous(s) { sousOnglet = s; afficherPanneaux(); }
+  // État du JSON (sous son titre) : à jour, formulaire incomplet, JSON invalide.
+  function etatJson(txt, genre) { var e = $('jsonEtat'); e.textContent = txt || ''; e.className = 'json-etat' + (genre ? ' ' + genre : ''); }
+  // JSON lisible : indenté, mais un petit tableau ou objet sans imbrication tient sur une ligne ([0, 14, "0 – 14 ans"], { "champ": "age" }).
+  function jolie(v, ind) {
+    ind = ind || '';
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    var cles = Object.keys(v), simple = cles.every(function (k) { return v[k] === null || typeof v[k] !== 'object'; });
+    var ligne = Array.isArray(v) ? '[' + v.map(function (x) { return JSON.stringify(x); }).join(', ') + ']'
+      : cles.length ? '{ ' + cles.map(function (k) { return JSON.stringify(k) + ': ' + JSON.stringify(v[k]); }).join(', ') + ' }' : '{}';
+    if (simple && ligne.length <= 72) return ligne;
+    var sous = ind + '  ', l = Array.isArray(v) ? v.map(function (x) { return sous + jolie(x, sous); }) : Object.keys(v).map(function (k) { return sous + JSON.stringify(k) + ': ' + jolie(v[k], sous); });
+    if (!l.length) return Array.isArray(v) ? '[]' : '{}';
+    return (Array.isArray(v) ? '[' : '{') + '\n' + l.join(',\n') + '\n' + ind + (Array.isArray(v) ? ']' : '}');
+  }
+  // Écrit le JSON ; s'il change, fait défiler la zone jusqu'à la première ligne modifiée (ex. « palette », en fin d'objet).
+  function ecrireJson(o) {
+    var ta = $('fJson'), avant = ta.value.split('\n'), txt = jolie(o), apres = txt.split('\n'), k = 0;
+    ta.value = dernierJson = txt;
+    while (k < apres.length && avant[k] === apres[k]) k++;
+    if (k < apres.length && avant.length > 1) { var h = parseFloat(getComputedStyle(ta).lineHeight) || 17; ta.scrollTop = Math.max(0, k * h - ta.clientHeight / 3); }
+  }
+  // Formulaire → JSON (à chaque saisie) : l'objet tel qu'il serait enregistré ; formulaire incomplet → JSON inchangé, raison affichée.
+  function jsonDepuisFormulaire() {
+    var o = depuisFormulaire(true);
+    if (o) { ecrireJson(o); erreurDlg(''); etatJson('✓ à jour', 'ok'); } else etatJson('Formulaire incomplet : ' + dernierRefus, 'err');
+  }
+  // JSON → formulaire (pendant la frappe, après une pause) : un JSON valide devient le nouveau départ (réglages avancés gardés).
+  var minuteurJson = 0;
+  function formulaireDepuisJson() {
+    var t, errs;
+    try { t = JSON.parse($('fJson').value); } catch (err) { etatJson('JSON invalide : ' + err.message, 'err'); return; }
+    errs = genreDlg === 'kpi' ? DemoSpec.erreursKpi(t, courant.colonnes) : DemoSpec.erreurs(t, courant.colonnes);
+    if (errs.length) { etatJson(errs[0] + (errs.length > 1 ? ' (+' + (errs.length - 1) + ')' : ''), 'err'); return; }
+    base = t; if (genreDlg === 'kpi') { viderKpi(); remplirKpi(t); } else remplir(t);
+    depart = instantane(); dernierJson = $('fJson').value; erreurDlg(''); etatJson('✓ formulaire mis à jour', 'ok');
   }
   function lireJson() {
     var t; try { t = JSON.parse($('fJson').value); } catch (err) { erreurDlg('JSON invalide : ' + err.message); return null; }
@@ -398,9 +424,10 @@
   function ouvrirDlg(genre, k) {
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
-    majFormulaire(); selonType(); modeDlg = 'form'; erreurDlg(''); afficherPanneaux();
+    majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
     if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
+    if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
     $('dlgTitre').textContent = o ? '✏️ Modifier ' + quoi + ' « ' + nomDe(o) + ' »' : (genre === 'kpi' ? '➕ Ajouter un KPI' : '➕ Ajouter une tuile');
     $('fValider').textContent = o ? 'Enregistrer' : 'Ajouter';
@@ -414,7 +441,9 @@
   function enregistrer(e) {
     e.preventDefault();
     var kpi = genreDlg === 'kpi', l = liste(), orig = edition !== null ? l[edition] : null, o, k;
-    if (modeDlg === 'json') { o = lireJson(); if (!o) return; }
+    // Le JSON a été retouché depuis la dernière synchronisation (frappe en cours, collage) : c'est lui qui est enregistré.
+    clearTimeout(minuteurJson);
+    if ($('fJson').value !== dernierJson) { o = lireJson(); if (!o) return; }
     else { o = depuisFormulaire(); if (!o) return; }
     var quoi = kpi ? 'KPI' : 'Tuile';
     if (orig) { k = edition; l[k] = o; message(quoi + ' « ' + nomDe(o) + ' » modifié' + (kpi ? '' : 'e') + '.', 'ok'); }
@@ -499,11 +528,16 @@
     if (b.dataset.modifierKpi != null) ouvrirDlg('kpi', +b.dataset.modifierKpi);
     else if (b.dataset.supprimerKpi != null) supprimer('kpi', +b.dataset.supprimerKpi);
   });
-  $('ongletsDlg').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) choisirMode(b.dataset.mode); });
-  $('ongletsDlg').addEventListener('keydown', function (e) {
+  $('ongletsForm').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) choisirSous(b.dataset.sous); });
+  $('ongletsForm').addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    choisirMode(modeDlg === 'form' ? 'json' : 'form'); document.querySelector('#ongletsDlg [aria-selected="true"]').focus();
+    var l = ['donnees', 'apparence', 'detail'], k = l.indexOf(sousOnglet) + (e.key === 'ArrowRight' ? 1 : -1);
+    choisirSous(l[(k + l.length) % l.length]); document.querySelector('#ongletsForm [aria-selected="true"]').focus();
   });
+  // Synchronisation : formulaire → JSON à chaque saisie ; JSON → formulaire après une pause de frappe (ou à la sortie du champ).
+  ['pForm', 'pFormKpi'].forEach(function (id) { ['input', 'change'].forEach(function (ev) { $(id).addEventListener(ev, function () { if ($('dlgTuile').open) jsonDepuisFormulaire(); }); }); });
+  $('fJson').addEventListener('input', function () { clearTimeout(minuteurJson); etatJson('…'); minuteurJson = setTimeout(formulaireDepuisJson, 400); });
+  $('fJson').addEventListener('change', function () { clearTimeout(minuteurJson); if (this.value !== dernierJson) formulaireDepuisJson(); });
   $('grille').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.modifier != null) ouvrirDlg('tuile', +b.dataset.modifier);

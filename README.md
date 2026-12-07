@@ -270,7 +270,7 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 `demo/index.html` : jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
-tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
+tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire (onglets Données, Apparence, Détail au clic) avec le JSON à côté, synchronisé en direct (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).
 Préférences d'affichage gardées dans le navigateur
 (`statskit-demo.prefs`, palette comprise), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
