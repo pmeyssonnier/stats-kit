@@ -10,12 +10,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   (automatiques — règle de Sturges, bornes rondes —, ou `dimension.intervalles`, `dimension.pas`, `dimension.classes`),
   tous affichés dans l'ordre, vides compris ; barres jointives, axe gradué aux bornes ; histogramme empilé avec `series` ;
   mesure additive (`compte`, `somme`). Nouvelle fonction `StatsKit.intervalles(valeurs, options)`.
-- **Orientation** (`orientation: 'horizontale' | 'verticale'`) pour les barres, barres empilées, barres en % et
+- **Barres empilées 100 %** (`type: 'barres-empilees100'`) : chaque barre vaut 100 % et se partage entre les valeurs
+  de la série (répartition de la série dans chaque catégorie) ; part écrite dans le segment quand elle tient, infobulle
+  « catégorie : total — série A x % (n) / série B y % (n) » ; `series` obligatoire, mesure additive.
+- **Orientation** (`orientation: 'horizontale' | 'verticale'`) pour les barres, barres empilées (et 100 %), barres en % et
   l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
 ### Démonstration
-- Type « Histogramme » et choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme
+- Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme
   pour une colonne numérique (au lieu de barres par tranche).
 - **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés
   dans le navigateur (`statskit-demo.config`) et repris à la prochaine ouverture ; relus avec la validation de l'onglet

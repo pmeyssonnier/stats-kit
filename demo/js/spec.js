@@ -2,7 +2,7 @@
  * Une tuile s'écrit en JSON pur (aucune fonction) pour pouvoir être EXPORTÉE dans la feuille « configuration » d'un classeur Excel
  * et réimportée telle quelle :
  *   { type, titre, sousTitre?, large?, couleur?, format?: 'euros' | 'entier' | 'decimal',
- *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres en %, histogramme)
+ *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres empilées 100 %, barres en %, histogramme)
  *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
  *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
  *     series?: { champ, valeurs: { valeur: { libelle, couleur } } },
@@ -25,7 +25,7 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
+  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.
@@ -74,7 +74,7 @@
     });
   }
 
-  var ORIENTABLES = ['barres', 'barres-empilees', 'barres100', 'histogramme'];
+  var ORIENTABLES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme'];
   var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
 
   // ── Validation : liste des erreurs, une phrase par problème (vide = valide). Ni schéma complet ni réglage inconnu refusé :
@@ -162,7 +162,7 @@
       if (dh.intervalles != null && !(Number.isInteger(dh.intervalles) && dh.intervalles >= 1 && dh.intervalles <= 100)) e.push('Histogramme : « intervalles » doit être un entier de 1 à 100.');
       if (dh.pas != null && !(typeof dh.pas === 'number' && isFinite(dh.pas) && dh.pas > 0)) e.push('Histogramme : « pas » (largeur des intervalles) doit être un nombre positif.');
     }
-    if ((t.type === 'barres-empilees' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
+    if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
     erreursMesure(t.mesure, 'Mesure', e, cols);
     if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure)) {

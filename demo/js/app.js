@@ -44,7 +44,8 @@
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
   var modeDlg = 'form';  // onglet de la fenêtre : 'form' | 'json'
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
-  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', barres100: 'Barres en %',
+  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', 'barres-empilees100': 'Barres empilées 100 % (répartition de la série)',
+    barres100: 'Barres en % (part du total)',
     histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
     lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)' };
@@ -191,7 +192,7 @@
       t.niveaux = niv.map(function (c) { return dimPour(c, 8); }); t.large = true;
     } else {
       t.dimension = dimPour(dim, type === 'treemap' ? 15 : 12);
-      if (type === 'barres-empilees' || type === 'pyramide') {
+      if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
         if (!serie) { return refus('Ce type de tuile demande une série (colonne qui partage chaque barre, ex. sexe).'); }
         t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
       }

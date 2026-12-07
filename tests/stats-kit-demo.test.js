@@ -183,6 +183,17 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       tip: d.querySelector('.sk-bande').getAttribute('data-sk-tip') };
     StatsKit.bloc(d, LS, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE });
     r.emp.horizontal = d.querySelectorAll('.sk-ligne').length === 2 && !d.querySelector('.sk-axes');
+    // Barres empilées 100 % : chaque barre vaut 100 % (a : X 1/3, Y 2/3 ; b : X 100 %), horizontales puis verticales
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE });
+    const l100 = [...d.querySelectorAll('.sk-ligne')];
+    r.c100 = { lignes: l100.length, largeurs: l100.map(l => [...l.querySelectorAll('.sk-barre')].map(b => b.style.width).join('+')).join(' | '),
+      tip: l100[0].getAttribute('data-sk-tip'), seg: l100[0].querySelector('.sk-barre').getAttribute('data-sk-tip'), legende: d.querySelectorAll('.sk-legende span').length };
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, orientation: 'verticale' });
+    const v100 = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => +x.getAttribute('height'));
+    r.c100.v = { segs: v100.length, pleines: Math.abs(v100[0] + v100[1] - v100[2]) < 0.5, axe: [...d.querySelectorAll('.sk-axe-txt')].map(t => t.textContent).filter(t => /%$/.test(t)).pop(),
+      textes: [...d.querySelectorAll('.sk-seg-txt')].map(t => t.textContent).join(' ') };
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, mesure: { type: 'moyenne', champ: 'n' } });
+    r.c100.moy = !!d.querySelector('.sk-erreur');
     StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' } });
     const hr = [...d.querySelectorAll('.sk-axes rect.sk-col-contigu')];
     r.h = { aria: d.querySelector('.sk-axes').getAttribute('aria-label'), n: hr.length,
@@ -201,6 +212,9 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     'histogramme : vertical par défaut, barres jointives, intervalles [a ; b[ … [a ; b], axe gradué aux bornes → ' + JSON.stringify(ori.h));
   A(ori.emp.segs === 3 && ori.emp.legende === 2 && ori.emp.empiles && ori.emp.double && ori.emp.totaux === '3 1' && /X 1 \/ Y 2/.test(ori.emp.tip) && ori.emp.horizontal,
     'barres empilées : horizontales par défaut ; verticales → segments posés l’un sur l’autre (X 1, Y 2), légende, total au-dessus → ' + JSON.stringify(ori.emp));
+  A(ori.c100.lignes === 2 && ori.c100.largeurs === '33.33%+66.67% | 100%' && /X 33,3 % \(1\) \/ Y 66,7 % \(2\)/.test(ori.c100.tip) && /X : 33,3 % \(1 sur 3\)/.test(ori.c100.seg)
+    && ori.c100.legende === 2 && ori.c100.v.segs === 3 && ori.c100.v.pleines && ori.c100.v.axe === '100 %' && ori.c100.v.textes === '33 % 67 % 100 %' && ori.c100.moy,
+    'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → ' + JSON.stringify(ori.c100));
   A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
 
   // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé

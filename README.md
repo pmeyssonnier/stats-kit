@@ -91,12 +91,12 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
-| `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres en %, histogramme (voir *Barres ou histogramme*) |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
+| `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
-| `series` | partage de chaque barre (barres empilées, pyramide) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }` |
+| `series` | partage de chaque barre (barres empilées, barres empilées 100 %, pyramide, histogramme) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }` |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
 | `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
@@ -150,13 +150,21 @@ insécables), `1.234,56`, `1,234.56`. Un texte non numérique (`12abc`) donne `n
 
 ## Barres ou histogramme
 
-| | Barres (`barres`, `barres-empilees`, `barres100`) | Histogramme (`histogramme`) |
+| | Barres (`barres`, `barres-empilees`, `barres-empilees100`, `barres100`) | Histogramme (`histogramme`) |
 |---|---|---|
 | Ce qu'il montre | une **valeur par catégorie** : comparer des catégories (nationalités, communes…) | la **distribution** d'une colonne **numérique** (âge, revenu…) |
 | Axe des catégories | catégories distinctes (ou tranches choisies), **triées par valeur** par défaut | intervalles **contigus de même largeur**, **dans l'ordre**, vides compris |
 | Barres | séparées | **jointives** (l'axe est continu) ; graduations aux bornes (0, 10, 20…) |
 | Mesure | toute mesure (moyenne, médiane… en barres simples) | effectif (`compte`) ou `somme` : la hauteur s'additionne |
 | Orientation par défaut | horizontale (libellés longs lisibles) | verticale |
+
+Trois façons de lire des barres avec une série ou des parts :
+
+| Type | Chaque barre | Exemple |
+|---|---|---|
+| `barres-empilees` | la valeur de la catégorie, partagée entre les séries (longueurs comparables d'une barre à l'autre) | personnes par état civil, hommes / femmes |
+| `barres-empilees100` | **100 %**, partagée entre les séries : la **répartition de la série dans la catégorie** (part écrite dans chaque segment quand elle tient) | part de femmes par état civil |
+| `barres100` | la **part de la catégorie dans le total** (une couleur par catégorie) | part de chaque état civil dans la population |
 
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
@@ -171,7 +179,7 @@ Un anneau, des barres en %, des barres empilées, une pyramide ou un treemap mon
 segments **mis bout à bout** : leurs valeurs doivent s'additionner. StatsKit refuse de dessiner un résultat faux et affiche
 un message à la place.
 
-| Mesure | Barres simples | Anneau, barres %, empilées, histogramme, pyramide, treemap | Sankey |
+| Mesure | Barres simples | Anneau, barres %, empilées (et 100 %), histogramme, pyramide, treemap | Sankey |
 |---|---|---|---|
 | `compte`, `somme` | ✓ | ✓ (sans valeur négative) | ✓ |
 | `compte` / `somme` avec `distinct`, ou `distinct` | ✓ (sans %) | ✓ **si** aucune clé n'est dans deux catégories, sinon message | ✗ message |
