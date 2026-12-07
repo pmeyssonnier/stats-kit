@@ -63,6 +63,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `bloc(el, lignes, config)` | dessine un bloc complet : agrégation, graphique, détail au clic, infobulle, bouton PNG | l'objet bloc (ci-dessous) |
 | `indicateurs(el, lignes, defs, options?)` | rangée d'indicateurs (KPI) | — |
 | `dessiner(el, type, items, options?)` | primitive : dessine des items **déjà calculés** | — |
+| `intervalles(valeurs, { intervalles?, pas? })` | intervalles contigus d'un histogramme, de largeur « ronde » | `[{ min, max, libelle }]` |
 | `agreger(lignes, config)` | calcul pur : groupement, mesure, séries, tri, « top N + Autres », tranches | `items` (+ `items.doublons`, voir *Additivité*) |
 | `calculer(lignes, mesure)` | une mesure sur un ensemble de lignes | nombre, ou `null` si aucune donnée |
 | `preparerSankey(lignes, config)` | colonnes et flux d'un Sankey | `{ colonnes, flux, total, negatif }` |
@@ -90,7 +91,8 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres100'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
+| `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
@@ -146,13 +148,30 @@ s'affiche « — », sans barre, en fin de liste — jamais 0.
 insécables), `1.234,56`, `1,234.56`. Un texte non numérique (`12abc`) donne `null` (cellule ignorée). Ambigu : `1.234` et
 `1,234` sont lus comme des décimaux (1,234).
 
+## Barres ou histogramme
+
+| | Barres (`barres`, `barres-empilees`, `barres100`) | Histogramme (`histogramme`) |
+|---|---|---|
+| Ce qu'il montre | une **valeur par catégorie** : comparer des catégories (nationalités, communes…) | la **distribution** d'une colonne **numérique** (âge, revenu…) |
+| Axe des catégories | catégories distinctes (ou tranches choisies), **triées par valeur** par défaut | intervalles **contigus de même largeur**, **dans l'ordre**, vides compris |
+| Barres | séparées | **jointives** (l'axe est continu) ; graduations aux bornes (0, 10, 20…) |
+| Mesure | toute mesure (moyenne, médiane… en barres simples) | effectif (`compte`) ou `somme` : la hauteur s'additionne |
+| Orientation par défaut | horizontale (libellés longs lisibles) | verticale |
+
+Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
+`dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
+suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe).
+
+`orientation: 'verticale'` dessine les barres en colonnes (axe des valeurs à gauche, valeur au-dessus de chaque colonne si
+elle tient) ; `orientation: 'horizontale'` dessine l'histogramme en lignes jointives.
+
 ## Additivité : quels graphiques pour quelles mesures
 
 Un anneau, des barres en %, des barres empilées, une pyramide ou un treemap montrent des **parts d'un total** ou des
 segments **mis bout à bout** : leurs valeurs doivent s'additionner. StatsKit refuse de dessiner un résultat faux et affiche
 un message à la place.
 
-| Mesure | Barres simples | Anneau, barres %, empilées, pyramide, treemap | Sankey |
+| Mesure | Barres simples | Anneau, barres %, empilées, histogramme, pyramide, treemap | Sankey |
 |---|---|---|---|
 | `compte`, `somme` | ✓ | ✓ (sans valeur négative) | ✓ |
 | `compte` / `somme` avec `distinct`, ou `distinct` | ✓ (sans %) | ✓ **si** aucune clé n'est dans deux catégories, sinon message | ✗ message |
@@ -228,7 +247,7 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 `demo/index.html` : jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
-tuiles proposées automatiquement, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
+tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Préférences d'affichage gardées dans le navigateur
 (`statskit-demo.prefs`), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
 (`statskit-demo.config`, bouton « ↺ Tuiles d'origine » pour revenir à l'origine) ; un jeu importé n'est pas gardé

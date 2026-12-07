@@ -44,7 +44,8 @@
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
   var modeDlg = 'form';  // onglet de la fenêtre : 'form' | 'json'
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
-  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', barres100: 'Barres en %', donut: 'Anneau', treemap: 'Treemap',
+  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', barres100: 'Barres en %',
+    histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
     lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)' };
   var AXES = { lignes: 1, aires: 1, combine: 1 };
@@ -53,6 +54,7 @@
     var type = $('fType').value;
     document.querySelectorAll('#pForm .seul-nuage').forEach(function (e) { e.hidden = type !== 'nuage'; });
     document.querySelectorAll('#pForm .seul-combine').forEach(function (e) { e.hidden = type !== 'combine'; });
+    document.querySelectorAll('#pForm .seul-orientable').forEach(function (e) { e.hidden = DemoSpec.ORIENTABLES.indexOf(type) < 0; });
     document.querySelectorAll('#pForm .sauf-nuage').forEach(function (e) { e.hidden = type === 'nuage' || (e.classList.contains('sauf-combine') && type === 'combine'); });
     $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : AXES[type] ? 'Axe horizontal' : 'Dimension';
   }
@@ -178,6 +180,11 @@
       if (type === 'aires' && t.series && mes !== 'compte' && mes !== 'somme') {
         return refus('Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.');
       }
+    } else if (type === 'histogramme') {   // distribution d'une colonne numérique : intervalles automatiques (StatsKit), série = empilement
+      var cn = analyse.find(function (c) { return c.nom === dim; }) || {};
+      if (cn.genre !== 'nombre') return refus('Histogramme : choisissez une colonne numérique (âge, montant…) comme dimension ; pour des catégories, choisissez « Barres ».');
+      t.dimension = { champ: dim }; if (!$('fTitre').value.trim()) t.titre = dim + ' (distribution)';
+      if (serie) t.series = { champ: serie, valeurs: valeursSerie(serie, 6) };
     } else if (type === 'sankey') {
       var niv = [dim, serie, det].filter(Boolean).filter(function (v, k, a) { return a.indexOf(v) === k; });
       if (niv.length < 2) { return refus('Sankey : choisissez au moins deux colonnes différentes (dimension, série ou détail).'); }
@@ -189,6 +196,7 @@
         t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
       }
     }
+    if ($('fOrient').value && DemoSpec.ORIENTABLES.indexOf(type) >= 0) t.orientation = $('fOrient').value;
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
       if (!StatsKit.compatible(type, { type: mes, champ: champ })) {
@@ -229,15 +237,15 @@
   function typeAutoDetail(det, mesure) {
     var m = mesure || { type: 'compte' }, cm = analyse.find(function (c) { return c.nom === m.champ; }) || {}, cd = analyse.find(function (c) { return c.nom === det; }) || {};
     if (det && temporel(det)) return 'lignes';
-    if (cd.genre === 'nombre') return 'barres';
     var additif = m.type === 'compte' || (m.type === 'somme' && cm.min != null && cm.min >= 0);
+    if (cd.genre === 'nombre') return additif ? 'histogramme' : 'barres';   // distribution ; une moyenne par tranche : des barres
     if (!additif) return 'barres';
     var n = cd.distincts || 0;
     return n && n <= 5 ? 'donut' : n <= 25 ? 'treemap' : 'barres';
   }
   function detailDe(det, mesure, type) {
     var t = type && type !== 'auto' ? type : typeAutoDetail(det, mesure);
-    var d = { type: t, titre: 'par ' + det, dimension: t === 'lignes' ? dimPour(det, 1000) : dimPour(det, 12) };
+    var d = { type: t, titre: 'par ' + det, dimension: t === 'histogramme' ? { champ: det } : t === 'lignes' ? dimPour(det, 1000) : dimPour(det, 12) };
     if (mesure) d.mesure = mesure;
     return d;
   }
@@ -245,6 +253,11 @@
   function obstacleDetail(type, mesure) {
     var m = mesure || { type: 'compte' }, col = analyse.find(function (c) { return c.nom === m.champ; }) || {};
     var parts = type === 'treemap' || type === 'donut' || type === 'barres100';
+    var cd = analyse.find(function (c) { return c.nom === $('fDetail').value; }) || {};
+    if (type === 'histogramme') {
+      if (cd.genre !== 'nombre') return 'un histogramme montre la distribution d’une colonne numérique — choisissez « Barres » pour « ' + $('fDetail').value + ' ».';
+      if (!StatsKit.compatible(type, m) || (m.type === 'somme' && col.min != null && col.min < 0)) return 'un histogramme additionne les lignes de chaque intervalle ; une ' + m.type + (m.type === 'somme' ? ' de valeurs négatives' : '') + ' ne s’y prête pas — choisissez « Barres ».';
+    }
     if (parts && !StatsKit.compatible(type, m)) return (TYPES_LIB[type] || type) + ' montre des parts d’un total ; une ' + m.type + ' ne s’additionne pas — choisissez « Barres » ou « Lignes ».';
     if (parts && m.type === 'somme' && col.min != null && col.min < 0) return 'la colonne « ' + m.champ + ' » a des valeurs négatives, qu’un ' + (TYPES_LIB[type] || type).toLowerCase() + ' ne peut pas dessiner — choisissez « Barres » ou « Lignes ».';
     return null;
@@ -262,7 +275,10 @@
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
     } else delete r.mesureLigne;
     r.type = t.type; r.titre = t.titre;
-    if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) ? orig.dimension : t.dimension; else delete r.dimension;
+    if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
+    // Passage barres ↔ histogramme : la dimension du formulaire (tranches « et + » d'un côté, intervalles automatiques de l'autre).
+    var basculeHisto = (orig.type === 'histogramme') !== (t.type === 'histogramme');
+    if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) && !basculeHisto ? orig.dimension : t.dimension; else delete r.dimension;
     if (t.niveaux) r.niveaux = t.niveaux.map(function (n, k) { return orig.niveaux && meme(orig.niveaux[k], n) ? orig.niveaux[k] : n; }); else delete r.niveaux;
     if (t.series) r.series = meme(orig.series, t.series) ? orig.series : t.series; else delete r.series;
     // Détail : même colonne → ses réglages d'origine (titre, couleurs, ratio…) avec le graphique du formulaire ; s'il suivait la mesure
@@ -370,7 +386,7 @@
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
     majFormulaire(); selonType(); modeDlg = 'form'; erreurDlg(''); afficherPanneaux();
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; if (o) remplir(o); }
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
     $('dlgTitre').textContent = o ? '✏️ Modifier ' + quoi + ' « ' + nomDe(o) + ' »' : (genre === 'kpi' ? '➕ Ajouter un KPI' : '➕ Ajouter une tuile');
@@ -408,6 +424,7 @@
     // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
     var dType = t.detail && t.detail.type, dansListe = [].some.call($('fDetailType').options, function (o) { return o.value === dType; });
     $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
+    $('fOrient').value = t.orientation === 'horizontale' || t.orientation === 'verticale' ? t.orientation : '';
     val('fMesure', t.mesure ? t.mesure.type : 'compte');
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
   }

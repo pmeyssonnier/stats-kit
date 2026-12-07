@@ -160,6 +160,37 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   });
   A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
 
+  // Orientation : barres verticales (SVG à axes, une colonne par catégorie) ; histogramme vertical par défaut, barres jointives,
+  // intervalles automatiques tous affichés, axe gradué aux bornes ; histogramme horizontal ; moyenne refusée
+  const ori = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const L = [{ c: 'a', n: 3 }, { c: 'b', n: 8 }, { c: 'b', n: 21 }, { c: 'c', n: 49 }, { c: 'a', n: 50 }, { c: 'c', n: 9 }];
+    const r = {};
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' } });
+    r.hDefaut = d.querySelectorAll('.sk-ligne').length === 3 && !d.querySelector('.sk-axes');
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' }, orientation: 'verticale', detail: { type: 'barres', dimension: { champ: 'n' } } });
+    const rects = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')];
+    r.v = { cols: rects.length, bandes: d.querySelectorAll('.sk-bande.sk-clic').length, aria: d.querySelector('.sk-axes').getAttribute('aria-label'),
+      separees: rects.length === 3 && +rects[1].getAttribute('x') > +rects[0].getAttribute('x') + +rects[0].getAttribute('width') };
+    d.querySelector('.sk-bande.sk-clic').dispatchEvent(new MouseEvent('click', { bubbles: true })); r.v.detail = !!d.querySelector('.sk-detail .sk-ligne');
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' } });
+    const hr = [...d.querySelectorAll('.sk-axes rect.sk-col-contigu')];
+    r.h = { aria: d.querySelector('.sk-axes').getAttribute('aria-label'), n: hr.length,
+      jointives: hr.every((x, i) => !i || Math.abs(+x.getAttribute('x') - (+hr[i - 1].getAttribute('x') + +hr[i - 1].getAttribute('width'))) < 0.2),
+      axe: [...d.querySelectorAll('.sk-axes text.sk-axe-txt:not(.sk-col-val)')].map(t => t.textContent).filter(t => /^\d/.test(t)).slice(-3).join(' '),
+      tips: [...d.querySelectorAll('.sk-bande')].map(b => b.getAttribute('data-sk-tip').split(' :')[0]).join(' ') };
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n', pas: 25 }, orientation: 'horizontale' });
+    r.hh = [...d.querySelectorAll('.sk-contigu .sk-ligne .sk-lbl')].map(x => x.textContent).join(' ');
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' }, mesure: { type: 'moyenne', champ: 'n' } });
+    r.moy = !!d.querySelector('.sk-erreur');
+    d.remove(); return r;
+  });
+  A(ori.hDefaut && ori.v.cols === 3 && ori.v.separees && ori.v.bandes === 3 && ori.v.aria === 'Barres verticales' && ori.v.detail,
+    'barres : horizontales par défaut ; orientation « verticale » → 3 colonnes séparées, cliquables (détail ouvert) → ' + JSON.stringify(ori.v));
+  A(ori.h.aria === 'Histogramme' && ori.h.n >= 3 && ori.h.jointives && /50$/.test(ori.h.axe) && /^\[0 ; /.test(ori.h.tips) && /\]$/.test(ori.h.tips),
+    'histogramme : vertical par défaut, barres jointives, intervalles [a ; b[ … [a ; b], axe gradué aux bornes → ' + JSON.stringify(ori.h));
+  A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
+
   // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé
   const div = await p.evaluate(() => {
     const d = document.createElement('div'); d.style.width = '400px'; document.body.appendChild(d);
@@ -348,7 +379,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const dlRendu = await p.evaluate(() => !!document.querySelectorAll('#grille .carte')[1].querySelector('.sk-detail .sk-axes path'));
   A(autoAff === 'auto' && refusTm.ouvert && /négatives/.test(refusTm.err) && dLig.type === 'lignes' && dLig.mesure.champ === 'solde_naturel' && dlRendu,
     'graphique du détail au choix : « Automatique » affiché, treemap refusé (valeurs négatives), lignes enregistré et dessiné → ' + refusTm.err.slice(0, 70));
-  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique → barres
+  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique (comptage) → histogramme
   const autoTypes = [];
   for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'commune', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
     await p.click('#btnAjout'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
@@ -356,8 +387,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     await p.selectOption('#fDetail', det); await p.click('#fValider');
     autoTypes.push(det + '→' + await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].detail.type; }));
   }
-  A(autoTypes.join(' ') === 'mois→lignes region→donut commune→treemap revenu_median→barres',
-    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → barres → ' + autoTypes.join(' '));
+  A(autoTypes.join(' ') === 'mois→lignes region→donut commune→treemap revenu_median→histogramme',
+    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
   // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
   await p.selectOption('#selJeu', 'A');

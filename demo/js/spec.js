@@ -2,7 +2,9 @@
  * Une tuile s'écrit en JSON pur (aucune fonction) pour pouvoir être EXPORTÉE dans la feuille « configuration » d'un classeur Excel
  * et réimportée telle quelle :
  *   { type, titre, sousTitre?, large?, couleur?, format?: 'euros' | 'entier' | 'decimal',
- *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur } },
+ *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres en %, histogramme)
+ *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
+ *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
  *     series?: { champ, valeurs: { valeur: { libelle, couleur } } },
  *     mesure?: { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct', champ?, distinct?, unite? },
  *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
@@ -23,7 +25,7 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres100', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
+  var TYPES = ['barres', 'barres-empilees', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.
@@ -72,6 +74,7 @@
     });
   }
 
+  var ORIENTABLES = ['barres', 'barres-empilees', 'barres100', 'histogramme'];
   var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
 
   // ── Validation : liste des erreurs, une phrase par problème (vide = valide). Ni schéma complet ni réglage inconnu refusé :
@@ -150,6 +153,15 @@
     if (t.type === 'aires' && t.series != null && t.mesure && objet(t.mesure) && !(root.StatsKit && root.StatsKit.additive(t.mesure))) {
       e.push('Aires empilées : les couches s’additionnent, choisissez « compte » ou « somme » (ou retirez la série).');
     }
+    if (t.orientation != null) {
+      if (ORIENTABLES.indexOf(t.type) < 0) e.push('« orientation » ne vaut que pour ' + ORIENTABLES.join(', ') + '.');
+      else if (t.orientation !== 'horizontale' && t.orientation !== 'verticale') e.push('« orientation » : « horizontale » ou « verticale ».');
+    }
+    if (t.type === 'histogramme' && objet(t.dimension)) {
+      var dh = t.dimension;
+      if (dh.intervalles != null && !(Number.isInteger(dh.intervalles) && dh.intervalles >= 1 && dh.intervalles <= 100)) e.push('Histogramme : « intervalles » doit être un entier de 1 à 100.');
+      if (dh.pas != null && !(typeof dh.pas === 'number' && isFinite(dh.pas) && dh.pas > 0)) e.push('Histogramme : « pas » (largeur des intervalles) doit être un nombre positif.');
+    }
     if ((t.type === 'barres-empilees' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
     erreursMesure(t.mesure, 'Mesure', e, cols);
@@ -186,5 +198,5 @@
   }
   function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
 
-  root.DemoSpec = { TYPES: TYPES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
+  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
 })(typeof window !== 'undefined' ? window : globalThis);

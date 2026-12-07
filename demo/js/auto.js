@@ -80,9 +80,9 @@
       var d = detailPour(c); if (d && t.type !== 'treemap') t.detail = d;
       tuiles.push(t);
     });
-    nums.slice(0, 2).forEach(function (c) {
-      var t = { type: 'barres', titre: c.nom + ' (par tranche)', dimension: { champ: c.nom, classes: classesNombre(c.min, c.max) }, mesure: { type: 'compte' } };
-      if (serie) { t.type = 'barres-empilees'; t.series = { champ: serie.nom, valeurs: valeursSerie(lignes, serie.nom) }; }
+    nums.slice(0, 2).forEach(function (c) {   // distribution d'une colonne numérique : histogramme (intervalles automatiques), empilé par série
+      var t = { type: 'histogramme', titre: c.nom + ' (distribution)', dimension: { champ: c.nom }, mesure: { type: 'compte' } };
+      if (serie) { t.series = { champ: serie.nom, valeurs: valeursSerie(lignes, serie.nom) }; t.sousTitre = 'par ' + serie.nom; }
       var d = detailPour(c); if (d) t.detail = d;
       tuiles.push(t);
     });

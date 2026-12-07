@@ -13,6 +13,7 @@
  *                                             renvoie { el, items, maj(lignes, config?), ouvrirDetail(cle), fermerDetail(), exporterPng() }
  *   indicateurs(el, lignes, defs, options?) → tuiles d'indicateurs (KPI) : [{ libelle, mesure, suffixe?, decimales?, couleur? }]
  *   dessiner(el, type, items, options?)     → primitive : dessine des items DÉJÀ préparés [{ cle, libelle, valeur, series?, info?, couleur? }]
+ *   intervalles(valeurs, { intervalles?, pas? }) → classes contiguës [{ min, max, libelle }] d'un histogramme (bornes « rondes »)
  *   agreger(lignes, config)                 → items (fonction pure : groupement, mesure, tri, « top N + Autres », classes) ;
  *                                             items.doublons = clés comptées dans plusieurs catégories (mesure dédoublonnée)
  *   calculer(lignes, mesure)                → nombre (compte | somme | moyenne | mediane | distinct | part | min | max), null si aucune donnée
@@ -24,8 +25,13 @@
  *   PALETTE, TEXTES, encreSur(hex), pctTxt(n, total), version
  *
  * Configuration d'un bloc :
- *   type       : 'barres' | 'barres-empilees' | 'barres100' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
+ *   type       : 'barres' | 'barres-empilees' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
  *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
+ *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres en %, histogramme) ; défaut : horizontale pour les
+ *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
+ *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
+ *                compris), barres jointives ; intervalles automatiques (règle de Sturges, bornes « rondes ») ou dimension.intervalles: N,
+ *                dimension.pas: largeur, ou dimension.classes ; series : histogramme empilé ; mesure additive (compte, somme)
  *   titre, sousTitre, exportPng (true par défaut quand il y a un titre), nomFichier
  *   dimension  : { champ (nom ou fonction(ligne)), libelle(valeur, ligne), ordre ('valeur' | 'cle' | 'libelle' | [clés] | fonction(a, b)),
  *                  top: N, autres: 'Autres' | false, classes: [{ min, max, libelle }] ou [[min, max, libelle]],
@@ -62,6 +68,7 @@
     nonAdditif: 'Mesure « {m} » incompatible avec ce graphique : ses parts ou ses segments s’additionnent, il demande un nombre de lignes ou une somme.',
     cleUnique: 'la clé', doublons: '{n} valeur(s) de « {cle} » figurent dans plusieurs catégories : chacune y est comptée une fois, le total les compterait plusieurs fois. Des barres simples les affichent sans parts.',
     sankeyMesure: 'Mesure « {m} » impossible dans un Sankey : ses flux s’additionnent, il demande un nombre de lignes ou une somme (sans « une fois par »).',
+    ariaColonnes: 'Barres verticales', ariaHistogramme: 'Histogramme',
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
@@ -108,7 +115,8 @@
   // Couple graphique / mesure (contrôle de la CONFIGURATION). Anneau, barres en %, barres empilées, pyramide, treemap : des PARTS d'un
   // total, des segments mis bout à bout ou des surfaces → mesure additive (une moyenne de 10 et une de 20 ne font pas 30), ou mesure
   // dédoublonnée dont l'additivité est vérifiée au dessin. Barres simples, Sankey : toute mesure.
-  var PARTS = { donut: 1, barres100: 1, 'barres-empilees': 1, pyramide: 1, treemap: 1 };
+  // Histogramme : la hauteur d'une barre est l'effectif (ou la somme) de l'intervalle ; une moyenne par tranche, ce sont des barres.
+  var PARTS = { donut: 1, barres100: 1, 'barres-empilees': 1, pyramide: 1, treemap: 1, histogramme: 1 };
   // Sankey : flux pondérés par 1 ou par la valeur d'une colonne → nombre de lignes ou somme SANS dédoublonnage (un « une fois par
   // ménage » n'aurait pas de sens dans des flux ligne à ligne : la mesure serait ignorée).
   function compatible(type, m) { return type === 'sankey' ? additive(m) : !PARTS[type] || additive(m) || cleUnique(m) != null; }
@@ -142,7 +150,7 @@
         if (s == null) s = textes[cle] != null ? textes[cle] : cle;
         return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; });
       },
-      fmtDec: fmtDec,
+      fmtDec: fmtDec, langue: langue,
       // Valeur absente (moyenne d'un groupe sans nombre…) → « — », jamais « 0 », même avec un format de l'appelant (euros…).
       fmt: typeof cfg.format === 'function' ? function (n) { return n == null ? fmtDec(null) : cfg.format(n); } : function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
     };
@@ -204,6 +212,27 @@
     return l;
   }
   function dansClasse(n, c) { return n >= c.min && (c.avant != null ? n < c.avant : n <= c.max); }
+  // Intervalles d'un histogramme : même largeur, « ronde » (1, 2, 2,5, 5 × 10ⁿ), du multiple du pas sous le minimum jusqu'au maximum
+  // compris. Nombre visé : opts.intervalles, sinon règle de Sturges (1 + log₂ n), entre 5 et 20 ; ou largeur imposée : opts.pas.
+  // Libellés en notation d'intervalle : [a ; b[ (b dans l'intervalle suivant), le dernier fermé [a ; b].
+  function intervalles(valeurs, opts, langue) {
+    opts = opts || {};
+    var v = (valeurs || []).map(num).filter(function (x) { return x != null; });
+    if (!v.length) return [];
+    var min = minListe(v), max = maxListe(v);
+    var k = opts.intervalles > 0 ? Math.round(opts.intervalles) : Math.max(5, Math.min(20, Math.ceil(Math.log2(v.length)) + 1));
+    var pas = opts.pas > 0 ? opts.pas : pasRond((max - min) / k || 1);
+    var dec = (String(Number(pas.toFixed(10))).split('.')[1] || '').length, rond = function (x) { return Number(x.toFixed(dec + 2)); };
+    var f = function (x) { try { return x.toLocaleString(langue || 'fr', { maximumFractionDigits: dec }); } catch (e) { return String(x); } };
+    var debut = Math.floor(min / pas + 1e-9) * pas, out = [];
+    for (var i = 0; i < 200; i++) {
+      var a = rond(debut + i * pas), b = rond(debut + (i + 1) * pas);
+      out.push({ min: a, max: b });
+      if (b > max || (b === max && i > 0) || (b >= max && min === max)) break;
+    }
+    out.forEach(function (c, j) { c.libelle = '[' + f(c.min) + ' ; ' + f(c.max) + (j === out.length - 1 ? ']' : '[') ; });
+    return out;
+  }
   function listeSeries(series) {
     if (!series || !series.valeurs) return null;
     var l = Object.keys(series.valeurs).map(function (k) {
@@ -678,6 +707,55 @@
       + svgAxes(r, corps + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(aires ? 'ariaAires' : 'ariaLignes') });
   }
 
+  // Barres VERTICALES (colonnes) — mêmes modes que htmlBarres : 'simple' (négatives sous l'axe zéro), 'empilees', 'cent' ; contigu :
+  // histogramme (barres jointives ; axe x gradué aux BORNES des intervalles quand elles sont finies).
+  function htmlColonnes(items, o, mode, contigu) {
+    if (!items.length) return htmlVide(o);
+    var tot = sommeItems(items), cent = mode === 'cent', S = mode === 'empilees' ? o.series : null;
+    var haut = function (it) { return cent ? (tot ? it.valeur / tot * 100 : 0) : it.valeur; };
+    var vals = items.map(haut).filter(function (v) { return v != null; }).concat([0]);
+    var neg = !S && !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
+    var oA = cent ? Object.assign({}, o, { fmt: function (v) { return Math.round(v) + ' %'; } }) : o;
+    var bornes = contigu && items.every(function (it) { return it.classe && isFinite(it.classe.min) && isFinite(it.classe.max); });
+    var r = cadre(oA, echelleY(minListe(vals), maxListe(vals), true, 5), null, { h: 16, b: 26 });
+    var n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
+    var bw = contigu ? larg : Math.max(2, Math.min(larg * 0.7, 64)), z = r.y(0), corps = '';
+    var rect = function (x, y, h, coul) {
+      return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '"'
+        + (contigu ? ' class="sk-col-contigu"' : (S ? '' : ' rx="2"')) + ' fill="' + esc(coul) + '"/>';
+    };
+    var etiquettes = items.every(function (it) { return String(o.fmt(it.valeur)).length * 6.2 + 4 <= larg; });
+    items.forEach(function (it, i) {
+      var x = xc(i) - bw / 2, v = haut(it);
+      if (v == null) return;
+      if (S) {
+        var cum = 0;
+        S.forEach(function (s, j) {
+          var w = it.series[s.cle] || 0; if (!w) return;
+          var y1 = r.y(cum + w); corps += rect(x, y1, r.y(cum) - y1, s.couleur || o.palette[j % o.palette.length]); cum += w;
+        });
+      } else {
+        var y = r.y(v), coul = v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cent ? couleurDe(it, i, o) : (it.couleur || o.couleur || o.palette[0]);
+        corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
+      }
+      if (etiquettes) corps += txtX(xc(i), v < 0 ? r.y(v) + 12 : r.y(v) - 4, cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle', 'sk-axe-txt sk-col-val');
+    });
+    var axe = '';
+    if (bornes) {   // graduations aux bornes : 0, 10, 20… (un libellé sur k pour qu'ils ne se chevauchent pas)
+      var f = function (x) { try { return x.toLocaleString(o.langue || 'fr', { maximumFractionDigits: 6 }); } catch (e) { return String(x); } };
+      var ed = items.map(function (it) { return it.classe.min; }).concat([items[n - 1].classe.max]);
+      var lmax = maxListe(ed.map(function (x) { return f(x).length; })) * 6.2 + 8, k = Math.max(1, Math.ceil(lmax / larg));
+      ed.forEach(function (x, i) { if (i % k === 0 || i === n) axe += '<line x1="' + (r.x0 + larg * i).toFixed(1) + '" x2="' + (r.x0 + larg * i).toFixed(1) + '" y1="' + r.y0 + '" y2="' + (r.y0 + 4) + '" class="sk-axe-zero"/>'
+        + (i % k === 0 ? txtX(r.x0 + larg * i, r.y0 + 16, f(x), 'middle') : ''); });
+    } else axe = axeX(items, r, xc);
+    var tip = function (it) {
+      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + p.toFixed(1) + '%)' + (it.info ? '\n' + it.info : ''); }
+      return texteTip(it, tot, oN);
+    };
+    return (S && o.legende !== false ? htmlLegende(S, o) : '')
+      + svgAxes(r, corps + axe + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
+  }
+
   // Barres + ligne : barres de la mesure (axe de gauche, depuis zéro, négatives comprises) et ligne d'une 2ᵉ mesure (axe de droite).
   function htmlCombine(items, o) {
     if (!items.length) return htmlVide(o);
@@ -727,7 +805,11 @@
 
   var MODES_BARRES = { 'barres': 'simple', 'barres-empilees': 'empilees', 'barres100': 'cent' };
   function rendre(type, items, o) {
-    if (MODES_BARRES[type]) return htmlBarres(items, o, MODES_BARRES[type]);
+    if (type === 'histogramme') {
+      var mh = o.series ? 'empilees' : 'simple';
+      return o.orientation === 'horizontale' ? '<div class="sk-contigu">' + htmlBarres(items, o, mh) + '</div>' : htmlColonnes(items, o, mh, true);
+    }
+    if (MODES_BARRES[type]) return o.orientation === 'verticale' ? htmlColonnes(items, o, MODES_BARRES[type], false) : htmlBarres(items, o, MODES_BARRES[type]);
     if (type === 'donut') return htmlDonut(items, o);
     if (type === 'pyramide') return htmlPyramide(items, o);
     if (type === 'treemap') return htmlTreemap(items, o);
@@ -748,6 +830,7 @@
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,
       echelle: echelle, largeur: l,
+      orientation: cfg.orientation === 'verticale' || cfg.orientation === 'horizontale' ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
@@ -872,6 +955,14 @@
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  // Histogramme : intervalles automatiques si la dimension n'a pas de classes ; ni « top N » ni autre ordre que celui des intervalles.
+  function cfgHistogramme(lignes, cfg, C) {
+    var d = Object.assign({}, cfg.dimension || {}), lire = lecteur(d.champ);
+    if (!d.classes) d.classes = intervalles((lignes || []).map(lire), { intervalles: d.intervalles, pas: d.pas }, C.langue);
+    delete d.top; delete d.ordre;
+    return Object.assign({}, cfg, { dimension: d });
+  }
+
   // ── Bloc complet ─────────────────────────────────────────────────────────────
   var HERITE = ['palette', 'textes', 'traduire', 'format', 'langue', 'adaptatif'];
   function bloc(el, lignes, config) {
@@ -924,7 +1015,8 @@
         if (sk.negatif) { refus(C.T('negatif')); return; }
         corps.innerHTML = htmlSankey(sk, o); return;
       }
-      api.items = typeof cfg.preparer === 'function' ? (cfg.preparer(lignes, api) || []) : AXES[cfg.type] ? preparerAxes(lignes, cfg, C) : agreger(lignes, cfg, C);
+      api.items = typeof cfg.preparer === 'function' ? (cfg.preparer(lignes, api) || []) : AXES[cfg.type] ? preparerAxes(lignes, cfg, C)
+        : agreger(lignes, cfg.type === 'histogramme' ? cfgHistogramme(lignes, cfg, C) : cfg, C);
       // Mesure dédoublonnée : additive seulement sans clé partagée entre catégories ; sinon parts refusées, barres sans pourcentage.
       if (api.items.doublons === 0) o.additif = true;
       if (api.items.doublons > 0 && PARTS[cfg.type]) {
@@ -993,6 +1085,7 @@
   root.StatsKit = {
     version: VERSION, PALETTE: PALETTE, TEXTES: TEXTES,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
+    intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },
     infoLignes: function (lignes, defs, cfg) { return lignesInfo(lignes, defs, contexte(cfg)); },
     infobulle: infobulle, exporterPng: exporterPng, encreSur: encreSur, pctTxt: pctTxt,

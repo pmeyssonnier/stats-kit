@@ -67,6 +67,8 @@
       <label>Type <select id="fType"></select></label>
       <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
       <label class="sauf-nuage sauf-combine">Série <select id="fSerie"></select></label>
+      <label class="seul-orientable">Orientation <select id="fOrient">
+        <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
       <label class="sauf-nuage">Mesure <select id="fMesure">
         <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
         <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
@@ -80,8 +82,8 @@
       <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
       <label class="sauf-nuage">Graphique du détail <select id="fDetailType">
         <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
-        <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="lignes">Lignes</option></select></label>
-      <p class="aide">Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…), triée par valeur ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, barres pour une colonne numérique, une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Les réglages fins (libellés, couleurs, tranches, infobulle) se font dans l'onglet JSON et sont gardés ici tant que la colonne ne change pas.</p>
+        <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="histogramme">Histogramme</option><option value="lignes">Lignes</option></select></label>
+      <p class="aide">Barres : une valeur par catégorie (texte ou tranche), barres séparées, triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, calculés automatiquement, tous affichés dans l'ordre (vides compris), barres jointives. Orientation : horizontale (libellés longs lisibles) ou verticale. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…), triée par valeur ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, barres pour une colonne numérique, une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Les réglages fins (libellés, couleurs, tranches, infobulle) se font dans l'onglet JSON et sont gardés ici tant que la colonne ne change pas.</p>
     </div>
     <div id="pFormKpi" role="tabpanel" aria-labelledby="tForm" class="champs" hidden>
       <label>Libellé <input id="kLibelle" type="text" placeholder="(ex. Âge moyen)"></label>
