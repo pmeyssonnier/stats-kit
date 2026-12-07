@@ -63,21 +63,28 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     bouton: document.getElementById('fValider').textContent, surligne: document.querySelectorAll('#grille .carte.en-edition').length }));
   A(pre.ouvert && pre.titre === 'Commandes par canal' && pre.type === 'donut' && pre.dim === 'canal' && pre.mes === 'compte' && /Modifier la tuile/.test(pre.legende) && pre.bouton === 'Enregistrer' && pre.surligne === 1,
     '✏️ : fenêtre « Modifier la tuile » pré-remplie, carte surlignée → ' + JSON.stringify(pre));
-  await p.fill('#fTitre', 'Canaux (barres)'); await p.selectOption('#fType', 'barres'); await p.click('#fValider');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'Canaux (barres)'); await p.selectOption('#fType', 'barres'); await p.click('#fValider');
   const mod = await p.evaluate(() => ({ t: window.Demo.courant().tuiles[1], n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent,
     ouvert: document.getElementById('dlgTuile').open, surligne: document.querySelectorAll('#grille .carte.en-edition').length }));
   A(!mod.ouvert && mod.surligne === 0 && mod.n === 5 && mod.t.titre === 'Canaux (barres)' && mod.t.type === 'barres' && mod.t.dimension.couleurs && mod.t.dimension.couleurs.Web && mod.t.infobulle && /modifiée/.test(mod.msg),
     'Enregistrer : fenêtre fermée, tuile REMPLACÉE (toujours 5), couleurs et infobulle conservées');
 
-  // ✏️ → onglet JSON : la configuration complète, modifiable ; JSON invalide refusé dans la fenêtre
-  await p.click('#grille .carte:nth-child(3) [data-modifier]'); await p.click('#tJson');
+  // ✏️ → JSON à côté du formulaire : la configuration complète, modifiable ; JSON invalide refusé dans la fenêtre
+  await p.click('#grille .carte:nth-child(3) [data-modifier]');
+  const masque = await p.evaluate(() => ({ json: !!document.getElementById('pJson').offsetParent, form: !!document.getElementById('pForm').offsetParent,
+    tenu: JSON.parse(document.getElementById('fJson').value).titre, larg: Math.round(document.getElementById('dlgTuile').getBoundingClientRect().width) }));
+  A(!masque.json && masque.form && masque.tenu === 'Panier moyen par région' && masque.larg <= 722, 'JSON masqué par défaut : formulaire seul, JSON tenu à jour en coulisse → ' + JSON.stringify(masque));
+  await p.click('#btnJson');
   const js = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
-  A(await p.evaluate(() => !document.getElementById('pForm').offsetParent && !!document.getElementById('pJson').offsetParent), 'onglet JSON : seul le panneau JSON est visible');
+  const cote = await p.evaluate(() => { const v = id => !!document.getElementById(id).offsetParent, f = document.getElementById('pForm').getBoundingClientRect(), j = document.getElementById('pJson').getBoundingClientRect();
+    return { form: v('pForm'), json: v('pJson'), cote: j.left >= f.right - 1, donnees: v('sDonnees'), apparence: v('sApparence'), detail: v('sDetail') }; });
+  A(cote.form && cote.json && cote.cote && cote.donnees && !cote.apparence && !cote.detail && await p.getAttribute('#btnJson', 'aria-pressed') === 'true',
+    '« { } JSON » : formulaire (onglet Données ouvert) et JSON côte à côte → ' + JSON.stringify(cote));
   A(js.titre === 'Panier moyen par région' && js.format === 'euros' && Array.isArray(js.infobulle), 'onglet JSON : configuration complète de la tuile (format, infobulle…)');
   await p.evaluate(() => { const ta = document.getElementById('fJson'), t = JSON.parse(ta.value); t.titre = 'Panier moyen (JSON)'; t.couleur = '#c62828'; ta.value = JSON.stringify(t); });
   await p.click('#fValider');
   A(await p.evaluate(() => window.Demo.courant().tuiles[2].titre === 'Panier moyen (JSON)' && window.Demo.courant().tuiles[2].couleur === '#c62828' && !document.getElementById('dlgTuile').open), 'JSON modifié puis Enregistrer : tuile mise à jour, fenêtre fermée');
-  await p.click('#grille .carte:nth-child(3) [data-modifier]'); await p.click('#tJson'); await p.fill('#fJson', '{ pas du json'); await p.click('#fValider');
+  await p.click('#grille .carte:nth-child(3) [data-modifier]'); await p.fill('#fJson', '{ pas du json'); await p.click('#fValider');
   const inv = await p.evaluate(() => ({ ouvert: document.getElementById('dlgTuile').open, err: document.getElementById('dlgErreur').textContent, titre: window.Demo.courant().tuiles[2].titre }));
   A(inv.ouvert && /JSON invalide/.test(inv.err) && inv.titre === 'Panier moyen (JSON)', 'JSON invalide : refusé dans la fenêtre (qui reste ouverte), tuile inchangée');
   await p.click('#fAnnuler');
@@ -105,7 +112,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await p.fill('#kLibelle', 'Commandes en boutique'); await p.fill('#kValeur', 'Boutique'); await p.click('#fValider');
   const modK = await p.evaluate(() => ({ d: window.Demo.courant().kpis[5], lbl: document.querySelectorAll('#kpis .sk-kpi')[5].querySelector('.sk-kpi-lbl').textContent }));
   A(modK.lbl === 'Commandes en boutique' && modK.d.mesure.valeur === 'Boutique' && modK.d.couleur === '#00897b' && modK.d.suffixe === ' %', 'KPI modifié : libellé et valeur changés, couleur (réglage JSON) et suffixe gardés → ' + JSON.stringify(modK));
-  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.click('#tJson');
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]');
   A(await p.evaluate(() => JSON.parse(document.getElementById('fJson').value).libelle === 'Commandes'), 'onglet JSON du KPI : sa configuration');
   await p.fill('#fJson', '{ "libelle": "Sans mesure" }'); await p.click('#fValider');
   A(await p.evaluate(() => /KPI refusé/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open), 'JSON de KPI incomplet : refusé dans la fenêtre');
@@ -127,11 +134,11 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   // Ajouter une tuile (moyenne d'une colonne)
   await p.click('#btnAjout');
   A(await p.evaluate(() => document.getElementById('dlgTuile').open && /Ajouter une tuile/.test(document.getElementById('dlgTitre').textContent) && document.getElementById('fTitre').value === ''), '➕ Ajouter une tuile : fenêtre vide');
-  await p.fill('#fTitre', 'Loyer moyen par ville'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'ville');
-  await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'Loyer moyen par ville'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'ville');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
   const apres = await etat();
   A(apres.cartes === imp.cartes + 1 && /ajoutée/.test(apres.msg), 'formulaire : tuile ajoutée');
-  await p.click('#btnAjout'); await p.selectOption('#fType', 'pyramide'); await p.selectOption('#fSerie', ''); await p.click('#fValider');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'pyramide'); await p.selectOption('#fSerie', ''); await p.click('#fValider');
   A((await etat()).cartes === apres.cartes && await p.evaluate(() => /série/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
     'formulaire : pyramide sans série refusée, message dans la fenêtre (qui reste ouverte)');
   await p.click('#dlgFermer');
@@ -147,8 +154,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(re.cartes === apres.cartes && /60 lignes/.test(re.resume), 'réimport du classeur : mêmes ' + apres.cartes + ' tuiles reprises de la feuille « configuration »');
 
   // Barres empilées + moyenne : refusé au formulaire ; en JSON (sans formulaire), le bloc affiche un message au lieu d'un total faux
-  await p.click('#btnAjout'); await p.selectOption('#fType', 'barres-empilees'); await p.selectOption('#fDim', 'ville'); await p.selectOption('#fSerie', 'type');
-  await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres-empilees'); await p.selectOption('#fDim', 'ville'); await p.selectOption('#fSerie', 'type');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
   A(await p.evaluate(() => /additionnent/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
     'formulaire : moyenne + barres empilées refusée (les segments s’additionnent)');
   await p.click('#fAnnuler');
@@ -159,6 +166,89 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     const r = { msg: (d.querySelector('.sk-erreur') || {}).textContent || '', barres: d.querySelectorAll('rect, .sk-barre').length }; d.remove(); return r;
   });
   A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
+
+  // Orientation : barres verticales (SVG à axes, une colonne par catégorie) ; histogramme vertical par défaut, barres jointives,
+  // intervalles automatiques tous affichés, axe gradué aux bornes ; histogramme horizontal ; moyenne refusée
+  const ori = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const L = [{ c: 'a', n: 3 }, { c: 'b', n: 8 }, { c: 'b', n: 21 }, { c: 'c', n: 49 }, { c: 'a', n: 50 }, { c: 'c', n: 9 }];
+    const r = {};
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' } });
+    r.hDefaut = d.querySelectorAll('.sk-ligne').length === 3 && !d.querySelector('.sk-axes');
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' }, orientation: 'verticale', detail: { type: 'barres', dimension: { champ: 'n' } } });
+    const rects = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')];
+    r.v = { cols: rects.length, bandes: d.querySelectorAll('.sk-bande.sk-clic').length, aria: d.querySelector('.sk-axes').getAttribute('aria-label'),
+      separees: rects.length === 3 && +rects[1].getAttribute('x') > +rects[0].getAttribute('x') + +rects[0].getAttribute('width') };
+    d.querySelector('.sk-bande.sk-clic').dispatchEvent(new MouseEvent('click', { bubbles: true })); r.v.detail = !!d.querySelector('.sk-detail .sk-ligne');
+    // Barres empilées verticales : un segment par série et par catégorie, posés l'un sur l'autre, légende, total au-dessus
+    const SE = { champ: 's', valeurs: { x: { libelle: 'X' }, y: { libelle: 'Y' } } };
+    const LS = [{ c: 'a', s: 'x' }, { c: 'a', s: 'y' }, { c: 'a', s: 'y' }, { c: 'b', s: 'x' }];
+    StatsKit.bloc(d, LS, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, orientation: 'verticale' });
+    const seg = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => ({ x: +x.getAttribute('x'), y: +x.getAttribute('y'), h: +x.getAttribute('height') }));
+    r.emp = { segs: seg.length, legende: d.querySelectorAll('.sk-legende span').length, empiles: Math.abs(seg[0].y - (seg[1].y + seg[1].h)) < 0.2 && seg[0].x === seg[1].x,
+      double: Math.abs(seg[1].h - 2 * seg[0].h) < 0.5, totaux: [...d.querySelectorAll('.sk-col-val')].map(t => t.textContent).join(' '),
+      tip: d.querySelector('.sk-bande').getAttribute('data-sk-tip') };
+    StatsKit.bloc(d, LS, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE });
+    r.emp.horizontal = d.querySelectorAll('.sk-ligne').length === 2 && !d.querySelector('.sk-axes');
+    // Barres empilées 100 % : chaque barre vaut 100 % (a : X 1/3, Y 2/3 ; b : X 100 %), horizontales puis verticales
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE });
+    const l100 = [...d.querySelectorAll('.sk-ligne')];
+    r.c100 = { lignes: l100.length, largeurs: l100.map(l => [...l.querySelectorAll('.sk-barre')].map(b => b.style.width).join('+')).join(' | '),
+      tip: l100[0].getAttribute('data-sk-tip'), seg: l100[0].querySelector('.sk-barre').getAttribute('data-sk-tip'), legende: d.querySelectorAll('.sk-legende span').length };
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, orientation: 'verticale' });
+    const v100 = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => +x.getAttribute('height'));
+    r.c100.v = { segs: v100.length, pleines: Math.abs(v100[0] + v100[1] - v100[2]) < 0.5, axe: [...d.querySelectorAll('.sk-axe-txt')].map(t => t.textContent).filter(t => /%$/.test(t)).pop(),
+      textes: [...d.querySelectorAll('.sk-seg-txt')].map(t => t.textContent).join(' ') };
+    StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, mesure: { type: 'moyenne', champ: 'n' } });
+    r.c100.moy = !!d.querySelector('.sk-erreur');
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' } });
+    const hr = [...d.querySelectorAll('.sk-axes rect.sk-col-contigu')];
+    r.h = { aria: d.querySelector('.sk-axes').getAttribute('aria-label'), n: hr.length,
+      jointives: hr.every((x, i) => !i || Math.abs(+x.getAttribute('x') - (+hr[i - 1].getAttribute('x') + +hr[i - 1].getAttribute('width'))) < 0.2),
+      axe: [...d.querySelectorAll('.sk-axes text.sk-axe-txt:not(.sk-col-val)')].map(t => t.textContent).filter(t => /^\d/.test(t)).slice(-3).join(' '),
+      tips: [...d.querySelectorAll('.sk-bande')].map(b => b.getAttribute('data-sk-tip').split(' :')[0]).join(' ') };
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n', pas: 25 }, orientation: 'horizontale' });
+    r.hh = [...d.querySelectorAll('.sk-contigu .sk-ligne .sk-lbl')].map(x => x.textContent).join(' ');
+    StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' }, mesure: { type: 'moyenne', champ: 'n' } });
+    r.moy = !!d.querySelector('.sk-erreur');
+    d.remove(); return r;
+  });
+  A(ori.hDefaut && ori.v.cols === 3 && ori.v.separees && ori.v.bandes === 3 && ori.v.aria === 'Barres verticales' && ori.v.detail,
+    'barres : horizontales par défaut ; orientation « verticale » → 3 colonnes séparées, cliquables (détail ouvert) → ' + JSON.stringify(ori.v));
+  A(ori.h.aria === 'Histogramme' && ori.h.n >= 3 && ori.h.jointives && /50$/.test(ori.h.axe) && /^\[0 ; /.test(ori.h.tips) && /\]$/.test(ori.h.tips),
+    'histogramme : vertical par défaut, barres jointives, intervalles [a ; b[ … [a ; b], axe gradué aux bornes → ' + JSON.stringify(ori.h));
+  A(ori.emp.segs === 3 && ori.emp.legende === 2 && ori.emp.empiles && ori.emp.double && ori.emp.totaux === '3 1' && /X 1 \/ Y 2/.test(ori.emp.tip) && ori.emp.horizontal,
+    'barres empilées : horizontales par défaut ; verticales → segments posés l’un sur l’autre (X 1, Y 2), légende, total au-dessus → ' + JSON.stringify(ori.emp));
+  A(ori.c100.lignes === 2 && ori.c100.largeurs === '33.33%+66.67% | 100%' && /X 33,3 % \(1\) \/ Y 66,7 % \(2\)/.test(ori.c100.tip) && /X : 33,3 % \(1 sur 3\)/.test(ori.c100.seg)
+    && ori.c100.legende === 2 && ori.c100.v.segs === 3 && ori.c100.v.pleines && ori.c100.v.axe === '100 %' && ori.c100.v.textes === '33 % 67 % 100 %' && ori.c100.moy,
+    'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → ' + JSON.stringify(ori.c100));
+  A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
+
+  // Palettes : nom (PALETTES) ou liste ; sans imposerPalette, les couleurs écrites gardent la main ; avec, la palette remplace tout
+  // (séries, catégories, couleur unique, détail compris)
+  const pal = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '420px'; document.body.appendChild(d);
+    const L = [{ c: 'a', s: 'x' }, { c: 'b', s: 'y' }, { c: 'b', s: 'x' }];
+    const SE = { champ: 's', valeurs: { x: { libelle: 'X', couleur: '#123456' }, y: { libelle: 'Y', couleur: '#654321' } } };
+    const fonds = () => [...d.querySelectorAll('.sk-barre, .sk-legende i')].map(e => getComputedStyle(e).backgroundColor);
+    const r = {};
+    StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, palette: 'daltonisme' });
+    r.garde = fonds().includes('rgb(18, 52, 86)');
+    StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, palette: 'daltonisme', imposerPalette: true });
+    r.impose = fonds(); 
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c', couleurs: { a: '#123456' } }, couleur: '#654321', palette: ['#ff0000'], imposerPalette: true,
+      detail: { type: 'donut', dimension: { champ: 's' } } });
+    r.liste = fonds();
+    d.querySelector('.sk-ligne.sk-clic').click();
+    r.detail = [...d.querySelectorAll('.sk-detail circle')].map(c => c.getAttribute('stroke'));
+    StatsKit.bloc(d, L, { type: 'donut', titre: 't', dimension: { champ: 'c' }, palette: 'nom-inconnu' });
+    r.inconnue = [...d.querySelectorAll('circle')].map(c => c.getAttribute('stroke'))[0];
+    r.noms = Object.keys(StatsKit.PALETTES).length;
+    d.remove(); return r;
+  });
+  A(pal.garde && pal.impose.every(c => c !== 'rgb(18, 52, 86)' && c !== 'rgb(101, 67, 33)') && pal.impose.includes('rgb(0, 114, 178)') && pal.impose.includes('rgb(230, 159, 0)')
+    && pal.liste.every(c => c === 'rgb(255, 0, 0)') && pal.detail.length === 2 && pal.detail.every(c => c === '#ff0000') && pal.inconnue === '#1a237e' && pal.noms >= 10,
+    'palettes : couleurs écrites gardées par défaut ; imposerPalette → séries, catégories, couleur unique et détail en couleurs de la palette ; nom inconnu → palette par défaut → ' + JSON.stringify(pal));
 
   // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé
   const div = await p.evaluate(() => {
@@ -308,24 +398,24 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(ax.points === 4000 && /4\D?000 points sur 5\D?000/.test(ax.note), 'nuage de 5 000 lignes : échantillon régulier de 4 000 points, signalé → ' + ax.note);
   A(ax.barresNeg === 1, 'barres + ligne : barre négative sous l’axe zéro, dans la couleur des négatifs');
   // Formulaire : nuage (axes x / y) et barres + ligne (mesure de la ligne)
-  await p.click('#btnAjout'); await p.selectOption('#fType', 'nuage');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'nuage');
   const vis = await p.evaluate(() => ({ x: !document.getElementById('fX').closest('label').hidden, mes: !document.getElementById('fMesure').closest('label').hidden, dim: document.getElementById('lblDim').textContent }));
-  await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.selectOption('#fDim', 'region'); await p.click('#fValider');
+  await p.click('#tDonnees'); await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.selectOption('#fDim', 'region'); await p.click('#fValider');
   const tn = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
   A(vis.x && !vis.mes && vis.dim === 'Couleur des points' && tn.type === 'nuage' && tn.x.champ === 'revenu_median' && tn.y.champ === 'chomage_pct' && tn.dimension.champ === 'region',
     'formulaire « Nuage » : axes x / y, couleur des points, sans mesure → ' + JSON.stringify({ x: tn.x, y: tn.y }));
-  await p.click('#btnAjout'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
-  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'deces'); await p.selectOption('#fMesureL', 'moyenne'); await p.selectOption('#fChampL', 'chomage_pct'); await p.click('#fValider');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'deces'); await p.selectOption('#fMesureL', 'moyenne'); await p.selectOption('#fChampL', 'chomage_pct'); await p.click('#fValider');
   const tc = await p.evaluate(() => { const l = window.Demo.courant().tuiles; const c = document.querySelectorAll('#grille .carte'); return { t: l[l.length - 1], svg: !!c[c.length - 1].querySelector('.sk-axe-droit') }; });
   A(tc.t.type === 'combine' && tc.t.mesure.champ === 'deces' && tc.t.mesureLigne.type === 'moyenne' && tc.t.mesureLigne.champ === 'chomage_pct' && tc.t.large && tc.svg,
     'formulaire « Barres + ligne » : barres = somme des décès, ligne = chômage moyen (axe de droite)');
-  await p.click('#btnAjout'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
   A(await p.evaluate(() => /Aires empilées/.test(document.getElementById('dlgErreur').textContent)), 'formulaire : aires empilées d’une moyenne refusées');
   await p.click('#fAnnuler');
   const vNu = await p.evaluate(() => [DemoSpec.erreurs({ type: 'nuage', x: { champ: 'a' } }), DemoSpec.erreurs({ type: 'combine', dimension: { champ: 'm' } })]);
   A(vNu[0].some(e => /axe y/.test(e)) && vNu[1].some(e => /mesure de la ligne/.test(e)), 'validation JSON : nuage sans axe y, barres + ligne sans mesure de ligne → erreurs');
   // Détail au clic d'une période : la valeur de la période répartie (même mesure que la tuile), pas un nombre de lignes
-  await p.click('#grille [data-modifier="1"]'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
+  await p.click('#grille [data-modifier="1"]'); await p.click('#tDetail'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
   const det = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
   await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=14');   // 2026-03
   const rep = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[1], bloc = window.Demo.courant().tuiles[1];
@@ -340,29 +430,29 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   // Choix du graphique du détail : treemap refusé (solde négatif), lignes accepté ; « Automatique » réaffiché pour un type automatique
   await p.click('#grille [data-modifier="1"]');
   const autoAff = await p.evaluate(() => document.getElementById('fDetailType').value);
-  await p.selectOption('#fDetailType', 'treemap'); await p.click('#fValider');
+  await p.click('#tDetail'); await p.selectOption('#fDetailType', 'treemap'); await p.click('#fValider');
   const refusTm = await p.evaluate(() => ({ err: document.getElementById('dlgErreur').textContent, ouvert: document.getElementById('dlgTuile').open }));
-  await p.selectOption('#fDetailType', 'lignes'); await p.click('#fValider');
+  await p.click('#tDetail'); await p.selectOption('#fDetailType', 'lignes'); await p.click('#fValider');
   const dLig = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
   await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=3');
   const dlRendu = await p.evaluate(() => !!document.querySelectorAll('#grille .carte')[1].querySelector('.sk-detail .sk-axes path'));
   A(autoAff === 'auto' && refusTm.ouvert && /négatives/.test(refusTm.err) && dLig.type === 'lignes' && dLig.mesure.champ === 'solde_naturel' && dlRendu,
     'graphique du détail au choix : « Automatique » affiché, treemap refusé (valeurs négatives), lignes enregistré et dessiné → ' + refusTm.err.slice(0, 70));
-  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique → barres
+  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique (comptage) → histogramme
   const autoTypes = [];
   for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'commune', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
-    await p.click('#btnAjout'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
-    if (champ) await p.selectOption('#fChamp', champ);
-    await p.selectOption('#fDetail', det); await p.click('#fValider');
+    await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
+    if (champ) await p.click('#tDonnees'); await p.selectOption('#fChamp', champ);
+    await p.click('#tDetail'); await p.selectOption('#fDetail', det); await p.click('#fValider');
     autoTypes.push(det + '→' + await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].detail.type; }));
   }
-  A(autoTypes.join(' ') === 'mois→lignes region→donut commune→treemap revenu_median→barres',
-    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → barres → ' + autoTypes.join(' '));
+  A(autoTypes.join(' ') === 'mois→lignes region→donut commune→treemap revenu_median→histogramme',
+    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
   // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
   await p.selectOption('#selJeu', 'A');
   const kEmp = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.detail && t.detail.type === 'barres-empilees'));
-  await p.click('#grille [data-modifier="' + kEmp + '"]'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
+  await p.click('#grille [data-modifier="' + kEmp + '"]'); await p.click('#tDonnees'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
   A(await p.evaluate(k => { const t = window.Demo.courant().tuiles[k]; return t.titre === 'Retitrée' && t.detail.type === 'barres-empilees' && !!t.detail.series; }, kEmp),
     'détail « barres empilées » (hors liste) gardé tel quel quand on retitre la tuile au formulaire');
   await p.selectOption('#selJeu', 'C');
@@ -376,21 +466,27 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   // ── Stabilisation ──
   await p.selectOption('#selJeu', 'B'); await p.waitForFunction(() => /460 lignes/.test(document.getElementById('resume').textContent));
   // JSON → Formulaire → JSON : réglages avancés (inconnus du formulaire) gardés ; sans retouche, JSON identique
-  await p.click('#grille [data-modifier="0"]'); await p.click('#tJson');
+  await p.click('#grille [data-modifier="0"]');
   const av = await p.evaluate(() => { const t = JSON.parse(document.getElementById('fJson').value);
-    t.legende = false; t.couleurNegative = '#123456'; t.hauteur = 180; t.mesure.unite = '€'; t.reglageInconnu = { a: 1 };
-    document.getElementById('fJson').value = JSON.stringify(t, null, 2); return t; });
-  await p.click('#tForm'); await p.click('#tJson');
+    t.legende = false; t.couleurNegative = '#123456'; t.hauteur = 180; t.mesure.unite = '€'; t.reglageInconnu = { a: 1 }; return t; });
+  await p.fill('#fJson', JSON.stringify(av, null, 2));
+  await p.waitForFunction(() => /formulaire mis à jour/.test(document.getElementById('jsonEtat').textContent));
+  await p.click('#tApparence'); await p.click('#tDonnees');   // navigation dans les onglets : rien ne change
   const rt = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
-  A(JSON.stringify(rt) === JSON.stringify(av), 'JSON → Formulaire → JSON sans retouche : configuration identique (légende, hauteur, couleurNegative, unité, réglage inconnu, ratio du détail)');
-  await p.click('#tForm'); await p.fill('#fTitre', 'CA (retitré)'); await p.click('#fValider');
+  A(JSON.stringify(rt) === JSON.stringify(av), 'JSON → formulaire (synchro en direct) → JSON sans retouche : configuration identique (légende, hauteur, couleurNegative, unité, réglage inconnu, ratio du détail)');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'CA (retitré)');
+  const enDirect = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
+  A(enDirect.titre === 'CA (retitré)' && enDirect.hauteur === 180 && /à jour/.test(await p.textContent('#jsonEtat')),
+    'saisie dans le formulaire : JSON réécrit aussitôt (titre), réglages avancés gardés');
+  await p.click('#fValider');
   const sv = await p.evaluate(() => window.Demo.courant().tuiles[0]);
   A(sv.titre === 'CA (retitré)' && sv.legende === false && sv.couleurNegative === '#123456' && sv.hauteur === 180 && sv.mesure.unite === '€' && sv.reglageInconnu.a === 1 && sv.detail.ratio === 34,
     'titre changé au formulaire puis Enregistrer : tous les réglages avancés gardés → ' + JSON.stringify({ t: sv.titre, l: sv.legende, h: sv.hauteur, r: sv.detail && sv.detail.ratio }));
   // KPI « nombre de ménages » (compte, une fois par ménage) : le formulaire garde « une fois par »
-  await p.click('#btnAjoutKpi'); await p.click('#tJson');
+  await p.click('#btnAjoutKpi');
   await p.fill('#fJson', JSON.stringify({ libelle: 'Clients', mesure: { type: 'compte', distinct: 'client' }, couleur: '#00897b', infobulle: [{ type: 'somme', champ: 'montant', libelle: 'CA : {n}' }] }));
-  await p.click('#tForm'); await p.fill('#kLibelle', 'Clients (une fois)'); await p.click('#fValider');
+  await p.waitForFunction(() => document.getElementById('kLibelle').value === 'Clients');
+  await p.fill('#kLibelle', 'Clients (une fois)'); await p.click('#fValider');
   const kc = await p.evaluate(() => { const l = window.Demo.courant().kpis; return l[l.length - 1]; });
   A(kc.libelle === 'Clients (une fois)' && kc.mesure.type === 'compte' && kc.mesure.distinct === 'client' && kc.couleur === '#00897b' && kc.infobulle.length === 1,
     'KPI compte « une fois par client » modifié au formulaire : distinct, couleur et infobulle gardés → ' + JSON.stringify(kc));
@@ -490,6 +586,54 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await pp.reload(); await pp.waitForSelector('#grille .carte');
   A(await pp.evaluate(() => document.getElementById('selJeu').value === 'A' && document.documentElement.dataset.theme === 'light'),
     'préférences illisibles : ignorées, page par défaut (jeu A, thème clair)');
+
+  // Palette de la page : appliquée à toutes les tuiles (couleurs fixées comprises), gardée après rechargement ; une tuile garde la sienne
+  await pp.selectOption('#selPalette', 'bleus');
+  const couleursPage = () => pp.evaluate(() => [...document.querySelectorAll('#grille .sk-barre, #grille svg rect:not(.sk-bande), #grille circle, #grille path[fill]:not([fill="none"])')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor).filter(c => c && c !== 'none' && !/^rgba?\(0, 0, 0, 0\)|transparent/.test(c)));
+  const bleus = await pp.evaluate(() => StatsKit.PALETTES.bleus.map(c => { const e = document.createElement('i'); e.style.color = c; document.body.appendChild(e); const r = getComputedStyle(e).color; e.remove(); return [c, r]; }).flat());
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const cp1 = await couleursPage();
+  A(await pp.inputValue('#selPalette') === 'bleus' && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
+    'palette de la page « bleus » : toutes les tuiles en bleus, aperçu affiché, gardée après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
+  const t0 = await pp.evaluate(() => window.Demo.courant().tuiles[0].palette);
+  const c0 = await pp.evaluate(() => [...document.querySelectorAll('#grille .carte:nth-child(1) .sk-barre, #grille .carte:nth-child(1) svg rect:not(.sk-bande), #grille .carte:nth-child(1) circle')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor));
+  A(t0 === 'chaude' && c0.some(c => /#7f0000|#b30000|rgb\(127, 0, 0\)|rgb\(179, 0, 0\)/.test(c)), 'palette propre à une tuile (« chaude ») : prioritaire sur celle de la page → ' + c0.slice(0, 3).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
+  await pp.selectOption('#selPalette', '');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles[0].palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette),
+    'retour à « Palette de la page » puis « Couleurs des tuiles » : rien ne reste');
+
+  // Configuration des jeux A / B / C gardée d'une ouverture à l'autre (ex. le détail au clic d'une tuile) ; « ↺ Tuiles d'origine » l'efface
+  const detail0 = () => pp.evaluate(() => { const t = window.Demo.courant().tuiles[0]; return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; });
+  const origine = await detail0(), cols = await pp.evaluate(() => window.Demo.courant().colonnes);
+  const autre = cols.find(c => c !== origine);
+  A(await pp.evaluate(() => document.getElementById('btnOrigine').hidden), 'configuration d’origine : bouton « ↺ Tuiles d’origine » caché');
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tDetail'); await pp.selectOption('#fDetail', autre); await pp.click('#fValider');
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const gard = { detail: await detail0(), bouton: await pp.evaluate(() => !document.getElementById('btnOrigine').hidden),
+    cles: await pp.evaluate(() => Object.keys(localStorage).sort().join()) };
+  A(gard.detail === autre && gard.bouton && gard.cles === 'statskit-demo.config,statskit-demo.prefs',
+    'détail au clic modifié : gardé après rechargement (« ' + origine + ' » → « ' + autre + ' »), bouton « ↺ Tuiles d’origine » visible → ' + JSON.stringify(gard));
+  await pp.click('#btnOrigine'); await pp.reload(); await pp.waitForSelector('#grille .carte');
+  A(await detail0() === origine && await pp.evaluate(() => document.getElementById('btnOrigine').hidden && !localStorage.getItem('statskit-demo.config')),
+    '« ↺ Tuiles d’origine » : configuration d’origine rétablie et effacée du navigateur');
+  // Tuiles automatiques de chaque jeu : acceptées à la relecture (même validation que l'onglet JSON) → gardées
+  const auto = {};
+  for (const id of ['A', 'B', 'C']) {
+    await pp.selectOption('#selJeu', id); await pp.click('#btnAuto');
+    auto[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles }));
+  }
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const relu = {};
+  for (const id of ['A', 'B', 'C']) { await pp.selectOption('#selJeu', id); relu[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles })); }
+  A(['A', 'B', 'C'].every(id => relu[id] === auto[id]), 'tuiles automatiques des jeux A, B et C gardées telles quelles après rechargement');
+  await pp.evaluate(() => localStorage.setItem('statskit-demo.config', JSON.stringify({ A: { kpis: [], tuiles: [{ type: 'barres', dimension: { champ: 'colonne_inconnue' } }] } })));
+  await pp.reload(); await pp.waitForSelector('#grille .carte'); await pp.selectOption('#selJeu', 'A');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles.length > 1 && !JSON.parse(localStorage.getItem('statskit-demo.config') || '{}').A),
+    'configuration gardée invalide (colonne inconnue) : ignorée et effacée, jeu A d’origine');
   await cp.close();
 
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));

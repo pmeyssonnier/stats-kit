@@ -3,6 +3,40 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+### Graphiques
+- **Histogramme** (`type: 'histogramme'`) : distribution d'une colonne numérique en intervalles contigus de même largeur
+  (automatiques — règle de Sturges, bornes rondes —, ou `dimension.intervalles`, `dimension.pas`, `dimension.classes`),
+  tous affichés dans l'ordre, vides compris ; barres jointives, axe gradué aux bornes ; histogramme empilé avec `series` ;
+  mesure additive (`compte`, `somme`). Nouvelle fonction `StatsKit.intervalles(valeurs, options)`.
+- **Barres empilées 100 %** (`type: 'barres-empilees100'`) : chaque barre vaut 100 % et se partage entre les valeurs
+  de la série (répartition de la série dans chaque catégorie) ; part écrite dans le segment quand elle tient, infobulle
+  « catégorie : total — série A x % (n) / série B y % (n) » ; `series` obligatoire, mesure additive.
+- **Palettes nommées** (`StatsKit.PALETTES`, `palette: 'nom'`) : defaut, daltonisme (Okabe & Ito), contrastee, vive,
+  pastel, terre, et séquentielles bleus, verts, chaude, viridis, gris. `imposerPalette: true` : la palette remplace toutes
+  les couleurs écrites dans la configuration (séries, catégories, couleur unique, ligne), détail compris. Pyramide : avec
+  une palette autre que celle par défaut, le 2ᵉ côté prend sa 2ᵉ couleur.
+- **Orientation** (`orientation: 'horizontale' | 'verticale'`) pour les barres, barres empilées (et 100 %), barres en % et
+  l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
+  colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
+
+### Démonstration
+- **Fenêtre « Ajouter / Modifier » réorganisée** : le formulaire de tuile en onglets **Données · Apparence · Détail au
+  clic**, et le **JSON à côté, synchronisé en direct** dans les deux sens (une saisie au formulaire réécrit le JSON et y
+  fait défiler la ligne changée ; un JSON valide met le formulaire à jour, réglages avancés gardés ; état « à jour /
+  incomplet / invalide »). JSON compact (petits tableaux et objets sur une ligne). Sur écran étroit, le JSON passe sous
+  le formulaire. Remplace les onglets « Formulaire » / « JSON (avancé) ».
+  Le JSON est **masqué par défaut** (il reste généré par le formulaire et enregistré) ; le bouton « { } JSON » l'affiche
+  pour les réglages avancés, choix gardé dans les préférences.
+- **Palette** au choix pour toute la page (🎨, gardée dans les préférences, avec aperçu) et par tuile (formulaire,
+  prioritaire sur celle de la page) ; une palette choisie remplace les couleurs fixées dans les tuiles.
+- Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme
+  pour une colonne numérique (au lieu de barres par tranche).
+- **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés
+  dans le navigateur (`statskit-demo.config`) et repris à la prochaine ouverture ; relus avec la validation de l'onglet
+  JSON (configuration refusée → origine). Bouton « ↺ Tuiles d'origine » (avec « Annuler ») pour revenir à l'origine.
+
 ## [0.3.1] — 2026-12-07
 
 Première version publiée dans ce dépôt. StatsKit est né dans une application d'enquêtes (versions 0.1 → 0.3.1),

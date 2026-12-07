@@ -136,4 +136,16 @@ A(pr === 'constructor:2 __proto__:1 toString:1', 'catégories « constructor » 
 const skP = SK.preparerSankey(proto.map(r => ({ c: r.c, d: 'x' })), { niveaux: [{ champ: 'c' }, { champ: 'd' }] });
 A(skP.colonnes[0].comptes.constructor === 2 && skP.flux[0]['constructor\u0001x'] === 2, 'Sankey : valeur « constructor » comptée (2), pas ajoutée à Object.prototype.constructor');
 
+// ── Histogramme : intervalles contigus de même largeur, bornes « rondes » ──
+const iv = SK.intervalles([0, 5, 12, 37, 89, 90]).map(c => c.libelle).join(' ');
+A(iv === '[0 ; 20[ [20 ; 40[ [40 ; 60[ [60 ; 80[ [80 ; 100]', 'intervalles automatiques (Sturges, pas rond 20, dernier fermé) → ' + iv);
+const ivP = SK.intervalles([-3, 14], { pas: 5 }).map(c => c.min + '…' + c.max).join(' ');
+A(ivP === '-5…0 0…5 5…10 10…15', 'intervalles au pas imposé (5), du multiple sous le minimum → ' + ivP);
+A(SK.intervalles([0, 100], { intervalles: 4 }).length === 4 && SK.intervalles([7, 7]).length === 1 && SK.intervalles(['', 'x']).length === 0,
+  'intervalles : nombre imposé (4), valeur unique (1 intervalle), aucune valeur numérique (aucun)');
+const hi = SK.agreger([{ a: 0 }, { a: 10 }, { a: 19.9 }, { a: 20 }, { a: 40 }], { dimension: { champ: 'a', classes: SK.intervalles([0, 50], { pas: 10 }) } });
+A(hi.map(i => i.valeur).join(' ') === '1 2 1 0 1', 'histogramme : [a ; b[ (20 dans le 3ᵉ), intervalle vide [30 ; 40[ gardé (0) → ' + hi.map(i => i.libelle + '=' + i.valeur).join(' '));
+A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme', { type: 'somme', champ: 'x' }) && !SK.compatible('histogramme', { type: 'moyenne', champ: 'x' }),
+  'histogramme : compte et somme acceptés, moyenne refusée (elle ne s’additionne pas)');
+
 bilan();

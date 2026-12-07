@@ -113,4 +113,14 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-axe-zero { stroke: var(--sk-encre-3); stroke-width: 1.5; }
 .sk-bande { fill: transparent; }
 .sk-bande.sk-clic:hover, .sk-bande.sk-actif { fill: var(--sk-encre-3); fill-opacity: .08; }
+/* Barres verticales et histogramme : valeur au-dessus de la barre ; barres jointives séparées d'un filet couleur du fond */
+.sk-col-val { fill: var(--sk-encre-2); }
+.sk-col-contigu { stroke: var(--sk-surface); stroke-width: 1; }
+/* Barres empilées 100 % : part de chaque segment écrite dedans quand elle tient */
+.sk-seg100 { display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 10px; font-variant-numeric: tabular-nums; }
+.sk-seg-txt { font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Histogramme horizontal : lignes jointives */
+.sk-contigu .sk-ligne { margin-bottom: 0; border-radius: 0; }
+.sk-contigu .sk-piste { border-radius: 0; height: 18px; }
+.sk-contigu .sk-barre { border-radius: 0; box-shadow: inset 0 -1px 0 var(--sk-surface); }
 .sk-note { margin: 4px 0 0; font-size: 11px; color: var(--sk-encre-3); }

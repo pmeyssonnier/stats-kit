@@ -1,7 +1,9 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
- * fenêtre « Ajouter / Modifier une tuile » (onglets Formulaire et JSON) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi) ; seules les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, jeu A / B) sont
- *   gardées d'une ouverture à l'autre, dans ce navigateur (localStorage « statskit-demo.prefs ») — jamais les données ni les tuiles.
+ * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
+ *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
+ *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
+ *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees.
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees */
@@ -9,24 +11,60 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var jeux = DemoDonnees.jeux.map(function (j) { return Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, j); });
-  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   // Préférences d'affichage : confort propre à ce navigateur, sans effet si le stockage est refusé (navigation privée, file://…).
   var CLE_PREFS = 'statskit-demo.prefs';
-  var prefs = (function () { try { var p = JSON.parse(localStorage.getItem(CLE_PREFS) || '{}'); return p && typeof p === 'object' ? p : {}; } catch (_e) { return {}; } })();
-  function retenir(cle, val) { prefs[cle] = val; try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch (_e) { /* stockage refusé : préférence non gardée */ } }
+  function lireStockage(cle) { try { var p = JSON.parse(localStorage.getItem(cle) || '{}'); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (_e) { return {}; } }
+  function ecrireStockage(cle, o) { try { if (Object.keys(o).length) localStorage.setItem(cle, JSON.stringify(o)); else localStorage.removeItem(cle); } catch (_e) { /* stockage refusé : rien n'est gardé */ } }
+  var prefs = lireStockage(CLE_PREFS);
+  function retenir(cle, val) { prefs[cle] = val; ecrireStockage(CLE_PREFS, prefs); }
+  // Configuration des jeux A / B / C (KPI + tuiles) : gardée telle que modifiée ; { id: { kpis, tuiles } }, seulement si elle diffère
+  // de l'origine. Relue avec la même validation que l'onglet JSON : un jeu dont un KPI ou une tuile est refusé repart de l'origine.
+  var CLE_CONFIG = 'statskit-demo.config';
+  var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
+  var jeux = DemoDonnees.jeux.map(function (j) {
+    var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, j);
+    ORIGINE[j.id] = JSON.stringify({ kpis: j.kpis, tuiles: j.tuiles });
+    var o = JSON.parse(ORIGINE[j.id]), c = configs[j.id];   // copies : les modifications ne touchent pas DemoDonnees
+    var ok = c && Array.isArray(c.kpis) && Array.isArray(c.tuiles)
+      && c.kpis.every(function (k) { return k && typeof k === 'object' && !DemoSpec.erreursKpi(k, jeu.colonnes).length; })
+      && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; });
+    if (c && !ok) delete configs[j.id];
+    jeu.kpis = ok ? c.kpis : o.kpis; jeu.tuiles = ok ? c.tuiles : o.tuiles;
+    return jeu;
+  });
+  ecrireStockage(CLE_CONFIG, configs);   // une configuration refusée est effacée
+  function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify({ kpis: jeu.kpis, tuiles: jeu.tuiles }) !== ORIGINE[jeu.id]; }
+  // À appeler après chaque changement de KPI ou de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
+  function garderConfig(jeu) {
+    if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) return;   // jeu importé : ses données ne sont pas gardées, sa configuration non plus
+    if (modifie(jeu)) configs[jeu.id] = { kpis: jeu.kpis, tuiles: jeu.tuiles }; else delete configs[jeu.id];
+    ecrireStockage(CLE_CONFIG, configs);
+  }
+  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
-  var modeDlg = 'form';  // onglet de la fenêtre : 'form' | 'json'
+  var sousOnglet = 'donnees';   // onglet du formulaire de tuile : 'donnees' | 'apparence' | 'detail'
+  var dernierJson = '', dernierRefus = '';   // JSON écrit par le formulaire (ou dernier JSON valide appliqué) ; raison d'un formulaire incomplet
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
-  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', barres100: 'Barres en %', donut: 'Anneau', treemap: 'Treemap',
+  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', 'barres-empilees100': 'Barres empilées 100 % (répartition de la série)',
+    barres100: 'Barres en % (part du total)',
+    histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
     lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)' };
   var AXES = { lignes: 1, aires: 1, combine: 1 };
+  // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
+  var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
+    terre: 'Terre', bleus: 'Bleus (dégradé)', verts: 'Verts (dégradé)', chaude: 'Chaude (dégradé)', viridis: 'Viridis (dégradé)', gris: 'Gris (dégradé)' };
+  function optionsPalette(vide) {
+    return '<option value="">' + esc(vide) + '</option>' + Object.keys(StatsKit.PALETTES).map(function (k) { return '<option value="' + esc(k) + '">' + esc(PALETTES_LIB[k] || k) + '</option>'; }).join('');
+  }
+  function apercu(el, nom) { el.innerHTML = nom && StatsKit.PALETTES[nom] ? StatsKit.PALETTES[nom].slice(0, 8).map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') : ''; }
+  var palettePage = '';
   // Champs du formulaire selon le type : nuage → axes x / y (la dimension colore les points) ; combine → mesure de la ligne.
   function selonType() {
     var type = $('fType').value;
     document.querySelectorAll('#pForm .seul-nuage').forEach(function (e) { e.hidden = type !== 'nuage'; });
     document.querySelectorAll('#pForm .seul-combine').forEach(function (e) { e.hidden = type !== 'combine'; });
+    document.querySelectorAll('#pForm .seul-orientable').forEach(function (e) { e.hidden = DemoSpec.ORIENTABLES.indexOf(type) < 0; });
     document.querySelectorAll('#pForm .sauf-nuage').forEach(function (e) { e.hidden = type === 'nuage' || (e.classList.contains('sauf-combine') && type === 'combine'); });
     $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : AXES[type] ? 'Axe horizontal' : 'Dimension';
   }
@@ -61,6 +99,7 @@
     $('resume').textContent = courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     majOnglets();
+    $('btnOrigine').hidden = !modifie(courant);
     if (onglet === 'tableau') { DemoTableau.dessiner($('tableau'), courant, analyse); return; }
     StatsKit.indicateurs('kpis', courant.lignes, DemoSpec.versIndicateurs(courant.kpis));
     // ✏️ et ✕ sur chaque KPI (même ordre que courant.kpis)
@@ -83,6 +122,7 @@
       var bloc = carte.querySelector('.bloc');
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
       var conf = DemoSpec.versConfig(t);
+      if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
       conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
       try { StatsKit.bloc(bloc, DemoSpec.lignesDe(t, courant.lignes), conf); }
       catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
@@ -130,7 +170,7 @@
   }
   // Formulaire → tuile JSON (null + message si incomplet).
   function construire(silencieux) {
-    var refus = function (txt) { if (!silencieux) erreurDlg(txt); return null; };
+    var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
     var type = $('fType').value, dim = $('fDim').value, serie = $('fSerie').value, mes = $('fMesure').value, champ = $('fChamp').value, det = $('fDetail').value;
     var t = { type: type, titre: $('fTitre').value.trim() || dim };
     if (type === 'nuage') {   // un point par ligne : deux colonnes numériques ; la dimension colore les points
@@ -151,17 +191,24 @@
       if (type === 'aires' && t.series && mes !== 'compte' && mes !== 'somme') {
         return refus('Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.');
       }
+    } else if (type === 'histogramme') {   // distribution d'une colonne numérique : intervalles automatiques (StatsKit), série = empilement
+      var cn = analyse.find(function (c) { return c.nom === dim; }) || {};
+      if (cn.genre !== 'nombre') return refus('Histogramme : choisissez une colonne numérique (âge, montant…) comme dimension ; pour des catégories, choisissez « Barres ».');
+      t.dimension = { champ: dim }; if (!$('fTitre').value.trim()) t.titre = dim + ' (distribution)';
+      if (serie) t.series = { champ: serie, valeurs: valeursSerie(serie, 6) };
     } else if (type === 'sankey') {
       var niv = [dim, serie, det].filter(Boolean).filter(function (v, k, a) { return a.indexOf(v) === k; });
       if (niv.length < 2) { return refus('Sankey : choisissez au moins deux colonnes différentes (dimension, série ou détail).'); }
       t.niveaux = niv.map(function (c) { return dimPour(c, 8); }); t.large = true;
     } else {
       t.dimension = dimPour(dim, type === 'treemap' ? 15 : 12);
-      if (type === 'barres-empilees' || type === 'pyramide') {
+      if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
         if (!serie) { return refus('Ce type de tuile demande une série (colonne qui partage chaque barre, ex. sexe).'); }
         t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
       }
     }
+    if ($('fOrient').value && DemoSpec.ORIENTABLES.indexOf(type) >= 0) t.orientation = $('fOrient').value;
+    if ($('fPalette').value) t.palette = $('fPalette').value;
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
       if (!StatsKit.compatible(type, { type: mes, champ: champ })) {
@@ -202,15 +249,15 @@
   function typeAutoDetail(det, mesure) {
     var m = mesure || { type: 'compte' }, cm = analyse.find(function (c) { return c.nom === m.champ; }) || {}, cd = analyse.find(function (c) { return c.nom === det; }) || {};
     if (det && temporel(det)) return 'lignes';
-    if (cd.genre === 'nombre') return 'barres';
     var additif = m.type === 'compte' || (m.type === 'somme' && cm.min != null && cm.min >= 0);
+    if (cd.genre === 'nombre') return additif ? 'histogramme' : 'barres';   // distribution ; une moyenne par tranche : des barres
     if (!additif) return 'barres';
     var n = cd.distincts || 0;
     return n && n <= 5 ? 'donut' : n <= 25 ? 'treemap' : 'barres';
   }
   function detailDe(det, mesure, type) {
     var t = type && type !== 'auto' ? type : typeAutoDetail(det, mesure);
-    var d = { type: t, titre: 'par ' + det, dimension: t === 'lignes' ? dimPour(det, 1000) : dimPour(det, 12) };
+    var d = { type: t, titre: 'par ' + det, dimension: t === 'histogramme' ? { champ: det } : t === 'lignes' ? dimPour(det, 1000) : dimPour(det, 12) };
     if (mesure) d.mesure = mesure;
     return d;
   }
@@ -218,6 +265,11 @@
   function obstacleDetail(type, mesure) {
     var m = mesure || { type: 'compte' }, col = analyse.find(function (c) { return c.nom === m.champ; }) || {};
     var parts = type === 'treemap' || type === 'donut' || type === 'barres100';
+    var cd = analyse.find(function (c) { return c.nom === $('fDetail').value; }) || {};
+    if (type === 'histogramme') {
+      if (cd.genre !== 'nombre') return 'un histogramme montre la distribution d’une colonne numérique — choisissez « Barres » pour « ' + $('fDetail').value + ' ».';
+      if (!StatsKit.compatible(type, m) || (m.type === 'somme' && col.min != null && col.min < 0)) return 'un histogramme additionne les lignes de chaque intervalle ; une ' + m.type + (m.type === 'somme' ? ' de valeurs négatives' : '') + ' ne s’y prête pas — choisissez « Barres ».';
+    }
     if (parts && !StatsKit.compatible(type, m)) return (TYPES_LIB[type] || type) + ' montre des parts d’un total ; une ' + m.type + ' ne s’additionne pas — choisissez « Barres » ou « Lignes ».';
     if (parts && m.type === 'somme' && col.min != null && col.min < 0) return 'la colonne « ' + m.champ + ' » a des valeurs négatives, qu’un ' + (TYPES_LIB[type] || type).toLowerCase() + ' ne peut pas dessiner — choisissez « Barres » ou « Lignes ».';
     return null;
@@ -235,7 +287,12 @@
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
     } else delete r.mesureLigne;
     r.type = t.type; r.titre = t.titre;
-    if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) ? orig.dimension : t.dimension; else delete r.dimension;
+    // Palette : celle du formulaire ; une liste de couleurs (JSON) que le formulaire n'affiche pas est gardée s'il dit « de la page ».
+    if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
+    if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
+    // Passage barres ↔ histogramme : la dimension du formulaire (tranches « et + » d'un côté, intervalles automatiques de l'autre).
+    var basculeHisto = (orig.type === 'histogramme') !== (t.type === 'histogramme');
+    if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) && !basculeHisto ? orig.dimension : t.dimension; else delete r.dimension;
     if (t.niveaux) r.niveaux = t.niveaux.map(function (n, k) { return orig.niveaux && meme(orig.niveaux[k], n) ? orig.niveaux[k] : n; }); else delete r.niveaux;
     if (t.series) r.series = meme(orig.series, t.series) ? orig.series : t.series; else delete r.series;
     // Détail : même colonne → ses réglages d'origine (titre, couleurs, ratio…) avec le graphique du formulaire ; s'il suivait la mesure
@@ -260,7 +317,7 @@
   }
   // ── KPI : formulaire ↔ JSON ──────────────────────────────────────────────────
   function construireKpi(silencieux) {
-    var refus = function (txt) { if (!silencieux) erreurDlg(txt); return null; };
+    var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
     var mes = $('kMesure').value, champ = $('kChamp').value, k = { libelle: $('kLibelle').value.trim(), mesure: { type: mes } };
     if (mes !== 'compte') {
       if (!champ) return refus('Cette mesure porte sur une colonne : choisissez-la (« … de la colonne »).');
@@ -306,25 +363,55 @@
   function liste() { return genreDlg === 'kpi' ? courant.kpis : courant.tuiles; }
   function nomDe(o) { return genreDlg === 'kpi' ? o.libelle : (o.titre || o.type); }
   function erreurDlg(txt) { var e = $('dlgErreur'); e.textContent = txt || ''; e.hidden = !txt; }
+  // Panneaux : formulaire de tuile (avec ses onglets) ou de KPI, à gauche ; le JSON, toujours visible, à droite.
   function afficherPanneaux() {
-    document.querySelectorAll('#ongletsDlg [role="tab"]').forEach(function (b) {
-      var actif = b.dataset.mode === modeDlg; b.setAttribute('aria-selected', actif ? 'true' : 'false'); b.tabIndex = actif ? 0 : -1;
+    $('pForm').hidden = genreDlg !== 'tuile'; $('pFormKpi').hidden = genreDlg !== 'kpi';
+    document.querySelectorAll('#ongletsForm [role="tab"]').forEach(function (b) {
+      var actif = b.dataset.sous === sousOnglet; b.setAttribute('aria-selected', actif ? 'true' : 'false'); b.tabIndex = actif ? 0 : -1;
+      $(b.getAttribute('aria-controls')).hidden = !actif;
     });
-    $('pForm').hidden = !(modeDlg === 'form' && genreDlg === 'tuile');
-    $('pFormKpi').hidden = !(modeDlg === 'form' && genreDlg === 'kpi');
-    $('pJson').hidden = modeDlg !== 'json';
   }
-  function choisirMode(mode) {
-    if (mode === modeDlg) return;
-    if (mode === 'json') {   // formulaire → JSON : l'objet tel qu'il serait enregistré (ou le départ si le formulaire est incomplet)
-      var o = depuisFormulaire(true);
-      $('fJson').value = JSON.stringify(o || base || {}, null, 2);
-    } else {                 // JSON → formulaire : le JSON lisible devient le nouveau départ (ses réglages avancés sont gardés)
-      var j = lireJson(); if (!j) return;
-      base = j; if (genreDlg === 'kpi') { viderKpi(); remplirKpi(j); } else remplir(j);
-      depart = instantane();
-    }
-    modeDlg = mode; erreurDlg(''); afficherPanneaux();
+  function choisirSous(s) { sousOnglet = s; afficherPanneaux(); }
+  // JSON affiché ou non (préférence) : il est toujours tenu à jour, c'est lui qui est enregistré ; l'afficher sert aux réglages avancés.
+  function voirJson(oui) {
+    $('pJson').hidden = !oui; $('dlgTuile').classList.toggle('avec-json', oui);
+    $('btnJson').setAttribute('aria-pressed', oui ? 'true' : 'false'); $('btnJson').textContent = oui ? '{ } Masquer le JSON' : '{ } JSON';
+  }
+  // État du JSON (sous son titre) : à jour, formulaire incomplet, JSON invalide.
+  function etatJson(txt, genre) { var e = $('jsonEtat'); e.textContent = txt || ''; e.className = 'json-etat' + (genre ? ' ' + genre : ''); }
+  // JSON lisible : indenté, mais un petit tableau ou objet sans imbrication tient sur une ligne ([0, 14, "0 – 14 ans"], { "champ": "age" }).
+  function jolie(v, ind) {
+    ind = ind || '';
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    var cles = Object.keys(v), simple = cles.every(function (k) { return v[k] === null || typeof v[k] !== 'object'; });
+    var ligne = Array.isArray(v) ? '[' + v.map(function (x) { return JSON.stringify(x); }).join(', ') + ']'
+      : cles.length ? '{ ' + cles.map(function (k) { return JSON.stringify(k) + ': ' + JSON.stringify(v[k]); }).join(', ') + ' }' : '{}';
+    if (simple && ligne.length <= 72) return ligne;
+    var sous = ind + '  ', l = Array.isArray(v) ? v.map(function (x) { return sous + jolie(x, sous); }) : Object.keys(v).map(function (k) { return sous + JSON.stringify(k) + ': ' + jolie(v[k], sous); });
+    if (!l.length) return Array.isArray(v) ? '[]' : '{}';
+    return (Array.isArray(v) ? '[' : '{') + '\n' + l.join(',\n') + '\n' + ind + (Array.isArray(v) ? ']' : '}');
+  }
+  // Écrit le JSON ; s'il change, fait défiler la zone jusqu'à la première ligne modifiée (ex. « palette », en fin d'objet).
+  function ecrireJson(o) {
+    var ta = $('fJson'), avant = ta.value.split('\n'), txt = jolie(o), apres = txt.split('\n'), k = 0;
+    ta.value = dernierJson = txt;
+    while (k < apres.length && avant[k] === apres[k]) k++;
+    if (k < apres.length && avant.length > 1) { var h = parseFloat(getComputedStyle(ta).lineHeight) || 17; ta.scrollTop = Math.max(0, k * h - ta.clientHeight / 3); }
+  }
+  // Formulaire → JSON (à chaque saisie) : l'objet tel qu'il serait enregistré ; formulaire incomplet → JSON inchangé, raison affichée.
+  function jsonDepuisFormulaire() {
+    var o = depuisFormulaire(true);
+    if (o) { ecrireJson(o); erreurDlg(''); etatJson('✓ à jour', 'ok'); } else etatJson('Formulaire incomplet : ' + dernierRefus, 'err');
+  }
+  // JSON → formulaire (pendant la frappe, après une pause) : un JSON valide devient le nouveau départ (réglages avancés gardés).
+  var minuteurJson = 0;
+  function formulaireDepuisJson() {
+    var t, errs;
+    try { t = JSON.parse($('fJson').value); } catch (err) { etatJson('JSON invalide : ' + err.message, 'err'); return; }
+    errs = genreDlg === 'kpi' ? DemoSpec.erreursKpi(t, courant.colonnes) : DemoSpec.erreurs(t, courant.colonnes);
+    if (errs.length) { etatJson(errs[0] + (errs.length > 1 ? ' (+' + (errs.length - 1) + ')' : ''), 'err'); return; }
+    base = t; if (genreDlg === 'kpi') { viderKpi(); remplirKpi(t); } else remplir(t);
+    depart = instantane(); dernierJson = $('fJson').value; erreurDlg(''); etatJson('✓ formulaire mis à jour', 'ok');
   }
   function lireJson() {
     var t; try { t = JSON.parse($('fJson').value); } catch (err) { erreurDlg('JSON invalide : ' + err.message); return null; }
@@ -342,9 +429,10 @@
   function ouvrirDlg(genre, k) {
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
-    majFormulaire(); selonType(); modeDlg = 'form'; erreurDlg(''); afficherPanneaux();
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; if (o) remplir(o); }
+    majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
+    if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
     $('dlgTitre').textContent = o ? '✏️ Modifier ' + quoi + ' « ' + nomDe(o) + ' »' : (genre === 'kpi' ? '➕ Ajouter un KPI' : '➕ Ajouter une tuile');
     $('fValider').textContent = o ? 'Enregistrer' : 'Ajouter';
@@ -358,12 +446,14 @@
   function enregistrer(e) {
     e.preventDefault();
     var kpi = genreDlg === 'kpi', l = liste(), orig = edition !== null ? l[edition] : null, o, k;
-    if (modeDlg === 'json') { o = lireJson(); if (!o) return; }
+    // Le JSON a été retouché depuis la dernière synchronisation (frappe en cours, collage) : c'est lui qui est enregistré.
+    clearTimeout(minuteurJson);
+    if ($('fJson').value !== dernierJson) { o = lireJson(); if (!o) return; }
     else { o = depuisFormulaire(); if (!o) return; }
     var quoi = kpi ? 'KPI' : 'Tuile';
     if (orig) { k = edition; l[k] = o; message(quoi + ' « ' + nomDe(o) + ' » modifié' + (kpi ? '' : 'e') + '.', 'ok'); }
     else { l.push(o); k = l.length - 1; message(quoi + ' « ' + nomDe(o) + ' » ajouté' + (kpi ? '' : 'e') + '.', 'ok'); }
-    fermerDlg(); rendu();
+    garderConfig(courant); fermerDlg(); rendu();
     var cible = kpi ? $('kpis').children[k] : $('grille').children[k];
     if (cible) cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -381,6 +471,8 @@
     // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
     var dType = t.detail && t.detail.type, dansListe = [].some.call($('fDetailType').options, function (o) { return o.value === dType; });
     $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
+    $('fOrient').value = t.orientation === 'horizontale' || t.orientation === 'verticale' ? t.orientation : '';
+    $('fPalette').value = typeof t.palette === 'string' && StatsKit.PALETTES[t.palette] ? t.palette : ''; apercu($('apercuFPalette'), $('fPalette').value);
     val('fMesure', t.mesure ? t.mesure.type : 'compte');
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
   }
@@ -388,10 +480,10 @@
   function supprimer(genre, k) {
     var jeu = courant, l = genre === 'kpi' ? jeu.kpis : jeu.tuiles, o = l[k]; if (!o) return;
     var nom = genre === 'kpi' ? 'KPI « ' + o.libelle + ' » supprimé' : 'Tuile « ' + (o.titre || o.type) + ' » supprimée';
-    l.splice(k, 1); rendu();
+    l.splice(k, 1); garderConfig(jeu); rendu();
     message(nom + '.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
-      l.splice(Math.min(k, l.length), 0, o); rendu(); message(nom.replace(/supprimée?$/, function (m) { return m === 'supprimée' ? 'rétablie' : 'rétabli'; }) + '.', 'ok');
+      l.splice(Math.min(k, l.length), 0, o); garderConfig(jeu); rendu(); message(nom.replace(/supprimée?$/, function (m) { return m === 'supprimée' ? 'rétablie' : 'rétabli'; }) + '.', 'ok');
     } });
   }
 
@@ -419,7 +511,16 @@
   $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
   $('btnXlsx').addEventListener('click', function () { DemoIO.exporterXlsx(courant); message('Export Excel : feuille « donnees » + feuille « configuration » (indicateurs et tuiles).', 'ok'); });
   $('btnAuto').addEventListener('click', function () {
-    var p = DemoAuto.proposer(courant.lignes); courant.kpis = p.kpis; courant.tuiles = p.tuiles; message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
+    var p = DemoAuto.proposer(courant.lignes); courant.kpis = p.kpis; courant.tuiles = p.tuiles; garderConfig(courant); message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
+  });
+  // Retour aux KPI et tuiles d'origine du jeu (A / B / C), avec « Annuler ».
+  $('btnOrigine').addEventListener('click', function () {
+    var jeu = courant, avant = { kpis: jeu.kpis, tuiles: jeu.tuiles }, o = JSON.parse(ORIGINE[jeu.id]);
+    jeu.kpis = o.kpis; jeu.tuiles = o.tuiles; garderConfig(jeu); rendu();
+    message('KPI et tuiles d’origine rétablis.', 'ok', { libelle: 'Annuler', fn: function () {
+      if (courant !== jeu) choisir(jeu);
+      jeu.kpis = avant.kpis; jeu.tuiles = avant.tuiles; garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
+    } });
   });
   $('formTuile').addEventListener('submit', enregistrer);
   $('fAnnuler').addEventListener('click', fermerDlg);
@@ -432,11 +533,18 @@
     if (b.dataset.modifierKpi != null) ouvrirDlg('kpi', +b.dataset.modifierKpi);
     else if (b.dataset.supprimerKpi != null) supprimer('kpi', +b.dataset.supprimerKpi);
   });
-  $('ongletsDlg').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) choisirMode(b.dataset.mode); });
-  $('ongletsDlg').addEventListener('keydown', function (e) {
+  voirJson(prefs.json === true);
+  $('btnJson').addEventListener('click', function () { var oui = $('pJson').hidden; voirJson(oui); retenir('json', oui); if (oui) $('fJson').focus(); });
+  $('ongletsForm').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) choisirSous(b.dataset.sous); });
+  $('ongletsForm').addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    choisirMode(modeDlg === 'form' ? 'json' : 'form'); document.querySelector('#ongletsDlg [aria-selected="true"]').focus();
+    var l = ['donnees', 'apparence', 'detail'], k = l.indexOf(sousOnglet) + (e.key === 'ArrowRight' ? 1 : -1);
+    choisirSous(l[(k + l.length) % l.length]); document.querySelector('#ongletsForm [aria-selected="true"]').focus();
   });
+  // Synchronisation : formulaire → JSON à chaque saisie ; JSON → formulaire après une pause de frappe (ou à la sortie du champ).
+  ['pForm', 'pFormKpi'].forEach(function (id) { ['input', 'change'].forEach(function (ev) { $(id).addEventListener(ev, function () { if ($('dlgTuile').open) jsonDepuisFormulaire(); }); }); });
+  $('fJson').addEventListener('input', function () { clearTimeout(minuteurJson); etatJson('…'); minuteurJson = setTimeout(formulaireDepuisJson, 400); });
+  $('fJson').addEventListener('change', function () { clearTimeout(minuteurJson); if (this.value !== dernierJson) formulaireDepuisJson(); });
   $('grille').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.modifier != null) ouvrirDlg('tuile', +b.dataset.modifier);
@@ -458,6 +566,11 @@
     $('grille').setAttribute('data-cols', String(n));
     document.querySelectorAll('#choixCols button').forEach(function (x) { x.classList.toggle('actif', x === b); });
   }
+  $('selPalette').innerHTML = optionsPalette('Couleurs des tuiles');
+  $('fPalette').innerHTML = optionsPalette('Palette de la page');
+  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage; apercu($('apercuPalette'), palettePage); }
+  $('selPalette').addEventListener('change', function () { palette(this.value); retenir('palette', palettePage); rendu(); });
+  $('fPalette').addEventListener('change', function () { apercu($('apercuFPalette'), this.value); });
   $('choixCols').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-cols]'); if (!b) return;
     colonnes(b.getAttribute('data-cols')); retenir('cols', b.getAttribute('data-cols'));
@@ -466,6 +579,7 @@
   // Reprise des préférences (valeurs inconnues ignorées)
   if (prefs.theme === 'dark' || prefs.theme === 'light') theme(prefs.theme);
   if (['1', '2', '3'].indexOf(String(prefs.cols)) >= 0) colonnes(prefs.cols);
+  if (typeof prefs.palette === 'string') palette(prefs.palette);
   if (prefs.onglet === 'graphes' || prefs.onglet === 'tableau') onglet = prefs.onglet;
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 

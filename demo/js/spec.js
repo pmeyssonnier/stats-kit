@@ -2,7 +2,11 @@
  * Une tuile s'écrit en JSON pur (aucune fonction) pour pouvoir être EXPORTÉE dans la feuille « configuration » d'un classeur Excel
  * et réimportée telle quelle :
  *   { type, titre, sousTitre?, large?, couleur?, format?: 'euros' | 'entier' | 'decimal',
- *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur } },
+ *     palette?: 'defaut' | 'daltonisme' | … (StatsKit.PALETTES) | [couleurs], imposerPalette?: false   (une palette choisie remplace
+ *       les couleurs fixées dans la tuile, sauf imposerPalette: false)
+ *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres empilées 100 %, barres en %, histogramme)
+ *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
+ *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
  *     series?: { champ, valeurs: { valeur: { libelle, couleur } } },
  *     mesure?: { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct', champ?, distinct?, unite? },
  *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
@@ -23,7 +27,7 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres100', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
+  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.
@@ -43,6 +47,7 @@
   function versConfig(t) {
     var c = {}, k;
     for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles'].indexOf(k) < 0) c[k] = t[k];
+    if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
     if (format(t.format)) c.format = format(t.format);
@@ -72,6 +77,7 @@
     });
   }
 
+  var ORIENTABLES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme'];
   var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
 
   // ── Validation : liste des erreurs, une phrase par problème (vide = valide). Ni schéma complet ni réglage inconnu refusé :
@@ -150,7 +156,16 @@
     if (t.type === 'aires' && t.series != null && t.mesure && objet(t.mesure) && !(root.StatsKit && root.StatsKit.additive(t.mesure))) {
       e.push('Aires empilées : les couches s’additionnent, choisissez « compte » ou « somme » (ou retirez la série).');
     }
-    if ((t.type === 'barres-empilees' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
+    if (t.orientation != null) {
+      if (ORIENTABLES.indexOf(t.type) < 0) e.push('« orientation » ne vaut que pour ' + ORIENTABLES.join(', ') + '.');
+      else if (t.orientation !== 'horizontale' && t.orientation !== 'verticale') e.push('« orientation » : « horizontale » ou « verticale ».');
+    }
+    if (t.type === 'histogramme' && objet(t.dimension)) {
+      var dh = t.dimension;
+      if (dh.intervalles != null && !(Number.isInteger(dh.intervalles) && dh.intervalles >= 1 && dh.intervalles <= 100)) e.push('Histogramme : « intervalles » doit être un entier de 1 à 100.');
+      if (dh.pas != null && !(typeof dh.pas === 'number' && isFinite(dh.pas) && dh.pas > 0)) e.push('Histogramme : « pas » (largeur des intervalles) doit être un nombre positif.');
+    }
+    if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
     erreursMesure(t.mesure, 'Mesure', e, cols);
     if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure)) {
@@ -159,6 +174,12 @@
     }
     erreursInfobulle(t.infobulle, e, cols);
     if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
+    if (t.palette != null) {
+      var noms = root.StatsKit ? Object.keys(root.StatsKit.PALETTES) : [];
+      if (Array.isArray(t.palette)) { if (!t.palette.length || !t.palette.every(couleur)) e.push('Palette : une liste de couleurs lisibles (ex. ["#1a237e", "#00897b"]).'); }
+      else if (noms.indexOf(t.palette) < 0) e.push('Palette inconnue « ' + t.palette + ' » (' + noms.join(', ') + ').');
+    }
+    if (t.imposerPalette != null && typeof t.imposerPalette !== 'boolean') e.push('imposerPalette : true ou false.');
     if (t.format != null && !format(t.format)) e.push('Format inconnu « ' + t.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
     if (t.largeurLibelles != null && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30 && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
@@ -186,5 +207,5 @@
   }
   function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
 
-  root.DemoSpec = { TYPES: TYPES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
+  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
 })(typeof window !== 'undefined' ? window : globalThis);
