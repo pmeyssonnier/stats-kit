@@ -52,9 +52,9 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
 
   // Icônes en haut à droite de chaque tuile : ⬇ PNG, ⠿ déplacer, ⧉ dupliquer, ✏️ modifier, ✕ supprimer — dans l'en-tête, hors de l'image exportée ; plus de pied de carte
   const ico = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), t = c.querySelector('.sk-entete');
-    return { ordre: [...t.querySelectorAll('button')].map(b => b.textContent.trim()), hors: !!t.querySelector('.tuile-actions[data-sk-hors-image]'),
+    return { ordre: [...t.querySelectorAll('button')].map(b => b.textContent.trim()), gauche: t.firstElementChild.matches('.tuile-poignee-zone[data-sk-hors-image]') && t.children[1].matches('.sk-titre'), hors: !!t.querySelector('.tuile-actions[data-sk-hors-image]'),
       pied: !!c.querySelector('.pied, textarea'), aria: t.querySelector('[data-supprimer]').getAttribute('aria-label') }; });
-  A(ico.ordre.join(' ') === '⬇ ⠿ ⧉ ✏️ ✕' && ico.hors && !ico.pied && /Supprimer la tuile/.test(ico.aria), 'tuile : ⬇ ⠿ ⧉ ✏️ ✕ groupés en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
+  A(ico.ordre.join(' ') === '⠿ ⬇ ⧉ ✏️ ✕' && ico.gauche && ico.hors && !ico.pied && /Supprimer la tuile/.test(ico.aria), 'tuile : ⠿ à gauche devant le titre, ⬇ ⧉ ✏️ ✕ en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
 
   // ✏️ → fenêtre pré-remplie (onglet Formulaire) ; Enregistrer remplace la tuile, réglages fins gardés
   await p.click('#grille .carte:nth-child(2) [data-modifier]');
@@ -91,7 +91,15 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(await p.evaluate(() => !document.getElementById('dlgTuile').open && !document.querySelector('#grille .carte.en-edition')), 'Annuler : fenêtre fermée sans rien changer');
 
   // ✕ puis Annuler
+  // ✕ : confirmation d'abord (focus sur « Annuler ») ; Annuler puis Échap ne suppriment rien
   await p.click('#grille .carte:nth-child(1) [data-supprimer]');
+  const conf = await p.evaluate(() => ({ ouvert: document.getElementById('dlgConfirmer').open, focus: document.activeElement.id, txt: document.getElementById('dlgConfirmer').textContent }));
+  A(conf.ouvert && conf.focus === 'confNon' && /Supprimer la tuile \?/.test(conf.txt) && /Chiffre d'affaires par catégorie/.test(conf.txt), '✕ : confirmation demandée, nom de la tuile cité, focus sur « Annuler »');
+  await p.click('#confNon');
+  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 5 && document.activeElement.dataset.supprimer === '0'), 'confirmation : « Annuler » ne supprime rien, focus rendu au ✕');
+  await p.click('#grille .carte:nth-child(1) [data-supprimer]'); await p.keyboard.press('Escape');
+  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 5), 'confirmation : Échap ne supprime rien');
+  await p.click('#grille .carte:nth-child(1) [data-supprimer]'); await p.click('#confOk');
   const sup = await p.evaluate(() => ({ n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent }));
   A(sup.n === 4 && /supprimée/.test(sup.msg) && /Annuler/.test(sup.msg), '✕ : tuile supprimée, message avec « Annuler »');
   await p.click('#message button');
@@ -150,6 +158,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(await p.evaluate(() => /KPI refusé/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open), 'JSON de KPI incomplet : refusé dans la fenêtre');
   await p.click('#fAnnuler');
   await p.click('#kpis .sk-kpi:nth-child(2) [data-supprimer-kpi]');
+  A(await p.evaluate(() => /Supprimer le KPI/.test(document.getElementById('confTitre').textContent)), '✕ KPI : confirmation demandée');
+  await p.click('#confOk');
   const supK = await p.evaluate(() => ({ n: window.Demo.courant().kpis.length, msg: document.getElementById('message').textContent }));
   A(supK.n === 6 && /KPI « Chiffre d'affaires » supprimé/.test(supK.msg), '✕ KPI : supprimé, message avec « Annuler »');
   await p.click('#message button');

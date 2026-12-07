@@ -143,6 +143,15 @@
       <button type="submit" id="fValider" class="bouton plein" value="ok">Ajouter</button></div>
   </form>
 </dialog>
+<!-- Confirmation d'une suppression (tuile ou KPI) -->
+<dialog id="dlgConfirmer" class="dlg-confirmer" aria-labelledby="confTitre" aria-describedby="confTexte">
+  <form method="dialog">
+    <h2 id="confTitre">Supprimer ?</h2>
+    <p id="confTexte"></p>
+    <div class="dlg-pied"><button type="submit" value="non" id="confNon" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="confOk" class="bouton plein danger">Supprimer</button></div>
+  </form>
+</dialog>
 
 <script src="lib/stats-kit.js"></script>
 <script src="lib/xlsx.full.min.js"></script>

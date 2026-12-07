@@ -1,6 +1,6 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
- * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
+ * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer (après confirmation). Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
  *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
@@ -150,10 +150,12 @@
       var tete = bloc.querySelector('.sk-entete');
       if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
       var act = document.createElement('span'); act.className = 'tuile-actions'; act.setAttribute('data-sk-hors-image', '');
-      // ⠿ poignée : glisser (souris ou doigt) pour déplacer la tuile, ou flèches du clavier ; ⧉ dupliquer
+      // ⠿ poignée (à gauche du titre) : glisser (souris ou doigt) pour déplacer la tuile, ou flèches du clavier ; ⧉ dupliquer
       carte.dataset.k = k;
-      act.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>'
-        + '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
+      var poi = document.createElement('span'); poi.className = 'tuile-poignee-zone'; poi.setAttribute('data-sk-hors-image', '');
+      poi.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>';
+      tete.insertBefore(poi, tete.firstChild);   // poignée à gauche, devant le titre
+      act.innerHTML = '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
         + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
@@ -616,7 +618,24 @@
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
     selonType();
   }
-  // Suppression d'une tuile ou d'un KPI, avec « Annuler » (retour à sa place).
+  // Confirmation (fenêtre modale) : `fn` n'est appelée que sur « Supprimer » (aussitôt, au clic) ; Échap ou « Annuler » ne font
+  // rien et rendent le focus au bouton d'origine. Le focus va d'abord sur « Annuler » : Entrée par réflexe ne supprime rien.
+  var aConfirmer = null, retourConfirmer = null;
+  function confirmer(titre, texte, ok, fn) {
+    var d = $('dlgConfirmer'); $('confTitre').textContent = titre; $('confTexte').textContent = texte; $('confOk').textContent = ok;
+    aConfirmer = fn; retourConfirmer = document.activeElement; d.returnValue = ''; d.showModal(); $('confNon').focus();
+  }
+  $('confOk').addEventListener('click', function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); });
+  $('dlgConfirmer').addEventListener('close', function () {
+    if (aConfirmer) { aConfirmer = null; if (retourConfirmer && retourConfirmer.isConnected) retourConfirmer.focus(); }
+  });
+  function demanderSuppression(genre, k) {
+    var l = genre === 'kpi' ? courant.kpis : courant.tuiles, o = l[k]; if (!o) return;
+    var nom = genre === 'kpi' ? o.libelle : (o.titre || o.type);
+    confirmer(genre === 'kpi' ? 'Supprimer le KPI ?' : 'Supprimer la tuile ?', '« ' + nom + ' » sera retiré' + (genre === 'kpi' ? '' : 'e') + ' de la page (« Annuler » dans le message qui suit pour le rétablir).',
+      'Supprimer', function () { supprimer(genre, k); });
+  }
+  // Suppression d'une tuile ou d'un KPI (après confirmation), avec « Annuler » (retour à sa place).
   function supprimer(genre, k) {
     var jeu = courant, l = genre === 'kpi' ? jeu.kpis : jeu.tuiles, o = l[k]; if (!o) return;
     var nom = genre === 'kpi' ? 'KPI « ' + o.libelle + ' » supprimé' : 'Tuile « ' + (o.titre || o.type) + ' » supprimée';
@@ -741,7 +760,7 @@
   $('kpis').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.modifierKpi != null) ouvrirDlg('kpi', +b.dataset.modifierKpi);
-    else if (b.dataset.supprimerKpi != null) supprimer('kpi', +b.dataset.supprimerKpi);
+    else if (b.dataset.supprimerKpi != null) demanderSuppression('kpi', +b.dataset.supprimerKpi);
   });
   voirJson(prefs.json === true);
   $('btnJson').addEventListener('click', function () { var oui = $('pJson').hidden; voirJson(oui); retenir('json', oui); if (oui) $('fJson').focus(); });
@@ -758,7 +777,7 @@
   $('grille').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.modifier != null) ouvrirDlg('tuile', +b.dataset.modifier);
-    else if (b.dataset.supprimer != null) supprimer('tuile', +b.dataset.supprimer);
+    else if (b.dataset.supprimer != null) demanderSuppression('tuile', +b.dataset.supprimer);
     else if (b.dataset.dupliquer != null) dupliquer(+b.dataset.dupliquer);
   });
   $('ongletsPage').addEventListener('click', function (e) {
