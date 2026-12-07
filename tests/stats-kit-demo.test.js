@@ -71,10 +71,15 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
 
   // ✏️ → JSON à côté du formulaire : la configuration complète, modifiable ; JSON invalide refusé dans la fenêtre
   await p.click('#grille .carte:nth-child(3) [data-modifier]');
+  const masque = await p.evaluate(() => ({ json: !!document.getElementById('pJson').offsetParent, form: !!document.getElementById('pForm').offsetParent,
+    tenu: JSON.parse(document.getElementById('fJson').value).titre, larg: Math.round(document.getElementById('dlgTuile').getBoundingClientRect().width) }));
+  A(!masque.json && masque.form && masque.tenu === 'Panier moyen par région' && masque.larg <= 722, 'JSON masqué par défaut : formulaire seul, JSON tenu à jour en coulisse → ' + JSON.stringify(masque));
+  await p.click('#btnJson');
   const js = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
   const cote = await p.evaluate(() => { const v = id => !!document.getElementById(id).offsetParent, f = document.getElementById('pForm').getBoundingClientRect(), j = document.getElementById('pJson').getBoundingClientRect();
     return { form: v('pForm'), json: v('pJson'), cote: j.left >= f.right - 1, donnees: v('sDonnees'), apparence: v('sApparence'), detail: v('sDetail') }; });
-  A(cote.form && cote.json && cote.cote && cote.donnees && !cote.apparence && !cote.detail, 'fenêtre : formulaire (onglet Données ouvert) et JSON côte à côte → ' + JSON.stringify(cote));
+  A(cote.form && cote.json && cote.cote && cote.donnees && !cote.apparence && !cote.detail && await p.getAttribute('#btnJson', 'aria-pressed') === 'true',
+    '« { } JSON » : formulaire (onglet Données ouvert) et JSON côte à côte → ' + JSON.stringify(cote));
   A(js.titre === 'Panier moyen par région' && js.format === 'euros' && Array.isArray(js.infobulle), 'onglet JSON : configuration complète de la tuile (format, infobulle…)');
   await p.evaluate(() => { const ta = document.getElementById('fJson'), t = JSON.parse(ta.value); t.titre = 'Panier moyen (JSON)'; t.couleur = '#c62828'; ta.value = JSON.stringify(t); });
   await p.click('#fValider');

@@ -27,6 +27,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   fait défiler la ligne changée ; un JSON valide met le formulaire à jour, réglages avancés gardés ; état « à jour /
   incomplet / invalide »). JSON compact (petits tableaux et objets sur une ligne). Sur écran étroit, le JSON passe sous
   le formulaire. Remplace les onglets « Formulaire » / « JSON (avancé) ».
+  Le JSON est **masqué par défaut** (il reste généré par le formulaire et enregistré) ; le bouton « { } JSON » l'affiche
+  pour les réglages avancés, choix gardé dans les préférences.
 - **Palette** au choix pour toute la page (🎨, gardée dans les préférences, avec aperçu) et par tuile (formulaire,
   prioritaire sur celle de la page) ; une palette choisie remplace les couleurs fixées dans les tuiles.
 - Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme

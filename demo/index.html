@@ -58,6 +58,7 @@
 <dialog id="dlgTuile" aria-labelledby="dlgTitre">
   <form id="formTuile" method="dialog">
     <div class="dlg-tete"><h2 id="dlgTitre">➕ Ajouter une tuile</h2>
+      <button type="button" id="btnJson" class="bouton clair petit" aria-pressed="false" aria-controls="pJson" title="Afficher la configuration JSON (réglages avancés : libellés, couleurs une à une, tranches, infobulle…)">{ } JSON</button>
       <button type="button" class="icone" id="dlgFermer" aria-label="Fermer sans enregistrer">✕</button></div>
     <div class="dlg-corps">
     <div class="dlg-form">
@@ -88,7 +89,7 @@
         <label class="seul-orientable">Orientation <select id="fOrient">
           <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
         <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
-        <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Libellés, couleurs une à une, tranches, infobulle, hauteur : dans le JSON, à droite.</p>
+        <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Libellés, couleurs une à une, tranches, infobulle, hauteur : dans le JSON (bouton « { } JSON » en haut de la fenêtre).</p>
       </div>
       <div id="sDetail" role="tabpanel" aria-labelledby="tDetail" class="champs" hidden>
         <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
@@ -111,10 +112,10 @@
       <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
       <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
-      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans le JSON, à droite.</p>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans le JSON (bouton « { } JSON »).</p>
     </div>
     </div>
-    <div id="pJson" class="dlg-json">
+    <div id="pJson" class="dlg-json" hidden>
       <div class="json-tete"><label for="fJson">JSON <span>(en direct, modifiable)</span></label><span id="jsonEtat" class="json-etat" role="status"></span></div>
       <textarea id="fJson" spellcheck="false"></textarea>
       <p class="aide">Le formulaire et le JSON restent synchronisés : une modification du formulaire réécrit le JSON ; un JSON valide met le formulaire à jour (les réglages avancés sont gardés). Format décrit en tête de <code>js/spec.js</code>.</p>
