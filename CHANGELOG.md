@@ -45,6 +45,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   hiérarchiques : bulles, barres et carte par région, clic = provinces de la région, puis clic = communes de la province ;
   heatmap province × mois ; cartes des communes et des provinces.
 - **Détails imbriqués** dans le JSON des tuiles : un `detail` peut avoir le sien (3 niveaux au plus), format hérité.
+- **Déplacer, réorganiser, dupliquer une tuile** : poignée ⠿ à glisser (souris, doigt ou stylet ; un repère montre où la
+  tuile s'insère) ou flèches ← → / Début / Fin au clavier ; ⧉ duplique la tuile juste après elle (« (copie) »). Ordre
+  gardé dans le navigateur, « Annuler » après chaque action.
+- **Onglet « Détail au clic »** : titre du détail et mesure du détail (type et colonne) ; vides = automatiques (« par » +
+  la colonne ; la mesure de la tuile, qu'il suit).
 - **Infobulle au formulaire** (tuile : onglet Apparence ; KPI) : une ligne par mesure — mesure, colonne, valeur comptée
   (pour une part), libellé (`{n}` = la valeur, automatique s'il est vide), décimales — avec ＋ / ✕ ; synchronisée avec le
   JSON. Elle ne se réglait jusqu'ici que dans le JSON.

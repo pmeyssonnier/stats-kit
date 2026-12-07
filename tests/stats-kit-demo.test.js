@@ -50,11 +50,11 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const bb = await etat();
   A(bb.jeu === 'B' && bb.cartes === 5 && bb.kpis === 6 && /460 lignes/.test(bb.resume), 'jeu B : 5 tuiles, 6 indicateurs, 460 lignes');
 
-  // Icônes en haut à droite de chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer — dans l'en-tête, hors de l'image exportée ; plus de pied de carte
+  // Icônes en haut à droite de chaque tuile : ⬇ PNG, ⠿ déplacer, ⧉ dupliquer, ✏️ modifier, ✕ supprimer — dans l'en-tête, hors de l'image exportée ; plus de pied de carte
   const ico = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), t = c.querySelector('.sk-entete');
     return { ordre: [...t.querySelectorAll('button')].map(b => b.textContent.trim()), hors: !!t.querySelector('.tuile-actions[data-sk-hors-image]'),
       pied: !!c.querySelector('.pied, textarea'), aria: t.querySelector('[data-supprimer]').getAttribute('aria-label') }; });
-  A(ico.ordre.join(' ') === '⬇ ✏️ ✕' && ico.hors && !ico.pied && /Supprimer la tuile/.test(ico.aria), 'tuile : ⬇ ✏️ ✕ groupés en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
+  A(ico.ordre.join(' ') === '⬇ ⠿ ⧉ ✏️ ✕' && ico.hors && !ico.pied && /Supprimer la tuile/.test(ico.aria), 'tuile : ⬇ ⠿ ⧉ ✏️ ✕ groupés en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
 
   // ✏️ → fenêtre pré-remplie (onglet Formulaire) ; Enregistrer remplace la tuile, réglages fins gardés
   await p.click('#grille .carte:nth-child(2) [data-modifier]');
@@ -96,6 +96,38 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(sup.n === 4 && /supprimée/.test(sup.msg) && /Annuler/.test(sup.msg), '✕ : tuile supprimée, message avec « Annuler »');
   await p.click('#message button');
   A(await p.evaluate(() => window.Demo.courant().tuiles.length === 5 && window.Demo.courant().tuiles[0].titre === "Chiffre d'affaires par catégorie"), 'Annuler : tuile rétablie à sa place');
+
+  // ⧉ dupliquer, ⠿ déplacer (clavier et glisser-déposer), chacun avec « Annuler »
+  const titres = () => p.evaluate(() => window.Demo.courant().tuiles.map(t => t.titre));
+  const ord0 = await titres();
+  await p.click('#grille .carte:nth-child(2) [data-dupliquer]');
+  let tt = await titres();
+  A(tt.length === 6 && tt[2] === ord0[1] + ' (copie)' && await p.evaluate(() => document.activeElement.dataset.dupliquer === '2') && await p.$$eval('#grille .carte', c => c.length) === 6,
+    '⧉ : copie insérée juste après l’original, titre « (copie) », dessinée → ' + tt[2]);
+  await p.click('#message button');
+  A(JSON.stringify(await titres()) === JSON.stringify(ord0), 'Annuler : copie retirée');
+  await p.focus('#grille .carte:nth-child(1) [data-deplacer]'); await p.keyboard.press('ArrowRight');
+  tt = await titres();
+  A(tt[1] === ord0[0] && tt[0] === ord0[1] && await p.evaluate(() => document.activeElement.dataset.deplacer === '1'), '⠿ + → : tuile avancée d’une place, poignée toujours sous le focus');
+  await p.keyboard.press('End'); tt = await titres();
+  A(tt[4] === ord0[0], '⠿ + Fin : tuile en dernière place');
+  await p.keyboard.press('Home'); A((await titres())[0] === ord0[0], '⠿ + Début : tuile en première place');
+  const glisser = async (de, vers, apres) => {
+    const h = await p.locator('#grille .carte:nth-child(' + de + ') [data-deplacer]').boundingBox(), c = await p.locator('#grille .carte:nth-child(' + vers + ')').boundingBox();
+    await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p.mouse.down();
+    await p.mouse.move(c.x + c.width * (apres ? 0.8 : 0.2), c.y + c.height * (apres ? 0.8 : 0.2), { steps: 6 });
+    const marque = await p.locator('#grille .carte:nth-child(' + vers + ')').getAttribute('class');
+    await p.mouse.up(); return marque;
+  };
+  const mq = await glisser(1, 3, true); tt = await titres();
+  A(/cible-apres/.test(mq) && tt[2] === ord0[0] && tt[0] === ord0[1] && tt[1] === ord0[2], 'glisser-déposer par ⠿ : repère « après » sur la tuile visée, tuile 1 posée après la 3ᵉ → ' + JSON.stringify(tt.slice(0, 3)));
+  await p.click('#message button');
+  A(JSON.stringify(await titres()) === JSON.stringify(ord0), 'Annuler : ordre d’origine rétabli');
+  await glisser(4, 1, false); tt = await titres();
+  A(tt[0] === ord0[3] && tt[1] === ord0[0], 'glisser-déposer : 4ᵉ tuile posée avant la 1ʳᵉ');
+  await p.click('#message button');
+  await p.locator('#grille .carte:nth-child(2) [data-deplacer]').click();
+  A(JSON.stringify(await titres()) === JSON.stringify(ord0), 'simple clic sur ⠿ : rien ne bouge');
 
   // KPI : ✏️ ✕ sur chaque indicateur ; ➕ Ajouter un KPI ; modification (formulaire, couleur gardée) ; JSON ; suppression + Annuler
   const kp = await p.evaluate(() => ({ n: document.querySelectorAll('#kpis .sk-kpi').length, ico: [...document.querySelectorAll('#kpis .sk-kpi')].every(k => k.querySelector('[data-modifier-kpi]') && k.querySelector('[data-supprimer-kpi]')) }));
@@ -573,6 +605,29 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(autoTypes.join(' ') === 'mois→lignes region→donut province→treemap revenu_median→histogramme',
     'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
+  // Titre et mesure du détail au formulaire (onglet Détail au clic) : écrits dans le JSON, relus, gardés quand on ne change que le titre
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
+  await p.click('#tDetail');
+  const avantDet = await p.evaluate(() => ({ titre: document.getElementById('fDetTitre').closest('label').hidden, champ: document.getElementById('lblDetChamp').hidden }));
+  await p.selectOption('#fDetail', 'commune'); await p.fill('#fDetTitre', 'Communes de la région'); await p.selectOption('#fDetMesure', 'moyenne');
+  const champVu = await p.evaluate(() => !document.getElementById('lblDetChamp').hidden);
+  await p.selectOption('#fDetChamp', 'chomage_pct'); await p.click('#fValider');
+  const dTit = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(avantDet.titre && avantDet.champ && champVu && dTit.detail.titre === 'Communes de la région' && dTit.detail.mesure.type === 'moyenne' && dTit.detail.mesure.champ === 'chomage_pct'
+    && dTit.detail.type === 'barres' && dTit.mesure.champ === 'naissances' && !('mesurePropre' in dTit.detail),
+    'détail : titre et mesure propres (moyenne du chômage sous une somme de naissances), champs cachés sans colonne de détail → ' + JSON.stringify(dTit.detail));
+  const kDet = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
+  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail');
+  const relDet = await p.evaluate(() => ({ t: document.getElementById('fDetTitre').value, m: document.getElementById('fDetMesure').value, c: document.getElementById('fDetChamp').value }));
+  await p.fill('#fDetTitre', ''); await p.click('#fValider');
+  const dTit2 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
+  A(relDet.t === 'Communes de la région' && relDet.m === 'moyenne' && relDet.c === 'chomage_pct' && dTit2.titre === 'par commune' && dTit2.mesure.type === 'moyenne',
+    'détail relu au formulaire ; titre vidé → automatique (« par commune »), mesure propre gardée → ' + JSON.stringify(relDet));
+  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail'); await p.selectOption('#fDetMesure', ''); await p.click('#fValider');
+  const dTit3 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
+  A(dTit3.mesure && dTit3.mesure.type === 'somme' && dTit3.mesure.champ === 'naissances', '« Celle de la tuile » : le détail reprend la mesure de la tuile');
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
   // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
   await p.selectOption('#selJeu', 'A');
   const kEmp = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.detail && t.detail.type === 'barres-empilees'));

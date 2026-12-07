@@ -105,8 +105,13 @@
         <label data-sauf="nuage">Graphique du détail <select id="fDetailType">
           <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
           <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="histogramme">Histogramme</option><option value="lignes">Lignes</option></select></label>
+        <label data-sauf="nuage" class="si-detail">Titre du détail <input id="fDetTitre" type="text" placeholder="(automatique : « par » + la colonne)"></label>
+        <label data-sauf="nuage" class="si-detail">Mesure du détail <select id="fDetMesure">
+          <option value="">Celle de la tuile</option><option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+          <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+        <label data-sauf="nuage" class="si-detail" id="lblDetChamp">… sur la colonne <select id="fDetChamp"></select></label>
         <p class="aide" data-pour="nuage" hidden>Un nuage de points n'a pas de détail au clic (un point = une ligne).</p>
-        <p class="aide" data-sauf="nuage">Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, histogramme pour une colonne numérique, barres pour une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Sankey : la colonne du détail devient son 3ᵉ niveau.</p>
+        <p class="aide" data-sauf="nuage">Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; titre et mesure du détail : automatiques (« par » + la colonne ; la mesure de la tuile), ou choisis ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, histogramme pour une colonne numérique, barres pour une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Sankey : la colonne du détail devient son 3ᵉ niveau.</p>
       </div>
     </div>
     <div id="pFormKpi" class="champs" hidden>

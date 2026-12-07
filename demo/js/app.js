@@ -1,6 +1,6 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
- * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
+ * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
  *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
@@ -69,6 +69,12 @@
     document.querySelectorAll('#pForm [data-sauf]').forEach(function (e) { e.hidden = dans(e, 'data-sauf'); });
     var parLigne = type === 'bulles' && $('fTaille').value !== '';
     if (parLigne) document.querySelectorAll('#pForm .si-mesure, #sDetail [data-sauf]').forEach(function (e) { e.hidden = true; });
+    // Titre et mesure du détail : seulement avec une colonne de détail (pas pour le Sankey : 3ᵉ niveau) ; colonne si la mesure en a une
+    if (!parLigne && type !== 'nuage') {
+      var sansDet = !$('fDetail').value || type === 'sankey';
+      document.querySelectorAll('#sDetail .si-detail').forEach(function (e) { e.hidden = sansDet; });
+      if (!sansDet) $('lblDetChamp').hidden = !$('fDetMesure').value || $('fDetMesure').value === 'compte';
+    }
     var points = type === 'carte' && $('fCleFond').value === '';
     document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
     $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : type === 'bulles' ? (parLigne ? 'Couleur des bulles' : 'Une bulle par')
@@ -144,7 +150,11 @@
       var tete = bloc.querySelector('.sk-entete');
       if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
       var act = document.createElement('span'); act.className = 'tuile-actions'; act.setAttribute('data-sk-hors-image', '');
-      act.innerHTML = '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
+      // ⠿ poignée : glisser (souris ou doigt) pour déplacer la tuile, ou flèches du clavier ; ⧉ dupliquer
+      carte.dataset.k = k;
+      act.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>'
+        + '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
+        + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
     });
@@ -161,7 +171,7 @@
     $('fType').innerHTML = DemoSpec.TYPES.map(function (t) { return '<option value="' + t + '">' + esc(TYPES_LIB[t]) + '</option>'; }).join('');
     $('fDim').innerHTML = options(utiles);
     $('fSerie').innerHTML = options(analyse.filter(function (c) { return c.genre === 'categorie'; }), '(aucune)');
-    $('fChamp').innerHTML = options(nums, '—');
+    $('fChamp').innerHTML = options(nums, '—'); $('fDetChamp').innerHTML = options(nums, '—');
     $('fChampL').innerHTML = options(nums, '—');
     var nombres = analyse.filter(function (c) { return c.genre === 'nombre'; });
     $('fX').innerHTML = options(nombres); $('fY').innerHTML = options(nombres);
@@ -261,9 +271,17 @@
       t.mesure = { type: mes, champ: champ };
     }
     if (det && type !== 'sankey') {
-      var dt = $('fDetailType').value, pb = dt === 'auto' ? null : obstacleDetail(dt, t.mesure);
+      // Mesure du détail : « Celle de la tuile » (défaut, elle la suit) ou une autre (ex. tuile en somme, détail en moyenne)
+      var dm = $('fDetMesure').value, dc = $('fDetChamp').value, mDet = t.mesure;
+      if (dm) {
+        if (dm !== 'compte' && !dc) return refus('Mesure du détail : choisissez sa colonne (« … sur la colonne »).');
+        mDet = dm === 'compte' ? { type: 'compte' } : { type: dm, champ: dc };
+      }
+      var dt = $('fDetailType').value, pb = dt === 'auto' ? null : obstacleDetail(dt, mDet);
       if (pb) return refus('Graphique du détail : ' + pb);
-      t.detail = detailDe(det, t.mesure, dt);
+      t.detail = detailDe(det, mDet, dt);
+      if (dm && dm === 'compte') delete t.detail.mesure;
+      if ($('fDetTitre').value.trim()) t.detail.titre = $('fDetTitre').value.trim();
     }
     if (!DemoSpec.valide(t, courant.colonnes)) { return refus('Tuile incomplète.'); }
     return t;
@@ -347,8 +365,15 @@
       var suit = memeM(orig.detail.mesure || orig.mesure, orig.mesure) && !memeM(t.mesure, orig.mesure);
       r.detail = copie(orig.detail);
       // « Automatique » : le graphique d'origine reste, sauf si la mesure suivie change (il s'adapte) ; un choix explicite s'impose.
-      if ($('fDetailType').value !== 'auto' || suit) r.detail.type = t.detail.type;
-      if (suit) { if (t.mesure) r.detail.mesure = t.mesure; else delete r.detail.mesure; }
+      var propre = !!$('fDetMesure').value,   // mesure du détail choisie : elle ne suit plus celle de la tuile
+        od = orig.detail.mesure || orig.mesure, nd = propre ? t.detail.mesure : null;
+      var change = propre && !memeM(od, nd);   // mesure du détail choisie, différente de l'origine : le graphique automatique s'adapte
+      if ($('fDetailType').value !== 'auto' || (suit && !propre) || change) r.detail.type = t.detail.type;
+      if (propre) {   // mesure propre : type et colonne du formulaire, le reste (unite, distinct…) de l'origine s'ils sont les mêmes
+        if (!nd) r.detail.mesure = { type: 'compte' };
+        else r.detail.mesure = memeM(orig.detail.mesure, nd) ? orig.detail.mesure : nd;
+      } else if (suit || !memeM(od, orig.mesure)) { if (t.mesure) r.detail.mesure = t.mesure; else delete r.detail.mesure; }
+      r.detail.titre = t.detail.titre;
     } else r.detail = t.detail;
     // Mesure : type et colonne du formulaire, le reste de l'origine (unite, distinct, valeur…) ; « Nombre de lignes » sans mesure
     // écrite garde une mesure d'origine de type compte (ex. { type: 'compte', distinct: 'nr_hh', unite: 'ménages' }).
@@ -532,7 +557,7 @@
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
     majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); remplirInfos($('fInfo'), []); if (o) remplir(o); }
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fDetTitre').value = ''; $('fDetMesure').value = ''; $('fDetChamp').value = ''; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); remplirInfos($('fInfo'), []); if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
     if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
@@ -578,12 +603,18 @@
     // Graphique du détail : « Automatique » s'il est celui que l'automatique choisirait (il suivra alors un changement de mesure).
     // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
     var dType = t.detail && t.detail.type, dansListe = [].some.call($('fDetailType').options, function (o) { return o.value === dType; });
+    // Titre et mesure du détail : vides / « Celle de la tuile » s'ils sont automatiques
+    var td = t.detail || {}, dimD = td.dimension && td.dimension.champ;
+    $('fDetTitre').value = td.titre && td.titre !== 'par ' + dimD ? td.titre : '';
+    var mD = td.mesure, mT = t.mesure || { type: 'compte' }, egale = !mD || ((mD.type || 'compte') === (mT.type || 'compte') && (mD.champ || '') === (mT.champ || ''));
+    $('fDetMesure').value = egale ? '' : mD.type || 'compte'; val('fDetChamp', egale ? '' : mD.champ || '');
     $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
     $('fOrient').value = t.orientation === 'horizontale' || t.orientation === 'verticale' ? t.orientation : '';
     $('fPalette').value = typeof t.palette === 'string' && StatsKit.PALETTES[t.palette] ? t.palette : ''; apercu($('apercuFPalette'), $('fPalette').value);
     remplirInfos($('fInfo'), t.infobulle);
     val('fMesure', t.mesure ? t.mesure.type : 'compte');
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
+    selonType();
   }
   // Suppression d'une tuile ou d'un KPI, avec « Annuler » (retour à sa place).
   function supprimer(genre, k) {
@@ -595,6 +626,71 @@
       l.splice(Math.min(k, l.length), 0, o); garderConfig(jeu); rendu(); message(nom.replace(/supprimée?$/, function (m) { return m === 'supprimée' ? 'rétablie' : 'rétabli'; }) + '.', 'ok');
     } });
   }
+
+  // Duplication : copie juste après l'original, titre suivi de « (copie) », avec « Annuler ».
+  function dupliquer(k) {
+    var jeu = courant, t = jeu.tuiles[k]; if (!t) return;
+    var copie = JSON.parse(JSON.stringify(t)); copie.titre = (t.titre || t.type) + ' (copie)';
+    jeu.tuiles.splice(k + 1, 0, copie); garderConfig(jeu); rendu(); focusTuile(k + 1, 'dupliquer');
+    message('Tuile « ' + (t.titre || t.type) + ' » dupliquée.', 'ok', { libelle: 'Annuler', fn: function () {
+      if (courant !== jeu) choisir(jeu);
+      var i = jeu.tuiles.indexOf(copie); if (i >= 0) { jeu.tuiles.splice(i, 1); garderConfig(jeu); rendu(); } message('Copie retirée.', 'ok');
+    } });
+  }
+  // Déplacement de la tuile `de` à la position `vers` (indices de la liste après retrait), avec « Annuler ».
+  function deplacer(de, vers, garderFocus) {
+    var jeu = courant, l = jeu.tuiles; vers = Math.max(0, Math.min(l.length - 1, vers));
+    if (de === vers || !l[de]) return;
+    var t = l.splice(de, 1)[0]; l.splice(vers, 0, t); garderConfig(jeu); rendu();
+    if (garderFocus) focusTuile(vers, 'deplacer');
+    message('Tuile « ' + (t.titre || t.type) + ' » déplacée en position ' + (vers + 1) + ' sur ' + l.length + '.', 'ok', { libelle: 'Annuler', fn: function () {
+      if (courant !== jeu) choisir(jeu);
+      var i = l.indexOf(t); if (i >= 0) { l.splice(i, 1); l.splice(de, 0, t); garderConfig(jeu); rendu(); } message('Déplacement annulé.', 'ok');
+    } });
+  }
+  function focusTuile(k, quoi) { var b = document.querySelector('#grille [data-' + quoi + '="' + k + '"]'); if (b) b.focus(); }
+  // Glisser-déposer par la poignée ⠿ (évènements pointeur : souris, doigt et stylet). La tuile survolée montre où la tuile
+  // déplacée viendra : avant elle (moitié gauche / haute) ou après (moitié droite / basse).
+  var glisse = null;
+  function cibleSous(x, y) {
+    var el = document.elementFromPoint(x, y), c = el && el.closest('#grille .carte'); if (!c || !glisse || +c.dataset.k === glisse.de) return null;
+    // tuile seule sur sa ligne (large, ou grille d'une colonne) : avant = au-dessus, après = au-dessous ; sinon gauche / droite
+    var r = c.getBoundingClientRect(), g = $('grille').getBoundingClientRect(), v = r.width > g.width * 0.75, apres = v ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
+    return { carte: c, k: +c.dataset.k, apres: apres, v: v };
+  }
+  function marquer(c) {
+    document.querySelectorAll('#grille .cible-avant, #grille .cible-apres').forEach(function (e) { e.classList.remove('cible-avant', 'cible-apres', 'cible-v'); });
+    if (c) { c.carte.classList.add(c.apres ? 'cible-apres' : 'cible-avant'); c.carte.classList.toggle('cible-v', c.v); }
+  }
+  $('grille').addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('[data-deplacer]'); if (!b || e.button > 0) return;
+    e.preventDefault(); b.setPointerCapture(e.pointerId);
+    glisse = { de: +b.dataset.deplacer, x: e.clientX, y: e.clientY, bouge: false, cible: null, carte: b.closest('.carte') };
+  });
+  $('grille').addEventListener('pointermove', function (e) {
+    if (!glisse) return;
+    if (!glisse.bouge && Math.abs(e.clientX - glisse.x) + Math.abs(e.clientY - glisse.y) < 6) return;
+    glisse.bouge = true; glisse.carte.classList.add('en-deplacement');
+    glisse.cible = cibleSous(e.clientX, e.clientY); marquer(glisse.cible);
+  });
+  function finGlisse(e, annule) {
+    if (!glisse) return;
+    var g = glisse; glisse = null; marquer(null); g.carte.classList.remove('en-deplacement');
+    if (annule || !g.bouge) return;
+    var c = cibleSous(e.clientX, e.clientY) || g.cible; if (!c) return;
+    var vers = c.k + (c.apres ? 1 : 0); if (vers > g.de) vers--;
+    deplacer(g.de, vers, true);
+  }
+  $('grille').addEventListener('pointerup', function (e) { finGlisse(e, false); });
+  $('grille').addEventListener('pointercancel', function (e) { finGlisse(e, true); });
+  // Clavier sur la poignée : ← ↑ avant, → ↓ après, Début / Fin : première / dernière place.
+  $('grille').addEventListener('keydown', function (e) {
+    var b = e.target.closest('[data-deplacer]'); if (!b) return;
+    var k = +b.dataset.deplacer, n = courant.tuiles.length;
+    var vers = { ArrowLeft: k - 1, ArrowUp: k - 1, ArrowRight: k + 1, ArrowDown: k + 1, Home: 0, End: n - 1 }[e.key];
+    if (vers == null) return;
+    e.preventDefault(); deplacer(k, vers, true);
+  });
 
   // ── Import / export ──────────────────────────────────────────────────────────
   function importer(fichier) {
@@ -618,6 +714,8 @@
   $('fType').addEventListener('change', selonType);
   $('fTaille').addEventListener('change', selonType);
   $('fCleFond').addEventListener('change', selonType);
+  $('fDetail').addEventListener('change', selonType);
+  $('fDetMesure').addEventListener('change', selonType);
   $('fFond').addEventListener('change', function () { majCles(); selonType(); });
   $('fichier').addEventListener('change', function () { var f = this.files[0]; if (f) importer(f); this.value = ''; });
   $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
@@ -661,6 +759,7 @@
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.modifier != null) ouvrirDlg('tuile', +b.dataset.modifier);
     else if (b.dataset.supprimer != null) supprimer('tuile', +b.dataset.supprimer);
+    else if (b.dataset.dupliquer != null) dupliquer(+b.dataset.dupliquer);
   });
   $('ongletsPage').addEventListener('click', function (e) {
     var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); rendu(); b.focus();
