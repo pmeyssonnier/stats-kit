@@ -490,6 +490,35 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await pp.reload(); await pp.waitForSelector('#grille .carte');
   A(await pp.evaluate(() => document.getElementById('selJeu').value === 'A' && document.documentElement.dataset.theme === 'light'),
     'préférences illisibles : ignorées, page par défaut (jeu A, thème clair)');
+
+  // Configuration des jeux A / B / C gardée d'une ouverture à l'autre (ex. le détail au clic d'une tuile) ; « ↺ Tuiles d'origine » l'efface
+  const detail0 = () => pp.evaluate(() => { const t = window.Demo.courant().tuiles[0]; return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; });
+  const origine = await detail0(), cols = await pp.evaluate(() => window.Demo.courant().colonnes);
+  const autre = cols.find(c => c !== origine);
+  A(await pp.evaluate(() => document.getElementById('btnOrigine').hidden), 'configuration d’origine : bouton « ↺ Tuiles d’origine » caché');
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.selectOption('#fDetail', autre); await pp.click('#fValider');
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const gard = { detail: await detail0(), bouton: await pp.evaluate(() => !document.getElementById('btnOrigine').hidden),
+    cles: await pp.evaluate(() => Object.keys(localStorage).sort().join()) };
+  A(gard.detail === autre && gard.bouton && gard.cles === 'statskit-demo.config,statskit-demo.prefs',
+    'détail au clic modifié : gardé après rechargement (« ' + origine + ' » → « ' + autre + ' »), bouton « ↺ Tuiles d’origine » visible → ' + JSON.stringify(gard));
+  await pp.click('#btnOrigine'); await pp.reload(); await pp.waitForSelector('#grille .carte');
+  A(await detail0() === origine && await pp.evaluate(() => document.getElementById('btnOrigine').hidden && !localStorage.getItem('statskit-demo.config')),
+    '« ↺ Tuiles d’origine » : configuration d’origine rétablie et effacée du navigateur');
+  // Tuiles automatiques de chaque jeu : acceptées à la relecture (même validation que l'onglet JSON) → gardées
+  const auto = {};
+  for (const id of ['A', 'B', 'C']) {
+    await pp.selectOption('#selJeu', id); await pp.click('#btnAuto');
+    auto[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles }));
+  }
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const relu = {};
+  for (const id of ['A', 'B', 'C']) { await pp.selectOption('#selJeu', id); relu[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles })); }
+  A(['A', 'B', 'C'].every(id => relu[id] === auto[id]), 'tuiles automatiques des jeux A, B et C gardées telles quelles après rechargement');
+  await pp.evaluate(() => localStorage.setItem('statskit-demo.config', JSON.stringify({ A: { kpis: [], tuiles: [{ type: 'barres', dimension: { champ: 'colonne_inconnue' } }] } })));
+  await pp.reload(); await pp.waitForSelector('#grille .carte'); await pp.selectOption('#selJeu', 'A');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles.length > 1 && !JSON.parse(localStorage.getItem('statskit-demo.config') || '{}').A),
+    'configuration gardée invalide (colonne inconnue) : ignorée et effacée, jeu A d’origine');
   await cp.close();
 
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));

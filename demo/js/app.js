@@ -1,7 +1,9 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
  * « Graphiques » (indicateurs + tuiles) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
- * fenêtre « Ajouter / Modifier une tuile » (onglets Formulaire et JSON) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi) ; seules les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, jeu A / B) sont
- *   gardées d'une ouverture à l'autre, dans ce navigateur (localStorage « statskit-demo.prefs ») — jamais les données ni les tuiles.
+ * fenêtre « Ajouter / Modifier une tuile » (onglets Formulaire et JSON) ; sur chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer. Tout reste dans le navigateur (aucun envoi).
+ *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, jeu A / B / C ;
+ *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
+ *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees.
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees */
@@ -9,12 +11,36 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var jeux = DemoDonnees.jeux.map(function (j) { return Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, j); });
-  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   // Préférences d'affichage : confort propre à ce navigateur, sans effet si le stockage est refusé (navigation privée, file://…).
   var CLE_PREFS = 'statskit-demo.prefs';
-  var prefs = (function () { try { var p = JSON.parse(localStorage.getItem(CLE_PREFS) || '{}'); return p && typeof p === 'object' ? p : {}; } catch (_e) { return {}; } })();
-  function retenir(cle, val) { prefs[cle] = val; try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch (_e) { /* stockage refusé : préférence non gardée */ } }
+  function lireStockage(cle) { try { var p = JSON.parse(localStorage.getItem(cle) || '{}'); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (_e) { return {}; } }
+  function ecrireStockage(cle, o) { try { if (Object.keys(o).length) localStorage.setItem(cle, JSON.stringify(o)); else localStorage.removeItem(cle); } catch (_e) { /* stockage refusé : rien n'est gardé */ } }
+  var prefs = lireStockage(CLE_PREFS);
+  function retenir(cle, val) { prefs[cle] = val; ecrireStockage(CLE_PREFS, prefs); }
+  // Configuration des jeux A / B / C (KPI + tuiles) : gardée telle que modifiée ; { id: { kpis, tuiles } }, seulement si elle diffère
+  // de l'origine. Relue avec la même validation que l'onglet JSON : un jeu dont un KPI ou une tuile est refusé repart de l'origine.
+  var CLE_CONFIG = 'statskit-demo.config';
+  var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
+  var jeux = DemoDonnees.jeux.map(function (j) {
+    var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, j);
+    ORIGINE[j.id] = JSON.stringify({ kpis: j.kpis, tuiles: j.tuiles });
+    var o = JSON.parse(ORIGINE[j.id]), c = configs[j.id];   // copies : les modifications ne touchent pas DemoDonnees
+    var ok = c && Array.isArray(c.kpis) && Array.isArray(c.tuiles)
+      && c.kpis.every(function (k) { return k && typeof k === 'object' && !DemoSpec.erreursKpi(k, jeu.colonnes).length; })
+      && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; });
+    if (c && !ok) delete configs[j.id];
+    jeu.kpis = ok ? c.kpis : o.kpis; jeu.tuiles = ok ? c.tuiles : o.tuiles;
+    return jeu;
+  });
+  ecrireStockage(CLE_CONFIG, configs);   // une configuration refusée est effacée
+  function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify({ kpis: jeu.kpis, tuiles: jeu.tuiles }) !== ORIGINE[jeu.id]; }
+  // À appeler après chaque changement de KPI ou de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
+  function garderConfig(jeu) {
+    if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) return;   // jeu importé : ses données ne sont pas gardées, sa configuration non plus
+    if (modifie(jeu)) configs[jeu.id] = { kpis: jeu.kpis, tuiles: jeu.tuiles }; else delete configs[jeu.id];
+    ecrireStockage(CLE_CONFIG, configs);
+  }
+  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
   var modeDlg = 'form';  // onglet de la fenêtre : 'form' | 'json'
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
@@ -61,6 +87,7 @@
     $('resume').textContent = courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     majOnglets();
+    $('btnOrigine').hidden = !modifie(courant);
     if (onglet === 'tableau') { DemoTableau.dessiner($('tableau'), courant, analyse); return; }
     StatsKit.indicateurs('kpis', courant.lignes, DemoSpec.versIndicateurs(courant.kpis));
     // ✏️ et ✕ sur chaque KPI (même ordre que courant.kpis)
@@ -363,7 +390,7 @@
     var quoi = kpi ? 'KPI' : 'Tuile';
     if (orig) { k = edition; l[k] = o; message(quoi + ' « ' + nomDe(o) + ' » modifié' + (kpi ? '' : 'e') + '.', 'ok'); }
     else { l.push(o); k = l.length - 1; message(quoi + ' « ' + nomDe(o) + ' » ajouté' + (kpi ? '' : 'e') + '.', 'ok'); }
-    fermerDlg(); rendu();
+    garderConfig(courant); fermerDlg(); rendu();
     var cible = kpi ? $('kpis').children[k] : $('grille').children[k];
     if (cible) cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -388,10 +415,10 @@
   function supprimer(genre, k) {
     var jeu = courant, l = genre === 'kpi' ? jeu.kpis : jeu.tuiles, o = l[k]; if (!o) return;
     var nom = genre === 'kpi' ? 'KPI « ' + o.libelle + ' » supprimé' : 'Tuile « ' + (o.titre || o.type) + ' » supprimée';
-    l.splice(k, 1); rendu();
+    l.splice(k, 1); garderConfig(jeu); rendu();
     message(nom + '.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
-      l.splice(Math.min(k, l.length), 0, o); rendu(); message(nom.replace(/supprimée?$/, function (m) { return m === 'supprimée' ? 'rétablie' : 'rétabli'; }) + '.', 'ok');
+      l.splice(Math.min(k, l.length), 0, o); garderConfig(jeu); rendu(); message(nom.replace(/supprimée?$/, function (m) { return m === 'supprimée' ? 'rétablie' : 'rétabli'; }) + '.', 'ok');
     } });
   }
 
@@ -419,7 +446,16 @@
   $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
   $('btnXlsx').addEventListener('click', function () { DemoIO.exporterXlsx(courant); message('Export Excel : feuille « donnees » + feuille « configuration » (indicateurs et tuiles).', 'ok'); });
   $('btnAuto').addEventListener('click', function () {
-    var p = DemoAuto.proposer(courant.lignes); courant.kpis = p.kpis; courant.tuiles = p.tuiles; message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
+    var p = DemoAuto.proposer(courant.lignes); courant.kpis = p.kpis; courant.tuiles = p.tuiles; garderConfig(courant); message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
+  });
+  // Retour aux KPI et tuiles d'origine du jeu (A / B / C), avec « Annuler ».
+  $('btnOrigine').addEventListener('click', function () {
+    var jeu = courant, avant = { kpis: jeu.kpis, tuiles: jeu.tuiles }, o = JSON.parse(ORIGINE[jeu.id]);
+    jeu.kpis = o.kpis; jeu.tuiles = o.tuiles; garderConfig(jeu); rendu();
+    message('KPI et tuiles d’origine rétablis.', 'ok', { libelle: 'Annuler', fn: function () {
+      if (courant !== jeu) choisir(jeu);
+      jeu.kpis = avant.kpis; jeu.tuiles = avant.tuiles; garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
+    } });
   });
   $('formTuile').addEventListener('submit', enregistrer);
   $('fAnnuler').addEventListener('click', fermerDlg);

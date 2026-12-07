@@ -230,7 +230,9 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
 tuiles proposées automatiquement, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Préférences d'affichage gardées dans le navigateur
-(`statskit-demo.prefs`) ; aucune donnée n'est envoyée.
+(`statskit-demo.prefs`), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
+(`statskit-demo.config`, bouton « ↺ Tuiles d'origine » pour revenir à l'origine) ; un jeu importé n'est pas gardé
+(l'export Excel conserve sa configuration). Aucune donnée n'est envoyée.
 
 Format JSON d'une tuile : en tête de `demo/js/spec.js`.
 

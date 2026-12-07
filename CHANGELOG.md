@@ -3,6 +3,13 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+### Démonstration
+- **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés
+  dans le navigateur (`statskit-demo.config`) et repris à la prochaine ouverture ; relus avec la validation de l'onglet
+  JSON (configuration refusée → origine). Bouton « ↺ Tuiles d'origine » (avec « Annuler ») pour revenir à l'origine.
+
 ## [0.3.1] — 2026-12-07
 
 Première version publiée dans ce dépôt. StatsKit est né dans une application d'enquêtes (versions 0.1 → 0.3.1),
