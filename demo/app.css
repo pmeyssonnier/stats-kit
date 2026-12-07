@@ -216,3 +216,22 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .sel-ajout { font: inherit; font-size: 13px; min-height: 34px; padding: 5px 8px; border: 1px dashed var(--c-bordure); border-radius: 999px; background: var(--c-surface); color: var(--c-texte-2); }
 .tuile-filtre { margin: -6px 0 8px; font-size: 12px; color: var(--c-accent); }
 @media (pointer: coarse) { .sel > summary, .sel-ajout { min-height: 44px; } .sel-v { min-height: 36px; } .sel-pli { width: 32px; height: 36px; } }
+
+/* Fenêtre « Créer une hiérarchie » */
+.dlg-hier { width: min(520px, calc(100vw - 24px)); }
+.hier-sugg { font-size: 13px; }
+.hier-sugg .puce { margin: 4px 4px 0 0; padding: 4px 10px; border: 1px solid var(--c-bordure); border-radius: 999px; background: var(--c-surface-2); color: var(--c-texte); font: inherit; cursor: pointer; }
+.hier-sugg .puce:hover { border-color: var(--c-accent); }
+.hier-niveaux { list-style: none; margin: 8px 0 0; padding: 0 16px; display: flex; flex-direction: column; gap: 6px; }
+.hier-niv { display: flex; align-items: center; gap: 4px; }
+.hier-niv label { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hier-niv select { flex: 1; min-width: 0; }
+.hier-num { flex: none; width: 64px; font-size: 12px; color: var(--c-texte-2); }
+.hier-b { flex: none; width: 32px; height: 32px; border: 1px solid var(--c-bordure); border-radius: 6px; background: var(--c-surface); color: var(--c-texte); cursor: pointer; }
+.hier-b:disabled { opacity: .35; cursor: default; }
+.hier-outils { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px 0; font-size: 13px; }
+.hier-etat { padding: 10px 16px 0; font-size: 13px; color: var(--c-texte-2); }
+.hier-etat.erreur { color: var(--c-alerte); }
+.hier-avert { margin: 6px 0 0; padding: 6px 10px; list-style: none; border-radius: 6px; background: var(--c-alerte-fond); color: var(--c-alerte); }
+.sel-pied { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+@media (pointer: coarse) { .hier-b { width: 44px; height: 44px; } .hier-niv select { min-height: 44px; } }

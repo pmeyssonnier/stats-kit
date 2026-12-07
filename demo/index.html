@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=9fcd09e5a0">
-<link rel="stylesheet" href="app.css?v=ff03426afb">
+<link rel="stylesheet" href="app.css?v=b221d49698">
 </head>
 <body>
 <header class="bandeau">
@@ -165,6 +165,21 @@
   </form>
 </dialog>
 
+<dialog id="dlgHier" class="dlg-confirmer dlg-hier" aria-labelledby="hierTitre" aria-describedby="hierAide">
+  <form method="dialog">
+    <h2 id="hierTitre">Créer une hiérarchie</h2>
+    <p id="hierAide">Choisissez une colonne par niveau, du plus large au plus détaillé (ex. continent › pays, région › province › commune).
+      Dans le sélecteur, cocher un niveau retient tout ce qu’il contient.</p>
+    <p id="hierSugg" class="hier-sugg"></p>
+    <ol id="hierNiveaux" class="hier-niveaux"></ol>
+    <div class="hier-outils"><button type="button" class="lien" id="hierPlus">＋ Ajouter un niveau</button>
+      <button type="button" class="lien" id="hierTrier">Trier du plus large au plus détaillé</button></div>
+    <div id="hierEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="hierOk" class="bouton plein">Créer</button></div>
+  </form>
+</dialog>
+
 <script src="lib/stats-kit.js?v=2efba06757"></script>
 <script src="lib/xlsx.full.min.js?v=cc015130aa"></script>
 <script src="fonds/monde.js?v=c6579370a8"></script>
@@ -174,6 +189,6 @@
 <script src="js/io.js?v=caec2ff46b"></script>
 <script src="js/tableau.js?v=a81b19781c"></script>
 <script src="js/donnees-demo.js?v=05fc27cfbb"></script>
-<script src="js/app.js?v=14f925e7e5"></script>
+<script src="js/app.js?v=4497b1b934"></script>
 </body>
 </html>

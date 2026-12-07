@@ -560,6 +560,31 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(await p.evaluate(() => [...document.querySelectorAll('#selecteurs details[data-i="1"] .sel-v')].filter(l => !l.hidden).map(l => l.textContent.trim().split(/\s/)[0]).join() === 'eleve'), 'recherche dans les valeurs, sans tenir compte des accents (« élev » → eleve)');
   await p.click('#selecteurs details[data-i="1"] [data-sel-retirer]');
   A(await p.evaluate(() => window.Demo.courant().selecteurs.length === 1 && /retiré/.test(document.getElementById('message').textContent)), 'retrait d’un sélecteur, avec « Annuler »');
+  // Créer une hiérarchie : « 🌳 Créer une hiérarchie… », une colonne par niveau, ordre, avertissements, puis « Créer »
+  await p.selectOption('#selAjout', '__hier');
+  const hv0 = await p.evaluate(() => ({ open: document.getElementById('dlgHier').open, foc: document.activeElement.matches('#hierNiveaux select'), bloque: document.getElementById('hierOk').disabled }));
+  await p.selectOption('#hierNiveaux select[data-k="0"]', 'pays'); await p.selectOption('#hierNiveaux select[data-k="1"]', 'niveau_revenu');
+  const hvAvert = await p.textContent('#hierEtat');
+  await p.click('#hierPlus'); await p.selectOption('#hierNiveaux select[data-k="2"]', 'continent'); await p.click('#hierTrier');
+  const hvOrdre = await p.evaluate(() => [...document.querySelectorAll('#hierNiveaux select')].map(e => e.value));
+  await p.click('#hierOk');
+  const hv1 = await p.evaluate(() => { const s = window.Demo.courant().selecteurs, d = document.querySelector('#selecteurs details[data-i="1"]');
+    return { niv: s[1].niveaux, n: s.length, open: !!(d && d.open), nom: d.querySelector('.sel-nom').textContent, top: [...d.querySelectorAll('.sel-v span')].map(e => e.textContent), dlg: document.getElementById('dlgHier').open }; });
+  A(hv0.open && hv0.foc && hv0.bloque && /« niveau_revenu » \(3 valeurs\) est moins détaillé que « pays »/.test(hvAvert) && JSON.stringify(hvOrdre) === '["niveau_revenu","continent","pays"]'
+    && JSON.stringify(hv1.niv) === JSON.stringify(hvOrdre) && hv1.n === 2 && hv1.open && !hv1.dlg && hv1.nom === 'niveau_revenu › continent › pays' && JSON.stringify(hv1.top) === '["eleve","faible","intermediaire"]',
+    'créer une hiérarchie : niveaux choisis, avertissement d’ordre, « Trier », sélecteur créé et ouvert → ' + JSON.stringify({ hv0, hvAvert, hvOrdre, hv1 }));
+  // Modifier les niveaux : retirer « pays » du 1ᵉʳ sélecteur (continent › pays) → sélecteur simple « continent », choix des continents gardés
+  await p.keyboard.press('Escape');
+  const s0 = p.locator('#selecteurs details[data-i="0"]'); await s0.locator('summary').click();
+  await s0.locator('[data-v="Europe"]').first().check();
+  await s0.locator('[data-pli=\'Asie\']').click(); await s0.locator('input[data-chemin=\'["Asie","Japon"]\']').check();
+  await s0.locator('[data-sel-niveaux]').click();
+  const hvDouble = await p.textContent('#hierOk');
+  await p.click('#hierNiveaux [data-suppr="1"]'); await p.click('#hierOk');
+  const hv2 = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], nom: document.querySelector('#selecteurs details[data-i="0"] .sel-nom').textContent }));
+  A(hvDouble === 'Appliquer' && JSON.stringify(hv2.s) === '{"champ":"continent","valeurs":["Europe"]}' && hv2.nom === 'continent',
+    'modifier les niveaux : continent › pays → continent (Europe gardée, Japon retiré avec le niveau pays) → ' + JSON.stringify(hv2));
+  await p.keyboard.press('Escape');
   await p.click('#btnOrigine').catch(() => {});
   // Infobulle au formulaire : lignes reprises du JSON, ajout d'une mesure → JSON, infobulle de la carte, retrait → JSON sans elle
   await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');

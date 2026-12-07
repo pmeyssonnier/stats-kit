@@ -53,6 +53,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   Jeu D : continent › pays ; jeu C : région › province › commune. « Ajouter un sélecteur » propose les hiérarchies détectées
   dans les données (chaque valeur n'a qu'un parent ; colonnes jumelles comme pays / iso3 comptées une fois).
   Clé du sélecteur dans `horsSelecteurs` : « continent › pays ». Les sélecteurs d'une colonne (`{ champ, valeurs }`) restent valides.
+- **Créer une hiérarchie** (« ➕ Ajouter un sélecteur » › « 🌳 Créer une hiérarchie… ») : une colonne par niveau, ↑ ↓ ✕,
+  « Ajouter un niveau » (jusqu'à 5), « Trier du plus large au plus détaillé », hiérarchies détectées proposées en un clic.
+  Aperçu (nombre de valeurs par niveau) et avertissements : niveau moins détaillé sous un plus détaillé, valeurs rangées sous
+  plusieurs parents (elles apparaissent sous chacun). « 🌳 Niveaux… » dans un sélecteur modifie ses niveaux (ou fait d'un
+  sélecteur simple une hiérarchie) ; les choix des niveaux restés en tête sont gardés, `horsSelecteurs` suit le nouveau nom.
 - Sélecteurs : un clic dans la liste redessinée (▸, « Tout effacer ») ne ferme plus la fenêtre ; après « Tout effacer »,
   le focus va à la recherche (Échap fonctionne encore).
 - Sélecteurs : une carte filtrée se cadre sur la sélection (son cadrage « tout le fond » est ignoré tant que le filtre s'applique) ;
