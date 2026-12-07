@@ -1,0 +1,10 @@
+# Fins de ligne Unix (LF) pour tous les fichiers texte, quel que soit le système (Windows compris) :
+# les empreintes sha256 publiées avec chaque version restent valables pour les fichiers récupérés.
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.xlsx binary
