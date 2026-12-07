@@ -1,5 +1,5 @@
 /* demo/js/auto.js — analyse des colonnes d'un jeu de données QUELCONQUE et proposition automatique de tuiles.
- *   colonnes(lignes)        → [{ nom, genre, distincts, renseignes, min?, max? }]
+ *   colonnes(lignes)        → [{ nom, genre, distincts, renseignes, numerique, min?, max? }]
  *                              genre : 'categorie' (≤ 30 valeurs), 'nombre' (numérique, plus de 12 valeurs), 'identifiant' (presque une valeur
  *                              par ligne), 'texte' (beaucoup de valeurs répétées), 'vide' (0 ou 1 valeur)
  *   proposer(lignes)        → { kpis: [indicateur JSON], tuiles: [tuile JSON] }   (cf. js/spec.js)
@@ -24,7 +24,8 @@
     return noms.map(function (nom) {
       var vals = lignes.map(function (r) { return r[nom]; }).filter(function (v) { return !vide(v); });
       var dist = new Set(vals.map(String)), nums = vals.map(nombre).filter(function (n) { return n !== null; });
-      var c = { nom: nom, renseignes: vals.length, distincts: dist.size };
+      // numerique : valeurs (presque) toutes des nombres, quel que soit le genre (latitude à 9 valeurs, population toute différente…)
+      var c = { nom: nom, renseignes: vals.length, distincts: dist.size, numerique: nums.length > 0 && nums.length >= vals.length * 0.95 };
       if (dist.size <= 1) c.genre = 'vide';
       // Entiers presque tous différents (n° de dossier, de ménage, NIS…) : un identifiant, pas une grandeur à découper en tranches.
       else if (nums.length === vals.length && vals.length >= 20 && dist.size >= vals.length * 0.95 && nums.every(Number.isInteger)) c.genre = 'identifiant';

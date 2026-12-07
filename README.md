@@ -3,7 +3,7 @@
 **▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
-pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points,
+pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
 indicateurs (KPI) — avec détail au clic, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
@@ -91,7 +91,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'bulles'`, `'heatmap'`, `'carte'` |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -101,6 +101,9 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
+| `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
+| `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
+| `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
 | `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
@@ -236,6 +239,37 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
 - Infobulle et détail au clic par catégorie de l'axe horizontal (une bande invisible par mois, sur toute la hauteur).
 - Dessin dans un repère à la taille réelle du bloc (texte net) ; `hauteur` fixe la hauteur en pixels.
 
+## Heatmap, bulles et carte
+
+```js
+// Heatmap : un tableau croisé coloré — lignes = dimension, colonnes = « colonnes » ; couleur = mesure (toute mesure,
+// moyenne comprise : rien ne s'additionne). Valeur écrite dans la case quand elle tient ; case sans ligne grise.
+StatsKit.bloc('heat', lignes, { type: 'heatmap', dimension: { champ: 'commune' }, colonnes: { champ: 'mois' },
+  mesure: { type: 'moyenne', champ: 'chomage_pct' }, palette: 'chaude' });
+// Bulles : un nuage dont la SURFACE suit une 3ᵉ colonne (une bulle par ligne)…
+StatsKit.bloc('bul', lignes, { type: 'bulles', x: { champ: 'chomage_pct' }, y: { champ: 'revenu_median' }, taille: { champ: 'population' },
+  dimension: { champ: 'region' } });
+// … ou une bulle par catégorie : x, y = moyennes, surface = mesure, cliquable (détail).
+StatsKit.bloc('bul2', lignes, { type: 'bulles', regrouper: true, dimension: { champ: 'commune' }, x: { champ: 'chomage_pct' },
+  y: { champ: 'revenu_median' }, mesure: { type: 'somme', champ: 'naissances' } });
+// Carte choroplèthe : les valeurs de la dimension sont celles d'une propriété des zones du fond (GeoJSON, lon / lat WGS84).
+StatsKit.bloc('monde', lignes, { type: 'carte', fond: geojsonMonde, cleFond: 'iso3', dimension: { champ: 'nationalite' } });
+// Carte en points : une bulle par catégorie (position moyenne) ou par ligne, surface = mesure ; fond facultatif.
+StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ: 'lat' }, lon: { champ: 'lon' },
+  dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'naissances' }, cadrage: 'fond' });
+```
+
+- Échelle de couleur : intensité de `couleur` (ou de la 1ʳᵉ couleur de la palette), du minimum au maximum quand toutes les
+  valeurs sont positives (contraste maximal) ; divergente autour de zéro avec des négatives (`couleurNegative`). Légende
+  dégradée « min ▭ max » (et « sans donnée » sur une carte).
+- Carte : projection de Mercator ; cadrage sur les zones qui ont une donnée (`'donnees'`, défaut) ou sur tout le fond
+  (`'fond'`). Une valeur de la dimension absente du fond est signalée sous la carte (« 1 valeur(s) sans zone… »).
+- StatsKit n'embarque **aucun fond** : `fond` est un objet GeoJSON (`FeatureCollection` de `Polygon` / `MultiPolygon`).
+  La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
+  `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py`.
+- Bulles et points : étiquettes (≤ 20 bulles) posées sans chevauchement, sinon omises (le nom reste dans l'infobulle) ;
+  note « Surface des bulles : … (la plus grande : …) ».
+
 ## Indicateurs (KPI)
 
 ```js
@@ -268,7 +302,7 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 ## Application de démonstration
 
-`demo/index.html` : jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps), onglets Graphiques / Tableau (500 lignes par page), import CSV
+`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps, heatmap, bulles, cartes de Belgique), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
 tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire (onglets Données, Apparence, Détail au clic) le JSON, généré par le formulaire, s'affiche à côté sur demande (bouton « { } JSON ») et reste synchronisé en direct (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).

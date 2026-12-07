@@ -17,6 +17,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   pastel, terre, et séquentielles bleus, verts, chaude, viridis, gris. `imposerPalette: true` : la palette remplace toutes
   les couleurs écrites dans la configuration (séries, catégories, couleur unique, ligne), détail compris. Pyramide : avec
   une palette autre que celle par défaut, le 2ᵉ côté prend sa 2ᵉ couleur.
+- **Heatmap** (`type: 'heatmap'`) : tableau croisé coloré, lignes = `dimension`, colonnes = `colonnes` ; couleur =
+  mesure (toute mesure, moyenne comprise), valeur écrite dans la case quand elle tient (blanche sur les cases foncées),
+  libellés de colonnes tournés à 45° s'ils sont trop larges, case sans ligne en gris, clic = détail de la case.
+- **Bulles** (`type: 'bulles'`) : nuage dont la surface suit `taille` (une bulle par ligne), ou `regrouper: true` : une
+  bulle par catégorie de la dimension (x, y = moyennes, surface = mesure, cliquable). Étiquettes sans chevauchement.
+- **Carte** (`type: 'carte'`) : choroplèthe (`fond` GeoJSON + `cleFond` : propriété des zones reliée à la dimension ;
+  valeurs sans zone signalées) ou points (`lat`, `lon` : une bulle par catégorie ou par ligne) ; projection de Mercator,
+  `cadrage: 'donnees' | 'fond'`. StatsKit n'embarque aucun fond.
+- Échelle de couleur commune (heatmap, carte) : du minimum au maximum, divergente avec des négatives ; légende dégradée.
 - **Orientation** (`orientation: 'horizontale' | 'verticale'`) pour les barres, barres empilées (et 100 %), barres en % et
   l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
@@ -33,6 +42,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   prioritaire sur celle de la page) ; une palette choisie remplace les couleurs fixées dans les tuiles.
 - Types « Histogramme » et « Barres empilées 100 % », choix de l'orientation dans le formulaire ; tuiles automatiques et détail automatique : histogramme
   pour une colonne numérique (au lieu de barres par tranche).
+- **Heatmap, bulles et cartes** dans le formulaire (« Colonnes » de la heatmap ; taille des bulles ou une bulle par
+  catégorie ; fond de carte, propriété des zones ou latitude / longitude détectées) et en exemples : jeu A (heatmap âge ×
+  état civil, carte du monde des nationalités), jeu C (heatmap chômage commune × mois, bulles par commune, naissances
+  placées sur la Belgique, chômage par région). Jeu A : nationalités en codes ISO3 ; jeu C : vraies communes belges, avec
+  `lat` / `lon`.
+- **Fonds de carte embarqués** (`demo/fonds/monde.js`, `demo/fonds/belgique.js`) : Natural Earth (domaine public),
+  simplifiés par `outils/fabriquer-fonds.py` (Douglas-Peucker) ; la démo reste utilisable hors ligne.
 - **Configuration gardée** : les KPI et tuiles modifiés des jeux A, B et C (détail au clic, type, mesure…) sont gardés
   dans le navigateur (`statskit-demo.config`) et repris à la prochaine ouverture ; relus avec la validation de l'onglet
   JSON (configuration refusée → origine). Bouton « ↺ Tuiles d'origine » (avec « Annuler ») pour revenir à l'origine.

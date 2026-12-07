@@ -49,7 +49,8 @@
     barres100: 'Barres en % (part du total)',
     histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
-    lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)' };
+    lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)',
+    bulles: 'Bulles (x, y, taille)', heatmap: 'Heatmap (tableau croisé coloré)', carte: 'Carte (zones ou points)' };
   var AXES = { lignes: 1, aires: 1, combine: 1 };
   // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
   var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
@@ -59,14 +60,27 @@
   }
   function apercu(el, nom) { el.innerHTML = nom && StatsKit.PALETTES[nom] ? StatsKit.PALETTES[nom].slice(0, 8).map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') : ''; }
   var palettePage = '';
-  // Champs du formulaire selon le type : nuage → axes x / y (la dimension colore les points) ; combine → mesure de la ligne.
+  // Champs du formulaire selon le type : data-pour="types" (seulement pour ces types), data-sauf="types" (sauf pour ceux-là).
+  // Nuage / bulles → axes x / y ; bulles → taille (ou regroupement) ; carte → fond, liaison aux zones ou lat / lon ; combine → mesure
+  // de la ligne. Les bulles par ligne n'ont ni mesure ni détail (une bulle = une ligne).
   function selonType() {
-    var type = $('fType').value;
-    document.querySelectorAll('#pForm .seul-nuage').forEach(function (e) { e.hidden = type !== 'nuage'; });
-    document.querySelectorAll('#pForm .seul-combine').forEach(function (e) { e.hidden = type !== 'combine'; });
-    document.querySelectorAll('#pForm .seul-orientable').forEach(function (e) { e.hidden = DemoSpec.ORIENTABLES.indexOf(type) < 0; });
-    document.querySelectorAll('#pForm .sauf-nuage').forEach(function (e) { e.hidden = type === 'nuage' || (e.classList.contains('sauf-combine') && type === 'combine'); });
-    $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : AXES[type] ? 'Axe horizontal' : 'Dimension';
+    var type = $('fType').value, dans = function (e, att) { return (e.getAttribute(att) || '').split(' ').indexOf(type) >= 0; };
+    document.querySelectorAll('#pForm [data-pour]').forEach(function (e) { e.hidden = !dans(e, 'data-pour'); });
+    document.querySelectorAll('#pForm [data-sauf]').forEach(function (e) { e.hidden = dans(e, 'data-sauf'); });
+    var parLigne = type === 'bulles' && $('fTaille').value !== '';
+    if (parLigne) document.querySelectorAll('#pForm .si-mesure, #sDetail [data-sauf]').forEach(function (e) { e.hidden = true; });
+    var points = type === 'carte' && $('fCleFond').value === '';
+    document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
+    $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : type === 'bulles' ? (parLigne ? 'Couleur des bulles' : 'Une bulle par')
+      : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : AXES[type] ? 'Axe horizontal' : 'Dimension';
+    $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
+  }
+  // Propriétés du fond choisi (codes pays, province, région…) ; « Points » : bulles placées par latitude / longitude.
+  function majCles() {
+    var f = DemoSpec.fond($('fFond').value), v = $('fCleFond').value;
+    $('fCleFond').innerHTML = (f ? Object.keys(f.cles).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k + ' — ' + f.cles[k]) + '</option>'; }).join('') : '')
+      + '<option value="">Points (latitude / longitude)</option>';
+    if ([].some.call($('fCleFond').options, function (o) { return o.value === v; })) $('fCleFond').value = v;
   }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -152,6 +166,13 @@
     var nombres = analyse.filter(function (c) { return c.genre === 'nombre'; });
     $('fX').innerHTML = options(nombres); $('fY').innerHTML = options(nombres);
     if (nombres.length > 1) $('fY').selectedIndex = 1;
+    var numeriques = analyse.filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
+    $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
+    $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
+    ['lat', 'lon'].forEach(function (a) { var c = numeriques.find(function (x) { return new RegExp('^(' + a + '|' + (a === 'lat' ? 'latitude' : 'longitude|lng') + ')$', 'i').test(x.nom); }); if (c) $(a === 'lat' ? 'fLat' : 'fLon').value = c.nom; });
+    var fonds = window.DemoFonds || {};
+    $('fFond').innerHTML = Object.keys(fonds).map(function (k) { return '<option value="' + esc(k) + '">' + esc(fonds[k].libelle) + '</option>'; }).join('');
+    majCles(); $('fCleFond').selectedIndex = 0;   // par défaut : zones reliées par la 1ʳᵉ propriété du fond (ex. iso3)
     $('fDetail').innerHTML = options(utiles, '(aucun)');
     $('kChamp').innerHTML = options(utiles, '—');
     $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
@@ -180,7 +201,27 @@
       if (dim) t.dimension = { champ: dim };
       return DemoSpec.valide(t, courant.colonnes) ? t : refus('Tuile incomplète.');
     }
-    if (AXES[type]) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
+    if (type === 'bulles') {  // surface = une 3ᵉ colonne (une bulle par ligne) ou mesure (une bulle par catégorie de la dimension)
+      var bx = $('fX').value, by = $('fY').value, ta = $('fTaille').value;
+      if (!bx || !by) return refus('Bulles : choisissez deux colonnes numériques (axes x et y).');
+      t.x = { champ: bx }; t.y = { champ: by }; if (!$('fTitre').value.trim()) t.titre = by + ' selon ' + bx;
+      if (ta) { t.taille = { champ: ta }; if (dim) t.dimension = { champ: dim }; det = ''; mes = 'compte'; }
+      else { t.regrouper = true; t.dimension = dimPour(dim, 30); }
+    } else if (type === 'carte') {   // zones reliées par une propriété du fond, ou points placés par latitude / longitude
+      var fo = $('fFond').value, cf = $('fCleFond').value;
+      t.fond = fo; t.large = true;
+      if (cf) { t.cleFond = cf; t.dimension = { champ: dim }; }
+      else {
+        if (!$('fLat').value || !$('fLon').value) return refus('Carte en points : choisissez les colonnes de latitude et de longitude.');
+        t.lat = { champ: $('fLat').value }; t.lon = { champ: $('fLon').value }; t.dimension = { champ: dim };
+      }
+      if ($('fCadrage').value) t.cadrage = $('fCadrage').value;
+    } else if (type === 'heatmap') {   // tableau croisé : dimension en lignes, « Colonnes » en colonnes
+      if (!serie) return refus('Heatmap : choisissez la colonne des colonnes (champ « Colonnes »).');
+      if (serie === dim) return refus('Heatmap : les lignes et les colonnes doivent être deux colonnes différentes.');
+      t.dimension = dimPour(dim, 20); t.colonnes = dimPour(serie, 24); t.large = true;
+      if (!$('fTitre').value.trim()) t.titre = dim + ' × ' + serie;
+    } else if (AXES[type]) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
       t.dimension = dimPour(dim, 1000); t.large = true;
       if (serie && type !== 'combine') t.series = { champ: serie, valeurs: valeursSerie(serie, 8) };
       if (type === 'combine') {
@@ -281,7 +322,8 @@
   function copie(o) { return JSON.parse(JSON.stringify(o)); }
   function fusionner(orig, t) {
     var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
-    ['x', 'y'].forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
+    ['x', 'y', 'taille', 'lat', 'lon', 'colonnes'].forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
+    ['regrouper', 'fond', 'cleFond', 'cadrage'].forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
     if (t.mesureLigne) {
       var ol = orig.mesureLigne || {};
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
@@ -463,9 +505,15 @@
     $('fTitre').value = t.titre || '';
     val('fType', t.type); selonType();
     if (t.x) val('fX', t.x.champ); if (t.y) val('fY', t.y.champ);
+    $('fTaille').value = ''; if (t.taille) val('fTaille', t.taille.champ);
+    if (typeof t.fond === 'string') val('fFond', t.fond); majCles();
+    if (t.type === 'carte') $('fCleFond').value = t.cleFond || ''; else $('fCleFond').selectedIndex = 0;
+    if (t.lat) val('fLat', t.lat.champ); if (t.lon) val('fLon', t.lon.champ);
+    $('fCadrage').value = t.cadrage === 'fond' ? 'fond' : '';
+    selonType();
     if (t.mesureLigne) { val('fMesureL', t.mesureLigne.type || 'compte'); val('fChampL', t.mesureLigne.champ || ''); }
     val('fDim', t.type === 'sankey' ? (niv[0] || {}).champ : (t.dimension || {}).champ);
-    val('fSerie', t.type === 'sankey' ? ((niv[1] || {}).champ || '') : (t.series ? t.series.champ : ''));
+    val('fSerie', t.type === 'sankey' ? ((niv[1] || {}).champ || '') : t.type === 'heatmap' ? (t.colonnes || {}).champ : (t.series ? t.series.champ : ''));
     val('fDetail', t.type === 'sankey' ? ((niv[2] || {}).champ || '') : (t.detail && t.detail.dimension ? t.detail.dimension.champ : ''));
     // Graphique du détail : « Automatique » s'il est celui que l'automatique choisirait (il suivra alors un changement de mesure).
     // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
@@ -507,6 +555,9 @@
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnImport').addEventListener('click', function () { $('fichier').click(); });
   $('fType').addEventListener('change', selonType);
+  $('fTaille').addEventListener('change', selonType);
+  $('fCleFond').addEventListener('change', selonType);
+  $('fFond').addEventListener('change', function () { majCles(); selonType(); });
   $('fichier').addEventListener('change', function () { var f = this.files[0]; if (f) importer(f); this.value = ''; });
   $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
   $('btnXlsx').addEventListener('click', function () { DemoIO.exporterXlsx(courant); message('Export Excel : feuille « donnees » + feuille « configuration » (indicateurs et tuiles).', 'ok'); });

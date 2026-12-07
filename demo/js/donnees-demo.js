@@ -73,6 +73,12 @@
         { champ: 'nationalite', libelles: PAYS, top: 6, autres: 'Autres' },
         { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, ordre: ['M', 'F'], couleurs: { M: '#1a237e', F: '#c2185b' } },
         { champ: 'age', classes: TRANCHES, couleur: '#90a4ae' }] },
+      { type: 'heatmap', titre: 'Âge × état civil', sousTitre: 'Personnes par tranche d’âge et état civil ; cliquer une case : sexe',
+        dimension: { champ: 'age', classes: TRANCHES }, colonnes: { champ: 'etat_civil', libelles: ETAT }, mesure: { type: 'compte', unite: 'personnes' },
+        detail: { type: 'donut', titre: 'par sexe', dimension: { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, couleurs: { M: '#1a237e', F: '#c2185b' } } } },
+      { type: 'carte', titre: 'Nationalités dans le monde', sousTitre: 'Pays colorés selon le nombre de personnes ; cliquer un pays : état civil', large: true,
+        fond: 'monde', cleFond: 'iso3', dimension: NATIONALITE, mesure: { type: 'compte', unite: 'personnes' }, infobulle: MESURES_POP,
+        detail: { type: 'barres', titre: 'par état civil', dimension: { champ: 'etat_civil', libelles: ETAT } } },
     ],
   };
 
@@ -126,8 +132,10 @@
 
   // ── Jeu C : indicateurs communaux mensuels fictifs (valeurs NÉGATIVES, séries dans le temps) ─────────────────────
   // 24 mois × 9 communes : naissances, décès, arrivées, départs, soldes (souvent négatifs), chômage, revenu médian.
-  var COMMUNES = [['Arlon', 'Wallonie', 30], ['Namur', 'Wallonie', 110], ['Mons', 'Wallonie', 95], ['Liège', 'Wallonie', 195],
-    ['Anvers', 'Flandre', 530], ['Gand', 'Flandre', 265], ['Louvain', 'Flandre', 102], ['Bruxelles', 'Bruxelles', 190], ['Ixelles', 'Bruxelles', 87]];
+  // [commune, région, population (milliers), latitude, longitude (approximatives, pour la carte)]
+  var COMMUNES = [['Arlon', 'Wallonie', 30, 49.683, 5.816], ['Namur', 'Wallonie', 110, 50.467, 4.867], ['Mons', 'Wallonie', 95, 50.454, 3.952],
+    ['Liège', 'Wallonie', 195, 50.633, 5.567], ['Anvers', 'Flandre', 530, 51.219, 4.402], ['Gand', 'Flandre', 265, 51.054, 3.717],
+    ['Louvain', 'Flandre', 102, 50.879, 4.701], ['Bruxelles', 'Bruxelles', 190, 50.847, 4.357], ['Ixelles', 'Bruxelles', 87, 50.833, 4.367]];
   var indic = [];
   COMMUNES.forEach(function (c) {
     var pop = c[2] * 1000, tendance = (alea() - 0.55) * 0.004, chom0 = c[1] === 'Wallonie' ? 11 : c[1] === 'Bruxelles' ? 13 : 5.5, rev0 = c[1] === 'Flandre' ? 2650 : c[1] === 'Bruxelles' ? 2250 : 2350;
@@ -136,7 +144,7 @@
       var nais = Math.round(pop / 1000 * (0.85 + 0.12 * saison + alea() * 0.15)), dec = Math.round(pop / 1000 * (0.82 - 0.15 * saison + alea() * 0.2));
       var arr = Math.round(pop / 1000 * (1.2 + alea() * 0.6)), dep = Math.round(pop / 1000 * (1.2 + alea() * 0.6) * (1 - tendance * 60));
       var chom = Math.round((chom0 + 1.2 * Math.cos(m / 24 * 2 * Math.PI) + (alea() - 0.5) * 1.5) * 10) / 10;
-      indic.push({ mois: mois, commune: c[0], region: c[1], population: pop, naissances: nais, deces: dec, solde_naturel: nais - dec,
+      indic.push({ mois: mois, commune: c[0], region: c[1], lat: c[3], lon: c[4], population: pop, naissances: nais, deces: dec, solde_naturel: nais - dec,
         arrivees: arr, departs: dep, solde_migratoire: arr - dep, chomage_pct: chom,
         revenu_median: Math.round(rev0 - chom * 25 + (alea() - 0.5) * 300) });
       pop += nais - dec + arr - dep;
@@ -145,7 +153,7 @@
   // Bleu moyen pour la Flandre : lisible sur fond clair ET sombre (le bleu nuit de la palette se perd en thème sombre).
   var REGIONS_C = { Bruxelles: { libelle: 'Bruxelles', couleur: '#f9a825' }, Flandre: { libelle: 'Flandre', couleur: '#1e88e5' }, Wallonie: { libelle: 'Wallonie', couleur: '#c62828' } };
   var C = {
-    id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points.',
+    id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes.',
     lignes: indic,
     kpis: [
       { libelle: 'Naissances', mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
@@ -173,6 +181,18 @@
       { type: 'nuage', titre: 'Chômage et revenu médian', sousTitre: 'Un point par commune et par mois, couleur = région',
         x: { champ: 'revenu_median', libelle: 'Revenu médian (€)' }, y: { champ: 'chomage_pct', libelle: 'Chômage (%)' },
         dimension: { champ: 'region', couleurs: { Bruxelles: '#f9a825', Flandre: '#1e88e5', Wallonie: '#c62828' } }, format: 'entier' },
+      { type: 'heatmap', titre: 'Chômage par commune et par mois', sousTitre: 'Taux moyen (%) : plus la case est foncée, plus le chômage est élevé', large: true,
+        dimension: { champ: 'commune' }, colonnes: { champ: 'mois' }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal', palette: 'chaude' },
+      { type: 'bulles', titre: 'Communes : chômage, revenu et naissances', sousTitre: 'Une bulle par commune (moyennes sur 24 mois) ; surface = naissances ; cliquer : mois par mois',
+        regrouper: true, dimension: { champ: 'commune' }, x: { champ: 'chomage_pct', libelle: 'Chômage (%)' }, y: { champ: 'revenu_median', libelle: 'Revenu médian (€)' },
+        mesure: { type: 'somme', champ: 'naissances' }, format: 'entier',
+        detail: { type: 'lignes', titre: 'mois par mois', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' } } },
+      { type: 'carte', titre: 'Naissances par commune', sousTitre: 'Bulles placées par latitude / longitude ; surface = naissances sur 24 mois',
+        fond: 'belgique', lat: { champ: 'lat' }, lon: { champ: 'lon' }, cadrage: 'fond', dimension: { champ: 'commune' },
+        mesure: { type: 'somme', champ: 'naissances' }, format: 'entier',
+        detail: { type: 'lignes', titre: 'mois par mois', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' } } },
+      { type: 'carte', titre: 'Chômage moyen par région', sousTitre: 'Régions colorées selon le taux moyen (%)',
+        fond: 'belgique', cleFond: 'region', dimension: { champ: 'region' }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal' },
     ],
   };
 

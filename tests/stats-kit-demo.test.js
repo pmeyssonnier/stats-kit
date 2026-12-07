@@ -36,7 +36,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte').length, kpis: document.querySelectorAll('#kpis .sk-kpi').length,
     resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
   const a = await etat();
-  A(a.jeu === 'A' && a.cartes === 5 && a.kpis === 7 && /219 lignes · 7 colonnes/.test(a.resume), 'jeu A au démarrage : 5 tuiles, 7 indicateurs, 219 lignes → ' + JSON.stringify(a));
+  A(a.jeu === 'A' && a.cartes === 7 && a.kpis === 7 && /219 lignes · 7 colonnes/.test(a.resume), 'jeu A au démarrage : 7 tuiles, 7 indicateurs, 219 lignes → ' + JSON.stringify(a));
 
   await p.click('#tTableau');
   const t = await p.evaluate(() => ({ graphes: document.getElementById('pGraphes').hidden, lignes: document.querySelectorAll('#tableau tbody tr').length, cols: document.querySelectorAll('#tableau thead th').length,
@@ -354,12 +354,62 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
       zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
   });
-  A(jc.n === 7 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 5, 'jeu C : 7 tuiles (5 à axes), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.n === 11 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 6, 'jeu C : 11 tuiles (6 à axes, dont les bulles), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
   A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 216,
     'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 216 points');
   // Clic sur une barre de commune → détail « mois par mois » en lignes
   await p.click('#grille .carte:first-child .sk-ligne.sk-clic');
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'clic sur une commune : détail en lignes (mois par mois)');
+  // ── Heatmap, bulles et cartes (jeu C) ──
+  const nv = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')];
+    const cases = [...c[7].querySelectorAll('rect.sk-case')], op = cases.map(r => +r.getAttribute('fill-opacity'));
+    return { cases: cases.length, txt: c[7].querySelectorAll('.sk-case-txt').length, fonce: c[7].querySelectorAll('.sk-case-txt.sk-fonce').length,
+      opMin: Math.min(...op), opMax: Math.max(...op), echelle: (c[7].querySelector('.sk-echelle') || {}).textContent || '',
+      bulles: c[8].querySelectorAll('.sk-axes circle').length, etiq: c[8].querySelectorAll('.sk-bulle-txt').length, note: (c[8].querySelector('.sk-note') || {}).textContent || '',
+      zones: c[9].querySelectorAll('path.sk-zone').length, points: c[9].querySelectorAll('circle.sk-clic').length,
+      regions: c[10].querySelectorAll('path.sk-zone-ok').length, regionsTotal: c[10].querySelectorAll('path.sk-zone').length };
+  });
+  A(nv.cases === 216 && nv.txt === 216 && nv.fonce > 0 && nv.opMin < 0.2 && nv.opMax > 0.95 && /^3,6.*14,8/.test(nv.echelle),
+    'heatmap commune × mois : 9 × 24 cases colorées du minimum (3,6) au maximum (14,8), valeurs écrites, blanches sur les cases foncées → ' + JSON.stringify(nv));
+  A(nv.bulles === 9 && nv.etiq >= 6 && /Surface des bulles : somme naissances/.test(nv.note), 'bulles regroupées : 9 communes, étiquettes sans chevauchement, note de surface');
+  A(nv.zones >= 11 && nv.points === 9 && nv.regions === nv.regionsTotal && nv.regions >= 11, 'cartes de Belgique : 9 points placés par latitude / longitude ; régions toutes reliées (provinces colorées par région)');
+  await p.locator('#grille .carte:nth-child(9) circle.sk-clic').last().click();   // la plus petite, dessinée par-dessus
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(9) .sk-detail .sk-axes path')), 'clic sur une bulle : détail mois par mois (lignes)');
+  await p.locator('#grille .carte:nth-child(10) circle.sk-clic').last().click();
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(10) .sk-detail')), 'clic sur un point de la carte : détail');
+  // Cas limites : codes hors fond, valeurs négatives, rien à dessiner
+  const lim = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d); const r = {};
+    StatsKit.bloc(d, [{ p: 'BEL', v: 3 }, { p: 'XXX', v: 2 }, { p: 'FRA', v: -4 }], { type: 'carte', titre: 't', fond: DemoFonds.monde.geo, cleFond: 'iso3', dimension: { champ: 'p' }, mesure: { type: 'somme', champ: 'v' } });
+    r.hors = (d.querySelector('.sk-note') || {}).textContent || ''; r.ok = d.querySelectorAll('path.sk-zone-ok').length;
+    r.neg = d.querySelector('path.sk-zone-ok[fill="var(--sk-negatif)"]') != null;
+    StatsKit.bloc(d, [{ a: 'x', b: 'y', v: 1 }, { a: 'x', b: 'z', v: 2 }, { a: 'w', b: 'y', v: 3 }], { type: 'heatmap', titre: 't', dimension: { champ: 'a' }, colonnes: { champ: 'b' }, mesure: { type: 'moyenne', champ: 'v' } });
+    r.cases = d.querySelectorAll('rect.sk-case').length; r.vides = d.querySelectorAll('rect.sk-case:not([fill])').length;
+    StatsKit.bloc(d, [], { type: 'bulles', titre: 't', x: { champ: 'x' }, y: { champ: 'y' }, taille: { champ: 't' } });
+    r.videBulles = !!d.querySelector('.sk-vide');
+    d.remove(); return r;
+  });
+  A(/XXX/.test(lim.hors) && lim.ok === 2 && lim.neg, 'carte : code sans zone signalé (« XXX »), valeur négative en couleur négative → ' + JSON.stringify(lim));
+  A(lim.cases === 4 && lim.vides === 1, 'heatmap (moyenne) : case sans ligne laissée grise (2 × 2, une vide)');
+  A(lim.videBulles, 'bulles sans données : message « rien à afficher »');
+  // Formulaire : champs propres aux nouveaux types
+  const fo = await p.evaluate(() => {
+    const vis = id => !document.getElementById(id).closest('label').hidden, r = {};
+    const ch = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    ch('fType', 'heatmap'); r.heat = { serie: vis('fSerie'), lbl: document.getElementById('lblSerie').textContent, x: vis('fX') };
+    ch('fType', 'bulles'); r.bul = { x: vis('fX'), taille: vis('fTaille'), mesure: vis('fMesure'), dim: document.getElementById('lblDim').textContent };
+    ch('fTaille', 'population'); r.bulLigne = { mesure: vis('fMesure'), dim: document.getElementById('lblDim').textContent }; ch('fTaille', '');
+    ch('fType', 'carte'); r.carte = { fond: vis('fFond'), cle: vis('fCleFond'), lat: vis('fLat') };
+    ch('fFond', 'belgique'); r.cles = [...document.getElementById('fCleFond').options].map(o => o.value);
+    ch('fCleFond', ''); r.points = { lat: vis('fLat'), latVal: document.getElementById('fLat').value, lonVal: document.getElementById('fLon').value, dim: document.getElementById('lblDim').textContent };
+    ch('fType', 'barres'); r.barres = { taille: vis('fTaille'), fond: vis('fFond'), serie: document.getElementById('lblSerie').textContent };
+    return r;
+  });
+  A(fo.heat.serie && fo.heat.lbl === 'Colonnes' && !fo.heat.x && fo.bul.x && fo.bul.taille && fo.bul.mesure && fo.bul.dim === 'Une bulle par'
+    && !fo.bulLigne.mesure && fo.bulLigne.dim === 'Couleur des bulles' && fo.carte.fond && fo.carte.cle && !fo.carte.lat
+    && fo.cles.join() === 'region,province,' && fo.points.lat && fo.points.latVal === 'lat' && fo.points.lonVal === 'lon' && fo.points.dim === 'Un point par'
+    && !fo.barres.taille && !fo.barres.fond && fo.barres.serie === 'Série',
+  'formulaire : « Colonnes » (heatmap), taille des bulles (sans mesure par ligne), fond de carte, liaison aux zones ou latitude / longitude détectées → ' + JSON.stringify(fo));
   // Cas limites des graphiques à axes
   const ax = await p.evaluate(() => {
     const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d); const r = {};
@@ -523,7 +573,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const pt = await ct.newPage();
     await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte');
     const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
-      if (!r.width) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
+      // Zones d'une carte et bulles : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8), la liste reste au clavier.
+      if (!r.width || e.matches('.sk-zone, circle')) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
       .map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)));
     A(!petits.length, 'tactile (390 px) : boutons, listes et icônes ≥ 44 px, lignes de barres ≥ 32 px' + (petits.length ? ' → ' + petits.slice(0, 5).join(', ') : ''));
     await ct.close();
