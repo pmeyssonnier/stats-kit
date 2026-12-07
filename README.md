@@ -246,9 +246,10 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
 // moyenne comprise : rien ne s'additionne). Valeur écrite dans la case quand elle tient ; case sans ligne grise.
 StatsKit.bloc('heat', lignes, { type: 'heatmap', dimension: { champ: 'commune' }, colonnes: { champ: 'mois' },
   mesure: { type: 'moyenne', champ: 'chomage_pct' }, palette: 'chaude' });
-// Bulles : un nuage dont la SURFACE suit une 3ᵉ colonne (une bulle par ligne)…
+// Bulles : un nuage dont la SURFACE suit une 3ᵉ colonne (une bulle par ligne) ; etiquette = nom de chaque bulle (infobulle,
+// et écrit à côté jusqu'à 40 bulles), la dimension (couleur) étant rappelée dessous (« region : Flandre ») — de même pour un nuage.
 StatsKit.bloc('bul', lignes, { type: 'bulles', x: { champ: 'chomage_pct' }, y: { champ: 'revenu_median' }, taille: { champ: 'population' },
-  dimension: { champ: 'region' } });
+  dimension: { champ: 'region' }, etiquette: { champ: 'commune' } });
 // … ou une bulle par catégorie : x, y = moyennes, surface = mesure, cliquable (détail).
 StatsKit.bloc('bul2', lignes, { type: 'bulles', regrouper: true, dimension: { champ: 'commune' }, x: { champ: 'chomage_pct' },
   y: { champ: 'revenu_median' }, mesure: { type: 'somme', champ: 'naissances' } });

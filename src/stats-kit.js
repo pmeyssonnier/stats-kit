@@ -684,10 +684,12 @@
   }
   function preparerNuage(lignes, cfg, C) {
     var lx = lecteur((cfg.x || {}).champ), ly = lecteur((cfg.y || {}).champ), dim = cfg.dimension, lg = dim ? lecteur(dim.champ) : null;
+    var ln = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque point (ex. le pays)
     var pts = [];
     (lignes || []).forEach(function (r) {
       var x = num(lx(r)), y = num(ly(r)); if (x == null || y == null) return;
-      var g = lg ? lg(r) : ''; pts.push({ x: x, y: y, g: estVide(g) ? '' : String(g), r: r });
+      var g = lg ? lg(r) : '', n = ln ? ln(r) : null;
+      pts.push({ x: x, y: y, g: estVide(g) ? '' : String(g), nom: estVide(n) ? '' : String(n), r: r });
     });
     var total = pts.length, max = cfg.maxPoints || 4000;
     if (pts.length > max) { var pas = pts.length / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }   // échantillon régulier
@@ -864,7 +866,7 @@
     var rp = pts.length > 1500 ? 1.8 : 3;
     pts.forEach(function (p) {
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
-        + (pts.length <= 1500 ? attrTip((p.g !== '' ? lib[p.g] + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
+        + (pts.length <= 1500 ? attrTip((p.nom ? p.nom + '\n' : '') + (p.g !== '' ? (p.nom ? o.libDim + ' : ' : '') + lib[p.g] + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
     });
     s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');   // titres hors de la zone des points
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
@@ -990,7 +992,12 @@
     }
     var d = preparerNuage(lignes, cfg, C), lt = lecteur((cfg.taille || {}).champ), coul = {};
     d.groupes.forEach(function (g) { coul[g.cle] = g; });
-    d.points = d.points.map(function (p) { var t = num(lt(p.r)); return t == null ? null : { x: p.x, y: p.y, t: t, libelle: coul[p.g] && p.g !== '' ? coul[p.g].libelle : '', couleur: coul[p.g].couleur }; }).filter(Boolean);
+    // libelle = nom du point (etiquette), sinon sa catégorie ; groupe = la catégorie (couleur), rappelée dans l'infobulle sous le nom
+    d.points = d.points.map(function (p) {
+      var t = num(lt(p.r)), g = coul[p.g] && p.g !== '' ? coul[p.g].libelle : '';
+      return t == null ? null : { x: p.x, y: p.y, t: t, libelle: p.nom || g, groupe: p.nom ? g : '', couleur: coul[p.g].couleur };
+    }).filter(Boolean);
+    d.noms = !!(cfg.etiquette && cfg.etiquette.champ);
     d.items = [];
     return d;
   }
@@ -1007,10 +1014,10 @@
     var nb = d.points.length, R = nb > 40 ? Math.max(6, Math.min(16, (r.x1 - r.x0) / 30)) : nb > 10 ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)), rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
     var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
-    var etiq = d.regroupe && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);
+    var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
-      var tip = (p.libelle ? p.libelle + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
+      var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
@@ -1122,6 +1129,7 @@
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
+      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage };

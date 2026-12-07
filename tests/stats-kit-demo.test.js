@@ -477,6 +477,11 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : le plus fort émetteur en tête), 5 courbes');
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
+  // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
+  const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[1], l = window.Demo.courant().lignes.filter(r => String(r.annee) === '2025');
+    const tips = [...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('data-sk-tip') || '');
+    return { premier: tips[0], pays: [...new Set(l.map(r => r.pays))], ok: tips.every(t => /\ncontinent : /.test(t)), etiq: c.querySelectorAll('.sk-bulle-txt').length }; });
+  A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0, 'bulles par pays : infobulle « pays » puis « continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));
   // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles / KPI choisis
   const selD = p.locator('#selecteurs details.sel').first();
   A(await selD.locator('.sel-nom').textContent() === 'continent' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur « continent » présent, toutes les valeurs');

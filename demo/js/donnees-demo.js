@@ -451,7 +451,7 @@
         detail: { type: 'lignes', titre: 'année par année', dimension: { champ: 'annee' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
       { type: 'bulles', titre: 'Richesse et santé en 2025', sousTitre: 'Un pays par bulle ; surface = population ; couleur = continent',
         filtre: EN_2025, x: { champ: 'pib_hab', libelle: 'PIB par habitant (€)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
-        taille: { champ: 'population_m', libelle: 'population (millions)' }, dimension: { champ: 'continent', couleurs: CONTINENTS }, format: 'entier' },
+        taille: { champ: 'population_m', libelle: 'population (millions)' }, dimension: { champ: 'continent', couleurs: CONTINENTS }, etiquette: { champ: 'pays' }, format: 'entier' },
       { type: 'bulles', titre: 'Continents en 2025', sousTitre: 'Moyennes des pays ; surface = population totale ; cliquer : les pays du continent',
         filtre: EN_2025, regrouper: true, dimension: { champ: 'continent', couleurs: CONTINENTS },
         x: { champ: 'internet_pct', libelle: 'Accès à internet (%)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
