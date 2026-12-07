@@ -32,7 +32,36 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   l'histogramme : barres verticales dessinées sur axes (valeurs négatives sous l'axe zéro, valeur au-dessus de chaque
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
+- Bulles et carte : étiquettes posées sur 8 positions autour de la bulle (côtés et diagonales), jamais sur une autre
+  bulle ni hors du dessin ni sur l'axe y, avec un halo ; au-delà de 8 étiquettes, celle qui ne trouve pas de place est
+  omise (son nom reste dans l'infobulle). Rayon des bulles réduit quand elles sont nombreuses ; étiquettes jusqu'à 40 bulles.
+- Bulles : axes x / y et infobulle au format neutre (décimales gardées) ; le `format` du bloc ne vaut que pour la taille.
+- Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
+- Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
+
+- `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
+
 ### Démonstration
+- **Sélecteurs** (barre au-dessus des onglets) : une colonne, choix multiple de valeurs avec recherche (sans accents) et
+  nombre de lignes par valeur (compte tenu des autres sélecteurs ; 0 = grisée). Portée : toute la page, ou les tuiles et KPI
+  cochés (`horsSelecteurs` pour les autres) ; le tableau suit tous les sélecteurs ; rappel 🔎 sous le titre des tuiles
+  filtrées ; « N lignes retenues sur M ». Gardés avec la configuration (navigateur, feuille « configuration » de l'export
+  Excel). Jeu D : sélecteur « continent ».
+- **Formulaire de tuile** : sous-titre, top N (les N premières valeurs, le reste en « Autres » ; vide = toutes), filtre
+  (colonne = valeur) dans « Données » ; couleur unique, format des valeurs (entier, 1 décimale, euros) et largeur
+  (automatique, pleine, une colonne) dans « Apparence ». Formulaire de KPI : couleur. Une couleur écrite autrement qu'en
+  #rrggbb dans le JSON est gardée tant qu'on ne la change pas.
+- Suppression d'une tuile ou d'un KPI : confirmation demandée (focus sur « Annuler ») ; poignée ⠿ à gauche du titre.
+- **Jeu C : région → province → commune** : les plus grandes villes de chaque province ajoutées (Brabant wallon
+  compris) — 31 communes, 744 lignes, nouvelle colonne `province` ; chômage et revenu propres à chaque commune. Tuiles
+  hiérarchiques : bulles, barres et carte par région, clic = provinces de la région, puis clic = communes de la province ;
+  heatmap province × mois ; cartes des communes et des provinces.
+- **Détails imbriqués** dans le JSON des tuiles : un `detail` peut avoir le sien (3 niveaux au plus), format hérité.
+- **Déplacer, réorganiser, dupliquer une tuile** : poignée ⠿ à glisser (souris, doigt ou stylet ; un repère montre où la
+  tuile s'insère) ou flèches ← → / Début / Fin au clavier ; ⧉ duplique la tuile juste après elle (« (copie) »). Ordre
+  gardé dans le navigateur, « Annuler » après chaque action.
+- **Onglet « Détail au clic »** : titre du détail et mesure du détail (type et colonne) ; vides = automatiques (« par » +
+  la colonne ; la mesure de la tuile, qu'il suit).
 - **Infobulle au formulaire** (tuile : onglet Apparence ; KPI) : une ligne par mesure — mesure, colonne, valeur comptée
   (pour une part), libellé (`{n}` = la valeur, automatique s'il est vide), décimales — avec ＋ / ✕ ; synchronisée avec le
   JSON. Elle ne se réglait jusqu'ici que dans le JSON.

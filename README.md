@@ -98,7 +98,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
 | `series` | partage de chaque barre (barres empilées, barres empilées 100 %, pyramide, histogramme) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }` |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
-| `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) |
+| `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) ; il peut avoir son propre `detail` (hiérarchie, ex. région → province → commune) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
@@ -267,7 +267,7 @@ StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ
 - StatsKit n'embarque **aucun fond** : `fond` est un objet GeoJSON (`FeatureCollection` de `Polygon` / `MultiPolygon`).
   La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
   `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py`.
-- Bulles et points : étiquettes (≤ 20 bulles) posées sans chevauchement, sinon omises (le nom reste dans l'infobulle) ;
+- Bulles et points : étiquettes (≤ 40 bulles) posées sans chevauchement ni sur une autre bulle, sinon omises au-delà de 8 (le nom reste dans l'infobulle) ;
   note « Surface des bulles : … (la plus grande : …) ».
 
 ## Indicateurs (KPI)
@@ -280,6 +280,7 @@ StatsKit.indicateurs('kpis', lignes, [
 ```
 
 `info` (texte) ajoute une infobulle à l'indicateur ; `infobulle` (liste de mesures, comme pour un bloc) y ajoute des valeurs calculées sur toutes les lignes.
+`lignes` (tableau, facultatif) : lignes propres à cet indicateur, à la place de celles passées à `indicateurs` (ex. lignes filtrées par un sélecteur qui ne concerne que certains KPI).
 
 ## Textes et langues
 
@@ -302,7 +303,7 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 ## Application de démonstration
 
-`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs mensuels : soldes négatifs, séries dans le temps, heatmap, bulles, cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie / population, heatmaps continent × année), onglets Graphiques / Tableau (500 lignes par page), import CSV
+`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs mensuels de 31 communes belges, les plus grandes villes de chaque province : soldes négatifs, séries dans le temps, heatmap, hiérarchie région → province → commune en bulles, barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie / population, heatmaps continent × année), onglets Graphiques / Tableau (500 lignes par page), import CSV
 ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
 tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire (onglets Données, Apparence, Détail au clic) le JSON, généré par le formulaire, s'affiche à côté sur demande (bouton « { } JSON ») et reste synchronisé en direct (avec validation : colonnes existantes,
 tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).

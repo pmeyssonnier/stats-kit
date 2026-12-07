@@ -20,7 +20,10 @@
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
+ * Tuile et indicateur : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile / cet indicateur.
  * Indicateur : { libelle, mesure, suffixe?, decimales?, couleur?, format? }.
+ * Sélecteur (barre de la page, choix multiple) : { champ, valeurs?: [valeurs retenues ; vide = toutes], portee?: 'choix' }
+ *   (portee 'choix' : seulement les tuiles et indicateurs choisis, les autres ont le champ dans horsSelecteurs).
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {
@@ -53,7 +56,7 @@
   // Tuile JSON → configuration de StatsKit.bloc.
   function versConfig(t) {
     var c = {}, k;
-    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles'].indexOf(k) < 0) c[k] = t[k];
+    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles', 'horsSelecteurs'].indexOf(k) < 0) c[k] = t[k];
     if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
@@ -61,13 +64,19 @@
     if (typeof t.fond === 'string') c.fond = fond(t.fond) ? fond(t.fond).geo : null;
     if (format(t.format)) c.format = format(t.format);
     if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
-    if (t.detail) {
-      c.detail = {};
-      for (k in t.detail) c.detail[k] = t.detail[k];
-      c.detail.dimension = dimension(t.detail.dimension);
-      if (format(t.detail.format)) c.detail.format = format(t.detail.format);
-      else if (format(t.format) && t.detail.mesure) c.detail.format = format(t.format);
-    }
+    if (t.detail) c.detail = versDetail(t.detail, t);
+    return c;
+  }
+  // Détail JSON → détail StatsKit ; un détail peut avoir le sien (hiérarchie, ex. région → province → commune), MAX_NIVEAUX au plus.
+  function versDetail(d, parent) {
+    var c = {}, k;
+    for (k in d) c[k] = d[k];
+    c.dimension = dimension(d.dimension);
+    if (d.colonnes) c.colonnes = dimension(d.colonnes);
+    if (typeof d.fond === 'string') c.fond = fond(d.fond) ? fond(d.fond).geo : null;   // carte en détail
+    if (format(d.format)) c.format = format(d.format);
+    else if (format(parent.format) && d.mesure) c.format = format(parent.format);
+    if (d.detail) c.detail = versDetail(d.detail, d.format ? d : parent);
     return c;
   }
 
@@ -80,12 +89,13 @@
   function versIndicateurs(liste) {
     return (liste || []).map(function (i) {
       var o = {}, k;
-      for (k in i) if (k !== 'format') o[k] = i[k];
+      for (k in i) if (k !== 'format' && k !== 'horsSelecteurs') o[k] = i[k];
       if (format(i.format)) o.format = format(i.format);
       return o;
     });
   }
 
+  var MAX_NIVEAUX = 3;   // détails imbriqués : tuile → détail → détail → détail
   var ORIENTABLES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme'];
   var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
 
@@ -141,7 +151,7 @@
     l.forEach(function (m, i) { erreursMesure(m, 'Infobulle, ligne ' + (i + 1), e, cols); });
   }
   // Tuile : liste des erreurs (vide = valide). `cols` (facultatif) : colonnes du jeu de données, chaque colonne citée doit y figurer.
-  // `profondeur` (interne) : le détail est vérifié comme une tuile, sans détail imbriqué.
+  // `profondeur` (interne) : le détail est vérifié comme une tuile ; il peut avoir son propre détail, sur MAX_NIVEAUX niveaux au plus.
   function erreurs(t, cols, profondeur) {
     var e = [];
     if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
@@ -224,9 +234,10 @@
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
     else if (t.filtre != null) colonne(t.filtre.champ, 'Filtre', e, cols);
     if (t.detail != null) {
-      if (profondeur) e.push('Un détail ne peut pas avoir lui-même de détail.');
-      else erreurs(t.detail, cols, 1).forEach(function (x) { e.push('Détail — ' + x); });
+      if ((profondeur || 0) >= MAX_NIVEAUX) e.push('Trop de niveaux de détail : ' + MAX_NIVEAUX + ' au plus (ex. région → province → commune).');
+      else erreurs(t.detail, cols, (profondeur || 0) + 1).forEach(function (x) { e.push('Détail — ' + x); });
     }
+    if (!profondeur) erreursHors(t.horsSelecteurs, e);
     return e;
   }
   function valide(t, cols) { return !erreurs(t, cols).length; }
@@ -242,9 +253,21 @@
     if (k.couleur != null && !couleur(k.couleur)) e.push('Couleur illisible « ' + k.couleur + ' ».');
     if (k.format != null && !format(k.format)) e.push('Format inconnu « ' + k.format + ' ».');
     erreursInfobulle(k.infobulle, e, cols);
+    erreursHors(k.horsSelecteurs, e);
     return e;
   }
   function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
+  function erreursHors(h, e) { if (h != null && !(Array.isArray(h) && h.every(texte))) e.push('horsSelecteurs : une liste de noms de colonnes.'); }
+  // Sélecteur de la page : une colonne du jeu, des valeurs retenues (liste ; vide = toutes), portée facultative.
+  function erreursSelecteur(s, cols) {
+    var e = [];
+    if (!objet(s)) return ['Le sélecteur doit être un objet JSON { champ, valeurs }.'];
+    if (!texte(s.champ)) e.push('Sélecteur : la colonne (champ) manque.');
+    else if (cols && cols.indexOf(s.champ) < 0) e.push('Sélecteur : colonne « ' + s.champ + ' » absente des données.');
+    if (s.valeurs != null && !Array.isArray(s.valeurs)) e.push('Sélecteur : « valeurs » doit être une liste.');
+    if (s.portee != null && s.portee !== 'choix') e.push('Sélecteur : portée « choix » ou rien (toute la page).');
+    return e;
+  }
 
-  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format, fond: fond };
+  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);

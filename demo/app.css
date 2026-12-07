@@ -59,6 +59,15 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 .tuile-ico[data-supprimer]:hover { color: var(--c-alerte); }
 .carte .sk-png { margin: -5px 0 0 0; }
 .carte.en-edition { border-color: var(--c-accent); box-shadow: 0 0 0 2px var(--c-accent); }
+/* ⠿ déplacer : poignée à saisir ; la tuile déplacée s'estompe, la tuile visée montre de quel côté elle s'insère */
+.tuile-poignee-zone { flex: none; display: inline-flex; margin: -5px -2px 0 -8px; }
+.tuile-poignee { cursor: grab; touch-action: none; font-size: 16px; }
+.tuile-poignee:active { cursor: grabbing; }
+.carte.en-deplacement { opacity: 0.45; }
+.carte.cible-avant { box-shadow: -4px 0 0 0 var(--c-accent); }
+.carte.cible-apres { box-shadow: 4px 0 0 0 var(--c-accent); }
+.carte.cible-v.cible-avant { box-shadow: 0 -4px 0 0 var(--c-accent); }
+.carte.cible-v.cible-apres { box-shadow: 0 4px 0 0 var(--c-accent); }
 /* ✏️ ✕ sur chaque KPI : en haut à droite de la tuile d'indicateur */
 /* ✏️ ✕ sur une bande en haut de la carte : la valeur garde toute la largeur (elle n'est plus coupée « 188 56… » sur téléphone). */
 #kpis .sk-kpi { position: relative; padding-top: 26px; }
@@ -80,7 +89,12 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 /* Fenêtre « Ajouter / Modifier une tuile » */
 #dlgTuile { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--c-bordure); border-radius: 14px;
   background: var(--c-surface); color: var(--c-texte); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
-#dlgTuile::backdrop { background: rgba(10, 15, 30, .45); }
+#dlgTuile::backdrop, .dlg-confirmer::backdrop { background: rgba(10, 15, 30, .45); }
+.dlg-confirmer { width: min(420px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--c-bordure); border-radius: 14px;
+  background: var(--c-surface); color: var(--c-texte); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.dlg-confirmer h2 { margin: 0; padding: 16px 16px 4px; font-size: 16px; }
+.dlg-confirmer p { margin: 0; padding: 4px 16px 0; color: var(--c-texte-2); }
+.bouton.plein.danger { background: var(--c-alerte); border-color: var(--c-alerte); }
 #dlgTuile form { display: flex; flex-direction: column; max-height: calc(100vh - 26px); }
 .dlg-tete { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
 .dlg-tete h2 { flex: 1; margin: 0; font-size: 16px; color: var(--c-accent); }
@@ -165,3 +179,33 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: 13px; }
 .info-ligne select, .info-ligne input { width: 100%; }
 .info-ligne .tuile-ico { align-self: end; }
 .infobulle .bouton { margin-top: 8px; }
+
+/* Sélecteurs : barre de filtres à choix multiple (au-dessus des onglets) */
+.selecteurs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; margin: 0 0 10px; }
+.selecteurs:empty { display: none; }
+.sel { position: relative; }
+.sel > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 5px 10px; border: 1px solid var(--c-bordure);
+  border-radius: 999px; background: var(--c-surface); cursor: pointer; font-size: 13px; max-width: 70vw; }
+.sel > summary::-webkit-details-marker { display: none; }
+.sel-nom { font-weight: 600; }
+.sel-val { color: var(--c-texte-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.sel.sel-actif > summary { border-color: var(--c-accent); background: var(--c-surface-2); }
+.sel.sel-actif .sel-val { color: var(--c-accent); font-weight: 600; }
+.sel-portee { color: var(--c-accent); }
+.sel-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: min(320px, calc(100vw - 36px)); padding: 10px; border: 1px solid var(--c-bordure);
+  border-radius: 10px; background: var(--c-surface); box-shadow: 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 8px; }
+.sel-outils { display: flex; gap: 8px; align-items: center; }
+.sel-cherche { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--c-bordure); border-radius: 6px; background: var(--c-surface); color: var(--c-texte); }
+.sel-liste { max-height: 260px; overflow: auto; display: flex; flex-direction: column; }
+.sel-v { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+.sel-v:hover { background: var(--c-surface-2); }
+.sel-v span { flex: 1; }
+.sel-v small { color: var(--c-texte-3); }
+.sel-v.sel-zero { color: var(--c-texte-3); }
+.sel-portee-choix { border: 0; border-top: 1px solid var(--c-bordure); margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.sel-portee-choix legend { font-weight: 600; font-size: 12px; color: var(--c-texte-2); padding: 0; }
+.sel-cibles { max-height: 180px; overflow: auto; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.sel-retirer { align-self: flex-start; }
+.sel-ajout { font: inherit; font-size: 13px; min-height: 34px; padding: 5px 8px; border: 1px dashed var(--c-bordure); border-radius: 999px; background: var(--c-surface); color: var(--c-texte-2); }
+.tuile-filtre { margin: -6px 0 8px; font-size: 12px; color: var(--c-accent); }
+@media (pointer: coarse) { .sel > summary, .sel-ajout { min-height: 44px; } .sel-v { min-height: 36px; } }

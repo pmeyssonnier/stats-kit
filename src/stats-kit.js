@@ -197,6 +197,8 @@
       fmtDec: fmtDec, langue: langue,
       // Valeur absente (moyenne d'un groupe sans nombre…) → « — », jamais « 0 », même avec un format de l'appelant (euros…).
       fmt: typeof cfg.format === 'function' ? function (n) { return n == null ? fmtDec(null) : cfg.format(n); } : function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
+      // nombre sans le format de l'appelant : axes x / y des bulles (moyennes de colonnes, pas la mesure du bloc)
+      fmtNum: function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
     };
   }
 
@@ -898,10 +900,10 @@
   // Écran tactile (doigt) : cases de heatmap d'au moins 34 px de haut (36 avec l'espacement), comme les lignes de barres.
   function tactile() { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; }
   // Étiquettes de bulles posées APRÈS les bulles (jamais recouvertes) : à droite, à gauche, au-dessus ou au-dessous de la bulle,
-  // à la première place qui ne touche ni une autre étiquette ni une autre bulle (à défaut : ni une autre étiquette) ; sans place
-  // libre, l'étiquette est omise (le nom reste dans l'infobulle).
-  function etiquettes() {
-    var bulles = [], demandes = [];
+  // ou en diagonale, à la première place qui ne touche ni une autre étiquette ni une autre bulle ; sans place libre, l'étiquette
+  // est omise (le nom reste dans l'infobulle) plutôt que d'être écrite sur une bulle voisine.
+  function etiquettes(W, H, xMin) {   // W, H : l'étiquette reste dans le dessin (jamais coupée au bord) ; xMin : ne pas couvrir l'axe y
+    var bulles = [], demandes = [], dedans = function (b) { return !W || (b.x0 >= (xMin || 2) && b.x1 <= W - 2 && b.y0 >= 0 && b.y1 <= H); };
     var separees = function (b, a) { return b.x1 <= a.x0 || b.x0 >= a.x1 || b.y1 <= a.y0 || b.y0 >= a.y1; };
     // une bulle gêne si le rectangle coupe son cercle élargi (point du rectangle le plus proche du centre à moins du rayon + 4)
     var horsBulle = function (b, c) { var dx = Math.max(b.x0 - c.x, 0, c.x - b.x1), dy = Math.max(b.y0 - c.y, 0, c.y - b.y1); return dx * dx + dy * dy >= (c.r + 4) * (c.r + 4); };   // 4 px d'écart : une étiquette ne colle pas à la bulle voisine
@@ -911,9 +913,13 @@
         var poses = [], s = '';
         demandes.forEach(function (d) {
           var w = String(d.t).length * 6.2, h = 12, places = [[d.x + d.r + 3, d.y - h / 2, 'start'], [d.x - d.r - 3 - w, d.y - h / 2, 'end'],
-            [d.x - w / 2, d.y - d.r - 2 - h, 'middle'], [d.x - w / 2, d.y + d.r + 2, 'middle']].map(function (p) { return { x0: p[0], y0: p[1], x1: p[0] + w, y1: p[1] + h, a: p[2] }; });
-          var libre = function (b) { return poses.every(function (a) { return separees(b, a); }); };
-          var b = places.filter(function (p) { return libre(p) && bulles.every(function (c) { return (c.x === d.x && c.y === d.y) || horsBulle(p, c); }); })[0] || places.filter(libre)[0];
+            [d.x - w / 2, d.y - d.r - 2 - h, 'middle'], [d.x - w / 2, d.y + d.r + 2, 'middle'],
+            [d.x + d.r * 0.7 + 2, d.y - d.r * 0.7 - h, 'start'], [d.x + d.r * 0.7 + 2, d.y + d.r * 0.7, 'start'],
+            [d.x - d.r * 0.7 - 2 - w, d.y - d.r * 0.7 - h, 'end'], [d.x - d.r * 0.7 - 2 - w, d.y + d.r * 0.7, 'end']].map(function (p) { return { x0: p[0], y0: p[1], x1: p[0] + w, y1: p[1] + h, a: p[2] }; });
+          var libre = function (b) { return dedans(b) && poses.every(function (a) { return separees(b, a); }); };
+          var b = places.filter(function (p) { return libre(p) && bulles.every(function (c) { return (c.x === d.x && c.y === d.y) || horsBulle(p, c); }); })[0];
+          // peu d'étiquettes (≤ 8) : chacune compte, on accepte alors de couvrir une bulle voisine plutôt que de la taire
+          if (!b && demandes.length <= 8) b = places.filter(libre)[0];
           if (!b) return;
           poses.push(b);
           s += txtX(b.a === 'start' ? b.x0 : b.a === 'end' ? b.x1 : d.x, b.y1 - 2.5, d.t, b.a, 'sk-axe-txt sk-bulle-txt');
@@ -995,14 +1001,16 @@
     // Marge de 8 % autour des valeurs, sans passer sous zéro quand elles sont toutes positives (un PIB n'est jamais négatif).
     var pad = function (l) { var a = minListe(l), b = maxListe(l), m = (b - a || Math.abs(a) || 1) * 0.08; return [a >= 0 ? Math.max(0, a - m) : a - m, b + m]; };
     var px = pad(xs), py = pad(ys), ex = echelleY(px[0], px[1], false, 6), eY = echelleY(py[0], py[1], false, 5);
-    var r = cadre(o, eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
-    var nb = d.points.length, R = Math.max(nb > 40 ? 6 : 10, Math.min(nb > 40 ? 16 : 36, (r.x1 - r.x0) / (nb > 40 ? 30 : 14))), rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
+    // Axes x / y : moyennes de colonnes (chômage, revenu…) ; le format du bloc (format: 'entier', 'euros'…) ne vaut que pour la taille.
+    var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
+    // rayon de la plus grande bulle : plus petit quand les bulles sont nombreuses (moins de recouvrements)
+    var nb = d.points.length, R = nb > 40 ? Math.max(6, Math.min(16, (r.x1 - r.x0) / 30)) : nb > 10 ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)), rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
     var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
-    var etiq = d.regroupe && pts.length <= 20, eti = etiquettes();
+    var etiq = d.regroupe && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
-      var tip = (p.libelle ? p.libelle + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
+      var tip = (p.libelle ? p.libelle + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
@@ -1050,6 +1058,12 @@
     d.feats.forEach(function (f) { if (parFond || (choro && d.par[cleDe(f)])) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); }); });
     if (!choro) d.points.forEach(function (p) { etendre(p.p); });
     if (!isFinite(b[0])) return htmlVide(o);
+    // Points seuls (une commune, quelques villes proches) : au moins ~1,5° de longitude autour d'eux, pour voir le fond autour.
+    if (!choro && !parFond) {
+      var mini = merc(1.5, 0)[0] - merc(0, 0)[0], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+      if (b[2] - b[0] < mini) { b[0] = cx - mini / 2; b[2] = cx + mini / 2; }
+      if (b[3] - b[1] < mini * 0.6) { b[1] = cy - mini * 0.3; b[3] = cy + mini * 0.3; }
+    }
     var bw = b[2] - b[0] || 1, bh = b[3] - b[1] || 1; b[0] -= bw * 0.04; b[2] += bw * 0.04; b[1] -= bh * 0.04; b[3] += bh * 0.04; bw = b[2] - b[0]; bh = b[3] - b[1];
     var H = Math.round(Math.max(W * 0.45, Math.min(W * 1.05, W * bh / bw))), k = Math.min(W / bw, H / bh), ox = (W - bw * k) / 2, oy = (H - bh * k) / 2;
     var P = function (p) { var m = merc(p[0], p[1]); return [ox + (m[0] - b[0]) * k, oy + (b[3] - m[1]) * k]; };
@@ -1063,7 +1077,7 @@
       if (it) vus[c] = 1;
     });
     if (!choro) {
-      var mt = maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 1, R = Math.max(8, Math.min(30, W / 18)), etiq = d.points.length <= 20 && d.items.length, eti = etiquettes();
+      var mt = maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 1, R = d.points.length > 10 ? Math.max(6, Math.min(22, W / 26)) : Math.max(8, Math.min(30, W / 18)), etiq = d.points.length <= 40 && d.items.length, eti = etiquettes(W, H);
       d.points.slice().sort(function (a, z) { return Math.abs(z.item.valeur) - Math.abs(a.item.valeur); }).forEach(function (p) {
         var q = P(p.p), it = p.item, rr = Math.max(2.5, Math.sqrt(Math.abs(it.valeur) / mt) * R), coul = it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (o.couleur || p.couleur || o.palette[0]);
         s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
@@ -1100,7 +1114,7 @@
     // Treemap et Sankey sont dessinés dans un repère de 100 de large : à l'échelle 1, texte et hauteur sont réglés pour un bloc
     // d'environ 520 px. Bloc plus étroit (téléphone) → plus haut, texte plus grand ; bloc plus large → plus plat. adaptatif: false = échelle 1.
     var echelle = cfg.adaptatif !== false && l > 0 ? Math.max(0.45, Math.min(1.45, 520 / l)) : 1;
-    return { T: C.T, fmt: C.fmt, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative, legende: cfg.legende, ratio: cfg.ratio, hauteur: cfg.hauteur, indice: cfg.indice, libelles: cfg.libelles, infobulleRubans: cfg.infobulleRubans,
+    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative, legende: cfg.legende, ratio: cfg.ratio, hauteur: cfg.hauteur, indice: cfg.indice, libelles: cfg.libelles, infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,
       echelle: echelle, largeur: l,
@@ -1354,10 +1368,11 @@
     var C = contexte(options);
     el.classList.add('sk-kpis');
     el.innerHTML = (defs || []).map(function (d) {
-      var n = calculer(lignes, d.mesure), m = d.mesure || {};
+      var L = Array.isArray(d.lignes) ? d.lignes : lignes;   // lignes propres à l'indicateur (ex. filtre d'un sélecteur)
+      var n = calculer(L, d.mesure), m = d.mesure || {};
       var dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
       var txt = n == null ? '—' : (typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''));
-      var info = [d.info, d.infobulle ? lignesInfo(lignes, d.infobulle, C) : ''].filter(Boolean).join('\n');
+      var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : ''].filter(Boolean).join('\n');
       return '<div class="sk-kpi"' + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
         + '<div class="sk-kpi-val">' + esc(txt) + '</div><div class="sk-kpi-lbl">' + esc(d.libelle) + '</div></div>';
     }).join('');
