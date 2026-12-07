@@ -434,6 +434,7 @@
   var EN_2025 = { champ: 'annee', valeur: '2025' };
   var D = {
     id: 'D', nom: 'D — indicateurs par pays (fictifs)',
+    selecteurs: [{ champ: 'continent', valeurs: [] }],   // sélecteur de la page (choix multiple)
     description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
     lignes: pays,
     kpis: [

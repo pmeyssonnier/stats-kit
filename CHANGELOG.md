@@ -39,7 +39,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
 - Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
 
+- `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
+
 ### Démonstration
+- **Sélecteurs** (barre au-dessus des onglets) : une colonne, choix multiple de valeurs avec recherche (sans accents) et
+  nombre de lignes par valeur (compte tenu des autres sélecteurs ; 0 = grisée). Portée : toute la page, ou les tuiles et KPI
+  cochés (`horsSelecteurs` pour les autres) ; le tableau suit tous les sélecteurs ; rappel 🔎 sous le titre des tuiles
+  filtrées ; « N lignes retenues sur M ». Gardés avec la configuration (navigateur, feuille « configuration » de l'export
+  Excel). Jeu D : sélecteur « continent ».
+- Suppression d'une tuile ou d'un KPI : confirmation demandée (focus sur « Annuler ») ; poignée ⠿ à gauche du titre.
 - **Jeu C : région → province → commune** : les plus grandes villes de chaque province ajoutées (Brabant wallon
   compris) — 31 communes, 744 lignes, nouvelle colonne `province` ; chômage et revenu propres à chaque commune. Tuiles
   hiérarchiques : bulles, barres et carte par région, clic = provinces de la région, puis clic = communes de la province ;

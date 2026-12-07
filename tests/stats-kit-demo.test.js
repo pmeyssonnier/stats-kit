@@ -477,6 +477,48 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : le plus fort émetteur en tête), 5 courbes');
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
+  // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles / KPI choisis
+  const selD = p.locator('#selecteurs details.sel').first();
+  A(await selD.locator('.sel-nom').textContent() === 'continent' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur « continent » présent, toutes les valeurs');
+  await selD.locator('summary').click();
+  const valsD = await selD.locator('.sel-v span').allTextContents();
+  await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();
+  const fD = await p.evaluate(() => { const L = window.Demo.courant().lignes, eu = new Set(L.filter(r => r.continent === 'Europe' || r.continent === 'Asie').map(r => r.iso3));
+    return { ouvert: document.querySelector('#selecteurs details.sel').open, val: document.querySelector('#selecteurs .sel-val').textContent, kpi: document.querySelector('#kpis .sk-kpi-val').textContent, attendu: String(eu.size),
+      notes: document.querySelectorAll('#grille .tuile-filtre').length, n: document.querySelectorAll('#grille .carte').length, resume: document.getElementById('resume').textContent,
+      zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length }; });
+  A(valsD.length === 5 && fD.ouvert && /Asie, Europe|Europe, Asie/.test(fD.val) && fD.kpi === fD.attendu && fD.notes === fD.n && /lignes retenues sur/.test(fD.resume) && fD.zones === +fD.attendu,
+    'sélecteur : Europe + Asie cochés (fenêtre restée ouverte) → KPI « pays » = ' + fD.kpi + ', carte réduite à ces pays, rappel 🔎 sur chaque tuile → ' + JSON.stringify(fD));
+  await selD.locator('input[value="choix"]').check();
+  await selD.locator('[data-cible="kpi:0"]').uncheck(); await selD.locator('[data-cible="tuile:0"]').uncheck();
+  const pD = await p.evaluate(() => ({ kpi: document.querySelector('#kpis .sk-kpi-val').textContent, hors0: window.Demo.courant().tuiles[0].horsSelecteurs, horsK: window.Demo.courant().kpis[0].horsSelecteurs,
+    note0: !!document.querySelector('#grille .carte:first-child .tuile-filtre'), note1: !!document.querySelector('#grille .carte:nth-child(2) .tuile-filtre'),
+    zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length, total: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size }));
+  A(pD.kpi === String(pD.total) && JSON.stringify(pD.hors0) === '["continent"]' && JSON.stringify(pD.horsK) === '["continent"]' && !pD.note0 && pD.note1 && pD.zones === pD.total,
+    'portée « tuiles et KPI choisis » : 1ᵉʳ KPI et 1ʳᵉ tuile décochés → tous les pays, les autres restent filtrés → ' + JSON.stringify(pD));
+  await p.keyboard.press('Escape');
+  A(await p.evaluate(() => !document.querySelector('#selecteurs details[open]') && document.activeElement.matches('#selecteurs summary')), 'Échap : sélecteur fermé, focus sur son titre');
+  await p.click('#tTableau');
+  A(/lignes retenues sur/.test(await p.textContent('#resume')) && await p.evaluate(() => /^[\d\s\u202f]+ lignes/.test(document.querySelector('#tableau .tab-info').textContent) && !document.querySelector('#tableau .tab-info').textContent.startsWith(String(window.Demo.courant().lignes.length))),
+    'tableau : filtré par les sélecteurs');
+  await p.click('#tGraphes');
+  await p.reload(); await p.waitForSelector('#grille .carte'); await p.selectOption('#selJeu', 'D');
+  const rD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs, hors: window.Demo.courant().tuiles[0].horsSelecteurs }));
+  A(rD.s[0].valeurs.length === 2 && rD.s[0].portee === 'choix' && rD.hors[0] === 'continent', 'sélecteur gardé après rechargement (valeurs, portée, tuiles choisies)');
+  await p.locator('#selecteurs details.sel summary').first().click();
+  await p.locator('#selecteurs input[value="page"]').check();
+  await p.click('#selecteurs [data-sel-effacer]');
+  const eD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], hors: window.Demo.courant().tuiles.some(t => t.horsSelecteurs) || window.Demo.courant().kpis.some(k => k.horsSelecteurs), resume: document.getElementById('resume').textContent }));
+  A(!eD.s.valeurs.length && !eD.s.portee && !eD.hors && !/retenues/.test(eD.resume), '« toute la page » puis « Tout effacer » : plus aucun filtre');
+  await p.keyboard.press('Escape');
+  // ajout / retrait d'un sélecteur
+  await p.selectOption('#selAjout', 'niveau_revenu');
+  A(await p.evaluate(() => window.Demo.courant().selecteurs.length === 2 && document.querySelector('#selecteurs details[data-i="1"]').open && document.activeElement.classList.contains('sel-cherche')), 'ajout d’un sélecteur : ouvert, recherche sous le focus');
+  await p.keyboard.type('élev');
+  A(await p.evaluate(() => [...document.querySelectorAll('#selecteurs details[data-i="1"] .sel-v')].filter(l => !l.hidden).map(l => l.textContent.trim().split(/\s/)[0]).join() === 'eleve'), 'recherche dans les valeurs, sans tenir compte des accents (« élev » → eleve)');
+  await p.click('#selecteurs details[data-i="1"] [data-sel-retirer]');
+  A(await p.evaluate(() => window.Demo.courant().selecteurs.length === 1 && /retiré/.test(document.getElementById('message').textContent)), 'retrait d’un sélecteur, avec « Annuler »');
+  await p.click('#btnOrigine').catch(() => {});
   // Infobulle au formulaire : lignes reprises du JSON, ajout d'une mesure → JSON, infobulle de la carte, retrait → JSON sans elle
   await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');
   const ib0 = await p.evaluate(() => [...document.querySelectorAll('#fInfo .info-ligne')].map(l => [l.querySelector('[data-i="type"]').value, l.querySelector('[data-i="champ"]').value, l.querySelector('[data-i="libelle"]').value]));

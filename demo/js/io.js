@@ -6,7 +6,7 @@
  *       facultative (colonnes genre | json : une ligne par indicateur « kpi » ou tuile « tuile », cf. js/spec.js) → mêmes graphiques.
  *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
  *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
- *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs et tuiles).
+ *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs).
  * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.XLSX (SheetJS) et window.DemoSpec.
  */
 /* global XLSX, DemoSpec, StatsKit */
@@ -81,15 +81,16 @@
 
   // Indicateurs et tuiles de la feuille « configuration » : ceux qui citent une colonne absente des données sont écartés (comptés).
   function lireConfig(ws, colonnes) {
-    var kpis = [], tuiles = [], ignorees = 0;
+    var kpis = [], tuiles = [], selecteurs = [], ignorees = 0;
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
       if (genre === 'kpi' && DemoSpec.valideKpi(obj, colonnes)) kpis.push(obj);
       else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
+      else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { kpis: kpis, tuiles: tuiles, ignorees: ignorees };
+    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, ignorees: ignorees };
   }
 
   function lire(fichier) {
@@ -107,7 +108,7 @@
         if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
           var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
           // Feuille présente = configuration voulue, même sans KPI ni tuile (on les avait tous supprimés) : pas de tuiles automatiques.
-          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.ignorees = c.ignorees;
+          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.ignorees = c.ignorees;
         }
         return res;
       });
@@ -140,7 +141,8 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json']]
       .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k)]; }))
-      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t)]; }));
+      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t)]; }))
+      .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s)]; }));
     var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 8 }, { wch: 120 }];
     XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));

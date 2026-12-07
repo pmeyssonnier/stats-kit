@@ -267,7 +267,7 @@ StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ
 - StatsKit n'embarque **aucun fond** : `fond` est un objet GeoJSON (`FeatureCollection` de `Polygon` / `MultiPolygon`).
   La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
   `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py`.
-- Bulles et points : étiquettes (≤ 20 bulles) posées sans chevauchement, sinon omises (le nom reste dans l'infobulle) ;
+- Bulles et points : étiquettes (≤ 40 bulles) posées sans chevauchement ni sur une autre bulle, sinon omises au-delà de 8 (le nom reste dans l'infobulle) ;
   note « Surface des bulles : … (la plus grande : …) ».
 
 ## Indicateurs (KPI)
@@ -280,6 +280,7 @@ StatsKit.indicateurs('kpis', lignes, [
 ```
 
 `info` (texte) ajoute une infobulle à l'indicateur ; `infobulle` (liste de mesures, comme pour un bloc) y ajoute des valeurs calculées sur toutes les lignes.
+`lignes` (tableau, facultatif) : lignes propres à cet indicateur, à la place de celles passées à `indicateurs` (ex. lignes filtrées par un sélecteur qui ne concerne que certains KPI).
 
 ## Textes et langues
 

@@ -20,7 +20,10 @@
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
+ * Tuile et indicateur : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile / cet indicateur.
  * Indicateur : { libelle, mesure, suffixe?, decimales?, couleur?, format? }.
+ * Sélecteur (barre de la page, choix multiple) : { champ, valeurs?: [valeurs retenues ; vide = toutes], portee?: 'choix' }
+ *   (portee 'choix' : seulement les tuiles et indicateurs choisis, les autres ont le champ dans horsSelecteurs).
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {
@@ -53,7 +56,7 @@
   // Tuile JSON → configuration de StatsKit.bloc.
   function versConfig(t) {
     var c = {}, k;
-    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles'].indexOf(k) < 0) c[k] = t[k];
+    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles', 'horsSelecteurs'].indexOf(k) < 0) c[k] = t[k];
     if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
@@ -86,7 +89,7 @@
   function versIndicateurs(liste) {
     return (liste || []).map(function (i) {
       var o = {}, k;
-      for (k in i) if (k !== 'format') o[k] = i[k];
+      for (k in i) if (k !== 'format' && k !== 'horsSelecteurs') o[k] = i[k];
       if (format(i.format)) o.format = format(i.format);
       return o;
     });
@@ -234,6 +237,7 @@
       if ((profondeur || 0) >= MAX_NIVEAUX) e.push('Trop de niveaux de détail : ' + MAX_NIVEAUX + ' au plus (ex. région → province → commune).');
       else erreurs(t.detail, cols, (profondeur || 0) + 1).forEach(function (x) { e.push('Détail — ' + x); });
     }
+    if (!profondeur) erreursHors(t.horsSelecteurs, e);
     return e;
   }
   function valide(t, cols) { return !erreurs(t, cols).length; }
@@ -249,9 +253,21 @@
     if (k.couleur != null && !couleur(k.couleur)) e.push('Couleur illisible « ' + k.couleur + ' ».');
     if (k.format != null && !format(k.format)) e.push('Format inconnu « ' + k.format + ' ».');
     erreursInfobulle(k.infobulle, e, cols);
+    erreursHors(k.horsSelecteurs, e);
     return e;
   }
   function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
+  function erreursHors(h, e) { if (h != null && !(Array.isArray(h) && h.every(texte))) e.push('horsSelecteurs : une liste de noms de colonnes.'); }
+  // Sélecteur de la page : une colonne du jeu, des valeurs retenues (liste ; vide = toutes), portée facultative.
+  function erreursSelecteur(s, cols) {
+    var e = [];
+    if (!objet(s)) return ['Le sélecteur doit être un objet JSON { champ, valeurs }.'];
+    if (!texte(s.champ)) e.push('Sélecteur : la colonne (champ) manque.');
+    else if (cols && cols.indexOf(s.champ) < 0) e.push('Sélecteur : colonne « ' + s.champ + ' » absente des données.');
+    if (s.valeurs != null && !Array.isArray(s.valeurs)) e.push('Sélecteur : « valeurs » doit être une liste.');
+    if (s.portee != null && s.portee !== 'choix') e.push('Sélecteur : portée « choix » ou rien (toute la page).');
+    return e;
+  }
 
-  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format, fond: fond };
+  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);
