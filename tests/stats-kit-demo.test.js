@@ -657,6 +657,35 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(autoTypes.join(' ') === 'mois→lignes region→donut province→treemap revenu_median→histogramme',
     'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
+  // Sous-titre, top N, filtre (Données) ; couleur unique, format, largeur (Apparence)
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'commune');
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
+  await p.fill('#fTitre', 'Naissances flamandes'); await p.fill('#fSousTitre', 'Top 5 des communes'); await p.fill('#fTop', '5');
+  const filtreCache = await p.evaluate(() => document.getElementById('fFiltreVal').closest('label').hidden);
+  await p.selectOption('#fFiltreChamp', 'region'); await p.selectOption('#fFiltreVal', 'Flandre');
+  await p.click('#tApparence'); await p.selectOption('#fCouleurMode', 'unique'); await p.fill('#fCouleur', '#c62828');
+  await p.selectOption('#fFormat', 'entier'); await p.selectOption('#fLarge', 'pleine'); await p.click('#fValider');
+  const ap = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { t, large: c.classList.contains('large'), st: (c.querySelector('.sk-sous-titre, .sk-soustitre, .sk-st') || {}).textContent || c.textContent,
+      lignes: [...c.querySelectorAll('.sk-ligne')].map(e => e.textContent), coul: getComputedStyle(c.querySelector('.sk-barre')).backgroundColor }; });
+  A(filtreCache && ap.t.sousTitre === 'Top 5 des communes' && ap.t.dimension.top === 5 && ap.t.dimension.autres === 'Autres' && ap.t.filtre.champ === 'region' && ap.t.filtre.valeur === 'Flandre'
+    && ap.t.couleur === '#c62828' && ap.t.format === 'entier' && ap.t.large === true,
+    'formulaire : sous-titre, top 5, filtre region = Flandre, couleur unique, format entier, pleine largeur → JSON ' + JSON.stringify(ap.t).slice(0, 160));
+  A(ap.large && /Top 5 des communes/.test(ap.st) && ap.lignes.length === 6 && /Autres/.test(ap.lignes[5]) && !ap.lignes.some(l => /Liège|Bruxelles|Namur/.test(l)) && ap.coul === 'rgb(198, 40, 40)',
+    'tuile dessinée : pleine largeur, sous-titre, 5 communes flamandes + « Autres », en rouge → ' + ap.lignes.length + ' lignes, ' + ap.coul);
+  const kAp = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
+  await p.click('#grille [data-modifier="' + kAp + '"]');
+  const reAp = await p.evaluate(() => ['fSousTitre', 'fTop', 'fFiltreChamp', 'fFiltreVal', 'fCouleurMode', 'fCouleur', 'fFormat', 'fLarge'].map(id => document.getElementById(id).value).join('|'));
+  await p.click('#tDonnees'); await p.fill('#fTop', ''); await p.click('#tApparence'); await p.selectOption('#fLarge', 'demi'); await p.selectOption('#fCouleurMode', ''); await p.click('#fValider');
+  const ap2 = await p.evaluate(k => window.Demo.courant().tuiles[k], kAp);
+  A(reAp === 'Top 5 des communes|5|region|Flandre|unique|#c62828|entier|pleine' && !ap2.dimension.top && !ap2.dimension.autres && !ap2.large && !ap2.couleur && ap2.filtre.valeur === 'Flandre',
+    'relu au formulaire ; top vidé → toutes les valeurs, « Une colonne », couleur de la palette (filtre gardé) → ' + reAp);
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  // Couleur d'un KPI au formulaire
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.selectOption('#kCouleurMode', 'unique'); await p.fill('#kCouleur', '#00897b'); await p.click('#fValider');
+  A(await p.evaluate(() => window.Demo.courant().kpis[0].couleur === '#00897b' && /--sk-kpi:\s*#00897b/.test(document.querySelector('#kpis .sk-kpi').getAttribute('style') || '')), 'KPI : couleur choisie au formulaire');
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.selectOption('#kCouleurMode', ''); await p.click('#fValider');
+  A(await p.evaluate(() => !('couleur' in window.Demo.courant().kpis[0])), 'KPI : « Par défaut » retire la couleur');
   // Titre et mesure du détail au formulaire (onglet Détail au clic) : écrits dans le JSON, relus, gardés quand on ne change que le titre
   await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
   await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');

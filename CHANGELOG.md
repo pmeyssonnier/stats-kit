@@ -47,6 +47,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   cochés (`horsSelecteurs` pour les autres) ; le tableau suit tous les sélecteurs ; rappel 🔎 sous le titre des tuiles
   filtrées ; « N lignes retenues sur M ». Gardés avec la configuration (navigateur, feuille « configuration » de l'export
   Excel). Jeu D : sélecteur « continent ».
+- **Formulaire de tuile** : sous-titre, top N (les N premières valeurs, le reste en « Autres » ; vide = toutes), filtre
+  (colonne = valeur) dans « Données » ; couleur unique, format des valeurs (entier, 1 décimale, euros) et largeur
+  (automatique, pleine, une colonne) dans « Apparence ». Formulaire de KPI : couleur. Une couleur écrite autrement qu'en
+  #rrggbb dans le JSON est gardée tant qu'on ne la change pas.
 - Suppression d'une tuile ou d'un KPI : confirmation demandée (focus sur « Annuler ») ; poignée ⠿ à gauche du titre.
 - **Jeu C : région → province → commune** : les plus grandes villes de chaque province ajoutées (Brabant wallon
   compris) — 31 communes, 744 lignes, nouvelle colonne `province` ; chômage et revenu propres à chaque commune. Tuiles

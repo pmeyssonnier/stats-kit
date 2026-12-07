@@ -71,6 +71,7 @@
       </div>
       <div id="sDonnees" role="tabpanel" aria-labelledby="tDonnees" class="champs">
         <label>Titre <input id="fTitre" type="text" placeholder="(nom de la colonne)"></label>
+        <label>Sous-titre <input id="fSousTitre" type="text" placeholder="(aucun)"></label>
         <label>Type <select id="fType"></select></label>
         <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
         <label data-sauf="nuage combine bulles carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
@@ -78,6 +79,9 @@
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
         <label data-sauf="nuage" class="si-mesure">… sur la colonne <select id="fChamp"></select></label>
+        <label data-sauf="nuage lignes aires combine histogramme sankey carte bulles" class="si-top">Premières valeurs (top N) <input id="fTop" type="number" min="1" max="200" step="1" placeholder="auto"></label>
+        <label>Filtre : ne garder que <select id="fFiltreChamp"></select></label>
+        <label class="si-filtre">… égale à <select id="fFiltreVal"></select></label>
         <label data-pour="nuage bulles" hidden>Axe x (nombre) <select id="fX"></select></label>
         <label data-pour="nuage bulles" hidden>Axe y (nombre) <select id="fY"></select></label>
         <label data-pour="bulles" hidden>Taille des bulles <select id="fTaille"></select></label>
@@ -95,6 +99,10 @@
         <label data-pour="barres barres-empilees barres-empilees100 barres100 histogramme">Orientation <select id="fOrient">
           <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
         <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
+        <label>Couleur <select id="fCouleurMode"><option value="">Celles de la palette</option><option value="unique">Une couleur unique</option></select></label>
+        <label class="si-couleur">… choisie <input id="fCouleur" type="color" value="#1a237e"></label>
+        <label>Format des valeurs <select id="fFormat"><option value="">Nombre (automatique)</option><option value="entier">Entier</option><option value="decimal">1 décimale</option><option value="euros">Euros</option></select></label>
+        <label>Largeur <select id="fLarge"><option value="">Automatique (selon le type)</option><option value="pleine">Pleine largeur</option><option value="demi">Une colonne</option></select></label>
         <label data-pour="carte" hidden>Cadrage <select id="fCadrage"><option value="">Sur les données</option><option value="fond">Tout le fond</option></select></label>
         <fieldset class="infobulle" id="fInfo"><legend>Infobulle : mesures ajoutées (sous la valeur de chaque élément survolé)</legend>
           <div class="info-lignes"></div>
@@ -126,11 +134,13 @@
       <label>Compter une fois par <select id="kDistinct"></select></label>
       <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
       <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
+      <label>Couleur <select id="kCouleurMode"><option value="">Par défaut</option><option value="unique">Choisie</option></select></label>
+      <label class="si-kcouleur">… couleur <input id="kCouleur" type="color" value="#1a237e"></label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
       <fieldset class="infobulle" id="kInfo"><legend>Infobulle : mesures ajoutées (au survol du KPI)</legend>
           <div class="info-lignes"></div>
           <button type="button" class="bouton" data-info-ajout>＋ Ajouter une mesure à l’infobulle</button></fieldset>
-      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur se règle dans le JSON (bouton « { } JSON »).</p>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). </p>
     </div>
     </div>
     <div id="pJson" class="dlg-json" hidden>
