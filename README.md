@@ -321,6 +321,7 @@ Format JSON d'une tuile : en tête de `demo/js/spec.js`.
 npm install
 npm run lint                     # ESLint, 0 erreur / 0 avertissement
 npm test                         # calculs (sans navigateur) puis démonstration (Playwright)
+npm run empreintes               # après une modification de la démo : empreintes ?v=… de demo/index.html (cache du navigateur)
 ```
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.

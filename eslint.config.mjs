@@ -22,6 +22,11 @@ export default [
     files: ['demo/js/**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: { ...globals.browser } },
   },
+  // Outils (Node).
+  {
+    files: ['scripts/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node } },
+  },
   // Tests (Node) : les rappels page.evaluate(() => …) s'exécutent DANS le navigateur → no-undef coupé.
   {
     files: ['tests/**/*.js'],

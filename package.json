@@ -14,7 +14,8 @@
     "src/"
   ],
   "scripts": {
-    "lint": "eslint src demo/js tests --max-warnings 0",
+    "lint": "eslint src demo/js tests scripts --max-warnings 0",
+    "empreintes": "node scripts/empreintes.js",
     "test": "node tests/stats-kit.test.js && node tests/stats-kit-demo.test.js",
     "test:calculs": "node tests/stats-kit.test.js"
   },

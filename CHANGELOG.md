@@ -44,6 +44,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Empreintes de version** dans `demo/index.html` (`js/app.js?v=3f2a…`) : après une mise à jour, le navigateur ne mélange plus
+  la nouvelle page et d'anciens scripts gardés en cache (ex. « Nom de chaque point » vide). `npm run empreintes` les recalcule ;
+  les tests échouent si elles sont périmées.
 - **Sélecteurs** (barre au-dessus des onglets) : une colonne, choix multiple de valeurs avec recherche (sans accents) et
   nombre de lignes par valeur (compte tenu des autres sélecteurs ; 0 = grisée). Portée : toute la page, ou les tuiles et KPI
   cochés (`horsSelecteurs` pour les autres) ; le tableau suit tous les sélecteurs ; rappel 🔎 sous le titre des tuiles

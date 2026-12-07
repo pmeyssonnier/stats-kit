@@ -18,7 +18,8 @@ A(memes('src/stats-kit.css', 'lib/stats-kit.css'), 'demo/lib/stats-kit.css = cop
 const SHEETJS = 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41';   // SheetJS CE 0.20.3 (Apache-2.0, cf. THIRD_PARTY.md)
 A(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(D, 'lib', 'xlsx.full.min.js'))).digest('hex') === SHEETJS, 'demo/lib/xlsx.full.min.js = SheetJS 0.20.3 d’origine (empreinte sha256)');
 const html = fs.readFileSync(path.join(D, 'index.html'), 'utf8');
-const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+const sources = [...html.matchAll(/(?:src|href)="([^"?]+)(?:\?v=[0-9a-f]+)?"/g)].map(m => m[1]);
+A(require('../scripts/empreintes').aJour(), 'demo/index.html : empreintes de version à jour (?v=…, contre le cache du navigateur ; « npm run empreintes » après une modification)');
 A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.existsSync(path.join(D, s))), 'autonome : tout ce que la page charge est DANS son dossier (aucun ../, aucun réseau) → ' + sources.join(', '));
 
 const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60 }, (_, i) =>
