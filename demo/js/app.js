@@ -77,6 +77,7 @@
       if (!sansDet) $('lblDetChamp').hidden = !$('fDetMesure').value || $('fDetMesure').value === 'compte';
     }
     $('fFiltreVal').closest('label').hidden = !$('fFiltreChamp').value;
+    if (type === 'bulles' && !parLigne) $('fEtiq').closest('label').hidden = true;   // une bulle par catégorie : son nom est la catégorie
     $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
     $('kCouleur').closest('label').hidden = $('kCouleurMode').value !== 'unique';
     var cDim = analyse.find(function (c) { return c.nom === $('fDim').value; }) || {};
@@ -340,6 +341,7 @@
     var numeriques = analyse.filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
     $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
     $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
+    $('fEtiq').innerHTML = options(utiles, '(aucun : la catégorie)');
     ['lat', 'lon'].forEach(function (a) { var c = numeriques.find(function (x) { return new RegExp('^(' + a + '|' + (a === 'lat' ? 'latitude' : 'longitude|lng') + ')$', 'i').test(x.nom); }); if (c) $(a === 'lat' ? 'fLat' : 'fLon').value = c.nom; });
     var fonds = window.DemoFonds || {};
     $('fFond').innerHTML = Object.keys(fonds).map(function (k) { return '<option value="' + esc(k) + '">' + esc(fonds[k].libelle) + '</option>'; }).join('');
@@ -360,6 +362,18 @@
     else if (c.distincts > top) { d.top = top; d.autres = 'Autres'; }
     return d;
   }
+  // Réglages communs à tous les types (nuage compris) : sous-titre, nom des points, top N, filtre, couleur, format, largeur.
+  function communs(t, type) {
+    if ($('fSousTitre').value.trim()) t.sousTitre = $('fSousTitre').value.trim();
+    if ($('fEtiq').value && (type === 'nuage' || (type === 'bulles' && t.taille))) t.etiquette = { champ: $('fEtiq').value };
+    // Top N : les N premières valeurs (par la mesure), le reste en « Autres » ; vide = automatique (selon le nombre de valeurs)
+    var top = parseInt($('fTop').value, 10);
+    if (top > 0 && t.dimension && !t.dimension.classes && !$('fTop').closest('label').hidden) { t.dimension.top = Math.min(200, top); t.dimension.autres = t.dimension.autres || 'Autres'; }
+    if ($('fFiltreChamp').value) t.filtre = { champ: $('fFiltreChamp').value, valeur: $('fFiltreVal').value };
+    if ($('fCouleurMode').value === 'unique') t.couleur = couleurDe($('fCouleur'));
+    if ($('fFormat').value) t.format = $('fFormat').value;
+    if ($('fLarge').value === 'pleine') t.large = true; else if ($('fLarge').value === 'demi') delete t.large;
+  }
   // Formulaire → tuile JSON (null + message si incomplet).
   function construire(silencieux) {
     var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
@@ -370,6 +384,7 @@
       if (!x || !y) return refus('Nuage : choisissez deux colonnes numériques (axes x et y).');
       t.x = { champ: x }; t.y = { champ: y }; if (!$('fTitre').value.trim()) t.titre = y + ' selon ' + x;
       if (dim) t.dimension = { champ: dim };
+      communs(t, type);
       return DemoSpec.valide(t, courant.colonnes) ? t : refus('Tuile incomplète.');
     }
     if (type === 'bulles') {  // surface = une 3ᵉ colonne (une bulle par ligne) ou mesure (une bulle par catégorie de la dimension)
@@ -419,14 +434,7 @@
         t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
       }
     }
-    if ($('fSousTitre').value.trim()) t.sousTitre = $('fSousTitre').value.trim();
-    // Top N : les N premières valeurs (par la mesure), le reste en « Autres » ; vide = automatique (selon le nombre de valeurs)
-    var top = parseInt($('fTop').value, 10);
-    if (top > 0 && t.dimension && !t.dimension.classes && !$('fTop').closest('label').hidden) { t.dimension.top = Math.min(200, top); t.dimension.autres = t.dimension.autres || 'Autres'; }
-    if ($('fFiltreChamp').value) t.filtre = { champ: $('fFiltreChamp').value, valeur: $('fFiltreVal').value };
-    if ($('fCouleurMode').value === 'unique') t.couleur = couleurDe($('fCouleur'));
-    if ($('fFormat').value) t.format = $('fFormat').value;
-    if ($('fLarge').value === 'pleine') t.large = true; else if ($('fLarge').value === 'demi') delete t.large;
+    communs(t, type);
     if ($('fOrient').value && DemoSpec.ORIENTABLES.indexOf(type) >= 0) t.orientation = $('fOrient').value;
     if ($('fPalette').value) t.palette = $('fPalette').value;
     var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
@@ -517,6 +525,7 @@
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
     } else delete r.mesureLigne;
     r.type = t.type; r.titre = t.titre;
+    if (t.etiquette) r.etiquette = meme(orig.etiquette, t.etiquette) ? orig.etiquette : t.etiquette; else delete r.etiquette;
     ['sousTitre', 'filtre', 'couleur', 'format'].forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
     // Palette : celle du formulaire ; une liste de couleurs (JSON) que le formulaire n'affiche pas est gardée s'il dit « de la page ».
     if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
@@ -737,7 +746,7 @@
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
     majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fSousTitre').value = ''; $('fTop').value = ''; $('fFiltreChamp').value = ''; majFiltreVal(); $('fCouleurMode').value = ''; couleurVers($('fCouleur'), ''); $('fFormat').value = ''; $('fLarge').value = ''; $('fDetailType').value = 'auto'; $('fDetTitre').value = ''; $('fDetMesure').value = ''; $('fDetChamp').value = ''; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); remplirInfos($('fInfo'), []); if (o) remplir(o); }
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fSousTitre').value = ''; $('fEtiq').value = ''; $('fTop').value = ''; $('fFiltreChamp').value = ''; majFiltreVal(); $('fCouleurMode').value = ''; couleurVers($('fCouleur'), ''); $('fFormat').value = ''; $('fLarge').value = ''; $('fDetailType').value = 'auto'; $('fDetTitre').value = ''; $('fDetMesure').value = ''; $('fDetChamp').value = ''; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); remplirInfos($('fInfo'), []); if (o) remplir(o); }
     selonType();
     base = o ? copie(o) : null; depart = instantane();
     if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
@@ -771,6 +780,7 @@
     $('fTitre').value = t.titre || ''; $('fSousTitre').value = t.sousTitre || '';
     val('fType', t.type); selonType();
     $('fTop').value = t.dimension && t.dimension.top ? t.dimension.top : '';
+    $('fEtiq').value = ''; if (t.etiquette) val('fEtiq', t.etiquette.champ);
     val('fFiltreChamp', t.filtre ? t.filtre.champ : ''); majFiltreVal(t.filtre ? t.filtre.valeur : null);
     $('fCouleurMode').value = t.couleur ? 'unique' : ''; couleurVers($('fCouleur'), t.couleur);
     val('fFormat', t.format || '');

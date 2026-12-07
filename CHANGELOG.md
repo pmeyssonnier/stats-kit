@@ -39,6 +39,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
 - Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
 
+- Nuage et bulles par ligne : `etiquette: { champ }` = nom de chaque point (ex. le pays) ; l'infobulle donne ce nom puis la
+  catégorie de couleur (« continent : Europe ») — elle ne montrait que la catégorie ; noms écrits à côté jusqu'à 40 bulles.
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
@@ -47,6 +49,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   cochés (`horsSelecteurs` pour les autres) ; le tableau suit tous les sélecteurs ; rappel 🔎 sous le titre des tuiles
   filtrées ; « N lignes retenues sur M ». Gardés avec la configuration (navigateur, feuille « configuration » de l'export
   Excel). Jeu D : sélecteur « continent ».
+- Formulaire : « Nom de chaque point » (nuage, bulles par ligne) ; le nuage reçoit aussi les réglages communs (sous-titre, filtre…).
+  Jeu D : bulles « Richesse et santé » nommées par pays.
 - **Formulaire de tuile** : sous-titre, top N (les N premières valeurs, le reste en « Autres » ; vide = toutes), filtre
   (colonne = valeur) dans « Données » ; couleur unique, format des valeurs (entier, 1 décimale, euros) et largeur
   (automatique, pleine, une colonne) dans « Apparence ». Formulaire de KPI : couleur. Une couleur écrite autrement qu'en

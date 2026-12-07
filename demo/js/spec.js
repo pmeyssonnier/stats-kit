@@ -13,6 +13,7 @@
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
+ *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie)
  *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
  *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
@@ -231,6 +232,7 @@
     if (t.imposerPalette != null && typeof t.imposerPalette !== 'boolean') e.push('imposerPalette : true ou false.');
     if (t.format != null && !format(t.format)) e.push('Format inconnu « ' + t.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
     if (t.largeurLibelles != null && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30 && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
+    if (t.etiquette != null) { if (!(objet(t.etiquette) && texte(t.etiquette.champ))) e.push('Étiquette : { champ } attendu.'); else colonne(t.etiquette.champ, 'Étiquette', e, cols); }
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
     else if (t.filtre != null) colonne(t.filtre.champ, 'Filtre', e, cols);
     if (t.detail != null) {
