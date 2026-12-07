@@ -1,0 +1,150 @@
+/* demo/js/io.js — IMPORT et EXPORT d'un jeu de données (CSV ou classeur Excel), 100 % local (aucun envoi).
+ *   lire(fichier)            → Promise<{ nom, lignes, colonnes, config?, kpis?, tuiles?, ignorees }>   (config : feuille « configuration » présente)
+ *       CSV / TSV / TXT : séparateur détecté (; , ou tabulation), guillemets gérés, BOM retiré, nombres reconnus (« 12,5 » compris ;
+ *       un nombre commençant par 0 — téléphone, code — reste du texte).
+ *       XLSX / XLS (SheetJS, lib/xlsx.full.min.js) : feuille « donnees » (sinon la 1re feuille), et feuille « configuration »
+ *       facultative (colonnes genre | json : une ligne par indicateur « kpi » ou tuile « tuile », cf. js/spec.js) → mêmes graphiques.
+ *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
+ *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
+ *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs et tuiles).
+ * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.XLSX (SheetJS) et window.DemoSpec.
+ */
+/* global XLSX, DemoSpec, StatsKit */
+(function (root) {
+  'use strict';
+
+  var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration';
+
+  function nomSans(nom) { return String(nom || 'jeu').replace(/\.[^.]+$/, ''); }
+  function nomFichier(jeu, ext) { return 'statskit_' + String(jeu.nom || 'jeu').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) + '.' + ext; }
+
+  // Valeur lue d'un CSV → nombre selon la lecture de StatsKit (« 12,5 », « 1.234,56 », « 1 234 »…), SAUF un nombre à zéro de tête
+  // (« 0470 12 34 56 », « 007 » : téléphone, code) qui reste du texte.
+  function valeur(s) {
+    var t = String(s).trim();
+    if (/^[-+]?0\d/.test(t.replace(/[\s\u00a0\u202f]/g, ''))) return t;
+    var n = StatsKit.nombre(t);
+    return n === null ? t : n;
+  }
+
+  function parserCsv(texte) {
+    texte = texte.replace(/^\uFEFF/, '');
+    var sep = separateur(texte);
+    var lignes = [], champ = '', ligne = [], guil = false;
+    for (var i = 0; i < texte.length; i++) {
+      var ch = texte[i];
+      if (guil) {
+        if (ch === '"') { if (texte[i + 1] === '"') { champ += '"'; i++; } else guil = false; } else champ += ch;
+      } else if (ch === '"') guil = true;
+      else if (ch === sep) { ligne.push(champ); champ = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && texte[i + 1] === '\n') i++;
+        ligne.push(champ); champ = ''; lignes.push(ligne); ligne = [];
+      } else champ += ch;
+    }
+    if (champ !== '' || ligne.length) { ligne.push(champ); lignes.push(ligne); }
+    lignes = lignes.filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); });
+    if (!lignes.length) return { colonnes: [], lignes: [] };
+    var entetes = entetesUniques(lignes[0]);
+    return { colonnes: entetes, lignes: lignes.slice(1).map(function (l) {
+      var o = {}; entetes.forEach(function (h, k) { o[h] = valeur(l[k] == null ? '' : l[k]); }); return o;
+    }) };
+  }
+  // Séparateur : celui qui donne, HORS guillemets, le même nombre de colonnes (> 1) sur les premières lignes ; à égalité, le plus de colonnes.
+  // (« "a;b;c",x,y » : 3 colonnes séparées par « , », les « ; » entre guillemets ne comptent pas.)
+  function separateur(texte) {
+    var echant = [], l = '', guil = false;
+    for (var i = 0; i < texte.length && echant.length < 20; i++) {
+      var ch = texte[i];
+      if (ch === '"') guil = !guil;
+      if (!guil && (ch === '\n' || ch === '\r')) { if (l.trim()) echant.push(l); l = ''; if (ch === '\r' && texte[i + 1] === '\n') i++; }
+      else l += ch;
+    }
+    if (l.trim() && echant.length < 20) echant.push(l);
+    function compte(ligne, c) { var n = 1, g = false; for (var k = 0; k < ligne.length; k++) { if (ligne[k] === '"') g = !g; else if (!g && ligne[k] === c) n++; } return n; }
+    var choix = [';', '\t', ','].map(function (c, rang) {
+      var n = echant.map(function (x) { return compte(x, c); }), tete = n[0] || 1;
+      var regulier = n.filter(function (x) { return x === tete; }).length;
+      return { c: c, rang: rang, tete: tete, score: tete > 1 ? regulier : 0 };
+    }).sort(function (a, b) { return b.score - a.score || b.tete - a.tete || a.rang - b.rang; });
+    return choix[0].c;
+  }
+  // En-têtes vides ou en double → « colonne 3 », « âge (2) » : chaque colonne garde un nom unique.
+  function entetesUniques(l) {
+    var vus = {};
+    return l.map(function (h, k) {
+      var n = String(h == null ? '' : h).trim() || 'colonne ' + (k + 1), base = n, i = 2;
+      while (vus[n]) n = base + ' (' + (i++) + ')';
+      vus[n] = true; return n;
+    });
+  }
+
+  // Indicateurs et tuiles de la feuille « configuration » : ceux qui citent une colonne absente des données sont écartés (comptés).
+  function lireConfig(ws, colonnes) {
+    var kpis = [], tuiles = [], ignorees = 0;
+    XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
+      var genre = String(r.genre || '').trim(), obj;
+      try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
+      if (genre === 'kpi' && DemoSpec.valideKpi(obj, colonnes)) kpis.push(obj);
+      else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
+      else ignorees++;
+    });
+    return { kpis: kpis, tuiles: tuiles, ignorees: ignorees };
+  }
+
+  function lire(fichier) {
+    var nom = nomSans(fichier.name);
+    if (/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) {
+      return fichier.arrayBuffer().then(function (buf) {
+        var wb = XLSX.read(buf, { type: 'array' });
+        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG; });
+        if (!fd) throw new Error('Aucune feuille de données dans ce classeur.');
+        var brut = XLSX.utils.sheet_to_json(wb.Sheets[fd], { header: 1, defval: '', raw: true });
+        var entetes = entetesUniques(brut[0] || []);
+        var lignes = brut.slice(1).filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); })
+          .map(function (l) { var o = {}; entetes.forEach(function (h, k) { o[h] = l[k] == null ? '' : l[k]; }); return o; });
+        var res = { nom: nom, colonnes: entetes, lignes: lignes, ignorees: 0 };
+        if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
+          var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
+          // Feuille présente = configuration voulue, même sans KPI ni tuile (on les avait tous supprimés) : pas de tuiles automatiques.
+          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.ignorees = c.ignorees;
+        }
+        return res;
+      });
+    }
+    return fichier.text().then(function (txt) {
+      var p = parserCsv(txt);
+      return { nom: nom, colonnes: p.colonnes, lignes: p.lignes, ignorees: 0 };
+    });
+  }
+
+  function telecharger(blob, nom) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  // Cellule CSV : anti-formule (texte commençant par = + - @ → apostrophe) puis guillemets si nécessaire.
+  function cellule(v) {
+    var s = v == null ? '' : String(v);
+    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function exporterCsv(jeu) {
+    var cols = jeu.colonnes, l = [cols.map(cellule).join(';')];
+    jeu.lignes.forEach(function (r) { l.push(cols.map(function (c) { return cellule(r[c]); }).join(';')); });
+    telecharger(new Blob(['\uFEFF' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }), nomFichier(jeu, 'csv'));
+  }
+
+  function exporterXlsx(jeu) {
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
+    var conf = [['genre', 'json']]
+      .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k)]; }))
+      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t)]; }));
+    var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 8 }, { wch: 120 }];
+    XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
+    XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
+  }
+
+  root.DemoIO = { lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, cellule: cellule };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,248 @@
+# StatsKit
+
+Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
+pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points,
+indicateurs (KPI) — avec détail au clic, infobulle et export en image. **Sans dépendance**, en un seul script classique
+(ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
+
+Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
+
+**Démonstration** : ouvrir `demo/index.html` (en ligne ou en double-clic) — trois jeux de données fictifs, toutes les sortes
+de graphiques, import / export CSV et Excel, tuiles ajoutées au formulaire ou en JSON.
+
+| Fichier | Rôle |
+|---|---|
+| `src/stats-kit.js` | la bibliothèque (`window.StatsKit`, ou `require('./src/stats-kit.js').StatsKit` sous Node) |
+| `src/stats-kit.css` | ses styles (classes `.sk-*`, variables `--sk-*`) |
+| `demo/` | l'application de démonstration, autonome (`demo/lib/` = copies de `src/` + SheetJS pour l'Excel de la démo seulement) |
+| `tests/` | calculs (sans navigateur) et démonstration (Playwright) |
+
+## Versions et copies
+
+Ce dépôt est la **référence** de StatsKit. Chaque version est publiée (étiquette `vX.Y.Z`, *release* GitHub avec
+`stats-kit.js`, `stats-kit.css` et leurs empreintes sha256) ; un projet qui embarque StatsKit en **copie une version
+publiée sans la modifier** et vérifie l'empreinte par un test (« non-dérive »). Une évolution se fait ici, puis se recopie.
+`StatsKit.version` donne la version chargée. Historique : `CHANGELOG.md`.
+
+## Démarrage
+
+```html
+<link rel="stylesheet" href="src/stats-kit.css">
+<div id="kpis"></div>
+<div id="parPays"></div>
+<script src="src/stats-kit.js"></script>
+<script>
+  var lignes = [
+    { menage: 1, sexe: 'F', age: 34, pays: 'BE', revenu: '2 450,50' },
+    { menage: 1, sexe: 'M', age: 36, pays: 'FR', revenu: 3100 },
+    { menage: 2, sexe: 'F', age: 71, pays: 'BE', revenu: '' },
+  ];
+  StatsKit.indicateurs('kpis', lignes, [
+    { libelle: 'Personnes', mesure: { type: 'compte' } },
+    { libelle: 'Ménages', mesure: { type: 'compte', distinct: 'menage' } },
+    { libelle: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
+  ]);
+  StatsKit.bloc('parPays', lignes, {
+    type: 'barres', titre: 'Personnes par pays',
+    dimension: { champ: 'pays', libelle: function (v) { return { BE: 'Belgique', FR: 'France' }[v] || v; } },
+    detail: { type: 'treemap', titre: 'par sexe', dimension: { champ: 'sexe' } },
+  });
+</script>
+```
+
+Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une colonne se désigne par son **nom** ou par une
+**fonction** `(ligne) => valeur`.
+
+## API (`window.StatsKit`)
+
+| Fonction | Rôle | Renvoie |
+|---|---|---|
+| `bloc(el, lignes, config)` | dessine un bloc complet : agrégation, graphique, détail au clic, infobulle, bouton PNG | l'objet bloc (ci-dessous) |
+| `indicateurs(el, lignes, defs, options?)` | rangée d'indicateurs (KPI) | — |
+| `dessiner(el, type, items, options?)` | primitive : dessine des items **déjà calculés** | — |
+| `agreger(lignes, config)` | calcul pur : groupement, mesure, séries, tri, « top N + Autres », tranches | `items` (+ `items.doublons`, voir *Additivité*) |
+| `calculer(lignes, mesure)` | une mesure sur un ensemble de lignes | nombre, ou `null` si aucune donnée |
+| `preparerSankey(lignes, config)` | colonnes et flux d'un Sankey | `{ colonnes, flux, total, negatif }` |
+| `infoLignes(lignes, defs, config?)` | texte d'infobulle (une ligne par mesure) | texte |
+| `nombre(valeur)` | lecture **stricte** d'un nombre (voir *Nombres*) | nombre ou `null` |
+| `additive(mesure)` | la mesure s'additionne-t-elle toujours entre sous-groupes ? | booléen |
+| `compatible(type, mesure)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration) | booléen |
+| `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
+| `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
+| `PALETTE`, `TEXTES`, `version` | palette par défaut, textes par défaut, numéro de version | |
+| `encreSur(couleur)`, `pctTxt(n, total)` | encre lisible sur un fond, pourcentage arrondi (« <1 % ») | texte |
+
+`el` est un élément ou son `id`.
+
+### L'objet bloc
+
+| Propriété | Rôle |
+|---|---|
+| `el`, `config`, `items` | conteneur, configuration courante, items dessinés |
+| `maj(lignes, retouche?)` | redessine avec de nouvelles lignes (et, facultatif, des réglages modifiés) |
+| `ouvrirDetail(cle)`, `fermerDetail()` | ouvre / ferme le détail d'un élément (un second clic sur le même le referme) |
+| `exporterPng(nom?)` | exporte le bloc en image |
+
+## Configuration d'un bloc
+
+| Clé | Valeur |
+|---|---|
+| `type` | `'barres'`, `'barres-empilees'`, `'barres100'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'` |
+| `titre`, `sousTitre` | textes de l'en-tête |
+| `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
+| `dimension` | ce qui forme les catégories (voir ci-dessous) |
+| `series` | partage de chaque barre (barres empilées, pyramide) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }` |
+| `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
+| `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) |
+| `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
+| `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
+| `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
+| `palette` | couleurs des catégories (sinon `PALETTE`) |
+| `legende: false` | sans légende (barres empilées) |
+| `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut) |
+| `indice` (pyramide), `libelles: 'classique'`, `infobulleRubans: false` (Sankey) | réglages propres à un type |
+| `format(n)`, `langue` | mise en forme des nombres (jamais appelée sur une valeur absente : « — ») |
+| `textes`, `traduire(cle, defaut)` | remplacer les textes de `TEXTES` (traduction) |
+| `auClic(item, bloc)`, `preparer(lignes, bloc)` | réagir au clic ; fournir soi-même les items |
+
+### Dimension
+
+```js
+{ champ: 'age',
+  classes: [[0, 14, '0–14'], [15, 64, '15–64'], [65, null, '65 +']],   // tranches (null : sans borne)
+  libelle: function (valeur, ligne) { … },                             // libellé affiché
+  ordre: 'valeur' | 'cle' | 'libelle' | ['BE', 'FR'] | function (a, b) { … },
+  top: 8, autres: 'Autres' | false,                                    // 8 premières + « Autres »
+  couleurs: { BE: '#1a237e' }, ignorerVides: true }
+```
+
+**Tranches** : contiguës, sans trou ni double compte. Une valeur entre la fin d'une tranche et le début de la suivante
+(49,5 entre `[0, 49]` et `[50, 99]`) va dans la première ; une valeur égale au début de la suivante (`[0, 2.5]` puis
+`[2.5, 5]`) va dans la suivante. Si des tranches se chevauchent, la première qui contient la valeur l'emporte.
+
+### Mesures
+
+| `type` | Résultat |
+|---|---|
+| `compte` | nombre de lignes |
+| `somme` | somme de `champ` (cellules vides ou illisibles ignorées) |
+| `moyenne`, `mediane`, `min`, `max` | sur les valeurs numériques de `champ` ; `null` s'il n'y en a aucune |
+| `distinct` | nombre de valeurs différentes de `champ` |
+| `part` | % des lignes renseignées dont `champ` vaut `valeur` (texte, liste ou fonction) |
+
+`distinct: 'menage'` (sur toute mesure sauf `distinct`) : chaque ménage n'est compté **qu'une fois** — par exemple le
+nombre de ménages (`{ type: 'compte', distinct: 'menage' }`) ou la taille moyenne des ménages sur des lignes « personnes ».
+`unite` : texte ajouté à la valeur dans l'en-tête du détail.
+
+**Valeur absente** : une moyenne, une médiane, un minimum, un maximum ou une part sans aucune donnée vaut `null` ; elle
+s'affiche « — », sans barre, en fin de liste — jamais 0.
+
+### Nombres
+
+`StatsKit.nombre` (utilisé par toutes les mesures) lit strictement : `12`, `-12,5`, `12.5`, `1 234,56` (espaces, y compris
+insécables), `1.234,56`, `1,234.56`. Un texte non numérique (`12abc`) donne `null` (cellule ignorée). Ambigu : `1.234` et
+`1,234` sont lus comme des décimaux (1,234).
+
+## Additivité : quels graphiques pour quelles mesures
+
+Un anneau, des barres en %, des barres empilées, une pyramide ou un treemap montrent des **parts d'un total** ou des
+segments **mis bout à bout** : leurs valeurs doivent s'additionner. StatsKit refuse de dessiner un résultat faux et affiche
+un message à la place.
+
+| Mesure | Barres simples | Anneau, barres %, empilées, pyramide, treemap | Sankey |
+|---|---|---|---|
+| `compte`, `somme` | ✓ | ✓ (sans valeur négative) | ✓ |
+| `compte` / `somme` avec `distinct`, ou `distinct` | ✓ (sans %) | ✓ **si** aucune clé n'est dans deux catégories, sinon message | ✗ message |
+| `moyenne`, `mediane`, `min`, `max`, `part` | ✓ | ✗ message | ✗ message |
+
+Graphiques à axes : **lignes**, **aire seule** et **barres + ligne** acceptent toute mesure et les valeurs négatives (sous l'axe
+zéro) ; des **aires empilées** (avec série) demandent une mesure additive, comme des barres empilées ; le **nuage** n'agrège pas
+(un point par ligne).
+
+- **Clés dans plusieurs catégories** : un ménage dont les membres ont deux nationalités compte une fois dans chacune ; la
+  somme des parts dépasserait le nombre de ménages. `agreger(…).doublons` donne le nombre de clés concernées (0 = additif :
+  ex. ménages par taille de ménage).
+- **Valeurs négatives** : des barres simples s'affichent de part et d'autre d'un **axe zéro** (barres divergentes, sans
+  pourcentage) ; les graphiques de parts affichent un message.
+- **Sankey** : les flux sont pondérés par 1 (`compte`) ou par la colonne (`somme`), total compris.
+- `compatible(type, mesure)` dit si un couple est possible d'après la seule configuration ; les mesures dédoublonnées sont
+  vérifiées au dessin, sur les données.
+
+## Graphiques à axes
+
+```js
+// Courbes : une par valeur de série ; l'axe horizontal est la dimension, triée par clé (mois « 2025-01 »…, années, tranches).
+StatsKit.bloc('chomage', lignes, { type: 'lignes', titre: 'Chômage moyen', dimension: { champ: 'mois' },
+  series: { champ: 'region', valeurs: { BXL: { libelle: 'Bruxelles', couleur: '#f9a825' }, VL: { libelle: 'Flandre' } } },
+  mesure: { type: 'moyenne', champ: 'chomage_pct' } });
+// Aires : sans série, une aire jusqu'à l'axe zéro (négatifs dessous) ; avec série, couches EMPILÉES (compte ou somme).
+StatsKit.bloc('naiss', lignes, { type: 'aires', dimension: { champ: 'mois' }, series: { … }, mesure: { type: 'somme', champ: 'naissances' } });
+// Barres + ligne : deux mesures, deux axes (barres à gauche, ligne à droite).
+StatsKit.bloc('combi', lignes, { type: 'combine', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' },
+  mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleBarres: 'Naissances', libelleLigne: 'Chômage (%)', couleurLigne: '#c62828' });
+// Nuage : un point par ligne (x, y numériques), couleur par catégorie ; au-delà de maxPoints (4 000), échantillon régulier signalé.
+StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: 'Revenu (€)' }, y: { champ: 'chomage_pct', libelle: 'Chômage (%)' },
+  dimension: { champ: 'region' } });
+```
+
+- Axe des y aux graduations rondes (1, 2, 2,5 ou 5 × 10ⁿ), qui contient zéro pour les barres et les aires.
+- Valeur absente (moyenne d'un mois sans donnée) : la courbe s'interrompt, jamais un faux 0.
+- Libellés de l'axe horizontal espacés pour ne pas se chevaucher (un sur deux, un sur cinq… selon la largeur).
+- Infobulle et détail au clic par catégorie de l'axe horizontal (une bande invisible par mois, sur toute la hauteur).
+- Dessin dans un repère à la taille réelle du bloc (texte net) ; `hauteur` fixe la hauteur en pixels.
+
+## Indicateurs (KPI)
+
+```js
+StatsKit.indicateurs('kpis', lignes, [
+  { libelle: 'Part des femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#ad1457' },
+  { libelle: 'Revenu total', mesure: { type: 'somme', champ: 'revenu' }, format: function (n) { return Math.round(n) + ' €'; } },
+], { langue: 'fr-BE' });
+```
+
+`info` (texte) ajoute une infobulle à l'indicateur.
+
+## Textes et langues
+
+Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
+Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
+`doublons`, `cleUnique`, `sankeyMesure`, `negatif`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`. `{n}`, `{m}`, `{cle}`, `{total}` y sont remplacés.
+
+## Styles
+
+`stats-kit.css` reprend les jetons de la page hôte quand ils existent (`--c-texte`, `--c-surface`, `--c-accent`,
+`--c-danger`…) et propose sinon ses propres valeurs ; thème sombre sous `:root[data-theme="dark"]`. Variables utiles :
+`--sk-lbl` (largeur des libellés des barres), `--sk-negatif` (barres négatives), `--sk-kpi` (liseré d'un indicateur).
+
+## Accessibilité
+
+- Élément cliquable = bouton au clavier (Tab, Entrée / Espace) ; avec un détail, `aria-expanded` indique s'il est ouvert.
+- Anneau : un seul arrêt de tabulation par part (la légende) ; treemap cliquable exposé en `role="group"`.
+- Infobulle au survol, au toucher (lue quelques secondes) et au focus clavier ; Échap la ferme.
+- Tailles tactiles : laissées à la page hôte (la démo agrandit ses cibles à 44 px sous `pointer: coarse`).
+
+## Application de démonstration
+
+`demo/index.html` : jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps), onglets Graphiques / Tableau (500 lignes par page), import CSV
+ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
+tuiles proposées automatiquement, ajout / modification au formulaire ou en JSON (avec validation : colonnes existantes,
+tranches, couleurs, formats, couple graphique / mesure). Préférences d'affichage gardées dans le navigateur
+(`statskit-demo.prefs`) ; aucune donnée n'est envoyée.
+
+Format JSON d'une tuile : en tête de `demo/js/spec.js`.
+
+## Tests
+
+```sh
+npm install
+npm run lint                     # ESLint, 0 erreur / 0 avertissement
+npm test                         # calculs (sans navigateur) puis démonstration (Playwright)
+```
+
+Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.
+La suite de la démonstration couvre les écrans 360 → 1280 px, le clavier, le tactile, les performances (10 000 / 100 000 /
+200 000 lignes) et les cas limites (additivité, doublons, négatifs, valeurs absentes, Sankey, échelles, détail au clic).
+
+## Licence
+
+MIT (`LICENSE`). La démonstration embarque SheetJS Community Edition (Apache-2.0) : voir `THIRD_PARTY.md`.

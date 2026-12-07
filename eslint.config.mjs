@@ -1,0 +1,31 @@
+// eslint.config.mjs — règles « prudentes » : attraper de vrais bugs (variables inutilisées, fautes de frappe, code mort), sans imposer de style.
+import js from '@eslint/js';
+import globals from 'globals';
+
+export default [
+  { ignores: ['node_modules/**', 'demo/lib/**'] },
+  js.configs.recommended,
+  {
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-empty': ['warn', { allowEmptyCatch: true }],
+      'no-irregular-whitespace': ['error', { skipStrings: true, skipTemplates: true, skipComments: true, skipRegExps: true }],
+    },
+  },
+  // La bibliothèque : script CLASSIQUE (navigateur, ou require() sous Node pour les tests).
+  {
+    files: ['src/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: { ...globals.browser, module: 'readonly' } },
+  },
+  // La démonstration : scripts classiques du navigateur, dépendances déclarées en /* global */.
+  {
+    files: ['demo/js/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: { ...globals.browser } },
+  },
+  // Tests (Node) : les rappels page.evaluate(() => …) s'exécutent DANS le navigateur → no-undef coupé.
+  {
+    files: ['tests/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
+    rules: { 'no-undef': 'off' },
+  },
+];

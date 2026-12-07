@@ -1,0 +1,136 @@
+/* demo/app.css — habillage de l'application de démonstration de StatsKit (autonome, hors PWA). Volontairement SANS
+   css/tokens.css : la page ne définit que quelques jetons --c-* (clair / sombre), pour montrer que lib/stats-kit.css s'y accroche. */
+:root {
+  --c-fond: #f3f5f8; --c-surface: #fff; --c-surface-2: #eef1f5; --c-texte: #1f2933; --c-texte-2: #52606d; --c-texte-3: #6b7785;
+  --c-bordure: #d9dee5; --c-accent: #1a237e; --c-entete: #1a237e; --c-sur-plein: #fff;
+  --serie-h: #1a237e; --serie-f: #c2185b; --c-ok: #1b5e20; --c-ok-fond: #e8f5e9; --c-alerte: #b34700; --c-alerte-fond: #fff3e0;
+}
+:root[data-theme="dark"] {
+  --c-fond: #12171d; --c-surface: #1c232c; --c-surface-2: #27303b; --c-texte: #e8ecf1; --c-texte-2: #b4bdc8; --c-texte-3: #94a0ad;
+  --c-bordure: #38434f; --c-accent: #9fa8da; --c-entete: #0d1238; --c-sur-plein: #fff;
+  --serie-h: #7986cb; --serie-f: #ef5e8c; --c-ok: #b7e0bd; --c-ok-fond: #1b3a24; --c-alerte: #ffcc80; --c-alerte-fond: #3a2c10;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* l’attribut hidden l’emporte sur display: grid / flex des panneaux */
+body { margin: 0; background: var(--c-fond); color: var(--c-texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.bandeau { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 18px; background: var(--c-entete); color: var(--c-sur-plein); }
+.bandeau h1 { margin: 0; font-size: 18px; }
+.bandeau h1 small { font-weight: normal; font-size: 12px; opacity: .8; }
+.pousse { flex: 1; }
+.jeu { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.jeu select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.45); background: var(--c-surface); color: var(--c-texte); max-width: 60vw; }
+.bouton { font: inherit; font-size: 13px; padding: 6px 12px; min-height: 34px; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,.45); background: transparent; color: inherit; cursor: pointer; }
+.bouton:hover { background: rgba(255,255,255,.12); }
+.bouton.clair { border-color: var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }
+.bouton.plein { border-color: var(--c-accent); background: var(--c-accent); color: var(--c-sur-plein); font-weight: 600; }
+:focus-visible { outline: 2px solid #f9a825; outline-offset: 2px; }
+.choix { display: inline-flex; align-items: center; font-size: 12px; color: var(--c-texte-2); }
+.choix span { margin-right: 6px; }
+.choix button { font: inherit; font-size: 12px; padding: 5px 10px; min-width: 34px; border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); cursor: pointer; border-radius: 0; margin-left: -1px; }
+.choix button:nth-child(2) { border-radius: 6px 0 0 6px; margin-left: 0; }
+.choix button:last-child { border-radius: 0 6px 6px 0; }
+.choix button.actif { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-sur-plein); font-weight: bold; }
+main { max-width: 1280px; margin: 0 auto; padding: 14px 18px 40px; }
+.intro { margin: 0 0 8px; color: var(--c-texte-2); font-size: 13px; }
+.resume { font-weight: 600; color: var(--c-texte); }
+.message { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--c-surface-2); }
+.message.ok { background: var(--c-ok-fond); color: var(--c-ok); }
+.message.alerte { background: var(--c-alerte-fond); color: var(--c-alerte); }
+.onglets { display: flex; gap: 4px; border-bottom: 2px solid var(--c-bordure); margin-bottom: 12px; }
+.onglets [role="tab"] { font: inherit; font-size: 14px; padding: 9px 16px; min-height: 40px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px;
+  background: none; color: var(--c-texte-2); cursor: pointer; font-weight: 600; }
+.onglets [role="tab"][aria-selected="true"] { color: var(--c-accent); border-bottom-color: var(--c-accent); }
+.outils { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+code { background: var(--c-surface-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+h2 { font-size: 16px; margin: 22px 0 10px; color: var(--c-accent); }
+h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
+.grille { display: grid; gap: 12px; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grille[data-cols="1"] { grid-template-columns: minmax(0, 1fr); }
+.grille[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grille[data-cols="2"] .large, .grille[data-cols="3"] .large { grid-column: 1 / -1; }
+.carte { background: var(--c-surface); border: 1px solid var(--c-bordure); border-radius: 12px; padding: 14px 16px 10px; display: flex; flex-direction: column; min-width: 0; }
+.carte > .sk-bloc { flex: 1 0 auto; }
+.carte > .bloc { flex: 1 0 auto; display: flex; flex-direction: column; }
+.tuile-actions { display: inline-flex; gap: 2px; margin: -5px -5px 0 2px; flex: none; }
+.tuile-ico { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 6px;
+  background: none; color: var(--c-texte-3); font-size: 14px; line-height: 1; cursor: pointer; }
+.tuile-ico:hover { background: var(--c-surface-2); color: var(--c-accent); }
+.tuile-ico[data-supprimer]:hover { color: var(--c-alerte); }
+.carte .sk-png { margin: -5px 0 0 0; }
+.carte.en-edition { border-color: var(--c-accent); box-shadow: 0 0 0 2px var(--c-accent); }
+/* ✏️ ✕ sur chaque KPI : en haut à droite de la tuile d'indicateur */
+/* ✏️ ✕ sur une bande en haut de la carte : la valeur garde toute la largeur (elle n'est plus coupée « 188 56… » sur téléphone). */
+#kpis .sk-kpi { position: relative; padding-top: 26px; }
+/* Valeur à la taille de la carte (container query) : « 188 569 € » tient en entier dans une carte étroite (5 KPI par ligne à 768 px). */
+#kpis .sk-kpi { container-type: inline-size; }
+#kpis .sk-kpi-val { font-size: min(22px, 16cqw); }
+.kpi-actions { position: absolute; top: 2px; right: 4px; display: inline-flex; gap: 0; }
+.kpi-actions .tuile-ico { width: 26px; height: 26px; font-size: 12px; }
+#kpis .sk-kpi.en-edition { border-color: var(--c-accent); box-shadow: 0 0 0 2px var(--c-accent); }
+.boutons { display: inline-flex; gap: 8px; }
+.vide, .erreur { color: var(--c-texte-2); font-size: 13px; }
+.erreur { color: var(--c-alerte); }
+/* Fenêtre « Ajouter / Modifier une tuile » */
+#dlgTuile { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--c-bordure); border-radius: 14px;
+  background: var(--c-surface); color: var(--c-texte); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+#dlgTuile::backdrop { background: rgba(10, 15, 30, .45); }
+#dlgTuile form { display: flex; flex-direction: column; max-height: calc(100vh - 26px); }
+.dlg-tete { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
+.dlg-tete h2 { flex: 1; margin: 0; font-size: 16px; color: var(--c-accent); }
+.icone { width: 36px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--c-texte-2); font-size: 16px; cursor: pointer; }
+.icone:hover { background: var(--c-surface-2); }
+#dlgTuile .onglets { margin: 0 16px 10px; }
+#pForm, #pFormKpi, #pJson { padding: 0 16px; overflow: auto; }
+.champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-content: start; }
+.champs .aide { grid-column: 1 / -1; }
+.champs label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--c-texte-2); }
+.champs input, .champs select { font: inherit; font-size: 14px; padding: 6px 8px; min-height: 36px; border-radius: 6px; border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }
+#fJson { display: block; width: 100%; min-height: 320px; padding: 8px 10px; resize: vertical; border: 1px solid var(--c-bordure); border-radius: 8px;
+  background: var(--c-surface-2); color: var(--c-texte); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+#dlgErreur { margin: 8px 16px 0; padding: 6px 10px; border-radius: 6px; background: var(--c-alerte-fond); }
+.dlg-pied { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid var(--c-bordure); margin-top: 12px; }
+.aide { margin: 8px 0 0; font-size: 12px; color: var(--c-texte-3); }
+.tab-info { margin: 0 0 8px; font-size: 13px; color: var(--c-texte-2); }
+.lien { font: inherit; border: 0; background: none; color: var(--c-accent); text-decoration: underline; cursor: pointer; padding: 0; }
+.lien:disabled { color: var(--c-texte-3); text-decoration: none; cursor: default; opacity: .6; }
+.pagination { white-space: nowrap; }
+.num-page { margin: 0 6px; font-variant-numeric: tabular-nums; }
+.tab-defil { overflow: auto; max-height: 72vh; border: 1px solid var(--c-bordure); border-radius: 10px; background: var(--c-surface); }
+table.donnees { border-collapse: collapse; width: 100%; font-size: 13px; }
+.donnees th { position: sticky; top: 0; background: var(--c-surface-2); text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--c-bordure); white-space: nowrap; }
+.donnees th button { font: inherit; font-weight: 700; border: 0; background: none; color: var(--c-texte); cursor: pointer; padding: 0; display: block; }
+.donnees .genre { display: block; font-size: 10.5px; font-weight: normal; color: var(--c-texte-3); }
+.donnees td { padding: 5px 8px; border-bottom: 1px solid var(--c-bordure); white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.donnees td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.donnees tbody tr:nth-child(even) td { background: var(--c-surface-2); }
+/* Tablette : libellé « Jeu de données » masqué pour garder le bandeau sur une ligne. */
+@media (max-width: 900px) { .jeu span { display: none; } }
+@media (max-width: 760px) {
+  main { padding: 10px 10px 30px; }
+  .grille, .grille[data-cols] { grid-template-columns: minmax(0, 1fr); }
+  .choix { display: none; }   /* téléphone : une colonne, choix masqué */
+  .bandeau { padding: 8px 10px; }
+  .jeu span { display: none; }
+  .carte { padding: 12px 12px 8px; }
+}
+/* Téléphone : barres et libellés un cran plus grands (choix de la page hôte : css/stats-kit.css ne l'impose pas). */
+@media (max-width: 600px) {
+  .sk-ligne, .sk-pyramide { font-size: 12px; }
+  .sk-ligne, .sk-pyr-ligne { margin-bottom: 6px; }
+  .sk-piste, .sk-pyr-barre { height: 18px; }
+  .sk-pyr-lbl { width: 70px; }
+  .sk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-kpi-val { font-size: 19px; }
+}
+/* Écran tactile (doigt) : cibles d'au moins 44 px (boutons, listes, icônes ✏️ ✕ ⬇) et lignes de barres cliquables plus hautes.
+   Choix de la page hôte : src/stats-kit.css ne l'impose pas. */
+@media (pointer: coarse) {
+  .bouton, select, .onglets [role="tab"], .choix button { min-height: 44px; }
+  .bouton { min-width: 44px; }
+  .tuile-ico, .kpi-actions .tuile-ico, .sk-png, .sk-x, .sk-detail-tete .sk-x { width: 44px; height: 44px; }
+  #kpis .sk-kpi { padding-top: 44px; }
+  .carte .sk-png { margin: -10px 0 0 0; }
+  .sk-ligne.sk-clic, .sk-pyr-ligne.sk-clic, .sk-leg-ligne.sk-clic { min-height: 32px; }
+  .tab-info .lien { min-height: 44px; padding: 0 8px; }
+}

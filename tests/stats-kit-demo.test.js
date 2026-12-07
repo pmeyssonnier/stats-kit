@@ -1,0 +1,498 @@
+/*
+ * tests/stats-kit-demo.test.js — application de démonstration de StatsKit (demo/, autonome, ouvrable en file://).
+ * Les COPIES de demo/lib/ doivent rester identiques à src/ (stats-kit.js, stats-kit.css) ; SheetJS est contrôlé par son empreinte.
+ *   - onglets Graphiques / Tableau, choix du jeu A / B / C (tuiles, indicateurs, tri du tableau) ;
+ *   - import d'un CSV quelconque → tuiles proposées automatiquement ; formulaire « Ajouter une tuile » ;
+ *   - export Excel (données + feuille « configuration ») → réimport : mêmes tuiles ; export CSV protégé contre les formules.
+ * Données entièrement FICTIVES. Lancer :  CHROMIUM_PATH=… node tests/stats-kit-demo.test.js
+ */
+const { chromium, serve, EXEC, A, bilan } = require('./_harness');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+const R = path.join(__dirname, '..'), D = path.join(R, 'demo');
+const memes = (a, b) => fs.readFileSync(path.join(R, a)).equals(fs.readFileSync(path.join(D, b)));
+A(memes('src/stats-kit.js', 'lib/stats-kit.js'), 'demo/lib/stats-kit.js = copie exacte de src/stats-kit.js (recopier après toute évolution de StatsKit)');
+A(memes('src/stats-kit.css', 'lib/stats-kit.css'), 'demo/lib/stats-kit.css = copie exacte de src/stats-kit.css');
+const SHEETJS = 'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41';   // SheetJS CE 0.20.3 (Apache-2.0, cf. THIRD_PARTY.md)
+A(require('crypto').createHash('sha256').update(fs.readFileSync(path.join(D, 'lib', 'xlsx.full.min.js'))).digest('hex') === SHEETJS, 'demo/lib/xlsx.full.min.js = SheetJS 0.20.3 d’origine (empreinte sha256)');
+const html = fs.readFileSync(path.join(D, 'index.html'), 'utf8');
+const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m => m[1]);
+A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.existsSync(path.join(D, s))), 'autonome : tout ce que la page charge est DANS son dossier (aucun ../, aucun réseau) → ' + sources.join(', '));
+
+const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60 }, (_, i) =>
+  [['Liège', 'Namur', 'Gand', 'Mons'][i % 4], ['Appartement', 'Maison'][i % 2], 30 + (i * 37) % 160, (450 + (i * 53) % 1400) + ',5', 1 + i % 4, '0470' + (100 + i)].join(';')).join('\n');
+
+(async () => {
+  const srv = await serve();
+  const b = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const p = await ctx.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(srv.url + '/demo/index.html', { waitUntil: 'load' });
+  await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+
+  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte').length, kpis: document.querySelectorAll('#kpis .sk-kpi').length,
+    resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
+  const a = await etat();
+  A(a.jeu === 'A' && a.cartes === 5 && a.kpis === 7 && /219 lignes · 7 colonnes/.test(a.resume), 'jeu A au démarrage : 5 tuiles, 7 indicateurs, 219 lignes → ' + JSON.stringify(a));
+
+  await p.click('#tTableau');
+  const t = await p.evaluate(() => ({ graphes: document.getElementById('pGraphes').hidden, lignes: document.querySelectorAll('#tableau tbody tr').length, cols: document.querySelectorAll('#tableau thead th').length,
+    sel: document.getElementById('tTableau').getAttribute('aria-selected') }));
+  A(t.graphes && t.sel === 'true' && t.lignes === 219 && t.cols === 7, 'onglet Tableau : 219 lignes × 7 colonnes, Graphiques masqué → ' + JSON.stringify(t));
+  await p.click('#tableau th button[data-col="age"]'); await p.click('#tableau th button[data-col="age"]');
+  const age = await p.evaluate(() => [...document.querySelectorAll('#tableau tbody tr')].slice(0, 2).map(r => +r.children[4].textContent));
+  A(age[0] >= age[1] && age[0] >= 80, 'tri du tableau : 2ᵉ clic = décroissant → ' + age.join(', '));
+
+  await p.click('#tGraphes'); await p.selectOption('#selJeu', 'B');
+  const bb = await etat();
+  A(bb.jeu === 'B' && bb.cartes === 5 && bb.kpis === 6 && /460 lignes/.test(bb.resume), 'jeu B : 5 tuiles, 6 indicateurs, 460 lignes');
+
+  // Icônes en haut à droite de chaque tuile : ⬇ PNG, ✏️ modifier, ✕ supprimer — dans l'en-tête, hors de l'image exportée ; plus de pied de carte
+  const ico = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), t = c.querySelector('.sk-entete');
+    return { ordre: [...t.querySelectorAll('button')].map(b => b.textContent.trim()), hors: !!t.querySelector('.tuile-actions[data-sk-hors-image]'),
+      pied: !!c.querySelector('.pied, textarea'), aria: t.querySelector('[data-supprimer]').getAttribute('aria-label') }; });
+  A(ico.ordre.join(' ') === '⬇ ✏️ ✕' && ico.hors && !ico.pied && /Supprimer la tuile/.test(ico.aria), 'tuile : ⬇ ✏️ ✕ groupés en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
+
+  // ✏️ → fenêtre pré-remplie (onglet Formulaire) ; Enregistrer remplace la tuile, réglages fins gardés
+  await p.click('#grille .carte:nth-child(2) [data-modifier]');
+  const pre = await p.evaluate(() => ({ ouvert: document.getElementById('dlgTuile').open, titre: document.getElementById('fTitre').value, type: document.getElementById('fType').value,
+    dim: document.getElementById('fDim').value, mes: document.getElementById('fMesure').value, legende: document.getElementById('dlgTitre').textContent,
+    bouton: document.getElementById('fValider').textContent, surligne: document.querySelectorAll('#grille .carte.en-edition').length }));
+  A(pre.ouvert && pre.titre === 'Commandes par canal' && pre.type === 'donut' && pre.dim === 'canal' && pre.mes === 'compte' && /Modifier la tuile/.test(pre.legende) && pre.bouton === 'Enregistrer' && pre.surligne === 1,
+    '✏️ : fenêtre « Modifier la tuile » pré-remplie, carte surlignée → ' + JSON.stringify(pre));
+  await p.fill('#fTitre', 'Canaux (barres)'); await p.selectOption('#fType', 'barres'); await p.click('#fValider');
+  const mod = await p.evaluate(() => ({ t: window.Demo.courant().tuiles[1], n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent,
+    ouvert: document.getElementById('dlgTuile').open, surligne: document.querySelectorAll('#grille .carte.en-edition').length }));
+  A(!mod.ouvert && mod.surligne === 0 && mod.n === 5 && mod.t.titre === 'Canaux (barres)' && mod.t.type === 'barres' && mod.t.dimension.couleurs && mod.t.dimension.couleurs.Web && mod.t.infobulle && /modifiée/.test(mod.msg),
+    'Enregistrer : fenêtre fermée, tuile REMPLACÉE (toujours 5), couleurs et infobulle conservées');
+
+  // ✏️ → onglet JSON : la configuration complète, modifiable ; JSON invalide refusé dans la fenêtre
+  await p.click('#grille .carte:nth-child(3) [data-modifier]'); await p.click('#tJson');
+  const js = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
+  A(await p.evaluate(() => !document.getElementById('pForm').offsetParent && !!document.getElementById('pJson').offsetParent), 'onglet JSON : seul le panneau JSON est visible');
+  A(js.titre === 'Panier moyen par région' && js.format === 'euros' && Array.isArray(js.infobulle), 'onglet JSON : configuration complète de la tuile (format, infobulle…)');
+  await p.evaluate(() => { const ta = document.getElementById('fJson'), t = JSON.parse(ta.value); t.titre = 'Panier moyen (JSON)'; t.couleur = '#c62828'; ta.value = JSON.stringify(t); });
+  await p.click('#fValider');
+  A(await p.evaluate(() => window.Demo.courant().tuiles[2].titre === 'Panier moyen (JSON)' && window.Demo.courant().tuiles[2].couleur === '#c62828' && !document.getElementById('dlgTuile').open), 'JSON modifié puis Enregistrer : tuile mise à jour, fenêtre fermée');
+  await p.click('#grille .carte:nth-child(3) [data-modifier]'); await p.click('#tJson'); await p.fill('#fJson', '{ pas du json'); await p.click('#fValider');
+  const inv = await p.evaluate(() => ({ ouvert: document.getElementById('dlgTuile').open, err: document.getElementById('dlgErreur').textContent, titre: window.Demo.courant().tuiles[2].titre }));
+  A(inv.ouvert && /JSON invalide/.test(inv.err) && inv.titre === 'Panier moyen (JSON)', 'JSON invalide : refusé dans la fenêtre (qui reste ouverte), tuile inchangée');
+  await p.click('#fAnnuler');
+  A(await p.evaluate(() => !document.getElementById('dlgTuile').open && !document.querySelector('#grille .carte.en-edition')), 'Annuler : fenêtre fermée sans rien changer');
+
+  // ✕ puis Annuler
+  await p.click('#grille .carte:nth-child(1) [data-supprimer]');
+  const sup = await p.evaluate(() => ({ n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent }));
+  A(sup.n === 4 && /supprimée/.test(sup.msg) && /Annuler/.test(sup.msg), '✕ : tuile supprimée, message avec « Annuler »');
+  await p.click('#message button');
+  A(await p.evaluate(() => window.Demo.courant().tuiles.length === 5 && window.Demo.courant().tuiles[0].titre === "Chiffre d'affaires par catégorie"), 'Annuler : tuile rétablie à sa place');
+
+  // KPI : ✏️ ✕ sur chaque indicateur ; ➕ Ajouter un KPI ; modification (formulaire, couleur gardée) ; JSON ; suppression + Annuler
+  const kp = await p.evaluate(() => ({ n: document.querySelectorAll('#kpis .sk-kpi').length, ico: [...document.querySelectorAll('#kpis .sk-kpi')].every(k => k.querySelector('[data-modifier-kpi]') && k.querySelector('[data-supprimer-kpi]')) }));
+  A(kp.n === 6 && kp.ico, 'chaque KPI porte ✏️ et ✕ (' + kp.n + ' KPI)');
+  await p.click('#btnAjoutKpi');
+  A(await p.evaluate(() => /Ajouter un KPI/.test(document.getElementById('dlgTitre').textContent) && !document.getElementById('pFormKpi').hidden && document.getElementById('pForm').hidden), '➕ Ajouter un KPI : fenêtre avec les champs du KPI (pas ceux des tuiles)');
+  await p.fill('#kLibelle', 'Montant maximum'); await p.selectOption('#kMesure', 'max'); await p.selectOption('#kChamp', 'montant'); await p.selectOption('#kFormat', 'euros'); await p.click('#fValider');
+  const ajKpi = await p.evaluate(() => { const els = document.querySelectorAll('#kpis .sk-kpi'), d = els[els.length - 1]; return { n: els.length, val: d.querySelector('.sk-kpi-val').textContent, lbl: d.querySelector('.sk-kpi-lbl').textContent, def: window.Demo.courant().kpis[6] }; });
+  A(ajKpi.n === 7 && ajKpi.lbl === 'Montant maximum' && /€$/.test(ajKpi.val) && ajKpi.def.mesure.type === 'max' && ajKpi.def.format === 'euros', 'KPI ajouté (maximum du montant, en euros) → ' + ajKpi.val);
+  await p.click('#kpis .sk-kpi:nth-child(6) [data-modifier-kpi]');
+  const preK = await p.evaluate(() => ({ lib: document.getElementById('kLibelle').value, mes: document.getElementById('kMesure').value, champ: document.getElementById('kChamp').value, val: document.getElementById('kValeur').value,
+    titre: document.getElementById('dlgTitre').textContent, surligne: document.querySelectorAll('#kpis .sk-kpi.en-edition').length }));
+  A(preK.lib === 'Part du Web' && preK.mes === 'part' && preK.champ === 'canal' && preK.val === 'Web' && /Modifier le KPI/.test(preK.titre) && preK.surligne === 1, '✏️ KPI : fenêtre pré-remplie (part de « Web » dans canal), KPI surligné');
+  await p.fill('#kLibelle', 'Commandes en boutique'); await p.fill('#kValeur', 'Boutique'); await p.click('#fValider');
+  const modK = await p.evaluate(() => ({ d: window.Demo.courant().kpis[5], lbl: document.querySelectorAll('#kpis .sk-kpi')[5].querySelector('.sk-kpi-lbl').textContent }));
+  A(modK.lbl === 'Commandes en boutique' && modK.d.mesure.valeur === 'Boutique' && modK.d.couleur === '#00897b' && modK.d.suffixe === ' %', 'KPI modifié : libellé et valeur changés, couleur (réglage JSON) et suffixe gardés → ' + JSON.stringify(modK));
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.click('#tJson');
+  A(await p.evaluate(() => JSON.parse(document.getElementById('fJson').value).libelle === 'Commandes'), 'onglet JSON du KPI : sa configuration');
+  await p.fill('#fJson', '{ "libelle": "Sans mesure" }'); await p.click('#fValider');
+  A(await p.evaluate(() => /KPI refusé/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open), 'JSON de KPI incomplet : refusé dans la fenêtre');
+  await p.click('#fAnnuler');
+  await p.click('#kpis .sk-kpi:nth-child(2) [data-supprimer-kpi]');
+  const supK = await p.evaluate(() => ({ n: window.Demo.courant().kpis.length, msg: document.getElementById('message').textContent }));
+  A(supK.n === 6 && /KPI « Chiffre d'affaires » supprimé/.test(supK.msg), '✕ KPI : supprimé, message avec « Annuler »');
+  await p.click('#message button');
+  A(await p.evaluate(() => window.Demo.courant().kpis.length === 7 && window.Demo.courant().kpis[1].libelle === "Chiffre d'affaires" && /rétabli/.test(document.getElementById('message').textContent)), 'Annuler : KPI rétabli à sa place');
+
+  // Import d'un CSV quelconque : nombres « 12,5 » reconnus, code « 0470… » gardé en texte, tuiles proposées automatiquement.
+  await p.setInputFiles('#fichier', { name: 'logements.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + CSV) });
+  await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+  const imp = await etat();
+  const typ = await p.evaluate(() => { const l = window.Demo.courant().lignes[0]; return [typeof l.loyer, typeof l.code, l.code]; });
+  A(imp.cartes >= 3 && /60 lignes et 6 colonnes/.test(imp.msg) && /automatiquement/.test(imp.msg), 'import CSV : 60 lignes × 6 colonnes, tuiles proposées automatiquement (' + imp.cartes + ')');
+  A(typ[0] === 'number' && typ[1] === 'string' && typ[2] === '0470100', 'import CSV : « 1234,5 » → nombre ; « 0470100 » reste du texte → ' + typ.join(', '));
+
+  // Ajouter une tuile (moyenne d'une colonne)
+  await p.click('#btnAjout');
+  A(await p.evaluate(() => document.getElementById('dlgTuile').open && /Ajouter une tuile/.test(document.getElementById('dlgTitre').textContent) && document.getElementById('fTitre').value === ''), '➕ Ajouter une tuile : fenêtre vide');
+  await p.fill('#fTitre', 'Loyer moyen par ville'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'ville');
+  await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  const apres = await etat();
+  A(apres.cartes === imp.cartes + 1 && /ajoutée/.test(apres.msg), 'formulaire : tuile ajoutée');
+  await p.click('#btnAjout'); await p.selectOption('#fType', 'pyramide'); await p.selectOption('#fSerie', ''); await p.click('#fValider');
+  A((await etat()).cartes === apres.cartes && await p.evaluate(() => /série/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
+    'formulaire : pyramide sans série refusée, message dans la fenêtre (qui reste ouverte)');
+  await p.click('#dlgFermer');
+
+  // Export Excel → réimport : mêmes tuiles (feuille « configuration »)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skdemo-'));
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fx = path.join(dir, 'export.xlsx'); await dl.saveAs(fx);
+  A(/^statskit_.+\.xlsx$/.test(dl.suggestedFilename()) && fs.readFileSync(fx).slice(0, 2).toString() === 'PK', 'export Excel : classeur .xlsx → ' + dl.suggestedFilename());
+  await p.setInputFiles('#fichier', fx);
+  await p.waitForFunction(() => /configuration/.test(document.getElementById('message').textContent));
+  const re = await etat();
+  A(re.cartes === apres.cartes && /60 lignes/.test(re.resume), 'réimport du classeur : mêmes ' + apres.cartes + ' tuiles reprises de la feuille « configuration »');
+
+  // Barres empilées + moyenne : refusé au formulaire ; en JSON (sans formulaire), le bloc affiche un message au lieu d'un total faux
+  await p.click('#btnAjout'); await p.selectOption('#fType', 'barres-empilees'); await p.selectOption('#fDim', 'ville'); await p.selectOption('#fSerie', 'type');
+  await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  A(await p.evaluate(() => /additionnent/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
+    'formulaire : moyenne + barres empilées refusée (les segments s’additionnent)');
+  await p.click('#fAnnuler');
+  const nonAdd = await p.evaluate(() => {
+    const d = document.createElement('div'); document.body.appendChild(d);
+    StatsKit.bloc(d, [{ v: 'a', s: 'x', n: 10 }, { v: 'a', s: 'y', n: 20 }], { type: 'barres-empilees', titre: 't', dimension: { champ: 'v' },
+      series: { champ: 's', valeurs: { x: { libelle: 'x' }, y: { libelle: 'y' } } }, mesure: { type: 'moyenne', champ: 'n' } });
+    const r = { msg: (d.querySelector('.sk-erreur') || {}).textContent || '', barres: d.querySelectorAll('rect, .sk-barre').length }; d.remove(); return r;
+  });
+  A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
+
+  // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé
+  const div = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '400px'; document.body.appendChild(d);
+    const L = [{ r: 'A', v: 300 }, { r: 'B', v: -100 }, { r: 'C', v: 50 }];
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'r' }, mesure: { type: 'somme', champ: 'v' } });
+    const zero = d.querySelector('.sk-zero'), lignes = [...d.querySelectorAll('.sk-ligne')];
+    const pos = (l) => { const b = l.querySelector('.sk-barre').getBoundingClientRect(), z = l.querySelector('.sk-zero').getBoundingClientRect(); return [Math.round(b.left - z.left), Math.round(b.right - z.left)]; };
+    const r = { zero: zero && zero.style.left, n: lignes.length, neg: lignes.filter(l => l.classList.contains('sk-neg')).length,
+      A: pos(lignes[0]), B: pos(lignes.find(l => l.classList.contains('sk-neg'))), tip: lignes[0].getAttribute('data-sk-tip') };
+    StatsKit.bloc(d, L, { type: 'donut', titre: 't', dimension: { champ: 'r' }, mesure: { type: 'somme', champ: 'v' } });
+    r.donut = (d.querySelector('.sk-erreur') || {}).textContent || ''; d.remove(); return r;
+  });
+  A(parseFloat(div.zero) === 25 && div.n === 3 && div.neg === 1 && div.A[0] >= -1 && div.A[1] > 0 && div.B[1] <= 1 && div.B[0] < 0 && !/%/.test(div.tip),
+    'barres divergentes : axe à 25 % (−100 … 300), positif à droite, négatif à gauche, pas de % dans l’infobulle → ' + JSON.stringify(div));
+  A(/négatives/.test(div.donut), 'anneau avec valeurs négatives → message au lieu du dessin');
+  // Compte « une fois par ménage » : anneau accepté si chaque ménage est dans une seule part, refusé sinon
+  const dd = await p.evaluate(() => {
+    const d = document.createElement('div'); document.body.appendChild(d);
+    const L = [{ hh: 1, taille: 2, nat: 'BE' }, { hh: 1, taille: 2, nat: 'FR' }, { hh: 2, taille: 1, nat: 'BE' }];
+    const cfg = (champ) => ({ type: 'donut', titre: 't', dimension: { champ }, mesure: { type: 'compte', distinct: 'hh' } });
+    StatsKit.bloc(d, L, cfg('taille')); const r = { taille: !!d.querySelector('svg') && !d.querySelector('.sk-erreur') };
+    StatsKit.bloc(d, L, cfg('nat')); r.nat = (d.querySelector('.sk-erreur') || {}).textContent || ''; d.remove(); return r;
+  });
+  A(dd.taille && /1 valeur\(s\) de « hh » figurent dans plusieurs catégories/.test(dd.nat),
+    'ménages comptés une fois : anneau par taille dessiné, anneau par nationalité refusé (ménage 1 dans BE et FR) → ' + dd.nat);
+  // Valeur absente « — » (pas 0) ; Sankey avec une moyenne → message (la mesure n'est pas ignorée)
+  const va = await p.evaluate(() => {
+    const d = document.createElement('div'); document.body.appendChild(d);
+    const L = [{ g: 'x', v: 5, h: 'a' }, { g: 'y', v: '', h: 'b' }, { g: 'z', v: -2, h: 'a' }];
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'g' }, mesure: { type: 'moyenne', champ: 'v' }, format: n => n + ' €' });
+    const lig = [...d.querySelectorAll('.sk-ligne')].map(l => l.querySelector('.sk-lbl').textContent + '=' + l.querySelector('.sk-val').textContent + (l.querySelector('.sk-barre') ? '' : '(sans barre)'));
+    StatsKit.bloc(d, L, { type: 'sankey', titre: 't', niveaux: [{ champ: 'g' }, { champ: 'h' }], mesure: { type: 'moyenne', champ: 'v' } });
+    const r = { lig, sankey: (d.querySelector('.sk-erreur') || {}).textContent || '' }; d.remove(); return r;
+  });
+  A(va.lig.join(' ') === 'x=5 € z=-2 € y=—(sans barre)', 'valeur absente : « — » sans barre (même avec un format euros), jamais « 0 » → ' + va.lig.join(' '));
+  A(/impossible dans un Sankey/.test(va.sankey), 'Sankey + moyenne : message (la mesure n’est pas ignorée) → ' + va.sankey);
+
+  // Colonnes citées : elles doivent exister dans le jeu ; format = propriété propre ; codes à zéro de tête et numéros ≠ nombres
+  const val2 = await p.evaluate(() => {
+    const cols = ['ville', 'loyer'];
+    return { t: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'vile' }, mesure: { type: 'moyenne', champ: 'loyer' }, infobulle: [{ type: 'somme', champ: 'surfce' }] }, cols),
+      k: DemoSpec.erreursKpi({ libelle: 'x', mesure: { type: 'somme', champ: 'prix' } }, cols),
+      sansCols: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'vile' } }).length,
+      fmt: ['toString', 'constructor', '__proto__'].map(f => DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'ville' }, format: f }, cols).length),
+      conf: typeof DemoSpec.versConfig({ type: 'barres', dimension: { champ: 'ville' }, format: 'constructor' }).format,
+      lib: DemoSpec.versConfig({ type: 'barres', dimension: { champ: 'ville', libelles: { a: 'A' } } }).dimension.libelle('constructor'),
+      genres: DemoAuto.colonnes(Array.from({ length: 40 }, (_, i) => ({ tel: '04' + (70000000 + i * 7919), dossier: 1000 + i, age: 20 + i % 30 })))
+        .map(c => c.nom + ':' + c.genre).join(' ') };
+  });
+  A(val2.t.length === 2 && val2.t.every(e => /absente du jeu/.test(e)) && /« vile »/.test(val2.t[0]) && /« surfce »/.test(val2.t[1]) && /« prix »/.test(val2.k[0]) && val2.sansCols === 0,
+    'validation : colonne absente du jeu signalée (dimension, infobulle, KPI) ; sans liste de colonnes, pas de contrôle → ' + val2.t.concat(val2.k).join(' | '));
+  A(val2.fmt.join() === '1,1,1' && val2.conf === 'undefined' && val2.lib === 'constructor', 'formats et libellés : propriétés propres seulement (« toString », « constructor », « __proto__ » refusés)');
+  A(val2.genres === 'tel:identifiant dossier:identifiant age:nombre', 'analyse des colonnes : téléphones à zéro de tête et numéros de dossier = identifiants, âge = nombre → ' + val2.genres);
+
+  // Validation JSON : toutes les erreurs, en phrases
+  const errJson = await p.evaluate(() => DemoSpec.erreurs({ type: 'donut', dimension: { champ: 'x', classes: [[0, 10], [20, 5]], couleurs: { a: 'pas une couleur!' } },
+    mesure: { type: 'moyenne', champ: 'y' }, format: 'dollars' }));
+  A(errJson.length === 4 && errJson.some(e => /tranche 2/.test(e)) && errJson.some(e => /couleur illisible/.test(e)) && errJson.some(e => /incompatible/.test(e)) && errJson.some(e => /Format inconnu/.test(e)),
+    'validation JSON : 4 erreurs listées (tranche, couleur, mesure incompatible, format) → ' + errJson.join(' | '));
+  A(await p.evaluate(() => DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'x' }, detail: { type: 'treemap', dimension: {} } }).some(e => /^Détail — Dimension/.test(e))),
+    'validation JSON : le détail est vérifié comme une tuile');
+  const cls = await p.evaluate(() => JSON.stringify(DemoAuto.classesNombre(0, 1.3)));
+  A(cls === '[[0,0.5,"0 – 0,5"],[0.5,1,"0,5 – 1"],[1,null,"1 et +"]]', 'tranches automatiques décimales : bornes exactes (pas de 0,30000000000000004) → ' + cls);
+  const val = await p.evaluate(() => { const r = DemoIO.parserCsv('a;b;c;d\n1.234,5;0470 12 34;12abc;-3'); return r.lignes[0]; });
+  A(val.a === 1234.5 && val.b === '0470 12 34' && val.c === '12abc' && val.d === -3, 'import CSV : lecture des nombres de StatsKit (« 1.234,5 », « 12abc » texte), zéro de tête gardé en texte → ' + JSON.stringify(val));
+
+  // CSV : séparateur détecté hors guillemets (« ; » dans un champ entre guillemets, colonnes séparées par « , »)
+  const sep = await p.evaluate(() => { const r = DemoIO.parserCsv('"a;b;c;d",x,y\n"1;2",3,4\n"5;6",7,8'); return { cols: r.colonnes, v: r.lignes[0]['a;b;c;d'] }; });
+  A(sep.cols.join('|') === 'a;b;c;d|x|y' && sep.v === '1;2', 'import CSV : « ; » entre guillemets ignoré pour choisir le séparateur → ' + sep.cols.join(' | '));
+
+  // Export CSV : BOM, séparateur « ; », cellules dangereuses neutralisées
+  const cel = await p.evaluate(() => [DemoIO.cellule('=1+1'), DemoIO.cellule('@x'), DemoIO.cellule(-5), DemoIO.cellule('a;b')]);
+  A(cel[0] === "'=1+1" && cel[1] === "'@x" && cel[2] === '-5' && cel[3] === '"a;b"', 'export CSV : anti-formule (texte =, @ → apostrophe ; nombre négatif intact), guillemets → ' + cel.join(' | '));
+  const [dc] = await Promise.all([p.waitForEvent('download'), p.click('#btnCsv')]);
+  const fc = path.join(dir, 'e.csv'); await dc.saveAs(fc); const txt = fs.readFileSync(fc, 'utf8');
+  A(txt.charCodeAt(0) === 0xFEFF && txt.split('\r\n')[0] === '﻿ville;type;surface;loyer;chambres;code', 'export CSV : BOM UTF-8 et en-tête « ; »');
+
+  // Tableau paginé (500 lignes par page) : jamais tout le jeu d'un coup
+  await p.evaluate(() => {
+    const l = Array.from({ length: 1203 }, (_, i) => 'r' + i + ';' + (i % 7)).join('\n');
+    const f = new File(['id;g\n' + l], 'grand.csv', { type: 'text/csv' }); const dt = new DataTransfer(); dt.items.add(f);
+    const inp = document.getElementById('fichier'); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await p.waitForFunction(() => /1\D?203 lignes/.test(document.getElementById('resume').textContent));
+  await p.click('#tTableau');
+  const pg = async () => p.evaluate(() => ({ n: document.querySelectorAll('#tableau tbody tr').length, info: document.querySelector('#tableau .tab-info').textContent,
+    prec: document.querySelector('#tableau [data-page="-1"]').disabled, suiv: document.querySelector('#tableau [data-page="1"]').disabled }));
+  const p1 = await pg();
+  A(p1.n === 500 && /page 1 \/ 3/.test(p1.info) && p1.prec && !p1.suiv, 'tableau : page 1 / 3, 500 lignes, « Précédentes » grisé → ' + p1.info);
+  await p.click('#tableau [data-page="1"]'); await p.click('#tableau [data-page="1"]');
+  const p3 = await pg();
+  A(p3.n === 203 && /page 3 \/ 3/.test(p3.info) && !p3.prec && p3.suiv, 'tableau : dernière page, 203 lignes, « Suivantes » grisé → ' + p3.info);
+  await p.click('#tGraphes');
+
+  // ── Jeu C : barres divergentes et graphiques à axes (lignes, aires, barres + ligne, nuage) ──
+  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /216 lignes/.test(document.getElementById('resume').textContent));
+  const jc = await p.evaluate(() => { const cartes = [...document.querySelectorAll('#grille .carte')];
+    return { n: cartes.length, kpis: document.querySelectorAll('#kpis .sk-kpi').length, erreurs: document.querySelectorAll('#grille .sk-erreur').length,
+      neg: cartes[0].querySelectorAll('.sk-ligne.sk-neg').length, axes: document.querySelectorAll('#grille .sk-axes').length,
+      courbes: cartes[2].querySelectorAll('.sk-axes path[fill="none"]').length, leg: cartes[2].querySelectorAll('.sk-legende span').length,
+      couches: cartes[3].querySelectorAll('.sk-axes path[fill-opacity="0.85"]').length,
+      barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
+      zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
+  });
+  A(jc.n === 7 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 5, 'jeu C : 7 tuiles (5 à axes), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 216,
+    'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 216 points');
+  // Clic sur une barre de commune → détail « mois par mois » en lignes
+  await p.click('#grille .carte:first-child .sk-ligne.sk-clic');
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'clic sur une commune : détail en lignes (mois par mois)');
+  // Cas limites des graphiques à axes
+  const ax = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d); const r = {};
+    const L = [{ m: '1', v: 3 }, { m: '2', v: '' }, { m: '3', v: 5 }, { m: '4', v: -2 }];
+    StatsKit.bloc(d, L, { type: 'lignes', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'moyenne', champ: 'v' } });
+    r.morceaux = (d.querySelector('.sk-axes path[fill="none"]').getAttribute('d').match(/M/g) || []).length;   // trou au mois 2 : 2 tronçons
+    r.zeroLignes = d.querySelectorAll('.sk-axe-zero').length;
+    StatsKit.bloc(d, L.map(x => ({ ...x, s: 'a' })), { type: 'aires', titre: 't', dimension: { champ: 'm' }, series: { champ: 's', valeurs: { a: {} } }, mesure: { type: 'moyenne', champ: 'v' } });
+    r.airesMoy = (d.querySelector('.sk-erreur') || {}).textContent || '';
+    StatsKit.bloc(d, Array.from({ length: 5000 }, (_, i) => ({ x: i % 97, y: i % 13 })), { type: 'nuage', titre: 't', x: { champ: 'x' }, y: { champ: 'y' } });
+    r.points = d.querySelectorAll('.sk-axes circle').length; r.note = (d.querySelector('.sk-note') || {}).textContent || '';
+    StatsKit.bloc(d, L, { type: 'combine', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'compte' } });
+    r.barresNeg = [...d.querySelectorAll('.sk-axes rect[rx]')].filter(b => /negatif/.test(b.getAttribute('fill'))).length;
+    d.remove(); return r;
+  });
+  // Échelles : graduations rondes (1 / 2 / 2,5 / 5 × 10ⁿ), zéro inclus pour barres et aires, pas pour des lignes loin de zéro, négatifs couverts
+  const ech = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const graduations = () => [...d.querySelectorAll('.sk-axes text.sk-axe-txt[text-anchor="end"]')].map(t => Number(t.textContent.replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')));
+    const r = {};
+    const L = (vals) => vals.map((v, i) => ({ m: String(i + 1).padStart(2, '0'), v }));
+    StatsKit.bloc(d, L([120, 1698, 917]), { type: 'aires', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, adaptatif: false });
+    r.aires = graduations();
+    StatsKit.bloc(d, L([11.2, 12.9, 14.6]), { type: 'lignes', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' } });
+    r.lignes = graduations();
+    StatsKit.bloc(d, L([-260, 340, 15]), { type: 'combine', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'compte' } });
+    r.combine = graduations();
+    d.remove(); return r;
+  });
+  const rond = l => l.length >= 3 && l.every((v, i) => !i || Math.abs((v - l[i - 1]) - (l[1] - l[0])) < 1e-9) && /^(1|2|2\.5|5)$/.test(String((l[1] - l[0]) / Math.pow(10, Math.floor(Math.log10(l[1] - l[0])))));
+  A(rond(ech.aires) && ech.aires[0] === 0 && ech.aires[ech.aires.length - 1] >= 1698, 'échelle des aires : graduations rondes depuis 0, jusqu’au-delà du maximum → ' + ech.aires.join(' '));
+  A(rond(ech.lignes) && ech.lignes[0] > 0 && ech.lignes[0] <= 11.2 && ech.lignes[ech.lignes.length - 1] >= 14.6, 'échelle des lignes : resserrée sur les valeurs (pas forcée à 0) → ' + ech.lignes.join(' '));
+  A(rond(ech.combine) && ech.combine[0] <= -260 && ech.combine.includes(0) && ech.combine[ech.combine.length - 1] >= 340, 'échelle des barres + ligne : couvre −260 … 340 et passe par 0 → ' + ech.combine.join(' '));
+  A(ax.morceaux === 2 && ax.zeroLignes === 1, 'lignes : valeur absente = trou dans la courbe (2 tronçons), axe zéro tracé (valeur négative)');
+  A(/incompatible/.test(ax.airesMoy), 'aires empilées d’une moyenne → message (les couches s’additionnent)');
+  A(ax.points === 4000 && /4\D?000 points sur 5\D?000/.test(ax.note), 'nuage de 5 000 lignes : échantillon régulier de 4 000 points, signalé → ' + ax.note);
+  A(ax.barresNeg === 1, 'barres + ligne : barre négative sous l’axe zéro, dans la couleur des négatifs');
+  // Formulaire : nuage (axes x / y) et barres + ligne (mesure de la ligne)
+  await p.click('#btnAjout'); await p.selectOption('#fType', 'nuage');
+  const vis = await p.evaluate(() => ({ x: !document.getElementById('fX').closest('label').hidden, mes: !document.getElementById('fMesure').closest('label').hidden, dim: document.getElementById('lblDim').textContent }));
+  await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.selectOption('#fDim', 'region'); await p.click('#fValider');
+  const tn = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(vis.x && !vis.mes && vis.dim === 'Couleur des points' && tn.type === 'nuage' && tn.x.champ === 'revenu_median' && tn.y.champ === 'chomage_pct' && tn.dimension.champ === 'region',
+    'formulaire « Nuage » : axes x / y, couleur des points, sans mesure → ' + JSON.stringify({ x: tn.x, y: tn.y }));
+  await p.click('#btnAjout'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'deces'); await p.selectOption('#fMesureL', 'moyenne'); await p.selectOption('#fChampL', 'chomage_pct'); await p.click('#fValider');
+  const tc = await p.evaluate(() => { const l = window.Demo.courant().tuiles; const c = document.querySelectorAll('#grille .carte'); return { t: l[l.length - 1], svg: !!c[c.length - 1].querySelector('.sk-axe-droit') }; });
+  A(tc.t.type === 'combine' && tc.t.mesure.champ === 'deces' && tc.t.mesureLigne.type === 'moyenne' && tc.t.mesureLigne.champ === 'chomage_pct' && tc.t.large && tc.svg,
+    'formulaire « Barres + ligne » : barres = somme des décès, ligne = chômage moyen (axe de droite)');
+  await p.click('#btnAjout'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
+  A(await p.evaluate(() => /Aires empilées/.test(document.getElementById('dlgErreur').textContent)), 'formulaire : aires empilées d’une moyenne refusées');
+  await p.click('#fAnnuler');
+  const vNu = await p.evaluate(() => [DemoSpec.erreurs({ type: 'nuage', x: { champ: 'a' } }), DemoSpec.erreurs({ type: 'combine', dimension: { champ: 'm' } })]);
+  A(vNu[0].some(e => /axe y/.test(e)) && vNu[1].some(e => /mesure de la ligne/.test(e)), 'validation JSON : nuage sans axe y, barres + ligne sans mesure de ligne → erreurs');
+  // Détail au clic d'une période : la valeur de la période répartie (même mesure que la tuile), pas un nombre de lignes
+  await p.click('#grille [data-modifier="1"]'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
+  const det = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
+  await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=14');   // 2026-03
+  const rep = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[1], bloc = window.Demo.courant().tuiles[1];
+    const vals = [...c.querySelectorAll('.sk-detail .sk-ligne .sk-val')].map(v => Number(v.textContent.replace(/[\s\u202f\u00a0]/g, '').replace('−', '-')));
+    const mois = c.querySelector('.sk-ligne.sk-actif .sk-lbl').textContent, attendu = Number(c.querySelector('.sk-ligne.sk-actif .sk-val').textContent.replace(/[\s\u202f\u00a0]/g, ''));
+    return { mois, attendu, vals, somme: vals.reduce((a, b) => a + b, 0), titre: bloc.titre };
+  });
+  A(det.type === 'barres' && det.mesure.type === 'somme' && det.mesure.champ === 'solde_naturel',
+    'formulaire : détail « par commune » = même mesure que la tuile (somme du solde naturel), en barres (la colonne a des négatifs) → ' + JSON.stringify({ type: det.type, mesure: det.mesure }));
+  A(rep.vals.length === 9 && rep.somme === rep.attendu && !rep.vals.every(v => v === 1),
+    'clic sur ' + rep.mois + ' : détail par commune = solde de la période réparti (' + rep.vals.join(' ') + ' ; somme ' + rep.somme + ' = ' + rep.attendu + ')');
+  // Choix du graphique du détail : treemap refusé (solde négatif), lignes accepté ; « Automatique » réaffiché pour un type automatique
+  await p.click('#grille [data-modifier="1"]');
+  const autoAff = await p.evaluate(() => document.getElementById('fDetailType').value);
+  await p.selectOption('#fDetailType', 'treemap'); await p.click('#fValider');
+  const refusTm = await p.evaluate(() => ({ err: document.getElementById('dlgErreur').textContent, ouvert: document.getElementById('dlgTuile').open }));
+  await p.selectOption('#fDetailType', 'lignes'); await p.click('#fValider');
+  const dLig = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
+  await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=3');
+  const dlRendu = await p.evaluate(() => !!document.querySelectorAll('#grille .carte')[1].querySelector('.sk-detail .sk-axes path'));
+  A(autoAff === 'auto' && refusTm.ouvert && /négatives/.test(refusTm.err) && dLig.type === 'lignes' && dLig.mesure.champ === 'solde_naturel' && dlRendu,
+    'graphique du détail au choix : « Automatique » affiché, treemap refusé (valeurs négatives), lignes enregistré et dessiné → ' + refusTm.err.slice(0, 70));
+  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique → barres
+  const autoTypes = [];
+  for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'commune', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
+    await p.click('#btnAjout'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
+    if (champ) await p.selectOption('#fChamp', champ);
+    await p.selectOption('#fDetail', det); await p.click('#fValider');
+    autoTypes.push(det + '→' + await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].detail.type; }));
+  }
+  A(autoTypes.join(' ') === 'mois→lignes region→donut commune→treemap revenu_median→barres',
+    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → barres → ' + autoTypes.join(' '));
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
+  // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
+  await p.selectOption('#selJeu', 'A');
+  const kEmp = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.detail && t.detail.type === 'barres-empilees'));
+  await p.click('#grille [data-modifier="' + kEmp + '"]'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
+  A(await p.evaluate(k => { const t = window.Demo.courant().tuiles[k]; return t.titre === 'Retitrée' && t.detail.type === 'barres-empilees' && !!t.detail.series; }, kEmp),
+    'détail « barres empilées » (hors liste) gardé tel quel quand on retitre la tuile au formulaire');
+  await p.selectOption('#selJeu', 'C');
+  // StatsKit : un détail sans mesure propre reprend celle du bloc
+  const her = await p.evaluate(() => { const d = document.createElement('div'); document.body.appendChild(d);
+    const b = StatsKit.bloc(d, [{ g: 'a', c: 'x', v: 10 }, { g: 'a', c: 'y', v: 5 }, { g: 'b', c: 'x', v: 1 }],
+      { type: 'barres', titre: 't', dimension: { champ: 'g' }, mesure: { type: 'somme', champ: 'v' }, detail: { type: 'treemap', dimension: { champ: 'c' } } });
+    const s = b.ouvrirDetail('a'); const r = s.items.map(i => i.cle + ':' + i.valeur).join(' '); d.remove(); return r; });
+  A(her === 'x:10 y:5', 'StatsKit : détail sans mesure propre = mesure du bloc (somme 10 / 5, pas 1 / 1) → ' + her);
+
+  // ── Stabilisation ──
+  await p.selectOption('#selJeu', 'B'); await p.waitForFunction(() => /460 lignes/.test(document.getElementById('resume').textContent));
+  // JSON → Formulaire → JSON : réglages avancés (inconnus du formulaire) gardés ; sans retouche, JSON identique
+  await p.click('#grille [data-modifier="0"]'); await p.click('#tJson');
+  const av = await p.evaluate(() => { const t = JSON.parse(document.getElementById('fJson').value);
+    t.legende = false; t.couleurNegative = '#123456'; t.hauteur = 180; t.mesure.unite = '€'; t.reglageInconnu = { a: 1 };
+    document.getElementById('fJson').value = JSON.stringify(t, null, 2); return t; });
+  await p.click('#tForm'); await p.click('#tJson');
+  const rt = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
+  A(JSON.stringify(rt) === JSON.stringify(av), 'JSON → Formulaire → JSON sans retouche : configuration identique (légende, hauteur, couleurNegative, unité, réglage inconnu, ratio du détail)');
+  await p.click('#tForm'); await p.fill('#fTitre', 'CA (retitré)'); await p.click('#fValider');
+  const sv = await p.evaluate(() => window.Demo.courant().tuiles[0]);
+  A(sv.titre === 'CA (retitré)' && sv.legende === false && sv.couleurNegative === '#123456' && sv.hauteur === 180 && sv.mesure.unite === '€' && sv.reglageInconnu.a === 1 && sv.detail.ratio === 34,
+    'titre changé au formulaire puis Enregistrer : tous les réglages avancés gardés → ' + JSON.stringify({ t: sv.titre, l: sv.legende, h: sv.hauteur, r: sv.detail && sv.detail.ratio }));
+  // KPI « nombre de ménages » (compte, une fois par ménage) : le formulaire garde « une fois par »
+  await p.click('#btnAjoutKpi'); await p.click('#tJson');
+  await p.fill('#fJson', JSON.stringify({ libelle: 'Clients', mesure: { type: 'compte', distinct: 'client' }, couleur: '#00897b', infobulle: [{ type: 'somme', champ: 'montant', libelle: 'CA : {n}' }] }));
+  await p.click('#tForm'); await p.fill('#kLibelle', 'Clients (une fois)'); await p.click('#fValider');
+  const kc = await p.evaluate(() => { const l = window.Demo.courant().kpis; return l[l.length - 1]; });
+  A(kc.libelle === 'Clients (une fois)' && kc.mesure.type === 'compte' && kc.mesure.distinct === 'client' && kc.couleur === '#00897b' && kc.infobulle.length === 1,
+    'KPI compte « une fois par client » modifié au formulaire : distinct, couleur et infobulle gardés → ' + JSON.stringify(kc));
+
+  // Clavier et lecteurs d'écran : Importer atteignable, détail annoncé (aria-expanded), treemap cliquable exposé, un arrêt par part d'anneau
+  const kb = await p.evaluate(() => {
+    const imp = document.getElementById('btnImport'); imp.focus();
+    const bar = document.querySelector('#grille .sk-ligne.sk-clic');
+    return { imp: document.activeElement === imp && imp.tagName === 'BUTTON', exp: bar.getAttribute('aria-expanded'),
+      ...(() => { const d = document.createElement('div'); document.body.appendChild(d);   // anneau cliquable (celui du jeu B a été changé en barres plus haut)
+        StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }, { a: 'y' }], { type: 'donut', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+        const r = { cercles: d.querySelectorAll('circle[tabindex]').length, cerclesCle: d.querySelectorAll('circle[data-sk-cle]').length, legende: d.querySelectorAll('.sk-leg-ligne[tabindex="0"]').length };
+        d.remove(); return r; })() };
+  });
+  await p.focus('#grille .sk-ligne.sk-clic'); await p.keyboard.press('Enter');
+  const kb2 = await p.evaluate(() => ({ exp: document.querySelector('#grille .sk-ligne.sk-actif').getAttribute('aria-expanded'), det: !!document.querySelector('#grille .sk-detail-tete') }));
+  A(kb.imp && kb.exp === 'false' && kb2.exp === 'true' && kb2.det && kb.cercles === 0 && kb.cerclesCle === 2 && kb.legende === 2,
+    'clavier : « Importer » est un bouton ; Entrée ouvre le détail, aria-expanded false → true ; anneau : un seul arrêt par part (légende) → ' + JSON.stringify(Object.assign(kb, { apres: kb2.exp })));
+  A(await p.evaluate(() => { const d = document.createElement('div'); document.body.appendChild(d);
+    StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }], { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+    const r = d.querySelector('svg').getAttribute('role') === 'group' && d.querySelectorAll('g[role="button"]').length === 2; d.remove(); return r; }),
+    'treemap cliquable : svg role="group" (boutons exposés aux lecteurs d’écran)');
+  // Export sans KPI ni tuile puis réimport : rien ne réapparaît (pas de tuiles automatiques)
+  await p.evaluate(() => { const c = window.Demo.courant(); c.kpis.length = 0; c.tuiles.length = 0; window.Demo.choisir(c); });
+  const [dv] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fv = path.join(dir, 'vide.xlsx'); await dv.saveAs(fv);
+  await p.setInputFiles('#fichier', fv); await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+  const vide = await etat();
+  A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /0 KPI, 0 tuile\)/.test(vide.msg),
+    'export puis réimport sans KPI ni tuile : 0 KPI, 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
+
+  // Tactile : cibles d'au moins 44 px (lignes de barres : 32 px)
+  {
+    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const pt = await ct.newPage();
+    await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte');
+    const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
+      if (!r.width) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
+      .map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)));
+    A(!petits.length, 'tactile (390 px) : boutons, listes et icônes ≥ 44 px, lignes de barres ≥ 32 px' + (petits.length ? ' → ' + petits.slice(0, 5).join(', ') : ''));
+    await ct.close();
+  }
+
+  // Performances : import CSV + analyse + tuiles, puis tableau, page suivante et tri, à 10 000 / 100 000 / 200 000 lignes
+  for (const n of [10000, 100000, 200000]) {
+    const r = await p.evaluate(async n => {
+      const nats = ['BE', 'FR', 'NL', 'IT', 'MA', 'RO', 'ES', 'PL']; const l = ['hh;sexe;age;nationalite;revenu;commune'];
+      for (let i = 0; i < n; i++) l.push((i >> 1) + ';' + (i % 2 ? 'M' : 'F') + ';' + (i * 7 % 95) + ';' + nats[i % 8] + ';' + ((i * 37) % 5000 + 800) + ',5;C' + (i % 40));
+      const f = new File([l.join('\n')], 'perf' + n + '.csv'); const msg = document.getElementById('message');
+      const t0 = performance.now();
+      await new Promise(res => { const o = new MutationObserver(() => { if (/importées/.test(msg.textContent)) { o.disconnect(); res(); } }); o.observe(msg, { childList: true, subtree: true, characterData: true }); window.Demo.importer(f); });
+      const t1 = performance.now(); document.getElementById('tTableau').click();
+      const t2 = performance.now(); document.querySelector('#tableau [data-page="1"]').click();
+      const t3 = performance.now(); document.querySelectorAll('#tableau th button')[2].click();
+      const t4 = performance.now(); const info = document.querySelector('#tableau .tab-info').textContent; document.getElementById('tGraphes').click();
+      return { n, importer: Math.round(t1 - t0), tableau: Math.round(t2 - t1), page: Math.round(t3 - t2), tri: Math.round(t4 - t3),
+        lignes: window.Demo.courant().lignes.length, tuiles: document.querySelectorAll('#grille .carte').length, info };
+    }, n);
+    // plafonds larges (CI à 2 cœurs) : mesuré en local ≈ 0,1 / 0,6 / 1,2 s pour l'import, < 50 ms pour le tableau
+    A(r.lignes === n && r.tuiles >= 3 && r.importer < 20000 && r.tableau < 3000 && r.page < 3000 && r.tri < 5000 && /page 1 \//.test(r.info),
+      n.toLocaleString('fr-BE') + ' lignes : import + tuiles ' + r.importer + ' ms, tableau ' + r.tableau + ' ms, page suivante ' + r.page + ' ms, tri ' + r.tri + ' ms');
+  }
+
+  // Écrans 360 / 412 / 768 / 1280 px : aucun défilement horizontal (graphiques A et B, tableau, fenêtre), valeurs des KPI entières
+  const URL_DEMO = srv.url + '/demo/index.html';
+  for (const w of [360, 412, 768, 1280]) {
+    const cv = await b.newContext({ viewport: { width: w, height: 800 } }); const pv = await cv.newPage();
+    pv.on('pageerror', e => errs.push(w + ' px : ' + e.message));
+    await pv.goto(URL_DEMO); await pv.waitForSelector('#grille .carte');
+    const deborde = () => pv.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#kpis .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
+    const r = { A: await deborde(), kA: await coupes() };
+    await pv.selectOption('#selJeu', 'B'); r.B = await deborde(); r.kB = await coupes();
+    await pv.selectOption('#selJeu', 'C'); r.C = await deborde(); r.kC = await coupes();
+    r.xC = await pv.evaluate(() => { const t = [...document.querySelectorAll('#grille .sk-axes')][0]; if (!t) return 'aucun axe';   // libellés de l'axe x sans chevauchement
+      const b = [...t.querySelectorAll('text.sk-axe-txt[text-anchor="middle"]')].map(e => e.getBBox()); return b.some((x, i) => i && x.x < b[i - 1].x + b[i - 1].width) ? 'chevauchement' : b.length; });
+    await pv.selectOption('#selJeu', 'B');
+    await pv.click('#tTableau'); r.tab = await deborde(); await pv.click('#tGraphes');
+    await pv.click('#btnAjout'); r.dlg = await deborde();
+    r.dlgDedans = await pv.evaluate(() => { const x = document.getElementById('dlgTuile').getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth; });
+    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4,
+      w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre), aucune valeur de KPI coupée → ' + JSON.stringify(r));
+    await cv.close();
+  }
+
+  // Préférences d'affichage gardées d'une ouverture à l'autre (onglet, colonnes, thème, jeu) ; stockage illisible → valeurs par défaut
+  const cp = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pp = await cp.newPage();
+  pp.on('pageerror', e => errs.push('préférences : ' + e.message));
+  await pp.goto(URL_DEMO); await pp.waitForSelector('#grille .carte');
+  await pp.selectOption('#selJeu', 'B'); await pp.click('#choixCols [data-cols="3"]'); await pp.click('#btnTheme'); await pp.click('#tTableau');
+  await pp.reload(); await pp.waitForSelector('#tableau table');
+  const pr = await pp.evaluate(() => ({ jeu: document.getElementById('selJeu').value, cols: document.getElementById('grille').dataset.cols,
+    actif: document.querySelector('#choixCols .actif').dataset.cols, theme: document.documentElement.dataset.theme,
+    onglet: document.querySelector('#ongletsPage [aria-selected="true"]').dataset.onglet, cle: Object.keys(localStorage) }));
+  A(pr.jeu === 'B' && pr.cols === '3' && pr.actif === '3' && pr.theme === 'dark' && pr.onglet === 'tableau' && pr.cle.join() === 'statskit-demo.prefs',
+    'préférences reprises après rechargement : jeu B, 3 colonnes, thème sombre, onglet Tableau → ' + JSON.stringify(pr));
+  await pp.evaluate(() => localStorage.setItem('statskit-demo.prefs', '{pas du json'));
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  A(await pp.evaluate(() => document.getElementById('selJeu').value === 'A' && document.documentElement.dataset.theme === 'light'),
+    'préférences illisibles : ignorées, page par défaut (jeu A, thème clair)');
+  await cp.close();
+
+  A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
+  await b.close(); srv.close && srv.close();
+  bilan();
+})();

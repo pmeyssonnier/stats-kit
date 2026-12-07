@@ -1,0 +1,190 @@
+/* demo/js/spec.js — format JSON des TUILES et des INDICATEURS de la démo, et leur conversion en configuration StatsKit.
+ * Une tuile s'écrit en JSON pur (aucune fonction) pour pouvoir être EXPORTÉE dans la feuille « configuration » d'un classeur Excel
+ * et réimportée telle quelle :
+ *   { type, titre, sousTitre?, large?, couleur?, format?: 'euros' | 'entier' | 'decimal',
+ *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur } },
+ *     series?: { champ, valeurs: { valeur: { libelle, couleur } } },
+ *     mesure?: { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct', champ?, distinct?, unite? },
+ *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
+ *     detail?: { type, titre?, dimension, series?, mesure? },
+ *     niveaux?: [dimension, …],                                    (Sankey)
+ *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
+ *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
+ *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
+ *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
+ * Indicateur : { libelle, mesure, suffixe?, decimales?, couleur?, format? }.
+ * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
+ */
+(function (root) {
+  'use strict';
+
+  var FORMATS = {
+    euros: function (n) { return Math.round(n).toLocaleString('fr-BE') + ' €'; },
+    entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
+    decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
+  };
+  var TYPES = ['barres', 'barres-empilees', 'barres100', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
+
+  // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
+  // pris pour un format ou un libellé hérité d'Object.prototype.
+  function propre(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+  function format(nom) { return propre(FORMATS, nom) ? FORMATS[nom] : null; }
+
+  // Dimension JSON → dimension StatsKit (table de libellés → fonction).
+  function dimension(d) {
+    if (!d) return d;
+    var o = {}, k;
+    for (k in d) if (k !== 'libelles') o[k] = d[k];
+    if (d.libelles) o.libelle = function (v) { return propre(d.libelles, v) && d.libelles[v] != null ? d.libelles[v] : v; };
+    return o;
+  }
+
+  // Tuile JSON → configuration de StatsKit.bloc.
+  function versConfig(t) {
+    var c = {}, k;
+    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles'].indexOf(k) < 0) c[k] = t[k];
+    if (t.dimension) c.dimension = dimension(t.dimension);
+    if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
+    if (format(t.format)) c.format = format(t.format);
+    if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
+    if (t.detail) {
+      c.detail = {};
+      for (k in t.detail) c.detail[k] = t.detail[k];
+      c.detail.dimension = dimension(t.detail.dimension);
+      if (format(t.detail.format)) c.detail.format = format(t.detail.format);
+      else if (format(t.format) && t.detail.mesure) c.detail.format = format(t.format);
+    }
+    return c;
+  }
+
+  // Lignes d'une tuile : toutes, ou seulement celles du filtre (ex. un référent par ménage).
+  function lignesDe(t, lignes) {
+    return t.filtre && t.filtre.champ ? lignes.filter(function (r) { return String(r[t.filtre.champ]) === String(t.filtre.valeur); }) : lignes;
+  }
+
+  // Indicateurs JSON → définitions de StatsKit.indicateurs.
+  function versIndicateurs(liste) {
+    return (liste || []).map(function (i) {
+      var o = {}, k;
+      for (k in i) if (k !== 'format') o[k] = i[k];
+      if (format(i.format)) o.format = format(i.format);
+      return o;
+    });
+  }
+
+  var MESURES = ['compte', 'somme', 'moyenne', 'mediane', 'distinct', 'part', 'min', 'max'];
+
+  // ── Validation : liste des erreurs, une phrase par problème (vide = valide). Ni schéma complet ni réglage inconnu refusé :
+  //    seulement ce qui ferait planter le dessin ou donnerait un résultat faux. ──
+  function objet(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function texte(v) { return typeof v === 'string' && v.trim() !== ''; }
+  function nombreOuNul(v) { return v == null || (typeof v === 'number' && isFinite(v)); }
+  var COULEUR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([^()]*\)|var\(--[\w-]+\))$/i;
+  function couleur(v) { return typeof v === 'string' && COULEUR.test(v.trim()); }
+
+  // Colonne citée mais absente du jeu de données (faute de frappe, tuile d'un autre fichier) : la tuile serait vide ou fausse.
+  // Vérifié seulement si la liste des colonnes est connue (`cols`).
+  function colonne(champ, ou, e, cols) {
+    if (cols && typeof champ === 'string' && champ.trim() && cols.indexOf(champ) < 0) e.push(ou + ' : colonne « ' + champ + ' » absente du jeu de données.');
+  }
+  function erreursMesure(m, ou, e, cols) {
+    if (m == null) return;
+    if (!objet(m) || MESURES.indexOf(m.type) < 0) { e.push(ou + ' : type inconnu (' + MESURES.join(', ') + ').'); return; }
+    if (m.type !== 'compte' && !texte(m.champ)) e.push(ou + ' « ' + m.type + ' » : la colonne (champ) manque.');
+    colonne(m.champ, ou, e, cols); colonne(m.distinct, ou + ' (une fois par)', e, cols);
+    if (m.type === 'part' && m.valeur == null) e.push(ou + ' « part » : la valeur à compter (valeur) manque.');
+  }
+  function erreursDimension(d, ou, e, cols) {
+    if (!objet(d) || !texte(d.champ)) { e.push(ou + ' : la colonne (champ) manque.'); return; }
+    colonne(d.champ, ou, e, cols);
+    if (d.top != null && !(Number.isInteger(d.top) && d.top > 0)) e.push(ou + ' : « top » doit être un entier positif.');
+    if (d.libelles != null && !objet(d.libelles)) e.push(ou + ' : « libelles » doit être un objet { valeur: libellé }.');
+    if (d.ordre != null && !Array.isArray(d.ordre) && ['valeur', 'cle', 'libelle'].indexOf(d.ordre) < 0) e.push(ou + ' : « ordre » : une liste de valeurs, ou « valeur », « cle », « libelle ».');
+    if (d.couleurs != null) {
+      if (!objet(d.couleurs)) e.push(ou + ' : « couleurs » doit être un objet { valeur: couleur }.');
+      else Object.keys(d.couleurs).forEach(function (k) { if (!couleur(d.couleurs[k])) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
+    }
+    if (d.classes != null) {
+      if (!Array.isArray(d.classes) || !d.classes.length) { e.push(ou + ' : « classes » doit être une liste de [min, max, libellé].'); return; }
+      d.classes.forEach(function (c, i) {
+        var mn = Array.isArray(c) ? c[0] : objet(c) ? c.min : undefined, mx = Array.isArray(c) ? c[1] : objet(c) ? c.max : undefined;
+        if ((!Array.isArray(c) && !objet(c)) || !nombreOuNul(mn) || !nombreOuNul(mx)) e.push(ou + ' : tranche ' + (i + 1) + ' illisible (attendu [min, max, libellé], null = sans borne).');
+        else if (mn != null && mx != null && mn > mx) e.push(ou + ' : tranche ' + (i + 1) + ' : min (' + mn + ') plus grand que max (' + mx + ').');
+      });
+    }
+  }
+  function erreursSeries(s, e, cols) {
+    if (s == null) return;
+    if (!objet(s) || !texte(s.champ)) { e.push('Série : la colonne (champ) manque.'); return; }
+    colonne(s.champ, 'Série', e, cols);
+    if (!objet(s.valeurs) || !Object.keys(s.valeurs).length) e.push('Série : « valeurs » doit lister les valeurs { valeur: { libelle, couleur } }.');
+    else Object.keys(s.valeurs).forEach(function (k) { var v = s.valeurs[k]; if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push('Série : couleur illisible pour « ' + k + ' ».'); });
+  }
+  function erreursInfobulle(l, e, cols) {
+    if (l == null) return;
+    if (!Array.isArray(l)) { e.push('Infobulle : liste de mesures attendue.'); return; }
+    l.forEach(function (m, i) { erreursMesure(m, 'Infobulle, ligne ' + (i + 1), e, cols); });
+  }
+  // Tuile : liste des erreurs (vide = valide). `cols` (facultatif) : colonnes du jeu de données, chaque colonne citée doit y figurer.
+  // `profondeur` (interne) : le détail est vérifié comme une tuile, sans détail imbriqué.
+  function erreurs(t, cols, profondeur) {
+    var e = [];
+    if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
+    if (TYPES.indexOf(t.type) < 0) return ['Type inconnu « ' + t.type + ' » (' + TYPES.join(', ') + ').'];
+    if (t.type === 'sankey') {
+      if (!Array.isArray(t.niveaux) || t.niveaux.length < 2) e.push('Sankey : au moins deux niveaux (niveaux: [dimension, dimension]).');
+      else t.niveaux.forEach(function (n, i) { erreursDimension(n, 'Niveau ' + (i + 1), e, cols); });
+    } else if (t.type === 'nuage') {   // nuage : deux colonnes numériques (x, y) ; la dimension (couleur des points) est facultative
+      ['x', 'y'].forEach(function (a) {
+        if (!objet(t[a]) || !texte(t[a].champ)) e.push('Nuage : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');
+        else colonne(t[a].champ, 'Axe ' + a, e, cols);
+      });
+      if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des points', e, cols);
+    } else erreursDimension(t.dimension, 'Dimension', e, cols);
+    if (t.type === 'combine') {
+      if (t.mesureLigne == null) e.push('Barres + ligne : la mesure de la ligne manque (mesureLigne: { type, champ }).');
+      else erreursMesure(t.mesureLigne, 'Mesure de la ligne', e, cols);
+      if (t.couleurLigne != null && !couleur(t.couleurLigne)) e.push('Couleur de ligne illisible « ' + t.couleurLigne + ' ».');
+      if (t.formatLigne != null && !format(t.formatLigne)) e.push('Format de ligne inconnu « ' + t.formatLigne + ' ».');
+    }
+    if (t.type === 'aires' && t.series != null && t.mesure && objet(t.mesure) && !(root.StatsKit && root.StatsKit.additive(t.mesure))) {
+      e.push('Aires empilées : les couches s’additionnent, choisissez « compte » ou « somme » (ou retirez la série).');
+    }
+    if ((t.type === 'barres-empilees' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
+    erreursSeries(t.series, e, cols);
+    erreursMesure(t.mesure, 'Mesure', e, cols);
+    if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure)) {
+      e.push('Mesure « ' + t.mesure.type + ' » incompatible avec « ' + t.type + ' » : ses parts s’additionnent, choisissez « compte » ou « somme »'
+        + (t.type === 'treemap' ? ' (ou « distinct »).' : '.'));
+    }
+    erreursInfobulle(t.infobulle, e, cols);
+    if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
+    if (t.format != null && !format(t.format)) e.push('Format inconnu « ' + t.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
+    if (t.largeurLibelles != null && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30 && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
+    if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
+    else if (t.filtre != null) colonne(t.filtre.champ, 'Filtre', e, cols);
+    if (t.detail != null) {
+      if (profondeur) e.push('Un détail ne peut pas avoir lui-même de détail.');
+      else erreurs(t.detail, cols, 1).forEach(function (x) { e.push('Détail — ' + x); });
+    }
+    return e;
+  }
+  function valide(t, cols) { return !erreurs(t, cols).length; }
+
+  // Indicateur : un libellé et une mesure connue (avec sa colonne, sauf « compte »).
+  function erreursKpi(k, cols) {
+    var e = [];
+    if (!objet(k)) return ['Le KPI doit être un objet JSON { libelle, mesure, … }.'];
+    if (!texte(k.libelle)) e.push('Le libellé (libelle) manque.');
+    if (k.mesure == null) e.push('La mesure manque (mesure: { type, champ }).');
+    else erreursMesure(k.mesure, 'Mesure', e, cols);
+    if (k.decimales != null && !(Number.isInteger(k.decimales) && k.decimales >= 0 && k.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
+    if (k.couleur != null && !couleur(k.couleur)) e.push('Couleur illisible « ' + k.couleur + ' ».');
+    if (k.format != null && !format(k.format)) e.push('Format inconnu « ' + k.format + ' ».');
+    erreursInfobulle(k.infobulle, e, cols);
+    return e;
+  }
+  function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
+
+  root.DemoSpec = { TYPES: TYPES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
+})(typeof window !== 'undefined' ? window : globalThis);

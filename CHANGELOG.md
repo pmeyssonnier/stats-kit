@@ -1,0 +1,42 @@
+# Changelog
+
+Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
+numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
+
+## [0.3.1] — 2026-12-07
+
+Première version publiée dans ce dépôt. StatsKit est né dans une application d'enquêtes (versions 0.1 → 0.3.1),
+d'où il a été extrait tel quel : le **code est identique** à sa dernière version là-bas, seuls les commentaires
+d'en-tête et les chemins (`src/`, `demo/`) ont changé.
+
+### Graphiques
+- Barres (simples, empilées, en %), anneau, pyramide, treemap, Sankey ; indicateurs (KPI).
+- **Barres divergentes** : des barres simples avec des valeurs négatives s'affichent de part et d'autre d'un axe zéro
+  (`couleurNegative`, `--sk-negatif`).
+- **Graphiques à axes** : `lignes` (une courbe par série), `aires` (seule, ou empilées par série), `combine`
+  (barres + ligne, axe de droite pour la ligne), `nuage` (x / y numériques, couleur par catégorie, échantillon régulier
+  signalé au-delà de 4 000 points). Graduations rondes, valeurs négatives sous l'axe zéro, valeur absente = trou dans
+  la courbe, libellés de l'axe x sans chevauchement.
+- **Détail au clic** sur toute catégorie ; sans mesure propre, il reprend celle du bloc (la valeur cliquée se répartit).
+
+### Exactitude
+- Lecture **stricte** des nombres (`nombre`) : « 12abc » → ignoré ; « 1.234,56 », « 1,234.56 », « 1 234,5 » reconnus.
+- Minimum / maximum par boucle (aucun plantage sur de gros volumes) ; tranches contiguës, sans trou ni double compte.
+- **Additivité** : anneau, barres en %, barres empilées, pyramide, treemap et aires empilées n'acceptent que des mesures
+  qui s'additionnent (`compatible`, `additive`) ; sinon un message remplace un dessin faux.
+- **Comptages dédoublonnés** (« une fois par ménage », valeurs distinctes) : additifs seulement si aucune clé ne tombe
+  dans deux catégories, vérifié sur les données (`agreger(...).doublons`).
+- **Sankey** : nombre de lignes ou somme (flux et total pondérés) ; toute autre mesure est refusée, jamais ignorée.
+- **Valeur absente ≠ 0** : une moyenne sans donnée vaut `null`, affichée « — ».
+- Valeurs de cellule « constructor », « __proto__ » traitées comme des catégories ordinaires.
+
+### Accessibilité
+- Éléments cliquables utilisables au clavier (Entrée / Espace), `aria-expanded` sur ceux qui ouvrent un détail ;
+  anneau à un arrêt de tabulation par part ; treemap cliquable exposé aux lecteurs d'écran ; infobulle au survol,
+  au toucher et au focus.
+
+### Démonstration (`demo/`)
+- Jeux fictifs A (population), B (ventes) et C (indicateurs mensuels : soldes négatifs, séries dans le temps).
+- Onglets Graphiques / Tableau (paginé), import / export CSV (anti-formule) et Excel (feuille « configuration »),
+  tuiles automatiques, ajout / modification au formulaire ou en JSON avec validation, graphique du détail au choix ou
+  automatique d'après les données, préférences d'affichage gardées dans le navigateur, cibles tactiles de 44 px.

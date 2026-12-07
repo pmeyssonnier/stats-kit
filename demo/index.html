@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>StatsKit — démonstration</title>
+<!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
+     gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="lib/stats-kit.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bandeau">
+  <h1>StatsKit <small id="version"></small></h1>
+  <label class="jeu"><span>Jeu de données</span> <select id="selJeu"></select></label>
+  <span class="pousse"></span>
+  <button type="button" id="btnImport" class="bouton" title="Importer un fichier CSV ou un classeur Excel">📥 Importer</button>
+  <input type="file" id="fichier" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods" hidden>
+  <button type="button" id="btnCsv" class="bouton" title="Exporter les données du jeu courant en CSV">📤 CSV</button>
+  <button type="button" id="btnXlsx" class="bouton" title="Exporter les données et la configuration des tuiles en classeur Excel">📤 Excel</button>
+  <button type="button" id="btnTheme" class="bouton" aria-label="Changer de thème">🌓</button>
+</header>
+
+<main>
+  <p class="intro"><span id="description"></span> <span id="resume" class="resume"></span></p>
+  <p id="message" class="message" role="status" hidden></p>
+
+  <div class="onglets" id="ongletsPage" role="tablist" aria-label="Affichage">
+    <button type="button" role="tab" id="tGraphes" data-onglet="graphes" aria-controls="pGraphes" aria-selected="true">📊 Graphiques</button>
+    <button type="button" role="tab" id="tTableau" data-onglet="tableau" aria-controls="pTableau" aria-selected="false" tabindex="-1">📋 Tableau</button>
+  </div>
+
+  <section id="pGraphes" role="tabpanel" aria-labelledby="tGraphes">
+    <div class="outils">
+      <div class="choix" id="choixCols" role="group" aria-label="Colonnes">
+        <span>Colonnes :</span><button type="button" data-cols="1">1</button><button type="button" data-cols="2" class="actif">2</button><button type="button" data-cols="3">3</button>
+      </div>
+      <span class="boutons"><button type="button" id="btnAjout" class="bouton plein">➕ Ajouter une tuile</button>
+        <button type="button" id="btnAjoutKpi" class="bouton clair">➕ Ajouter un KPI</button>
+        <button type="button" id="btnAuto" class="bouton clair" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">✨ Tuiles automatiques</button></span>
+    </div>
+    <div id="kpis"></div>
+    <div class="grille" id="grille" data-cols="2"></div>
+
+  </section>
+
+  <section id="pTableau" role="tabpanel" aria-labelledby="tTableau" hidden>
+    <div id="tableau"></div>
+  </section>
+</main>
+
+<!-- Fenêtre « Ajouter / Modifier une tuile ou un KPI » : onglet Formulaire (réglages courants) ou JSON (tous les réglages : libellés, couleurs, tranches, infobulle…) -->
+<dialog id="dlgTuile" aria-labelledby="dlgTitre">
+  <form id="formTuile" method="dialog">
+    <div class="dlg-tete"><h2 id="dlgTitre">➕ Ajouter une tuile</h2>
+      <button type="button" class="icone" id="dlgFermer" aria-label="Fermer sans enregistrer">✕</button></div>
+    <div class="onglets" id="ongletsDlg" role="tablist" aria-label="Mode de saisie">
+      <button type="button" role="tab" id="tForm" data-mode="form" aria-controls="pForm" aria-selected="true">Formulaire</button>
+      <button type="button" role="tab" id="tJson" data-mode="json" aria-controls="pJson" aria-selected="false" tabindex="-1">JSON (avancé)</button>
+    </div>
+    <div id="pForm" role="tabpanel" aria-labelledby="tForm" class="champs">
+      <label>Titre <input id="fTitre" type="text" placeholder="(nom de la colonne)"></label>
+      <label>Type <select id="fType"></select></label>
+      <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
+      <label class="sauf-nuage sauf-combine">Série <select id="fSerie"></select></label>
+      <label class="sauf-nuage">Mesure <select id="fMesure">
+        <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+        <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+      <label class="sauf-nuage">… sur la colonne <select id="fChamp"></select></label>
+      <label class="seul-nuage" hidden>Axe x (nombre) <select id="fX"></select></label>
+      <label class="seul-nuage" hidden>Axe y (nombre) <select id="fY"></select></label>
+      <label class="seul-combine" hidden>Ligne : mesure <select id="fMesureL">
+        <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+        <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+      <label class="seul-combine" hidden>… sur la colonne <select id="fChampL"></select></label>
+      <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
+      <label class="sauf-nuage">Graphique du détail <select id="fDetailType">
+        <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
+        <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="lignes">Lignes</option></select></label>
+      <p class="aide">Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…), triée par valeur ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, barres pour une colonne numérique, une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Les réglages fins (libellés, couleurs, tranches, infobulle) se font dans l'onglet JSON et sont gardés ici tant que la colonne ne change pas.</p>
+    </div>
+    <div id="pFormKpi" role="tabpanel" aria-labelledby="tForm" class="champs" hidden>
+      <label>Libellé <input id="kLibelle" type="text" placeholder="(ex. Âge moyen)"></label>
+      <label>Mesure <select id="kMesure">
+        <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
+        <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option><option value="part">Part d'une valeur (%)</option>
+        <option value="min">Minimum</option><option value="max">Maximum</option></select></label>
+      <label>… de la colonne <select id="kChamp"></select></label>
+      <label>Valeur (pour une part) <input id="kValeur" type="text" placeholder="(ex. M)"></label>
+      <label>Compter une fois par <select id="kDistinct"></select></label>
+      <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
+      <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
+      <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans l'onglet JSON.</p>
+    </div>
+    <div id="pJson" role="tabpanel" aria-labelledby="tJson" hidden>
+      <textarea id="fJson" spellcheck="false" aria-label="Configuration JSON de la tuile"></textarea>
+      <p class="aide">Format décrit en tête de <code>js/spec.js</code> : type, titre, dimension (libelles, classes, couleurs, top…), series, mesure, infobulle, detail, niveaux.</p>
+    </div>
+    <p id="dlgErreur" class="erreur" role="alert" hidden></p>
+    <div class="dlg-pied"><button type="button" id="fAnnuler" class="bouton clair">Annuler</button>
+      <button type="submit" id="fValider" class="bouton plein" value="ok">Ajouter</button></div>
+  </form>
+</dialog>
+
+<script src="lib/stats-kit.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="js/spec.js"></script>
+<script src="js/auto.js"></script>
+<script src="js/io.js"></script>
+<script src="js/tableau.js"></script>
+<script src="js/donnees-demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
