@@ -345,7 +345,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await p.click('#tGraphes');
 
   // ── Jeu C : barres divergentes et graphiques à axes (lignes, aires, barres + ligne, nuage) ──
-  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /216 lignes/.test(document.getElementById('resume').textContent));
+  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /408 lignes/.test(document.getElementById('resume').textContent));
   const jc = await p.evaluate(() => { const cartes = [...document.querySelectorAll('#grille .carte')];
     return { n: cartes.length, kpis: document.querySelectorAll('#kpis .sk-kpi').length, erreurs: document.querySelectorAll('#grille .sk-erreur').length,
       neg: cartes[0].querySelectorAll('.sk-ligne.sk-neg').length, axes: document.querySelectorAll('#grille .sk-axes').length,
@@ -354,9 +354,9 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
       zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
   });
-  A(jc.n === 11 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 6, 'jeu C : 11 tuiles (6 à axes, dont les bulles), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
-  A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 216,
-    'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 216 points');
+  A(jc.n === 12 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 6, 'jeu C : 12 tuiles (6 à axes, dont les bulles), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 408,
+    'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 408 points (17 communes × 24 mois)');
   // Clic sur une barre de commune → détail « mois par mois » en lignes
   await p.click('#grille .carte:first-child .sk-ligne.sk-clic');
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'clic sur une commune : détail en lignes (mois par mois)');
@@ -367,12 +367,13 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       opMin: Math.min(...op), opMax: Math.max(...op), echelle: (c[7].querySelector('.sk-echelle') || {}).textContent || '',
       bulles: c[8].querySelectorAll('.sk-axes circle').length, etiq: c[8].querySelectorAll('.sk-bulle-txt').length, note: (c[8].querySelector('.sk-note') || {}).textContent || '',
       zones: c[9].querySelectorAll('path.sk-zone').length, points: c[9].querySelectorAll('circle.sk-clic').length,
-      regions: c[10].querySelectorAll('path.sk-zone-ok').length, regionsTotal: c[10].querySelectorAll('path.sk-zone').length };
+      regions: c[10].querySelectorAll('path.sk-zone-ok').length, regionsTotal: c[10].querySelectorAll('path.sk-zone').length,
+      provinces: c[11].querySelectorAll('path.sk-zone-ok').length };
   });
-  A(nv.cases === 216 && nv.txt === 216 && nv.fonce > 0 && nv.opMin < 0.2 && nv.opMax > 0.95 && /^3,6.*14,8/.test(nv.echelle),
-    'heatmap commune × mois : 9 × 24 cases colorées du minimum (3,6) au maximum (14,8), valeurs écrites, blanches sur les cases foncées → ' + JSON.stringify(nv));
-  A(nv.bulles === 9 && nv.etiq >= 6 && /Surface des bulles : somme naissances/.test(nv.note), 'bulles regroupées : 9 communes, étiquettes sans chevauchement, note de surface');
-  A(nv.zones >= 11 && nv.points === 9 && nv.regions === nv.regionsTotal && nv.regions >= 11, 'cartes de Belgique : 9 points placés par latitude / longitude ; régions toutes reliées (provinces colorées par région)');
+  A(nv.cases === 408 && nv.txt === 408 && nv.fonce > 0 && nv.opMin < 0.2 && nv.opMax > 0.95 && /^\d,\d.*1\d,\d$/.test(nv.echelle),
+    'heatmap commune × mois : 17 × 24 cases colorées du minimum au maximum, valeurs écrites, blanches sur les cases foncées → ' + JSON.stringify(nv));
+  A(nv.bulles === 17 && nv.etiq >= 10 && /Surface des bulles : somme naissances/.test(nv.note), 'bulles regroupées : 17 communes, étiquettes sans chevauchement, note de surface');
+  A(nv.zones >= 11 && nv.points === 17 && nv.provinces === 10 && nv.regions === nv.regionsTotal && nv.regions >= 11, 'cartes de Belgique : 17 points placés par latitude / longitude ; 10 provinces sur 11 ont une donnée (Brabant wallon : aucune commune) ; régions toutes reliées (provinces colorées par région)');
   await p.locator('#grille .carte:nth-child(9) circle.sk-clic').last().click();   // la plus petite, dessinée par-dessus
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(9) .sk-detail .sk-axes path')), 'clic sur une bulle : détail mois par mois (lignes)');
   await p.locator('#grille .carte:nth-child(10) circle.sk-clic').last().click();
@@ -446,7 +447,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     && /^Moyenne de pib_hab : [\d\s\u202f]+,\d$/.test(await p.$eval('#kpis .sk-kpi:nth-child(3)', e => e.getAttribute('data-sk-tip') || '')),
   'KPI : infobulle réglée au formulaire → ' + JSON.stringify(kj.infobulle));
   await p.click('#btnOrigine');
-  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /216 lignes/.test(document.getElementById('resume').textContent));
+  await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /408 lignes/.test(document.getElementById('resume').textContent));
   // Formulaire : champs propres aux nouveaux types
   const fo = await p.evaluate(() => {
     const vis = id => !document.getElementById(id).closest('label').hidden, r = {};
@@ -530,8 +531,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   });
   A(det.type === 'barres' && det.mesure.type === 'somme' && det.mesure.champ === 'solde_naturel',
     'formulaire : détail « par commune » = même mesure que la tuile (somme du solde naturel), en barres (la colonne a des négatifs) → ' + JSON.stringify({ type: det.type, mesure: det.mesure }));
-  A(rep.vals.length === 9 && rep.somme === rep.attendu && !rep.vals.every(v => v === 1),
-    'clic sur ' + rep.mois + ' : détail par commune = solde de la période réparti (' + rep.vals.join(' ') + ' ; somme ' + rep.somme + ' = ' + rep.attendu + ')');
+  A(rep.vals.length === 13 && rep.somme === rep.attendu && !rep.vals.every(v => v === 1),
+    'clic sur ' + rep.mois + ' : détail par commune (12 premières + « Autres ») = solde de la période réparti (' + rep.vals.join(' ') + ' ; somme ' + rep.somme + ' = ' + rep.attendu + ')');
   // Choix du graphique du détail : treemap refusé (solde négatif), lignes accepté ; « Automatique » réaffiché pour un type automatique
   await p.click('#grille [data-modifier="1"]');
   const autoAff = await p.evaluate(() => document.getElementById('fDetailType').value);
@@ -543,7 +544,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const dlRendu = await p.evaluate(() => !!document.querySelectorAll('#grille .carte')[1].querySelector('.sk-detail .sk-axes path'));
   A(autoAff === 'auto' && refusTm.ouvert && /négatives/.test(refusTm.err) && dLig.type === 'lignes' && dLig.mesure.champ === 'solde_naturel' && dlRendu,
     'graphique du détail au choix : « Automatique » affiché, treemap refusé (valeurs négatives), lignes enregistré et dessiné → ' + refusTm.err.slice(0, 70));
-  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 9 communes → treemap ; colonne numérique (comptage) → histogramme
+  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 17 communes → treemap ; colonne numérique (comptage) → histogramme
   const autoTypes = [];
   for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'commune', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
     await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);

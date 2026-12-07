@@ -33,6 +33,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
 ### Démonstration
+- **Jeu C : la Flandre au complet** : 8 communes flamandes ajoutées (Bruges, Courtrai, Ostende, Malines, Hasselt, Genk,
+  Alost, Saint-Nicolas), soit au moins une par province flamande — 17 communes, 408 lignes ; nouvelle colonne `province`
+  et tuile « Naissances par province » (carte) ; chômage et revenu propres à chaque commune (les bulles ne se
+  superposent plus).
 - **Infobulle au formulaire** (tuile : onglet Apparence ; KPI) : une ligne par mesure — mesure, colonne, valeur comptée
   (pour une part), libellé (`{n}` = la valeur, automatique s'il est vide), décimales — avec ＋ / ✕ ; synchronisée avec le
   JSON. Elle ne se réglait jusqu'ici que dans le JSON.

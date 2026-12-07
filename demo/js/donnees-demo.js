@@ -133,20 +133,29 @@
   };
 
   // ── Jeu C : indicateurs communaux mensuels fictifs (valeurs NÉGATIVES, séries dans le temps) ─────────────────────
-  // 24 mois × 9 communes : naissances, décès, arrivées, départs, soldes (souvent négatifs), chômage, revenu médian.
-  // [commune, région, population (milliers), latitude, longitude (approximatives, pour la carte)]
-  var COMMUNES = [['Arlon', 'Wallonie', 30, 49.683, 5.816], ['Namur', 'Wallonie', 110, 50.467, 4.867], ['Mons', 'Wallonie', 95, 50.454, 3.952],
-    ['Liège', 'Wallonie', 195, 50.633, 5.567], ['Anvers', 'Flandre', 530, 51.219, 4.402], ['Gand', 'Flandre', 265, 51.054, 3.717],
-    ['Louvain', 'Flandre', 102, 50.879, 4.701], ['Bruxelles', 'Bruxelles', 190, 50.847, 4.357], ['Ixelles', 'Bruxelles', 87, 50.833, 4.367]];
+  // 24 mois × 17 communes : naissances, décès, arrivées, départs, soldes (souvent négatifs), chômage, revenu médian.
+  // [commune, région, population (milliers), latitude, longitude (approximatives, pour la carte), province (comme dans le fond « belgique »)]
+  // Flandre : au moins une commune dans chacune de ses 5 provinces.
+  var COMMUNES = [['Arlon', 'Wallonie', 30, 49.683, 5.816, 'Luxembourg'], ['Namur', 'Wallonie', 110, 50.467, 4.867, 'Namur'],
+    ['Mons', 'Wallonie', 95, 50.454, 3.952, 'Hainaut'], ['Liège', 'Wallonie', 195, 50.633, 5.567, 'Liège'],
+    ['Anvers', 'Flandre', 530, 51.219, 4.402, 'Anvers'], ['Gand', 'Flandre', 265, 51.054, 3.717, 'Flandre-Orientale'],
+    ['Louvain', 'Flandre', 102, 50.879, 4.701, 'Brabant flamand'], ['Bruxelles', 'Bruxelles', 190, 50.847, 4.357, 'Bruxelles-Capitale'],
+    ['Ixelles', 'Bruxelles', 87, 50.833, 4.367, 'Bruxelles-Capitale'],
+    ['Bruges', 'Flandre', 118, 51.209, 3.225, 'Flandre-Occidentale'], ['Courtrai', 'Flandre', 77, 50.828, 3.265, 'Flandre-Occidentale'],
+    ['Ostende', 'Flandre', 71, 51.216, 2.927, 'Flandre-Occidentale'], ['Malines', 'Flandre', 87, 51.026, 4.478, 'Anvers'],
+    ['Hasselt', 'Flandre', 78, 50.931, 5.338, 'Limbourg'], ['Genk', 'Flandre', 66, 50.965, 5.500, 'Limbourg'],
+    ['Alost', 'Flandre', 87, 50.938, 4.040, 'Flandre-Orientale'], ['Saint-Nicolas', 'Flandre', 79, 51.165, 4.143, 'Flandre-Orientale']];
   var indic = [];
   COMMUNES.forEach(function (c) {
     var pop = c[2] * 1000, tendance = (alea() - 0.55) * 0.004, chom0 = c[1] === 'Wallonie' ? 11 : c[1] === 'Bruxelles' ? 13 : 5.5, rev0 = c[1] === 'Flandre' ? 2650 : c[1] === 'Bruxelles' ? 2250 : 2350;
+    // niveau propre à la commune (± 30 % de chômage, ± 250 € de revenu) : les communes d'une même région ne se superposent pas
+    var ecart = alea() - 0.5; chom0 *= 1 + ecart * 0.6; rev0 -= ecart * 500;
     for (var m = 0; m < 24; m++) {
       var mois = (2025 + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0'), saison = Math.sin((m % 12) / 12 * 2 * Math.PI);
       var nais = Math.round(pop / 1000 * (0.85 + 0.12 * saison + alea() * 0.15)), dec = Math.round(pop / 1000 * (0.82 - 0.15 * saison + alea() * 0.2));
       var arr = Math.round(pop / 1000 * (1.2 + alea() * 0.6)), dep = Math.round(pop / 1000 * (1.2 + alea() * 0.6) * (1 - tendance * 60));
       var chom = Math.round((chom0 + 1.2 * Math.cos(m / 24 * 2 * Math.PI) + (alea() - 0.5) * 1.5) * 10) / 10;
-      indic.push({ mois: mois, commune: c[0], region: c[1], lat: c[3], lon: c[4], population: pop, naissances: nais, deces: dec, solde_naturel: nais - dec,
+      indic.push({ mois: mois, commune: c[0], region: c[1], province: c[5], lat: c[3], lon: c[4], population: pop, naissances: nais, deces: dec, solde_naturel: nais - dec,
         arrivees: arr, departs: dep, solde_migratoire: arr - dep, chomage_pct: chom,
         revenu_median: Math.round(rev0 - chom * 25 + (alea() - 0.5) * 300) });
       pop += nais - dec + arr - dep;
@@ -155,7 +164,7 @@
   // Bleu moyen pour la Flandre : lisible sur fond clair ET sombre (le bleu nuit de la palette se perd en thème sombre).
   var REGIONS_C = { Bruxelles: { libelle: 'Bruxelles', couleur: '#f9a825' }, Flandre: { libelle: 'Flandre', couleur: '#1e88e5' }, Wallonie: { libelle: 'Wallonie', couleur: '#c62828' } };
   var C = {
-    id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes.',
+    id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 17 communes belges, dont 11 flamandes (une au moins par province).',
     lignes: indic,
     kpis: [
       { libelle: 'Naissances', mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
@@ -195,6 +204,9 @@
         detail: { type: 'lignes', titre: 'mois par mois', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' } } },
       { type: 'carte', titre: 'Chômage moyen par région', sousTitre: 'Régions colorées selon le taux moyen (%)',
         fond: 'belgique', cleFond: 'region', dimension: { champ: 'region' }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal' },
+      { type: 'carte', titre: 'Naissances par province', sousTitre: 'Somme des communes de la province sur 24 mois (Brabant wallon : aucune commune) ; cliquer : les communes',
+        fond: 'belgique', cleFond: 'province', dimension: { champ: 'province' }, mesure: { type: 'somme', champ: 'naissances' }, format: 'entier', palette: 'bleus',
+        detail: { type: 'barres', titre: 'par commune', dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'naissances' } } },
     ],
   };
 
