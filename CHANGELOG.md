@@ -39,11 +39,29 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
 - Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
 
+- Carte : `sansDonnee: false` = ne dessiner que les zones renseignées (ni zones grises, ni « sans donnée » dans la légende).
+- Carte : le cadrage sur les données ne tient compte que des contours principaux de chaque zone (≥ 20 % du plus grand) —
+  la Guyane, le Svalbard ou la pointe de la Russie passée le 180ᵉ méridien n'étirent plus le cadre au monde entier.
 - Nuage et bulles par ligne : `etiquette: { champ }` = nom de chaque point (ex. le pays) ; l'infobulle donne ce nom puis la
   catégorie de couleur (« continent : Europe ») — elle ne montrait que la catégorie ; noms écrits à côté jusqu'à 40 bulles.
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Sélecteurs hiérarchiques** (arbre) : `{ niveaux: ['continent', 'pays'], chemins: [['Europe'], ['Asie', 'Japon']] }`.
+  ▸ / ▾ pour déplier ; cocher un parent retient tout ce qu'il contient ; décocher un enfant d'un parent coché garde ses frères
+  (Europe moins la France = les autres pays d'Europe) ; parent à moitié coché ; recherche : le nœud trouvé et ses parents.
+  Jeu D : continent › pays ; jeu C : région › province › commune. « Ajouter un sélecteur » propose les hiérarchies détectées
+  dans les données (chaque valeur n'a qu'un parent ; colonnes jumelles comme pays / iso3 comptées une fois).
+  Clé du sélecteur dans `horsSelecteurs` : « continent › pays ». Les sélecteurs d'une colonne (`{ champ, valeurs }`) restent valides.
+- **Créer une hiérarchie** (« ➕ Ajouter un sélecteur » › « 🌳 Créer une hiérarchie… ») : une colonne par niveau, ↑ ↓ ✕,
+  « Ajouter un niveau » (jusqu'à 5), « Trier du plus large au plus détaillé », hiérarchies détectées proposées en un clic.
+  Aperçu (nombre de valeurs par niveau) et avertissements : niveau moins détaillé sous un plus détaillé, valeurs rangées sous
+  plusieurs parents (elles apparaissent sous chacun). « 🌳 Niveaux… » dans un sélecteur modifie ses niveaux (ou fait d'un
+  sélecteur simple une hiérarchie) ; les choix des niveaux restés en tête sont gardés, `horsSelecteurs` suit le nouveau nom.
+- Sélecteurs : un clic dans la liste redessinée (▸, « Tout effacer ») ne ferme plus la fenêtre ; après « Tout effacer »,
+  le focus va à la recherche (Échap fonctionne encore).
+- Sélecteurs : une carte filtrée se cadre sur la sélection (son cadrage « tout le fond » est ignoré tant que le filtre s'applique) ;
+  une carte de zones n'affiche alors que les zones retenues (ex. les pays du continent sélectionné).
 - **Empreintes de version** dans `demo/index.html` (`js/app.js?v=3f2a…`) : après une mise à jour, le navigateur ne mélange plus
   la nouvelle page et d'anciens scripts gardés en cache (ex. « Nom de chaque point » vide). `npm run empreintes` les recalcule ;
   les tests échouent si elles sont périmées.

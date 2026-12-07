@@ -1037,6 +1037,15 @@
   // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond).
   function merc(lon, lat) { lat = Math.max(-85, Math.min(85, lat)); return [lon, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI]; }
   function anneaux(g) { return !g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? [].concat.apply([], g.coordinates) : []; }
+  // Contours PRINCIPAUX d'une zone, pour le cadrage : les polygones d'au moins 20 % de la surface du plus grand. Les îles et
+  // territoires éloignés (Guyane pour la France, Svalbard, pointe de la Tchoukotka passée le 180ᵉ méridien…) n'étirent plus
+  // le cadre jusqu'à l'autre bout du monde ; ils restent dessinés s'ils y tombent.
+  function contoursPrincipaux(g) {
+    var polys = !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    var aire = function (a) { var s = 0; for (var i = 0, j = a.length - 1; i < a.length; j = i++) { var p = merc(a[i][0], a[i][1]), q = merc(a[j][0], a[j][1]); s += (q[0] + p[0]) * (q[1] - p[1]); } return Math.abs(s / 2); };
+    var aires = polys.map(function (p) { return p[0] ? aire(p[0]) : 0; }), max = maxListe(aires) || 0;
+    return polys.filter(function (p, k) { return aires[k] >= max * 0.2; }).map(function (p) { return p[0]; });
+  }
   function preparerCarte(lignes, cfg, C) {
     var feats = (cfg.fond && cfg.fond.features) || [], mesure = cfg.mesure || { type: 'compte' };
     if (cfg.lat && cfg.lon) {
@@ -1062,7 +1071,10 @@
     // Cadrage : étendue (en Mercator) des zones renseignées, des points, ou de tout le fond.
     var b = [Infinity, Infinity, -Infinity, -Infinity], etendre = function (p) { var m = merc(p[0], p[1]); b[0] = Math.min(b[0], m[0]); b[1] = Math.min(b[1], m[1]); b[2] = Math.max(b[2], m[0]); b[3] = Math.max(b[3], m[1]); };
     var parFond = o.cadrage === 'fond' || (!choro && !d.points.length);
-    d.feats.forEach(function (f) { if (parFond || (choro && d.par[cleDe(f)])) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); }); });
+    d.feats.forEach(function (f) {
+      if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+      else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+    });
     if (!choro) d.points.forEach(function (p) { etendre(p.p); });
     if (!isFinite(b[0])) return htmlVide(o);
     // Points seuls (une commune, quelques villes proches) : au moins ~1,5° de longitude autour d'eux, pour voir le fond autour.
@@ -1077,7 +1089,9 @@
     var chemin = function (g) { return anneaux(g).map(function (a) { return 'M' + a.map(function (p) { var q = P(p); return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('L') + 'Z'; }).join(''); };
     var ech = choro ? echelleCouleur(d.items.map(function (i) { return i.valeur; }), o) : null, vus = dico(), s = '';
     d.feats.forEach(function (f) {
-      var c = cleDe(f), it = choro && c != null ? d.par[c] : null, e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
+      var c = cleDe(f), it = choro && c != null ? d.par[c] : null;
+      if (choro && !it && o.sansDonnee === false) return;   // seulement les zones renseignées (ex. les pays du continent sélectionné)
+      var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
       var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"' + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it)) + attrTip(it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
@@ -1095,7 +1109,7 @@
     }
     var hors = choro && d.horsCarte.length ? '<p class="sk-note">' + esc(o.T('horsCarte').replace('{n}', d.horsCarte.length).replace('{liste}', d.horsCarte.slice(0, 5).map(function (i) { return i.libelle; }).join(', ') + (d.horsCarte.length > 5 ? '…' : ''))) + '</p>' : '';
     return '<svg class="sk-svg sk-carte" viewBox="0 0 ' + W + ' ' + H + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaCarte')) + '">' + s + '</svg>'
-      + (choro ? htmlEchelle(ech, o, '<span class="sk-sans"><i></i>' + esc(o.T('sansDonnee')) + '</span>') : '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 0))) + '</p>') + hors;
+      + (choro ? htmlEchelle(ech, o, o.sansDonnee === false ? '' : '<span class="sk-sans"><i></i>' + esc(o.T('sansDonnee')) + '</span>') : '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 0))) + '</p>') + hors;
   }
 
   var MODES_BARRES = { 'barres': 'simple', 'barres-empilees': 'empilees', 'barres-empilees100': 'empilees100', 'barres100': 'cent' };
@@ -1132,7 +1146,7 @@
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage };
+      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
   }
   function elem(el) { return typeof el === 'string' ? (doc && doc.getElementById(el)) : el; }
 

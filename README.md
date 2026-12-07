@@ -253,7 +253,8 @@ StatsKit.bloc('bul', lignes, { type: 'bulles', x: { champ: 'chomage_pct' }, y: {
 // … ou une bulle par catégorie : x, y = moyennes, surface = mesure, cliquable (détail).
 StatsKit.bloc('bul2', lignes, { type: 'bulles', regrouper: true, dimension: { champ: 'commune' }, x: { champ: 'chomage_pct' },
   y: { champ: 'revenu_median' }, mesure: { type: 'somme', champ: 'naissances' } });
-// Carte choroplèthe : les valeurs de la dimension sont celles d'une propriété des zones du fond (GeoJSON, lon / lat WGS84).
+// Carte choroplèthe : les valeurs de la dimension sont celles d'une propriété des zones du fond (GeoJSON, lon / lat WGS84) ;
+// sansDonnee: false = ne dessiner que les zones renseignées (ex. les pays d'un continent filtré), sans les autres en gris.
 StatsKit.bloc('monde', lignes, { type: 'carte', fond: geojsonMonde, cleFond: 'iso3', dimension: { champ: 'nationalite' } });
 // Carte en points : une bulle par catégorie (position moyenne) ou par ligne, surface = mesure ; fond facultatif.
 StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ: 'lat' }, lon: { champ: 'lon' },
