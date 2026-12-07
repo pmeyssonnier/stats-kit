@@ -279,6 +279,9 @@
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
       var conf = DemoSpec.versConfig(t);
       if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
+      // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
+      var f = actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(s.champ); });
+      if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
       conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
       try { StatsKit.bloc(bloc, DemoSpec.lignesDe(t, lignesPour(t)), conf); }
       catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
@@ -295,8 +298,7 @@
         + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
-      // Sélecteurs qui filtrent cette tuile (valeurs retenues) : rappelés sous le titre
-      var f = actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(s.champ); });
+      // Sélecteurs qui filtrent cette tuile : rappelés sous le titre
       if (f.length) {
         var note = document.createElement('p'); note.className = 'tuile-filtre';
         note.textContent = '🔎 ' + f.map(function (s) { return s.champ + ' : ' + resumeValeurs(s.valeurs, 4); }).join(' · ');

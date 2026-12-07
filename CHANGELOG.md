@@ -39,11 +39,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Carte en points : cadrage minimal (une seule commune n'est plus zoomée sur un point).
 - Détail : plus de grand vide entre le graphique et son détail dans une carte étirée.
 
+- Carte : le cadrage sur les données ne tient compte que des contours principaux de chaque zone (≥ 20 % du plus grand) —
+  la Guyane, le Svalbard ou la pointe de la Russie passée le 180ᵉ méridien n'étirent plus le cadre au monde entier.
 - Nuage et bulles par ligne : `etiquette: { champ }` = nom de chaque point (ex. le pays) ; l'infobulle donne ce nom puis la
   catégorie de couleur (« continent : Europe ») — elle ne montrait que la catégorie ; noms écrits à côté jusqu'à 40 bulles.
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- Sélecteurs : une carte filtrée se cadre sur la sélection (son cadrage « tout le fond » est ignoré tant que le filtre s'applique).
 - **Empreintes de version** dans `demo/index.html` (`js/app.js?v=3f2a…`) : après une mise à jour, le navigateur ne mélange plus
   la nouvelle page et d'anciens scripts gardés en cache (ex. « Nom de chaque point » vide). `npm run empreintes` les recalcule ;
   les tests échouent si elles sont périmées.

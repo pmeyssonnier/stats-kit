@@ -1037,6 +1037,15 @@
   // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond).
   function merc(lon, lat) { lat = Math.max(-85, Math.min(85, lat)); return [lon, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI]; }
   function anneaux(g) { return !g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? [].concat.apply([], g.coordinates) : []; }
+  // Contours PRINCIPAUX d'une zone, pour le cadrage : les polygones d'au moins 20 % de la surface du plus grand. Les îles et
+  // territoires éloignés (Guyane pour la France, Svalbard, pointe de la Tchoukotka passée le 180ᵉ méridien…) n'étirent plus
+  // le cadre jusqu'à l'autre bout du monde ; ils restent dessinés s'ils y tombent.
+  function contoursPrincipaux(g) {
+    var polys = !g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    var aire = function (a) { var s = 0; for (var i = 0, j = a.length - 1; i < a.length; j = i++) { var p = merc(a[i][0], a[i][1]), q = merc(a[j][0], a[j][1]); s += (q[0] + p[0]) * (q[1] - p[1]); } return Math.abs(s / 2); };
+    var aires = polys.map(function (p) { return p[0] ? aire(p[0]) : 0; }), max = maxListe(aires) || 0;
+    return polys.filter(function (p, k) { return aires[k] >= max * 0.2; }).map(function (p) { return p[0]; });
+  }
   function preparerCarte(lignes, cfg, C) {
     var feats = (cfg.fond && cfg.fond.features) || [], mesure = cfg.mesure || { type: 'compte' };
     if (cfg.lat && cfg.lon) {
@@ -1062,7 +1071,10 @@
     // Cadrage : étendue (en Mercator) des zones renseignées, des points, ou de tout le fond.
     var b = [Infinity, Infinity, -Infinity, -Infinity], etendre = function (p) { var m = merc(p[0], p[1]); b[0] = Math.min(b[0], m[0]); b[1] = Math.min(b[1], m[1]); b[2] = Math.max(b[2], m[0]); b[3] = Math.max(b[3], m[1]); };
     var parFond = o.cadrage === 'fond' || (!choro && !d.points.length);
-    d.feats.forEach(function (f) { if (parFond || (choro && d.par[cleDe(f)])) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); }); });
+    d.feats.forEach(function (f) {
+      if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+      else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+    });
     if (!choro) d.points.forEach(function (p) { etendre(p.p); });
     if (!isFinite(b[0])) return htmlVide(o);
     // Points seuls (une commune, quelques villes proches) : au moins ~1,5° de longitude autour d'eux, pour voir le fond autour.
