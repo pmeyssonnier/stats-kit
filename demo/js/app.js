@@ -1119,7 +1119,7 @@
         kpis: r.config ? r.kpis : prop.kpis, tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [] };   // feuille « configuration » présente : elle fait foi, même vide
       jeux.push(jeu); choisir(jeu);
       message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
-        + (r.config ? 'reprises de la feuille « configuration » (' + r.kpis.length + ' KPI, ' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
+        + (r.config ? 'reprises de la feuille « configuration » (' + r.kpis.length + ' KPI, ' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
     }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
   }
 

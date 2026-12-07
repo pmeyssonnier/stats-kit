@@ -6,14 +6,17 @@
  *       facultative (colonnes genre | json : une ligne par indicateur « kpi » ou tuile « tuile », cf. js/spec.js) → mêmes graphiques.
  *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
  *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
- *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs).
+ *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs ;
+ *                              colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon ») + feuille « hierarchies »
+ *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
+ *                              suit la colonne json de « configuration »).
  * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.XLSX (SheetJS) et window.DemoSpec.
  */
 /* global XLSX, DemoSpec, StatsKit */
 (function (root) {
   'use strict';
 
-  var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration';
+  var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration', FEUILLE_HIER = 'hierarchies';
 
   function nomSans(nom) { return String(nom || 'jeu').replace(/\.[^.]+$/, ''); }
   function nomFichier(jeu, ext) { return 'statskit_' + String(jeu.nom || 'jeu').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) + '.' + ext; }
@@ -98,7 +101,7 @@
     if (/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) {
       return fichier.arrayBuffer().then(function (buf) {
         var wb = XLSX.read(buf, { type: 'array' });
-        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG; });
+        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER; });
         if (!fd) throw new Error('Aucune feuille de données dans ce classeur.');
         var brut = XLSX.utils.sheet_to_json(wb.Sheets[fd], { header: 1, defval: '', raw: true });
         var entetes = entetesUniques(brut[0] || []);
@@ -136,17 +139,55 @@
     telecharger(new Blob(['\uFEFF' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }), nomFichier(jeu, 'csv'));
   }
 
+  // Sélecteur → niveaux et chemins retenus (une colonne : chaque valeur est un chemin d'un niveau).
+  function niveauxSel(s) { return s.niveaux || [s.champ]; }
+  function cheminsSel(s) { return s.niveaux ? (s.chemins || []) : (s.valeurs || []).map(function (v) { return [v]; }); }
+  function txt(v) { return v == null ? '' : String(v); }
+  function resumeSel(s) {
+    var c = cheminsSel(s);
+    return niveauxSel(s).join(' › ') + ' : ' + (c.length ? c.map(function (x) { return x.map(txt).join(' › '); }).join(', ') : 'toutes')
+      + (s.portee === 'choix' ? ' (tuiles et KPI choisis)' : '');
+  }
+  // Feuille « hierarchies » : pour chaque sélecteur hiérarchique, un bloc — titre, en-têtes (ses niveaux, lignes, retenu),
+  // une ligne par chemin complet (continent, pays…) triée, avec le nombre de lignes de données et « oui » / « non » selon la sélection.
+  function feuilleHier(jeu) {
+    var aoa = [];
+    (jeu.selecteurs || []).filter(function (s) { return s.niveaux; }).forEach(function (s) {
+      var nv = s.niveaux, choisis = new Set(cheminsSel(s).map(function (c) { return c.map(txt).join('\u0001'); })), n = new Map();
+      jeu.lignes.forEach(function (r) { var k = nv.map(function (c) { return txt(r[c]); }).join('\u0001'); n.set(k, (n.get(k) || 0) + 1); });
+      var cles = Array.from(n.keys()).sort(function (a, b) {   // niveau par niveau (le séparateur n'entre pas dans la comparaison)
+        var x = a.split('\u0001'), y = b.split('\u0001');
+        for (var i = 0; i < x.length; i++) { var d = x[i].localeCompare(y[i], 'fr', { numeric: true }); if (d) return d; }
+        return 0;
+      });
+      if (aoa.length) aoa.push([]);
+      aoa.push([nv.join(' › ') + ' — ' + (choisis.size ? choisis.size + ' choix' : 'toutes les valeurs')]);
+      aoa.push(nv.concat(['lignes', 'retenu']));
+      cles.forEach(function (k) {
+        var v = k.split('\u0001'), ok = !choisis.size;
+        for (var i = 1; i <= v.length && !ok; i++) ok = choisis.has(v.slice(0, i).join('\u0001'));   // un parent retenu retient ses enfants
+        aoa.push(v.concat([n.get(k), ok ? 'oui' : 'non']));
+      });
+    });
+    return aoa;
+  }
   function exporterXlsx(jeu) {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
-    var conf = [['genre', 'json']]
-      .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k)]; }))
-      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t)]; }))
-      .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s)]; }));
-    var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 8 }, { wch: 120 }];
+    var conf = [['genre', 'json', 'resume']]
+      .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k), k.libelle || '']; }))
+      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
+      .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }));
+    var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
+    var h = feuilleHier(jeu);
+    if (h.length) {
+      var wh = XLSX.utils.aoa_to_sheet(h), larg = 0; h.forEach(function (l) { larg = Math.max(larg, l.length); });
+      wh['!cols'] = Array.from({ length: larg }, function (_x, i) { return { wch: i < larg - 2 ? 24 : 9 }; });
+      XLSX.utils.book_append_sheet(wb, wh, FEUILLE_HIER);
+    }
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, cellule: cellule };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, cellule: cellule };
 })(typeof window !== 'undefined' ? window : globalThis);

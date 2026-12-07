@@ -47,6 +47,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Export Excel des sélecteurs** : feuille « hierarchies » (un bloc par sélecteur hiérarchique : ses niveaux en colonnes,
+  une ligne par chemin complet — continent, pays —, nombre de lignes de données et « retenu » oui / non selon la sélection) ;
+  colonne « resume » en clair dans « configuration » (ex. « continent › pays : Europe, Amériques › Brésil »). Le réimport suit
+  la colonne json (sélecteurs, niveaux et choix repris à l'identique) et le message compte les sélecteurs repris.
 - **Sélecteurs hiérarchiques** (arbre) : `{ niveaux: ['continent', 'pays'], chemins: [['Europe'], ['Asie', 'Japon']] }`.
   ▸ / ▾ pour déplier ; cocher un parent retient tout ce qu'il contient ; décocher un enfant d'un parent coché garde ses frères
   (Europe moins la France = les autres pays d'Europe) ; parent à moitié coché ; recherche : le nœud trouvé et ses parents.

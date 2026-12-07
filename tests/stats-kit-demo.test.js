@@ -547,6 +547,24 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     'arbre : Europe dépliée (ses pays en dessous), cochée → chemin [Europe], ses pays cochés avec elle → ' + JSON.stringify({ deplie, h1 }));
   A(h2.n === h2.eu && !h2.france && !h2.europe && h2.bresil && h2.mixte && h2.kpi === String(h2.eu) && h2.zones === h2.eu,
     'arbre : France décochée → les autres pays d’Europe (Europe à moitié cochée) ; + Brésil → KPI « pays » = ' + h2.kpi + ' → ' + JSON.stringify(h2));
+  // Export Excel avec le sélecteur hiérarchique : json (réimport identique), résumé en clair, feuille « hierarchies » (arbre, lignes, retenu)
+  const [dlH] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'skhier-')), 'hier.xlsx'); await dlH.saveAs(fH);
+  const xH = await p.evaluate(async b64 => {
+    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+    const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'selecteur');
+    const h = XLSX.utils.sheet_to_json(wb.Sheets.hierarchies, { header: 1, defval: '' }), s = window.Demo.courant().selecteurs[0];
+    const re = await DemoIO.lire(new File([u], 'hier.xlsx'));
+    const ligne = (c, p) => h.find(l => l[0] === c && l[1] === p) || [];
+    return { feuilles: wb.SheetNames, resume: conf[0].resume, memeJson: JSON.stringify(JSON.parse(conf[0].json)) === JSON.stringify(s), titre: h[0][0], entetes: h[1],
+      n: h.length - 2, pays: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size, france: ligne('Europe', 'France'), belgique: ligne('Europe', 'Belgique'), bresil: ligne('Amériques', 'Brésil'),
+      chili: ligne('Amériques', 'Chili'), reimport: JSON.stringify(re.selecteurs) === JSON.stringify(window.Demo.courant().selecteurs), donnees: re.lignes.length === window.Demo.courant().lignes.length };
+  }, fs.readFileSync(fH).toString('base64'));
+  A(JSON.stringify(xH.feuilles) === '["donnees","configuration","hierarchies"]' && xH.memeJson && /^continent › pays : Europe › Albanie, .*Amériques › Brésil/.test(xH.resume)
+    && /^continent › pays — \d+ choix$/.test(xH.titre) && JSON.stringify(xH.entetes) === '["continent","pays","lignes","retenu"]' && xH.n === xH.pays
+    && xH.france[3] === 'non' && xH.belgique[3] === 'oui' && xH.belgique[2] === 10 && xH.bresil[3] === 'oui' && xH.chili[3] === 'non' && xH.reimport && xH.donnees,
+  'export Excel : sélecteur hiérarchique (json identique au réimport, résumé en clair, feuille « hierarchies » : un pays par ligne, retenu oui / non) → ' + JSON.stringify(xH));
+  await selH.locator('summary').click();
   await selH.locator('.sel-cherche').fill('bres');
   const rech = await selH.locator('.sel-v span').allTextContents();
   A(JSON.stringify(rech) === '["Amériques","Brésil"]', 'recherche dans l’arbre (sans accents) : le pays et son continent → ' + JSON.stringify(rech));
