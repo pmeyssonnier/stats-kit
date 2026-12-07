@@ -47,6 +47,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Sélecteurs hiérarchiques** (arbre) : `{ niveaux: ['continent', 'pays'], chemins: [['Europe'], ['Asie', 'Japon']] }`.
+  ▸ / ▾ pour déplier ; cocher un parent retient tout ce qu'il contient ; décocher un enfant d'un parent coché garde ses frères
+  (Europe moins la France = les autres pays d'Europe) ; parent à moitié coché ; recherche : le nœud trouvé et ses parents.
+  Jeu D : continent › pays ; jeu C : région › province › commune. « Ajouter un sélecteur » propose les hiérarchies détectées
+  dans les données (chaque valeur n'a qu'un parent ; colonnes jumelles comme pays / iso3 comptées une fois).
+  Clé du sélecteur dans `horsSelecteurs` : « continent › pays ». Les sélecteurs d'une colonne (`{ champ, valeurs }`) restent valides.
+- Sélecteurs : un clic dans la liste redessinée (▸, « Tout effacer ») ne ferme plus la fenêtre ; après « Tout effacer »,
+  le focus va à la recherche (Échap fonctionne encore).
 - Sélecteurs : une carte filtrée se cadre sur la sélection (son cadrage « tout le fond » est ignoré tant que le filtre s'applique) ;
   une carte de zones n'affiche alors que les zones retenues (ex. les pays du continent sélectionné).
 - **Empreintes de version** dans `demo/index.html` (`js/app.js?v=3f2a…`) : après une mise à jour, le navigateur ne mélange plus

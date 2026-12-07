@@ -177,6 +177,7 @@
   var C = {
     id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 31 communes belges : les plus grandes villes de chaque province (11 provinces et Bruxelles-Capitale).',
     lignes: indic,
+    selecteurs: [{ niveaux: ['region', 'province', 'commune'], chemins: [] }],   // région › province › commune (ville)
     kpis: [
       { libelle: 'Naissances', mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
       { libelle: 'Décès', mesure: { type: 'somme', champ: 'deces' }, format: 'entier' },
@@ -434,7 +435,7 @@
   var EN_2025 = { champ: 'annee', valeur: '2025' };
   var D = {
     id: 'D', nom: 'D — indicateurs par pays (fictifs)',
-    selecteurs: [{ champ: 'continent', valeurs: [] }],   // sélecteur de la page (choix multiple)
+    selecteurs: [{ niveaux: ['continent', 'pays'], chemins: [] }],   // sélecteur hiérarchique de la page (choix multiple)
     description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
     lignes: pays,
     kpis: [

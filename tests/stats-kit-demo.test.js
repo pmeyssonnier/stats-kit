@@ -485,8 +485,8 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0, 'bulles par pays : infobulle « pays » puis « continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));
   // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles / KPI choisis
   const selD = p.locator('#selecteurs details.sel').first();
-  A(await selD.locator('.sel-nom').textContent() === 'continent' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur « continent » présent, toutes les valeurs');
-  await selD.locator('summary').click();
+  A(await selD.locator('.sel-nom').textContent() === 'continent › pays' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur hiérarchique « continent › pays » présent, toutes les valeurs');
+  await selD.locator('summary').click(); await selD.locator('.sel-v').first().waitFor();
   const valsD = await selD.locator('.sel-v span').allTextContents();
   await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();
   const fD = await p.evaluate(() => { const L = window.Demo.courant().lignes, eu = new Set(L.filter(r => r.continent === 'Europe' || r.continent === 'Asie').map(r => r.iso3));
@@ -512,7 +512,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const pD = await p.evaluate(() => ({ kpi: document.querySelector('#kpis .sk-kpi-val').textContent, hors0: window.Demo.courant().tuiles[0].horsSelecteurs, horsK: window.Demo.courant().kpis[0].horsSelecteurs,
     note0: !!document.querySelector('#grille .carte:first-child .tuile-filtre'), note1: !!document.querySelector('#grille .carte:nth-child(2) .tuile-filtre'),
     zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length, total: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size }));
-  A(pD.kpi === String(pD.total) && JSON.stringify(pD.hors0) === '["continent"]' && JSON.stringify(pD.horsK) === '["continent"]' && !pD.note0 && pD.note1 && pD.zones === pD.total,
+  A(pD.kpi === String(pD.total) && JSON.stringify(pD.hors0) === '["continent › pays"]' && JSON.stringify(pD.horsK) === '["continent › pays"]' && !pD.note0 && pD.note1 && pD.zones === pD.total,
     'portée « tuiles et KPI choisis » : 1ᵉʳ KPI et 1ʳᵉ tuile décochés → tous les pays, les autres restent filtrés → ' + JSON.stringify(pD));
   await p.keyboard.press('Escape');
   A(await p.evaluate(() => !document.querySelector('#selecteurs details[open]') && document.activeElement.matches('#selecteurs summary')), 'Échap : sélecteur fermé, focus sur son titre');
@@ -522,12 +522,36 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   await p.click('#tGraphes');
   await p.reload(); await p.waitForSelector('#grille .carte'); await p.selectOption('#selJeu', 'D');
   const rD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs, hors: window.Demo.courant().tuiles[0].horsSelecteurs }));
-  A(rD.s[0].valeurs.length === 2 && rD.s[0].portee === 'choix' && rD.hors[0] === 'continent', 'sélecteur gardé après rechargement (valeurs, portée, tuiles choisies)');
+  A(rD.s[0].chemins.length === 2 && rD.s[0].portee === 'choix' && rD.hors[0] === 'continent › pays', 'sélecteur gardé après rechargement (valeurs, portée, tuiles choisies)');
   await p.locator('#selecteurs details.sel summary').first().click();
   await p.locator('#selecteurs input[value="page"]').check();
   await p.click('#selecteurs [data-sel-effacer]');
   const eD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], hors: window.Demo.courant().tuiles.some(t => t.horsSelecteurs) || window.Demo.courant().kpis.some(k => k.horsSelecteurs), resume: document.getElementById('resume').textContent }));
-  A(!eD.s.valeurs.length && !eD.s.portee && !eD.hors && !/retenues/.test(eD.resume), '« toute la page » puis « Tout effacer » : plus aucun filtre');
+  A(!eD.s.chemins.length && !eD.s.portee && !eD.hors && !/retenues/.test(eD.resume), '« toute la page » puis « Tout effacer » : plus aucun filtre');
+  // Arbre continent › pays : déplier l'Europe, la cocher (tous ses pays), décocher la France (→ les autres pays d'Europe), ajouter le Brésil
+  const selH = p.locator('#selecteurs details.sel').first();
+  await selH.locator('[data-pli=\'Europe\']').click();
+  const fr = selH.locator('input[data-chemin=\'["Europe","France"]\']');
+  const deplie = { aria: await selH.locator('[data-pli=\'Europe\']').getAttribute('aria-expanded'), fr: await fr.count() };
+  await selH.locator('[data-v="Europe"]').first().check();
+  const h1 = await p.evaluate(() => ({ ch: window.Demo.courant().selecteurs[0].chemins, frCoche: document.querySelector('#selecteurs input[data-chemin=\'["Europe","France"]\']').checked, kpi: document.querySelector('#kpis .sk-kpi-val').textContent }));
+  await selH.locator('input[data-chemin=\'["Europe","France"]\']').uncheck();
+  await selH.locator('[data-pli=\'Amériques\']').click();
+  await selH.locator('input[data-chemin=\'["Amériques","Brésil"]\']').check();
+  const h2 = await p.evaluate(() => { const L = window.Demo.courant().lignes, eu = new Set(L.filter(r => r.continent === 'Europe').map(r => r.iso3)), s = window.Demo.courant().selecteurs[0];
+    const eur = document.querySelector('#selecteurs input[data-chemin=\'["Europe"]\']');
+    return { n: s.chemins.length, eu: eu.size, france: s.chemins.some(c => c[1] === 'France'), europe: s.chemins.some(c => c.length === 1), bresil: s.chemins.some(c => c[1] === 'Brésil'),
+      mixte: eur.indeterminate && !eur.checked, kpi: document.querySelector('#kpis .sk-kpi-val').textContent, val: document.querySelector('#selecteurs .sel-val').textContent,
+      zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length }; });
+  A(deplie.aria === 'true' && deplie.fr === 1 && JSON.stringify(h1.ch) === '[["Europe"]]' && h1.frCoche,
+    'arbre : Europe dépliée (ses pays en dessous), cochée → chemin [Europe], ses pays cochés avec elle → ' + JSON.stringify({ deplie, h1 }));
+  A(h2.n === h2.eu && !h2.france && !h2.europe && h2.bresil && h2.mixte && h2.kpi === String(h2.eu) && h2.zones === h2.eu,
+    'arbre : France décochée → les autres pays d’Europe (Europe à moitié cochée) ; + Brésil → KPI « pays » = ' + h2.kpi + ' → ' + JSON.stringify(h2));
+  await selH.locator('.sel-cherche').fill('bres');
+  const rech = await selH.locator('.sel-v span').allTextContents();
+  A(JSON.stringify(rech) === '["Amériques","Brésil"]', 'recherche dans l’arbre (sans accents) : le pays et son continent → ' + JSON.stringify(rech));
+  await selH.locator('.sel-cherche').fill('');
+  await p.click('#selecteurs [data-sel-effacer]');
   await p.keyboard.press('Escape');
   // ajout / retrait d'un sélecteur
   await p.selectOption('#selAjout', 'niveau_revenu');
@@ -568,6 +592,18 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   'KPI : infobulle réglée au formulaire → ' + JSON.stringify(kj.infobulle));
   await p.click('#btnOrigine');
   await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /744 lignes/.test(document.getElementById('resume').textContent));
+  // Jeu C : hiérarchie région › province › commune ; cocher le Hainaut (province) → ses villes seules
+  const selC = p.locator('#selecteurs details.sel').first();
+  const nomC = await selC.locator('.sel-nom').textContent();
+  await selC.locator('summary').click(); await selC.locator('[data-pli=\'Wallonie\']').click();
+  await selC.locator('[data-pli=\'Wallonie\u0001Hainaut\']').click();
+  const villesH = await p.evaluate(() => [...document.querySelectorAll('#selecteurs input[data-chemin^=\'["Wallonie","Hainaut",\']')].map(e => e.dataset.v));
+  await selC.locator('input[data-chemin=\'["Wallonie","Hainaut"]\']').check();
+  const hC = await p.evaluate(() => { const L = window.Demo.courant().lignes; return { attendu: L.filter(r => r.province === 'Hainaut').length, resume: document.getElementById('resume').textContent,
+    villes: [...new Set(L.filter(r => r.province === 'Hainaut').map(r => r.commune))].sort(), val: document.querySelector('#selecteurs .sel-val').textContent }; });
+  A(nomC === 'region › province › commune' && JSON.stringify(villesH.slice().sort()) === JSON.stringify(hC.villes) && hC.resume.startsWith(hC.attendu + ' lignes retenues') && hC.val === 'Hainaut',
+    'jeu C : arbre région › province › commune, Hainaut coché → ses villes seules → ' + JSON.stringify({ nomC, villesH, hC }));
+  await p.click('#selecteurs [data-sel-effacer]'); await p.keyboard.press('Escape');
   // Formulaire : champs propres aux nouveaux types
   const fo = await p.evaluate(() => {
     const vis = id => !document.getElementById(id).closest('label').hidden, r = {};

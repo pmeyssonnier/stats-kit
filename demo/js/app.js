@@ -110,7 +110,7 @@
   function majSelecteur() {
     $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>' + esc(j.nom) + '</option>'; }).join('');
   }
-  function choisir(jeu) { courant = jeu; if (DemoDonnees.jeux.some(function (j) { return j.id === jeu.id; })) retenir('jeu', jeu.id); edition = null; analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; if (DemoDonnees.jeux.some(function (j) { return j.id === jeu.id; })) retenir('jeu', jeu.id); edition = null; deplies = {}; analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -121,80 +121,184 @@
   }
 
   // ── Sélecteurs (barre au-dessus des onglets) ─────────────────────────────────
-  // Un sélecteur = une colonne + les valeurs retenues (choix multiple ; aucune = toutes). Il filtre les lignes de toute la page
-  // (portée par défaut), ou seulement les tuiles et KPI choisis (portee 'choix' : les autres ont sa colonne dans horsSelecteurs).
-  // Le tableau suit toujours tous les sélecteurs. Gardés avec la configuration du jeu (navigateur, feuille « configuration »).
-  var cacheFiltre = {}, MAX_VALEURS = 500;
-  function actifs() { return (courant.selecteurs || []).filter(function (s) { return s.valeurs && s.valeurs.length; }); }
+  // Un sélecteur = une colonne + les valeurs retenues (choix multiple ; aucune = toutes) : { champ, valeurs }, ou une HIÉRARCHIE de
+  // colonnes (continent › pays, région › province › commune) : { niveaux: [colonnes], chemins: [[continent], [continent, pays]…] },
+  // affichée en arbre. Un chemin retient toutes les lignes en dessous de lui (cocher « Europe » = tous ses pays) ; les chemins
+  // s'additionnent (Europe + Brésil). Il filtre toute la page (portée par défaut), ou seulement les tuiles et KPI choisis (portee
+  // 'choix' : les autres ont sa clé — « continent › pays » — dans horsSelecteurs). Le tableau suit toujours tous les sélecteurs.
+  var cacheFiltre = {}, MAX_VALEURS = 500, SEP = '\u0001', deplies = {}, aOuvrir = null;   // deplies[i] : nœuds ouverts de l'arbre du sélecteur i
+  function niveaux(s) { return s.niveaux || [s.champ]; }
+  function cleSel(s) { return niveaux(s).join(' › '); }
   function cleValeur(v) { return v == null ? '' : String(v); }
+  function chemins(s) { return s.niveaux ? (s.chemins || []) : (s.valeurs || []).map(function (v) { return [cleValeur(v)]; }); }
+  function fixerChemins(s, l) {
+    if (s.niveaux) { s.chemins = l; return; }
+    s.valeurs = l.map(function (c) {   // une colonne : la valeur d'origine (nombre gardé en nombre, ex. une année)
+      var r = courant.lignes.find(function (x) { return cleValeur(x[s.champ]) === c[0]; }); return r ? r[s.champ] : c[0];
+    });
+  }
+  function actifs() { return (courant.selecteurs || []).filter(function (s) { return chemins(s).length; }); }
   function filtrer(lignes, sels) {
-    var ens = sels.map(function (s) { return { c: s.champ, v: new Set(s.valeurs.map(cleValeur)) }; });
-    return lignes.filter(function (r) { return ens.every(function (x) { return x.v.has(cleValeur(r[x.c])); }); });
+    var ens = sels.map(function (s) { return { n: niveaux(s), c: new Set(chemins(s).map(function (c) { return c.join(SEP); })) }; });
+    return lignes.filter(function (r) {
+      return ens.every(function (x) {   // la ligne passe si l'un des débuts de son chemin (continent, continent + pays…) est retenu
+        var k = ''; for (var i = 0; i < x.n.length; i++) { k += (i ? SEP : '') + cleValeur(r[x.n[i]]); if (x.c.has(k)) return true; }
+        return false;
+      });
+    });
   }
   // Lignes d'une tuile / d'un KPI (null : la page, tous les sélecteurs) ; mémorisées par combinaison de sélecteurs.
   function lignesPour(o) {
-    var hors = (o && o.horsSelecteurs) || [], a = actifs().filter(function (s) { return hors.indexOf(s.champ) < 0; });
+    var hors = (o && o.horsSelecteurs) || [], a = actifs().filter(function (s) { return hors.indexOf(cleSel(s)) < 0; });
     if (!a.length) return courant.lignes;
-    var cle = a.map(function (s) { return s.champ; }).join('\u0001');
+    var cle = a.map(cleSel).join(SEP);
     return cacheFiltre[cle] || (cacheFiltre[cle] = filtrer(courant.lignes, a));
   }
   function resumeValeurs(v, n) { return !v || !v.length ? 'toutes' : v.length <= n ? v.join(', ') : v.slice(0, n - 1).join(', ') + ' + ' + (v.length - n + 1) + ' autres'; }
-  // Valeurs d'un sélecteur (toutes les lignes) et leur nombre de lignes une fois appliqués les AUTRES sélecteurs (0 : grisée).
-  function valeursSel(s) {
-    var autres = actifs().filter(function (x) { return x.champ !== s.champ; }), base = autres.length ? filtrer(courant.lignes, autres) : courant.lignes;
-    var tous = new Map(), n = new Map();
-    courant.lignes.forEach(function (r) { tous.set(cleValeur(r[s.champ]), true); });
-    base.forEach(function (r) { var k = cleValeur(r[s.champ]); n.set(k, (n.get(k) || 0) + 1); });
-    var l = Array.from(tous.keys()).sort(function (a, b) { return a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'fr', { numeric: true }); });
-    return l.map(function (v) { return { v: v, n: n.get(v) || 0 }; });
+  function resumeSel(s, n) { return resumeValeurs(chemins(s).map(function (c) { return c[c.length - 1] === '' ? '(vide)' : c[c.length - 1]; }), n); }
+  // Arbre des valeurs (toutes les lignes) ; n = nombre de lignes une fois appliqués les AUTRES sélecteurs (0 : grisée).
+  function trier(a, b) { return a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'fr', { numeric: true }); }
+  function arbre(s) {
+    var nv = niveaux(s), autres = actifs().filter(function (x) { return x !== s; }), base = autres.length ? filtrer(courant.lignes, autres) : courant.lignes;
+    var racine = { enfants: new Map() }, compter = function (r, plus) {
+      var nd = racine; nv.forEach(function (c) {
+        var v = cleValeur(r[c]), e = nd.enfants.get(v); if (!e) { e = { v: v, n: 0, enfants: new Map() }; nd.enfants.set(v, e); }
+        e.n += plus; nd = e;
+      });
+    };
+    courant.lignes.forEach(function (r) { compter(r, 0); }); base.forEach(function (r) { compter(r, 1); });
+    return racine;
   }
-  function colonnesSel() {   // colonnes proposées : catégories, textes et petites listes de nombres (années…)
-    var pris = (courant.selecteurs || []).map(function (s) { return s.champ; });
+  function enfantsTries(nd) { return Array.from(nd.enfants.values()).sort(function (a, b) { return trier(a.v, b.v); }); }
+  // Liste (arbre) d'un sélecteur : nœuds dépliés seulement ; avec une recherche, les nœuds qui y répondent et leurs parents.
+  function htmlListe(s, i, q) {
+    var nv = niveaux(s), choisis = new Set(chemins(s).map(function (c) { return c.join(SEP); })), ouverts = deplies[i] || new Set(), html = [], nb = 0;
+    var sans = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    var repond = function (nd) { return sans(nd.v).indexOf(q) >= 0 || Array.from(nd.enfants.values()).some(repond); };
+    var noeud = function (nd, chemin, prof, couvert) {
+      if (nb >= MAX_VALEURS * 2 || (q && !repond(nd))) return;
+      nb++;
+      var cle = chemin.join(SEP), sel = choisis.has(cle), coche = sel || couvert, feuille = prof === nv.length - 1;
+      var mixte = !coche && Array.from(choisis).some(function (k) { return k.indexOf(cle + SEP) === 0; });
+      var ouvert = !feuille && (ouverts.has(cle) || (!!q && Array.from(nd.enfants.values()).some(repond)));
+      html.push('<div class="sel-noeud" style="--niv:' + prof + '">'
+        + (feuille ? '<span class="sel-pli"></span>' : '<button type="button" class="sel-pli" data-pli="' + esc(cle) + '" aria-expanded="' + ouvert + '" aria-label="' + (ouvert ? 'Replier' : 'Déplier') + ' ' + esc(nd.v || '(vide)') + '">' + (ouvert ? '▾' : '▸') + '</button>')
+        + '<label class="sel-v' + (nd.n ? '' : ' sel-zero') + '"><input type="checkbox" data-v="' + esc(nd.v) + '" data-chemin="' + esc(JSON.stringify(chemin)) + '"' + (coche ? ' checked' : '') + (mixte ? ' data-mixte' : '') + '> <span>'
+        + esc(nd.v === '' ? '(vide)' : nd.v) + '</span> <small>' + nd.n.toLocaleString('fr-BE') + '</small></label></div>');
+      if (ouvert) enfantsTries(nd).forEach(function (e) { noeud(e, chemin.concat([e.v]), prof + 1, coche); });
+    };
+    q = sans(q || '');
+    enfantsTries(arbre(s)).forEach(function (e) { noeud(e, [e.v], 0, false); });
+    return html.join('') || '<p class="sel-rien">Aucune valeur.</p>';
+  }
+  // Cocher / décocher un nœud. Cocher retient le nœud (et remplace ses descendants retenus). Décocher un nœud couvert par un parent
+  // retenu : le parent est remplacé par ses autres enfants, à chaque niveau (Europe moins la France = les autres pays d'Europe).
+  function basculer(s, chemin, oui) {
+    var l = chemins(s).map(function (c) { return c.join(SEP); }), cle = chemin.join(SEP);
+    l = l.filter(function (k) { return k !== cle && k.indexOf(cle + SEP) !== 0; });
+    if (oui) l.push(cle);
+    else {
+      var anc = l.find(function (k) { return cle.indexOf(k + SEP) === 0; });
+      if (anc) {
+        l = l.filter(function (k) { return k !== anc; });
+        var nd = arbre(s), p = anc.split(SEP).length;
+        chemin.slice(0, p).forEach(function (v) { nd = nd.enfants.get(v); });
+        for (var i = p; i < chemin.length; i++) {   // frères du chemin, du parent retenu jusqu'au nœud décoché
+          enfantsTries(nd).forEach(function (e) { if (e.v !== chemin[i]) l.push(chemin.slice(0, i).concat([e.v]).join(SEP)); });
+          nd = nd.enfants.get(chemin[i]);
+        }
+      }
+    }
+    fixerChemins(s, l.map(function (k) { return k.split(SEP); }));
+  }
+  // Colonnes proposées : catégories, textes et petites listes de nombres (années…) ; hiérarchies : chaînes de colonnes où chaque
+  // valeur d'un niveau n'a qu'un parent (pays → un seul continent), du moins détaillé au plus détaillé ; colonnes « jumelles »
+  // (pays / iso3 / capitale : une valeur de l'une = une de l'autre) comptées une fois.
+  function colonnesSel() {
+    var pris = (courant.selecteurs || []).map(cleSel);
     return analyse.filter(function (c) { return pris.indexOf(c.nom) < 0 && c.genre !== 'vide' && c.distincts <= MAX_VALEURS && (c.genre !== 'nombre' || c.distincts <= 60); });
+  }
+  var cacheHier = new WeakMap();
+  function hierarchies() {
+    var h = hierarchiesBrutes(), canon = function (l) { return l.map(function (c) { return h.jumelle[c] || c; }).join(SEP); };
+    var pris = (courant.selecteurs || []).map(function (s) { return canon(niveaux(s)); });
+    return h.chaines.filter(function (c) { return pris.indexOf(canon(c)) < 0; });
+  }
+  function hierarchiesBrutes() {
+    var res;
+    if (cacheHier.has(courant.lignes)) return cacheHier.get(courant.lignes);
+    var cols = analyse.filter(function (c) { return c.genre !== 'vide' && c.genre !== 'nombre' && c.distincts >= 2 && c.distincts <= MAX_VALEURS; });
+    var L = courant.lignes.length > 50000 ? courant.lignes.slice(0, 50000) : courant.lignes;
+    var depend = function (enf, par) {   // chaque valeur de « enf » a une seule valeur de « par »
+      var m = new Map();
+      return L.every(function (r) { var e = cleValeur(r[enf]), p = cleValeur(r[par]), v = m.get(e); if (v === undefined) { m.set(e, p); return true; } return v === p; });
+    };
+    var jumelle = {}, long = function (c) { var t = 0; L.slice(0, 200).forEach(function (r) { t += cleValeur(r[c.nom]).length; }); return t; };
+    cols.forEach(function (a, i) { cols.slice(0, i).forEach(function (b) {
+      if (jumelle[a.nom] || jumelle[b.nom] || a.distincts !== b.distincts || !depend(a.nom, b.nom) || !depend(b.nom, a.nom)) return;
+      if (long(a) > long(b)) jumelle[b.nom] = a.nom; else jumelle[a.nom] = b.nom;   // garder la plus lisible : « pays » plutôt que « iso3 »
+    }); });
+    res = { jumelle: jumelle };
+    cols = cols.filter(function (c) { return !jumelle[c.nom]; });
+    var parent = {};
+    cols.forEach(function (c) {
+      var ps = cols.filter(function (p) { return p.distincts < c.distincts && depend(c.nom, p.nom); });
+      if (ps.length) parent[c.nom] = ps.sort(function (a, b) { return b.distincts - a.distincts; })[0].nom;   // le parent le plus proche
+    });
+    var aEnfant = {}; Object.keys(parent).forEach(function (c) { aEnfant[parent[c]] = true; });
+    res.chaines = cols.filter(function (c) { return parent[c.nom] && !aEnfant[c.nom]; }).map(function (c) {
+      var ch = [c.nom]; while (parent[ch[0]]) ch.unshift(parent[ch[0]]); return ch;
+    }).sort(function (a, b) { return b.length - a.length; });
+    cacheHier.set(courant.lignes, res);
+    return res;
   }
   function barreSelecteurs() {
     var b = $('selecteurs'), sels = courant.selecteurs || [];
     // état à garder d'un rendu à l'autre : sélecteur ouvert, recherche, défilement de la liste, élément sous le focus
     var ouv = b.querySelector('details[open]'), io = ouv ? ouv.dataset.i : null, rech = ouv ? ouv.querySelector('.sel-cherche').value : '';
     var defil = ouv ? ouv.querySelector('.sel-liste').scrollTop : 0, ae = document.activeElement, foc = null;
-    if (ae && b.contains(ae)) foc = ae.dataset.v != null ? '[data-v="' + CSS.escape(ae.dataset.v) + '"]' : ae.dataset.cible ? '[data-cible="' + ae.dataset.cible + '"]'
-      : ae.name ? '[name="' + ae.name + '"][value="' + ae.value + '"]' : ae.id ? '#' + ae.id : ae.matches('summary') ? 'summary' : ae.className ? '.' + ae.className.split(' ')[0] : null;
+    if (ae && b.contains(ae)) foc = ae.dataset.chemin != null ? '[data-chemin="' + CSS.escape(ae.dataset.chemin) + '"]' : ae.dataset.pli != null ? '[data-pli="' + CSS.escape(ae.dataset.pli) + '"]'
+      : ae.dataset.cible ? '[data-cible="' + ae.dataset.cible + '"]'
+      : ae.name ? '[name="' + ae.name + '"][value="' + ae.value + '"]' : ae.id ? '#' + ae.id : ae.matches('summary') ? 'summary' : ae.className ? '.' + ae.className.split(' ').join('.') : null;
+    if (aOuvrir != null) { io = String(aOuvrir); rech = ''; defil = 0; foc = '.sel-cherche'; aOuvrir = null; }   // sélecteur qu'on vient d'ajouter
     var html = sels.map(function (s, i) {
-      var vals = valeursSel(s), choisies = new Set((s.valeurs || []).map(cleValeur)), choix = s.portee === 'choix';
+      var nom = cleSel(s), n = chemins(s).length, choix = s.portee === 'choix', ici = String(i) === io;
       var cibles = function (genre, liste) {
         return liste.map(function (o, k) {
-          var dedans = !(o.horsSelecteurs || []).includes(s.champ);
+          var dedans = !(o.horsSelecteurs || []).includes(nom);
           return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> ' + (genre === 'kpi' ? 'KPI ' : '') + esc(o.libelle || o.titre || o.type) + '</label>';
         }).join('');
       };
-      return '<details class="sel' + (choisies.size ? ' sel-actif' : '') + '" data-i="' + i + '"' + (String(i) === io ? ' open' : '') + '>'
-        + '<summary aria-label="Sélecteur ' + esc(s.champ) + ' : ' + esc(resumeValeurs(s.valeurs, 3)) + (choix ? ' (tuiles choisies)' : '') + '"><span class="sel-nom">' + esc(s.champ) + '</span> <span class="sel-val">'
-        + esc(choisies.size ? resumeValeurs(s.valeurs, 2) : 'Toutes') + '</span>' + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles et KPI choisis">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
-        + '<div class="sel-pop" role="group" aria-label="Valeurs de ' + esc(s.champ) + '">'
-        + '<div class="sel-outils"><input type="search" class="sel-cherche" placeholder="Rechercher…" aria-label="Rechercher une valeur de ' + esc(s.champ) + '" value="' + (String(i) === io ? esc(rech) : '') + '">'
-        + '<button type="button" class="lien sel-effacer" data-sel-effacer' + (choisies.size ? '' : ' disabled') + '>Tout effacer</button></div>'
-        + '<div class="sel-liste">' + vals.slice(0, MAX_VALEURS).map(function (x) {
-          return '<label class="sel-v' + (x.n ? '' : ' sel-zero') + '"><input type="checkbox" data-v="' + esc(x.v) + '"' + (choisies.has(x.v) ? ' checked' : '') + '> <span>'
-            + esc(x.v === '' ? '(vide)' : x.v) + '</span> <small>' + x.n.toLocaleString('fr-BE') + '</small></label>';
-        }).join('') + '</div>'
+      return '<details class="sel' + (n ? ' sel-actif' : '') + (s.niveaux ? ' sel-hier' : '') + '" data-i="' + i + '"' + (ici ? ' open' : '') + '>'
+        + '<summary aria-label="Sélecteur ' + esc(nom) + ' : ' + esc(resumeSel(s, 3)) + (choix ? ' (tuiles choisies)' : '') + '"><span class="sel-nom">' + esc(nom) + '</span> <span class="sel-val">'
+        + esc(n ? resumeSel(s, 2) : 'Toutes') + '</span>' + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles et KPI choisis">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
+        + '<div class="sel-pop" role="group" aria-label="Valeurs de ' + esc(nom) + '">'
+        + '<div class="sel-outils"><input type="search" class="sel-cherche" placeholder="Rechercher…" aria-label="Rechercher une valeur de ' + esc(nom) + '" value="' + (ici ? esc(rech) : '') + '">'
+        + '<button type="button" class="lien sel-effacer" data-sel-effacer' + (n ? '' : ' disabled') + '>Tout effacer</button></div>'
+        + '<div class="sel-liste">' + (ici ? htmlListe(s, i, rech) : '') + '</div>'
         + '<fieldset class="sel-portee-choix"><legend>S’applique à</legend>'
         + '<label><input type="radio" name="portee' + i + '" value="page"' + (choix ? '' : ' checked') + '> toute la page</label>'
         + '<label><input type="radio" name="portee' + i + '" value="choix"' + (choix ? ' checked' : '') + '> des tuiles et KPI choisis</label>'
         + (choix ? '<div class="sel-cibles">' + cibles('kpi', courant.kpis) + cibles('tuile', courant.tuiles) + '</div>' : '') + '</fieldset>'
         + '<button type="button" class="lien sel-retirer" data-sel-retirer>✕ Retirer le sélecteur</button></div></details>';
     }).join('');
-    var cols = colonnesSel();
-    html += cols.length ? '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">➕ Ajouter un sélecteur…</option>'
-      + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; }).join('') + '</select>' : '';
+    var cols = colonnesSel(), hier = hierarchies();
+    html += cols.length || hier.length ? '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">➕ Ajouter un sélecteur…</option>'
+      + (hier.length ? '<optgroup label="Hiérarchies">' + hier.map(function (h) { return '<option value="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</option>'; }).join('') + '</optgroup>' : '')
+      + '<optgroup label="Colonnes">' + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; }).join('') + '</optgroup></select>' : '';
     b.innerHTML = html;
+    marquerMixtes(b);
     var nouv = io != null ? b.querySelector('details[data-i="' + io + '"]') : null;
-    if (nouv) { nouv.querySelector('.sel-liste').scrollTop = defil; filtrerListe(nouv); }
-    if (foc) { var el = (nouv || b).querySelector(foc); if (el) el.focus(); }
+    if (nouv) nouv.querySelector('.sel-liste').scrollTop = defil;
+    if (foc) {   // élément redessiné ; devenu inactif (« Tout effacer ») : focus sur la recherche, pour garder Échap et le clavier
+      var el = (nouv || b).querySelector(foc); if (el && el.disabled && nouv) el = nouv.querySelector('.sel-cherche');
+      if (el) el.focus();
+    }
   }
-  function filtrerListe(d) {
-    var sans = function (t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };   // sans accents ni majuscules
-    var q = sans(d.querySelector('.sel-cherche').value.trim());
-    d.querySelectorAll('.sel-v').forEach(function (l) { l.hidden = !!q && sans(l.querySelector('span').textContent).indexOf(q) < 0; });
+  function marquerMixtes(el) { el.querySelectorAll('input[data-mixte]').forEach(function (c) { c.indeterminate = true; }); }
+  function majListe(d) {   // liste d'un sélecteur ouvert, redessinée (dépliage, recherche) sans toucher au reste de la page
+    var i = +d.dataset.i, l = d.querySelector('.sel-liste');
+    l.innerHTML = htmlListe(courant.selecteurs[i], i, d.querySelector('.sel-cherche').value); marquerMixtes(l);
   }
   function selDe(el) { var d = el.closest('details.sel'); return d ? courant.selecteurs[+d.dataset.i] : null; }
   function apresSel() { garderConfig(courant); rendu(); }
@@ -202,43 +306,47 @@
     var el = e.target, s = selDe(el);
     if (el.id === 'selAjout') {
       if (!el.value) return;
-      courant.selecteurs = (courant.selecteurs || []).concat([{ champ: el.value, valeurs: [] }]); garderConfig(courant);
-      rendu(); var d = $('selecteurs').querySelector('details[data-i="' + (courant.selecteurs.length - 1) + '"]'); d.open = true; d.querySelector('.sel-cherche').focus(); return;
+      var nouveau = el.value.charAt(0) === '[' ? { niveaux: JSON.parse(el.value), chemins: [] } : { champ: el.value, valeurs: [] };
+      courant.selecteurs = (courant.selecteurs || []).concat([nouveau]); garderConfig(courant);
+      aOuvrir = courant.selecteurs.length - 1; rendu(); majListe($('selecteurs').querySelector('details[data-i="' + (courant.selecteurs.length - 1) + '"]')); return;
     }
     if (!s) return;
-    if (el.dataset.v != null) {
-      var v = s.valeurs || [], k = v.map(cleValeur).indexOf(el.dataset.v);
-      if (el.checked && k < 0) { var orig = courant.lignes.find(function (r) { return cleValeur(r[s.champ]) === el.dataset.v; }); v.push(orig ? orig[s.champ] : el.dataset.v); }
-      else if (!el.checked && k >= 0) v.splice(k, 1);
-      s.valeurs = v; apresSel();
-    } else if (el.name && el.name.indexOf('portee') === 0) {
+    var nom = cleSel(s);
+    if (el.dataset.chemin != null) { basculer(s, JSON.parse(el.dataset.chemin), el.checked); apresSel(); }
+    else if (el.name && el.name.indexOf('portee') === 0) {
       if (el.value === 'choix') s.portee = 'choix';
-      else { delete s.portee; courant.kpis.concat(courant.tuiles).forEach(function (o) { retirerHors(o, s.champ); }); }
+      else { delete s.portee; courant.kpis.concat(courant.tuiles).forEach(function (o) { retirerHors(o, nom); }); }
       apresSel();
     } else if (el.dataset.cible) {
       var p = el.dataset.cible.split(':'), o = (p[0] === 'kpi' ? courant.kpis : courant.tuiles)[+p[1]];
-      if (el.checked) retirerHors(o, s.champ); else o.horsSelecteurs = (o.horsSelecteurs || []).concat([s.champ]);
+      if (el.checked) retirerHors(o, nom); else o.horsSelecteurs = (o.horsSelecteurs || []).concat([nom]);
       apresSel();
     }
   });
   function retirerHors(o, champ) { if (!o.horsSelecteurs) return; o.horsSelecteurs = o.horsSelecteurs.filter(function (c) { return c !== champ; }); if (!o.horsSelecteurs.length) delete o.horsSelecteurs; }
-  $('selecteurs').addEventListener('input', function (e) { if (e.target.classList.contains('sel-cherche')) filtrerListe(e.target.closest('details')); });
+  $('selecteurs').addEventListener('input', function (e) { if (e.target.classList.contains('sel-cherche')) majListe(e.target.closest('details')); });
   $('selecteurs').addEventListener('click', function (e) {
     var el = e.target.closest('button'), s = el && selDe(el); if (!s) return;
-    if (el.hasAttribute('data-sel-effacer')) { s.valeurs = []; apresSel(); }
+    if (el.dataset.pli != null) {   // ▸ / ▾ : déplier ou replier un nœud de l'arbre
+      var d = el.closest('details'), i = +d.dataset.i, o = deplies[i] || (deplies[i] = new Set()), k = el.dataset.pli;
+      if (el.getAttribute('aria-expanded') === 'true') { o.delete(k); Array.from(o).forEach(function (x) { if (x.indexOf(k + SEP) === 0) o.delete(x); }); } else o.add(k);
+      majListe(d); var b2 = d.querySelector('[data-pli="' + CSS.escape(k) + '"]'); if (b2) b2.focus();
+    } else if (el.hasAttribute('data-sel-effacer')) { fixerChemins(s, []); apresSel(); }
     else if (el.hasAttribute('data-sel-retirer')) {
-      var i = courant.selecteurs.indexOf(s), jeu = courant;
-      courant.selecteurs.splice(i, 1); courant.kpis.concat(courant.tuiles).forEach(function (o) { retirerHors(o, s.champ); }); apresSel();
-      message('Sélecteur « ' + s.champ + ' » retiré.', 'ok', { libelle: 'Annuler', fn: function () {
-        if (courant !== jeu) choisir(jeu); jeu.selecteurs.splice(i, 0, s); garderConfig(jeu); rendu(); message('Sélecteur rétabli.', 'ok');
+      var i2 = courant.selecteurs.indexOf(s), jeu = courant, nom = cleSel(s);
+      courant.selecteurs.splice(i2, 1); deplies = {}; courant.kpis.concat(courant.tuiles).forEach(function (o2) { retirerHors(o2, nom); }); apresSel();
+      message('Sélecteur « ' + nom + ' » retiré.', 'ok', { libelle: 'Annuler', fn: function () {
+        if (courant !== jeu) choisir(jeu); jeu.selecteurs.splice(i2, 0, s); garderConfig(jeu); rendu(); message('Sélecteur rétabli.', 'ok');
       } });
     }
   });
-  // Un seul sélecteur ouvert ; il se ferme au clic ailleurs ou par Échap (focus rendu à son titre).
+  // Un seul sélecteur ouvert ; sa liste est dessinée à l'ouverture ; il se ferme au clic ailleurs ou par Échap (focus rendu à son titre).
   $('selecteurs').addEventListener('toggle', function (e) {
-    if (e.target.open) $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { if (d !== e.target) d.open = false; });
+    if (!e.target.open) return;
+    $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { if (d !== e.target) d.open = false; });
+    if (!e.target.querySelector('.sel-liste').children.length) majListe(e.target);
   }, true);
-  document.addEventListener('click', function (e) { if (!e.target.closest('#selecteurs')) $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { d.open = false; }); });
+  document.addEventListener('click', function (e) { if (e.target.isConnected && !e.target.closest('#selecteurs')) $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { d.open = false; }); });
   $('selecteurs').addEventListener('keydown', function (e) {
     var d = e.target.closest('details[open]'); if (e.key !== 'Escape' || !d) return;
     e.preventDefault(); d.open = false; d.querySelector('summary').focus();
@@ -280,7 +388,7 @@
       var conf = DemoSpec.versConfig(t);
       if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
       // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
-      var f = actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(s.champ); });
+      var f = actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(cleSel(s)); });
       if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
       if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
       conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
@@ -302,7 +410,7 @@
       // Sélecteurs qui filtrent cette tuile : rappelés sous le titre
       if (f.length) {
         var note = document.createElement('p'); note.className = 'tuile-filtre';
-        note.textContent = '🔎 ' + f.map(function (s) { return s.champ + ' : ' + resumeValeurs(s.valeurs, 4); }).join(' · ');
+        note.textContent = '🔎 ' + f.map(function (s) { return cleSel(s) + ' : ' + resumeSel(s, 4); }).join(' · ');
         tete.parentNode.insertBefore(note, tete.nextSibling);
       }
     });

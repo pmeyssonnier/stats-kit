@@ -24,7 +24,9 @@
  * Tuile et indicateur : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile / cet indicateur.
  * Indicateur : { libelle, mesure, suffixe?, decimales?, couleur?, format? }.
  * Sélecteur (barre de la page, choix multiple) : { champ, valeurs?: [valeurs retenues ; vide = toutes], portee?: 'choix' }
- *   (portee 'choix' : seulement les tuiles et indicateurs choisis, les autres ont le champ dans horsSelecteurs).
+ *   ou hiérarchie (arbre) : { niveaux: ['continent', 'pays'], chemins?: [['Europe'], ['Asie', 'Japon']], portee?: 'choix' }
+ *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles et indicateurs choisis, les autres
+ *   ont la clé du sélecteur — « continent » ou « continent › pays » — dans horsSelecteurs).
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {
@@ -263,10 +265,19 @@
   // Sélecteur de la page : une colonne du jeu, des valeurs retenues (liste ; vide = toutes), portée facultative.
   function erreursSelecteur(s, cols) {
     var e = [];
-    if (!objet(s)) return ['Le sélecteur doit être un objet JSON { champ, valeurs }.'];
-    if (!texte(s.champ)) e.push('Sélecteur : la colonne (champ) manque.');
-    else if (cols && cols.indexOf(s.champ) < 0) e.push('Sélecteur : colonne « ' + s.champ + ' » absente des données.');
-    if (s.valeurs != null && !Array.isArray(s.valeurs)) e.push('Sélecteur : « valeurs » doit être une liste.');
+    if (!objet(s)) return ['Le sélecteur doit être un objet JSON { champ, valeurs } ou { niveaux, chemins }.'];
+    var absente = function (c) { if (cols && cols.indexOf(c) < 0) e.push('Sélecteur : colonne « ' + c + ' » absente des données.'); };
+    if (s.niveaux != null) {   // hiérarchie : continent › pays, région › province › commune
+      if (!Array.isArray(s.niveaux) || s.niveaux.length < 2 || !s.niveaux.every(texte)) e.push('Sélecteur : « niveaux » doit lister au moins deux colonnes.');
+      else s.niveaux.forEach(absente);
+      if (s.chemins != null && (!Array.isArray(s.chemins) || !s.chemins.every(function (c) { return Array.isArray(c) && c.length >= 1 && c.length <= (s.niveaux || []).length; })))
+        e.push('Sélecteur : « chemins » doit être une liste de chemins, ex. [["Europe"], ["Asie", "Japon"]].');
+      if (s.champ != null || s.valeurs != null) e.push('Sélecteur : « niveaux » et « champ » ne vont pas ensemble.');
+    } else {
+      if (!texte(s.champ)) e.push('Sélecteur : la colonne (champ) manque.');
+      else absente(s.champ);
+      if (s.valeurs != null && !Array.isArray(s.valeurs)) e.push('Sélecteur : « valeurs » doit être une liste.');
+    }
     if (s.portee != null && s.portee !== 'choix') e.push('Sélecteur : portée « choix » ou rien (toute la page).');
     return e;
   }
