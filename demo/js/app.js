@@ -250,6 +250,7 @@
     }
     if ($('fOrient').value && DemoSpec.ORIENTABLES.indexOf(type) >= 0) t.orientation = $('fOrient').value;
     if ($('fPalette').value) t.palette = $('fPalette').value;
+    var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
       if (!StatsKit.compatible(type, { type: mes, champ: champ })) {
@@ -332,6 +333,7 @@
     // Palette : celle du formulaire ; une liste de couleurs (JSON) que le formulaire n'affiche pas est gardée s'il dit « de la page ».
     if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
     if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
+    if (t.infobulle) r.infobulle = t.infobulle; else delete r.infobulle;
     // Passage barres ↔ histogramme : la dimension du formulaire (tranches « et + » d'un côté, intervalles automatiques de l'autre).
     var basculeHisto = (orig.type === 'histogramme') !== (t.type === 'histogramme');
     if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) && !basculeHisto ? orig.dimension : t.dimension; else delete r.dimension;
@@ -357,6 +359,62 @@
     if (t.large) r.large = true;
     return r;
   }
+  // ── Infobulle au formulaire (tuile et KPI) : une ligne par mesure { type, champ, valeur?, libelle, decimales? } ────────────
+  // Les réglages qu'une ligne n'affiche pas (distinct, …) sont gardés tant que sa mesure et sa colonne ne changent pas.
+  var TYPES_INFO = { moyenne: 'Moyenne', somme: 'Somme', mediane: 'Médiane', min: 'Minimum', max: 'Maximum', distinct: 'Valeurs distinctes',
+    part: 'Part d’une valeur (%)', compte: 'Nombre de lignes' };
+  function ligneInfo(boite, d) {
+    d = d || { type: 'moyenne' };
+    var cols = analyse.filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
+    l.className = 'info-ligne'; l._orig = d;
+    l.innerHTML = '<label>Mesure <select data-i="type">' + Object.keys(TYPES_INFO).map(function (k) { return '<option value="' + k + '">' + esc(TYPES_INFO[k]) + '</option>'; }).join('') + '</select></label>'
+      + '<label data-i-champ>Colonne <select data-i="champ">' + options(cols, '—') + '</select></label>'
+      + '<label data-i-valeur>Valeur comptée <input data-i="valeur" type="text" placeholder="(ex. M)"></label>'
+      + '<label>Libellé ({n} = la valeur) <input data-i="libelle" type="text" placeholder="(automatique)"></label>'
+      + '<label>Décimales <input data-i="decimales" type="number" min="0" max="6" step="1" placeholder="auto"></label>'
+      + '<button type="button" class="tuile-ico" data-info-suppr title="Retirer" aria-label="Retirer cette mesure de l’infobulle">✕</button>';
+    var q = function (k) { return l.querySelector('[data-i="' + k + '"]'); };
+    if (TYPES_INFO[d.type]) q('type').value = d.type;
+    if ([].some.call(q('champ').options, function (o) { return o.value === d.champ; })) q('champ').value = d.champ;
+    q('valeur').value = d.valeur != null ? d.valeur : ''; q('libelle').value = typeof d.libelle === 'string' ? d.libelle : '';
+    q('decimales').value = d.decimales != null ? d.decimales : '';
+    boite.querySelector('.info-lignes').appendChild(l); champsInfo(l);
+    return l;
+  }
+  function champsInfo(l) {   // colonne : sauf « nombre de lignes » ; valeur : pour une part seulement
+    var t = l.querySelector('[data-i="type"]').value;
+    l.querySelector('[data-i-champ]').hidden = t === 'compte'; l.querySelector('[data-i-valeur]').hidden = t !== 'part';
+  }
+  function remplirInfos(boite, liste) {
+    boite.querySelector('.info-lignes').innerHTML = '';
+    (Array.isArray(liste) ? liste : []).forEach(function (d) { ligneInfo(boite, d); });
+  }
+  // Lignes → liste JSON ; { erreur } si une ligne est incomplète.
+  function lireInfos(boite) {
+    var l = [], erreur = '';
+    [].forEach.call(boite.querySelectorAll('.info-ligne'), function (ligne, k) {
+      var q = function (c) { return ligne.querySelector('[data-i="' + c + '"]').value.trim(); }, t = q('type'), champ = q('champ'), o = ligne._orig || {};
+      if (t !== 'compte' && !champ) { erreur = erreur || 'Infobulle, ligne ' + (k + 1) + ' : choisissez la colonne.'; return; }
+      if (t === 'part' && !q('valeur')) { erreur = erreur || 'Infobulle, ligne ' + (k + 1) + ' : une part (%) demande la valeur comptée (ex. M).'; return; }
+      var d = o.type === t && (o.champ || '') === (t === 'compte' ? '' : champ) ? copie(o) : {};
+      d.type = t; if (t !== 'compte') d.champ = champ; else delete d.champ;
+      if (t === 'part') d.valeur = q('valeur'); else delete d.valeur;
+      var dec = q('decimales'); if (dec !== '') d.decimales = Math.max(0, Math.min(6, parseInt(dec, 10) || 0)); else delete d.decimales;
+      d.libelle = q('libelle') || (t === 'compte' ? 'Lignes : {n}' : t === 'part' ? 'Part de « ' + d.valeur + ' » : {n} %' : TYPES_INFO[t] + ' de ' + champ + ' : {n}');
+      l.push(d);
+    });
+    return erreur ? { erreur: erreur } : l;
+  }
+  ['fInfo', 'kInfo'].forEach(function (id) {
+    var boite = $(id), maj = function () { if ($('dlgTuile').open) jsonDepuisFormulaire(); };
+    boite.addEventListener('click', function (e) {
+      if (e.target.closest('[data-info-ajout]')) { var l = ligneInfo(boite); l.querySelector('[data-i="champ"]').focus(); maj(); }
+      var x = e.target.closest('[data-info-suppr]');
+      if (x) { x.closest('.info-ligne').remove(); boite.querySelector('[data-info-ajout]').focus(); maj(); }
+    });
+    boite.addEventListener('change', function (e) { var l = e.target.closest('.info-ligne'); if (l) champsInfo(l); });
+  });
+
   // ── KPI : formulaire ↔ JSON ──────────────────────────────────────────────────
   function construireKpi(silencieux) {
     var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
@@ -371,6 +429,7 @@
     var dec = $('kDecimales').value; if (dec !== '') k.decimales = Math.max(0, Math.min(4, parseInt(dec, 10) || 0));
     var suf = $('kSuffixe').value; if (suf.trim()) k.suffixe = ' ' + suf.trim();   // espace devant le suffixe (« 51 % », « 46 ans »)
     if ($('kFormat').value) k.format = $('kFormat').value;
+    var inf = lireInfos($('kInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) k.infobulle = inf;
     return k;
   }
   function remplirKpi(k) {
@@ -379,12 +438,13 @@
     $('kLibelle').value = k.libelle || ''; val('kMesure', m.type || 'compte'); val('kChamp', m.champ || ''); $('kValeur').value = m.valeur != null ? m.valeur : '';
     val('kDistinct', m.distinct || ''); $('kDecimales').value = k.decimales != null ? k.decimales : ''; $('kSuffixe').value = k.suffixe ? k.suffixe.replace(/^ /, '') : '';
     val('kFormat', k.format || '');
+    remplirInfos($('kInfo'), k.infobulle);
   }
   function viderKpi() { remplirKpi({ libelle: '', mesure: { type: 'compte' } }); }
   // KPI : même principe — l'origine complète (couleur, infobulle, réglages inconnus), puis tout ce que le formulaire règle.
   function fusionnerKpi(orig, k) {
     var r = copie(orig);
-    ['libelle', 'decimales', 'suffixe', 'format'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
+    ['libelle', 'decimales', 'suffixe', 'format', 'infobulle'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
     r.mesure = Object.assign({}, orig.mesure || {}, k.mesure);
     ['champ', 'valeur', 'distinct'].forEach(function (c) { if (k.mesure[c] === undefined) delete r.mesure[c]; });
     return r;
@@ -472,7 +532,7 @@
     genreDlg = genre; edition = k === undefined ? null : k;
     var o = edition !== null ? liste()[edition] : null;
     majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
-    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); if (o) remplir(o); }
+    if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { $('fTitre').value = ''; $('fDetailType').value = 'auto'; $('fOrient').value = ''; $('fPalette').value = ''; apercu($('apercuFPalette'), ''); remplirInfos($('fInfo'), []); if (o) remplir(o); }
     base = o ? copie(o) : null; depart = instantane();
     if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
     var quoi = genre === 'kpi' ? 'le KPI' : 'la tuile';
@@ -521,6 +581,7 @@
     $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
     $('fOrient').value = t.orientation === 'horizontale' || t.orientation === 'verticale' ? t.orientation : '';
     $('fPalette').value = typeof t.palette === 'string' && StatsKit.PALETTES[t.palette] ? t.palette : ''; apercu($('apercuFPalette'), $('fPalette').value);
+    remplirInfos($('fInfo'), t.infobulle);
     val('fMesure', t.mesure ? t.mesure.type : 'compte');
     val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
   }

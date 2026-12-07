@@ -393,10 +393,13 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(lim.cases === 4 && lim.vides === 1, 'heatmap (moyenne) : case sans ligne laissée grise (2 × 2, une vide)');
   A(lim.videBulles, 'bulles sans données : message « rien à afficher »');
   // ── Jeu D : indicateurs par pays (cartes, bulles, heatmaps) ──
-  await p.selectOption('#selJeu', 'D'); await p.waitForFunction(() => /450 lignes/.test(document.getElementById('resume').textContent));
+  await p.selectOption('#selJeu', 'D'); await p.waitForFunction(() => /1 ?710 lignes/.test(document.getElementById('resume').textContent.replace(/\s/g, ' ')));
   const jd = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')];
     const lignesCO2 = [...c[4].querySelectorAll('.sk-heatmap > text[text-anchor="end"]')].map(t => t.textContent);
-    return { n: c.length, kpis: [...document.querySelectorAll('#kpis .sk-kpi-val')].map(k => k.textContent), erreurs: document.querySelectorAll('#grille .sk-erreur, #grille .erreur').length,
+    const D = DemoDonnees.jeux[3].lignes, co2 = {};
+    D.forEach(r => { (co2[r.pays] = co2[r.pays] || []).push(r.co2_hab); });
+    const moy = l => l.reduce((a, b) => a + b, 0) / l.length, co2Max = Object.keys(co2).sort((a, b) => moy(co2[b]) - moy(co2[a]))[0];
+    return { nPays: new Set(D.map(r => r.iso3)).size, codes: [...new Set(D.map(r => r.iso3))], co2Max, n: c.length, kpis: [...document.querySelectorAll('#kpis .sk-kpi-val')].map(k => k.textContent), erreurs: document.querySelectorAll('#grille .sk-erreur, #grille .erreur').length,
       invalides: DemoDonnees.jeux.map(j => j.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(j.lignes[0]))).map(t => j.id + ' ' + t.titre)).flat(),
       pays: c[0].querySelectorAll('path.sk-zone-ok').length, hors: !!c[0].querySelector('.sk-note'),
       bulles: c[1].querySelectorAll('.sk-axes circle').length, x0: (c[1].querySelector('.sk-axes text.sk-axe-txt[text-anchor="middle"]') || {}).textContent,
@@ -404,14 +407,45 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       internet: c[3].querySelectorAll('rect.sk-case').length, co2: lignesCO2.length, co2Premier: lignesCO2[0],
       capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length };
   });
-  A(jd.n === 8 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === '45' && jd.kpis[1] === '10',
-    'jeu D : 8 tuiles, 45 pays sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
-  A(jd.pays === 45 && !jd.hors && jd.capitales === 45, 'jeu D : carte du monde — les 45 codes ISO3 trouvent leur pays, 45 capitales placées');
-  A(jd.bulles === 45 && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5, 'jeu D : bulles par pays en 2025 (axe du PIB à partir de 0), 5 continents tous étiquetés');
-  A(jd.internet === 50 && jd.co2 === 15 && jd.co2Premier === 'Arabie saoudite' && jd.niveaux === 15 && jd.courbes === 5,
-    'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : Arabie saoudite en tête), 5 courbes');
+  A(jd.n === 8 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
+    && ['FIN', 'DNK', 'BOL', 'HND', 'GTM', 'NIC', 'ECU'].every(c => jd.codes.includes(c)),
+    'jeu D : 8 tuiles, ' + jd.nPays + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
+  A(jd.pays === jd.nPays && !jd.hors && jd.capitales === jd.nPays, 'jeu D : carte du monde — chaque code ISO3 trouve son pays, une capitale placée par pays');
+  A(jd.bulles === jd.nPays && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5, 'jeu D : bulles par pays en 2025 (axe du PIB à partir de 0), 5 continents tous étiquetés');
+  A(jd.internet === 50 && jd.co2 === 15 && jd.co2Premier === jd.co2Max && jd.niveaux === 15 && jd.courbes === 5,
+    'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : le plus fort émetteur en tête), 5 courbes');
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
+  // Infobulle au formulaire : lignes reprises du JSON, ajout d'une mesure → JSON, infobulle de la carte, retrait → JSON sans elle
+  await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');
+  const ib0 = await p.evaluate(() => [...document.querySelectorAll('#fInfo .info-ligne')].map(l => [l.querySelector('[data-i="type"]').value, l.querySelector('[data-i="champ"]').value, l.querySelector('[data-i="libelle"]').value]));
+  await p.click('#fInfo [data-info-ajout]');
+  const li = p.locator('#fInfo .info-ligne').last();
+  await li.locator('[data-i="type"]').selectOption('part');
+  const partVisible = await li.locator('[data-i="valeur"]').isVisible();
+  const refusPart = await p.textContent('#jsonEtat');
+  await li.locator('[data-i="champ"]').selectOption('continent'); await li.locator('[data-i="valeur"]').fill('Europe');
+  const ib1 = JSON.parse(await p.inputValue('#fJson')).infobulle;
+  await p.click('#fValider'); await p.waitForTimeout(150);
+  const tipBEL = await p.$eval('#grille .carte:first-child path.sk-zone-ok[data-sk-cle="BEL"]', e => e.getAttribute('data-sk-tip'));
+  await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');
+  await p.click('#fInfo .info-ligne:last-child [data-info-suppr]'); await p.click('#fInfo .info-ligne:last-child [data-info-suppr]');
+  const ib2 = JSON.parse(await p.inputValue('#fJson'));
+  await p.click('#fValider'); await p.waitForTimeout(150);
+  A(JSON.stringify(ib0) === '[["moyenne","pib_hab","PIB / hab. moyen : {n} €"]]' && partVisible && /Infobulle, ligne 2/.test(refusPart)
+    && ib1.length === 2 && ib1[1].type === 'part' && ib1[1].valeur === 'Europe' && /Part de « Europe » : \{n\} %/.test(ib1[1].libelle)
+    && /PIB \/ hab\. moyen : [\d\s\u202f]+ €\nPart de « Europe » : 100 %/.test(tipBEL) && !('infobulle' in ib2) && /Espérance/.test(ib2.titre),
+  'infobulle au formulaire : reprise du JSON, ajout d’une part (valeur exigée, libellé automatique), infobulle de la carte, retrait de toutes les lignes → '
+    + JSON.stringify({ ib0, refusPart, ib1, tipBEL, ib2: ib2.infobulle }));
+  // KPI : même éditeur
+  await p.click('#kpis [data-modifier-kpi="2"]'); await p.click('#kInfo [data-info-ajout]');
+  await p.locator('#kInfo .info-ligne').last().locator('[data-i="champ"]').selectOption('pib_hab');
+  const kj = JSON.parse(await p.inputValue('#fJson'));
+  await p.click('#fValider'); await p.waitForTimeout(150);
+  A(kj.infobulle && kj.infobulle[0].type === 'moyenne' && kj.infobulle[0].champ === 'pib_hab' && kj.infobulle[0].libelle === 'Moyenne de pib_hab : {n}'
+    && /^Moyenne de pib_hab : [\d\s\u202f]+,\d$/.test(await p.$eval('#kpis .sk-kpi:nth-child(3)', e => e.getAttribute('data-sk-tip') || '')),
+  'KPI : infobulle réglée au formulaire → ' + JSON.stringify(kj.infobulle));
+  await p.click('#btnOrigine');
   await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /216 lignes/.test(document.getElementById('resume').textContent));
   // Formulaire : champs propres aux nouveaux types
   const fo = await p.evaluate(() => {

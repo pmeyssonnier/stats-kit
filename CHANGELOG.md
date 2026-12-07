@@ -6,6 +6,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Graphiques
+- KPI : `infobulle` (liste de mesures, comme pour un bloc) est maintenant affichée au survol, sous `info` ; elle était
+  acceptée par la validation de la démo mais jamais dessinée.
 - **Histogramme** (`type: 'histogramme'`) : distribution d'une colonne numérique en intervalles contigus de même largeur
   (automatiques — règle de Sturges, bornes rondes —, ou `dimension.intervalles`, `dimension.pas`, `dimension.classes`),
   tous affichés dans l'ordre, vides compris ; barres jointives, axe gradué aux bornes ; histogramme empilé avec `series` ;
@@ -31,6 +33,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   colonne, détail au clic). Défaut inchangé pour les barres (horizontales) ; histogramme vertical.
 
 ### Démonstration
+- **Infobulle au formulaire** (tuile : onglet Apparence ; KPI) : une ligne par mesure — mesure, colonne, valeur comptée
+  (pour une part), libellé (`{n}` = la valeur, automatique s'il est vide), décimales — avec ＋ / ✕ ; synchronisée avec le
+  JSON. Elle ne se réglait jusqu'ici que dans le JSON.
+- **Jeu D : 171 pays** (tous ceux du fond « monde » sauf les terres australes et 4 territoires sans données propres),
+  au lieu de 45 : Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur… Détail des bulles par
+  continent : 15 pays les plus peuplés.
 - **Fenêtre « Ajouter / Modifier » réorganisée** : le formulaire de tuile en onglets **Données · Apparence · Détail au
   clic**, et le **JSON à côté, synchronisé en direct** dans les deux sens (une saisie au formulaire réécrit le JSON et y
   fait défiler la ligne changée ; un JSON valide met le formulaire à jour, réglages avancés gardés ; état « à jour /

@@ -95,7 +95,10 @@
           <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
         <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
         <label data-pour="carte" hidden>Cadrage <select id="fCadrage"><option value="">Sur les données</option><option value="fond">Tout le fond</option></select></label>
-        <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Libellés, couleurs une à une, tranches, infobulle, hauteur : dans le JSON (bouton « { } JSON » en haut de la fenêtre).</p>
+        <fieldset class="infobulle" id="fInfo"><legend>Infobulle : mesures ajoutées (sous la valeur de chaque élément survolé)</legend>
+          <div class="info-lignes"></div>
+          <button type="button" class="bouton" data-info-ajout>＋ Ajouter une mesure à l’infobulle</button></fieldset>
+        <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Infobulle : des mesures calculées sur les lignes de l’élément survolé (ex. « PIB / hab. moyen : {n} € » ; {n} = la valeur). Libellés, couleurs une à une, tranches, hauteur : dans le JSON (bouton « { } JSON » en haut de la fenêtre).</p>
       </div>
       <div id="sDetail" role="tabpanel" aria-labelledby="tDetail" class="champs" hidden>
         <label data-sauf="nuage">Détail au clic <select id="fDetail"></select></label>
@@ -118,7 +121,10 @@
       <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
       <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
-      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur et l'infobulle se règlent dans le JSON (bouton « { } JSON »).</p>
+      <fieldset class="infobulle" id="kInfo"><legend>Infobulle : mesures ajoutées (au survol du KPI)</legend>
+          <div class="info-lignes"></div>
+          <button type="button" class="bouton" data-info-ajout>＋ Ajouter une mesure à l’infobulle</button></fieldset>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). La couleur se règle dans le JSON (bouton « { } JSON »).</p>
     </div>
     </div>
     <div id="pJson" class="dlg-json" hidden>
