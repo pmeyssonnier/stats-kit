@@ -72,32 +72,38 @@
         <label>Titre <input id="fTitre" type="text" placeholder="(nom de la colonne)"></label>
         <label>Type <select id="fType"></select></label>
         <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
-        <label class="sauf-nuage sauf-combine">Série <select id="fSerie"></select></label>
-        <label class="sauf-nuage">Mesure <select id="fMesure">
+        <label data-sauf="nuage combine bulles carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
+        <label data-sauf="nuage" class="si-mesure">Mesure <select id="fMesure">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
-        <label class="sauf-nuage">… sur la colonne <select id="fChamp"></select></label>
-        <label class="seul-nuage" hidden>Axe x (nombre) <select id="fX"></select></label>
-        <label class="seul-nuage" hidden>Axe y (nombre) <select id="fY"></select></label>
-        <label class="seul-combine" hidden>Ligne : mesure <select id="fMesureL">
+        <label data-sauf="nuage" class="si-mesure">… sur la colonne <select id="fChamp"></select></label>
+        <label data-pour="nuage bulles" hidden>Axe x (nombre) <select id="fX"></select></label>
+        <label data-pour="nuage bulles" hidden>Axe y (nombre) <select id="fY"></select></label>
+        <label data-pour="bulles" hidden>Taille des bulles <select id="fTaille"></select></label>
+        <label data-pour="carte" hidden>Fond de carte <select id="fFond"></select></label>
+        <label data-pour="carte" hidden>Relier aux zones par <select id="fCleFond"></select></label>
+        <label data-pour="carte" class="si-points" hidden>Latitude <select id="fLat"></select></label>
+        <label data-pour="carte" class="si-points" hidden>Longitude <select id="fLon"></select></label>
+        <label data-pour="combine" hidden>Ligne : mesure <select id="fMesureL">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
-        <label class="seul-combine" hidden>… sur la colonne <select id="fChampL"></select></label>
-        <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points.</p>
+        <label data-pour="combine" hidden>… sur la colonne <select id="fChampL"></select></label>
+        <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Heatmap : un tableau croisé coloré (dimension en lignes, « Colonnes » en colonnes, couleur = mesure). Bulles : un nuage dont la surface suit une 3ᵉ colonne, ou une bulle par catégorie de la dimension (moyennes de x et y, taille = mesure). Carte : zones colorées selon la mesure (la dimension contient les codes des zones : pays ISO3, province, région) ou bulles placées par latitude / longitude.</p>
       </div>
       <div id="sApparence" role="tabpanel" aria-labelledby="tApparence" class="champs" hidden>
-        <label class="seul-orientable">Orientation <select id="fOrient">
+        <label data-pour="barres barres-empilees barres-empilees100 barres100 histogramme">Orientation <select id="fOrient">
           <option value="">Par défaut (barres horizontales, histogramme vertical)</option><option value="horizontale">Horizontale</option><option value="verticale">Verticale</option></select></label>
         <label>Palette <select id="fPalette"></select><span class="apercu" id="apercuFPalette" aria-hidden="true"></span></label>
+        <label data-pour="carte" hidden>Cadrage <select id="fCadrage"><option value="">Sur les données</option><option value="fond">Tout le fond</option></select></label>
         <p class="aide">Orientation : horizontale (libellés longs lisibles) ou verticale (barres, barres empilées, barres en %, histogramme). Palette : celle de la page, ou une palette propre à la tuile ; une palette choisie remplace les couleurs fixées dans la tuile (séries, catégories). Libellés, couleurs une à une, tranches, infobulle, hauteur : dans le JSON (bouton « { } JSON » en haut de la fenêtre).</p>
       </div>
       <div id="sDetail" role="tabpanel" aria-labelledby="tDetail" class="champs" hidden>
-        <label class="sauf-nuage">Détail au clic <select id="fDetail"></select></label>
-        <label class="sauf-nuage">Graphique du détail <select id="fDetailType">
+        <label data-sauf="nuage">Détail au clic <select id="fDetail"></select></label>
+        <label data-sauf="nuage">Graphique du détail <select id="fDetailType">
           <option value="auto">Automatique (d’après les données)</option><option value="barres">Barres</option><option value="treemap">Treemap</option>
           <option value="donut">Anneau</option><option value="barres100">Barres en %</option><option value="histogramme">Histogramme</option><option value="lignes">Lignes</option></select></label>
-        <p class="aide seul-nuage" hidden>Un nuage de points n'a pas de détail au clic (un point = une ligne).</p>
-        <p class="aide sauf-nuage">Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, histogramme pour une colonne numérique, barres pour une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Sankey : la colonne du détail devient son 3ᵉ niveau.</p>
+        <p class="aide" data-pour="nuage" hidden>Un nuage de points n'a pas de détail au clic (un point = une ligne).</p>
+        <p class="aide" data-sauf="nuage">Le détail au clic répartit la valeur cliquée (même mesure) par la colonne choisie, sur les lignes de l'élément cliqué ; son graphique est choisi, ou automatique d'après les données : lignes pour des dates ou des mois, histogramme pour une colonne numérique, barres pour une moyenne ou des valeurs négatives, sinon anneau (≤ 5 valeurs), treemap (≤ 25) ou barres. Sankey : la colonne du détail devient son 3ᵉ niveau.</p>
       </div>
     </div>
     <div id="pFormKpi" class="champs" hidden>
@@ -129,6 +135,8 @@
 
 <script src="lib/stats-kit.js"></script>
 <script src="lib/xlsx.full.min.js"></script>
+<script src="fonds/monde.js"></script>
+<script src="fonds/belgique.js"></script>
 <script src="js/spec.js"></script>
 <script src="js/auto.js"></script>
 <script src="js/io.js"></script>

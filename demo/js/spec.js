@@ -13,6 +13,10 @@
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
+ *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie)
+ *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
+ *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
+ *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
@@ -27,7 +31,7 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage'];
+  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage', 'bulles', 'heatmap', 'carte'];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.
@@ -43,6 +47,9 @@
     return o;
   }
 
+  // Fond de carte embarqué (demo/fonds/*.js → window.DemoFonds) : { libelle, source, cles, geo }.
+  function fond(nom) { var f = root.DemoFonds; return f && propre(f, nom) ? f[nom] : null; }
+
   // Tuile JSON → configuration de StatsKit.bloc.
   function versConfig(t) {
     var c = {}, k;
@@ -50,6 +57,8 @@
     if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
+    if (t.colonnes) c.colonnes = dimension(t.colonnes);
+    if (typeof t.fond === 'string') c.fond = fond(t.fond) ? fond(t.fond).geo : null;
     if (format(t.format)) c.format = format(t.format);
     if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
     if (t.detail) {
@@ -146,7 +155,37 @@
         else colonne(t[a].champ, 'Axe ' + a, e, cols);
       });
       if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des points', e, cols);
+    } else if (t.type === 'bulles') {   // bulles : x, y + taille (une bulle par ligne) ou regrouper + dimension (une par catégorie)
+      ['x', 'y'].forEach(function (a) {
+        if (!objet(t[a]) || !texte(t[a].champ)) e.push('Bulles : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');
+        else colonne(t[a].champ, 'Axe ' + a, e, cols);
+      });
+      if (t.regrouper) erreursDimension(t.dimension, 'Bulles regroupées (une par catégorie)', e, cols);
+      else {
+        if (!objet(t.taille) || !texte(t.taille.champ)) e.push('Bulles : la colonne de la taille manque (taille: { champ }), ou regrouper: true avec une dimension.');
+        else colonne(t.taille.champ, 'Taille', e, cols);
+        if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des bulles', e, cols);
+      }
+    } else if (t.type === 'carte') {
+      var f = fond(t.fond);
+      if (!f) e.push('Carte : fond inconnu « ' + t.fond + ' » (' + Object.keys(root.DemoFonds || {}).join(', ') + ').');
+      if (t.lat != null || t.lon != null) {
+        ['lat', 'lon'].forEach(function (a) {
+          if (!objet(t[a]) || !texte(t[a].champ)) e.push('Carte en points : la colonne ' + a + ' manque (' + a + ': { champ }).');
+          else colonne(t[a].champ, a, e, cols);
+        });
+        if (t.dimension != null) erreursDimension(t.dimension, 'Regroupement des points', e, cols);
+      } else {
+        erreursDimension(t.dimension, 'Dimension (valeurs des zones)', e, cols);
+        if (!texte(t.cleFond)) e.push('Carte : la propriété des zones à relier (cleFond) manque' + (f ? ' (' + Object.keys(f.cles).join(', ') + ').' : '.'));
+        else if (f && !propre(f.cles, t.cleFond)) e.push('Carte : « ' + t.cleFond + ' » n’est pas une propriété du fond (' + Object.keys(f.cles).join(', ') + ').');
+      }
+      if (t.cadrage != null && t.cadrage !== 'donnees' && t.cadrage !== 'fond') e.push('« cadrage » : « donnees » ou « fond ».');
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
+    if (t.type === 'heatmap') {
+      if (t.colonnes == null) e.push('Heatmap : la dimension des colonnes manque (colonnes: { champ }).');
+      else erreursDimension(t.colonnes, 'Colonnes', e, cols);
+    }
     if (t.type === 'combine') {
       if (t.mesureLigne == null) e.push('Barres + ligne : la mesure de la ligne manque (mesureLigne: { type, champ }).');
       else erreursMesure(t.mesureLigne, 'Mesure de la ligne', e, cols);
@@ -207,5 +246,5 @@
   }
   function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
 
-  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format };
+  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);

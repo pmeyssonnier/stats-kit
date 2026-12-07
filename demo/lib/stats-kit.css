@@ -119,6 +119,24 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 /* Barres empilées 100 % : part de chaque segment écrite dedans quand elle tient */
 .sk-seg100 { display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 10px; font-variant-numeric: tabular-nums; }
 .sk-seg-txt { font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Heatmap : cases colorées (intensité = valeur), valeur écrite dedans quand elle tient */
+.sk-heatmap, .sk-carte { display: block; width: 100%; height: auto; }
+.sk-case:not([fill]) { fill: var(--sk-piste); }
+.sk-case-txt { font-size: 10.5px; fill: var(--sk-encre); font-variant-numeric: tabular-nums; pointer-events: none; }
+.sk-case-txt.sk-fonce { fill: #fff; }
+.sk-case.sk-clic, .sk-zone.sk-clic, circle.sk-clic { cursor: pointer; }
+.sk-case.sk-clic:hover, .sk-zone.sk-clic:hover { stroke: var(--sk-encre-2); stroke-width: 1.5; }
+.sk-case.sk-actif, .sk-zone.sk-actif, circle.sk-actif { stroke: var(--sk-accent); stroke-width: 2.5; }
+/* Carte : zones sans donnée en gris, frontières couleur du fond ; bulles par-dessus */
+.sk-carte { overflow: hidden; }
+.sk-zone:not([fill]) { fill: var(--sk-piste); }
+.sk-zone { stroke: var(--sk-surface); stroke-width: .7; stroke-linejoin: round; }
+.sk-bulle-txt { fill: var(--sk-encre-2); }
+/* Échelle de couleur (heatmap, carte) : min ▭ max, « sans donnée » */
+.sk-echelle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
+.sk-echelle > i { width: 120px; height: 10px; border-radius: 3px; border: 1px solid var(--sk-bordure); }
+.sk-sans { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
+.sk-sans i { width: 12px; height: 10px; border-radius: 2px; background: var(--sk-piste); border: 1px solid var(--sk-bordure); }
 /* Histogramme horizontal : lignes jointives */
 .sk-contigu .sk-ligne { margin-bottom: 0; border-radius: 0; }
 .sk-contigu .sk-piste { border-radius: 0; height: 18px; }
