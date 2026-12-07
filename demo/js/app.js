@@ -1125,6 +1125,7 @@
 
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
+  if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
   $('selJeu').addEventListener('change', function () { choisir(jeux.find(function (j) { return j.id === $('selJeu').value; })); message(''); });
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnImport').addEventListener('click', function () { $('fichier').click(); });

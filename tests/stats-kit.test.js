@@ -64,7 +64,8 @@ A(s.flux[0]['BEL\u0001F'] === 2 && s.flux[0]['FRA\u0001M'] === 1, 'Sankey : flux
 // Divers
 A(SK.pctTxt(1, 400) === '<1 %' && SK.pctTxt(1, 2) === '50 %', 'pctTxt');
 A(SK.encreSur('#f9a825') === '#1a1a1a' && SK.encreSur('#1a237e') === '#fff', 'encre lisible sur une couleur');
-A(typeof SK.bloc === 'function' && typeof SK.infobulle.attacher === 'function' && /^\d+\.\d+\.\d+$/.test(SK.version), 'API exposée');
+A(typeof SK.bloc === 'function' && typeof SK.infobulle.attacher === 'function' && /^\d+\.\d+\.\d+(-dev)?$/.test(SK.version), 'API exposée');
+A(SK.version === require('../package.json').version, 'version de la bibliothèque = version du paquet (' + SK.version + ')');
 
 // ── Exactitude (v0.2.1) ──
 A(SK.nombre('12abc') === null && SK.nombre('abc') === null && SK.nombre('12,5,3') === null, 'nombre : texte non numérique → null (plus de « 12abc » lu 12)');
@@ -143,6 +144,15 @@ const ivP = SK.intervalles([-3, 14], { pas: 5 }).map(c => c.min + '…' + c.max)
 A(ivP === '-5…0 0…5 5…10 10…15', 'intervalles au pas imposé (5), du multiple sous le minimum → ' + ivP);
 A(SK.intervalles([0, 100], { intervalles: 4 }).length === 4 && SK.intervalles([7, 7]).length === 1 && SK.intervalles(['', 'x']).length === 0,
   'intervalles : nombre imposé (4), valeur unique (1 intervalle), aucune valeur numérique (aucun)');
+// Pas trop fin (audit) : jamais d'histogramme tronqué — aucun intervalle, et « trop » dit combien il en faudrait et propose un pas
+const mille = Array.from({ length: 1001 }, (_x, i) => ({ v: i }));
+const ivT = SK.intervalles(mille.map(r => r.v), { pas: 1 });
+const ivC = SK.intervalles(mille.map(r => r.v), { pas: ivT.trop && ivT.trop.conseil });
+A(ivT.length === 0 && ivT.trop && ivT.trop.n === 1000 && ivT.trop.pas === 1 && ivC.length > 0 && ivC.length <= 200 && !ivC.trop,
+  'intervalles : pas 1 sur 0 … 1 000 → refus (1 000 intervalles, 200 au plus), pas conseillé ' + (ivT.trop || {}).conseil + ' → ' + ivC.length + ' intervalles');
+const tot = (pas, n) => SK.agreger(mille, { dimension: { champ: 'v', classes: SK.intervalles(mille.map(r => r.v), { pas: pas, intervalles: n }) } }).reduce((a, i) => a + i.valeur, 0);
+A(tot(5) === 1001 && tot(undefined, 200) === 1001 && tot(undefined) === 1001 && tot(0.5) === 0,
+  'histogramme : la somme des intervalles = le nombre d’observations (pas 5 → 200 intervalles, 200 demandés, automatique) ; pas trop fin → rien plutôt qu’un total faux');
 const hi = SK.agreger([{ a: 0 }, { a: 10 }, { a: 19.9 }, { a: 20 }, { a: 40 }], { dimension: { champ: 'a', classes: SK.intervalles([0, 50], { pas: 10 }) } });
 A(hi.map(i => i.valeur).join(' ') === '1 2 1 0 1', 'histogramme : [a ; b[ (20 dans le 3ᵉ), intervalle vide [30 ; 40[ gardé (0) → ' + hi.map(i => i.libelle + '=' + i.valeur).join(' '));
 A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme', { type: 'somme', champ: 'x' }) && !SK.compatible('histogramme', { type: 'moyenne', champ: 'x' }),

@@ -159,6 +159,13 @@
     var e = [];
     if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
     if (TYPES.indexOf(t.type) < 0) return ['Type inconnu « ' + t.type + ' » (' + TYPES.join(', ') + ').'];
+    ['hauteur', 'ratio'].forEach(function (k) {   // dimensions du dessin : un nombre > 0 (jamais un texte, qui entrerait dans le SVG)
+      if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]) && t[k] > 0 && t[k] <= 10000)) e.push('« ' + k + ' » : un nombre plus grand que 0 (10 000 au plus).');
+    });
+    ['intervalles', 'pas'].forEach(function (k) {
+      var v = (t.dimension || {})[k];
+      if (t.type === 'histogramme' && v != null && !(typeof v === 'number' && isFinite(v) && v > 0)) e.push('Histogramme : « ' + k + ' » doit être un nombre plus grand que 0.');
+    });
     if (t.type === 'sankey') {
       if (!Array.isArray(t.niveaux) || t.niveaux.length < 2) e.push('Sankey : au moins deux niveaux (niveaux: [dimension, dimension]).');
       else t.niveaux.forEach(function (n, i) { erreursDimension(n, 'Niveau ' + (i + 1), e, cols); });

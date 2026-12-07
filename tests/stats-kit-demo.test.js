@@ -210,6 +210,60 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   });
   A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
 
+  // Audit : histogramme au pas trop fin, hauteur piégée, « Autres » des courbes, tuiles automatiques et série vide, carte en détail
+  const au = await auditEval();
+  async function auditEval() {
+    return p.evaluate(() => {
+      const mk = () => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d); return d; }, r = {};
+      // 1. pas 1 sur 0 … 1 000 : message (aucun histogramme tronqué) ; pas conseillé → toutes les observations
+      const mille = Array.from({ length: 1001 }, (_x, i) => ({ v: i }));
+      let d = mk(); StatsKit.bloc(d, mille, { type: 'histogramme', titre: 'h', dimension: { champ: 'v', pas: 1 } });
+      r.msg = (d.querySelector('.sk-erreur') || {}).textContent || ''; r.barres = d.querySelectorAll('.sk-axes rect').length; d.remove();
+      d = mk(); const api = StatsKit.bloc(d, mille, { type: 'histogramme', titre: 'h', dimension: { champ: 'v', pas: 100 } });
+      r.total = api.items.reduce((a, i) => a + i.valeur, 0); d.remove();
+      // 2. hauteur texte (balisage) : ignorée, rien d'injecté ; nombre : appliqué
+      d = mk(); StatsKit.bloc(d, mille.slice(0, 20), { type: 'lignes', titre: 'l', dimension: { champ: 'v' }, hauteur: '200"><g id="injecte" onmouseover="alert(1)' });
+      const vb = d.querySelector('svg').getAttribute('viewBox');
+      r.injecte = !!d.querySelector('#injecte, [onmouseover]'); r.vbTexte = vb; d.remove();
+      d = mk(); StatsKit.bloc(d, mille.slice(0, 20), { type: 'lignes', titre: 'l', dimension: { champ: 'v' }, hauteur: 260 });
+      r.vbNombre = d.querySelector('svg').getAttribute('viewBox'); d.remove();
+      r.spec = DemoSpec.erreurs({ type: 'lignes', dimension: { champ: 'v' }, hauteur: '200"' }, ['v']).join(' ');
+      // 3. « Autres » : même somme dans les barres empilées et la courbe
+      const L = [{ m: 'jan', s: 'a', n: 10 }, { m: 'jan', s: 'b', n: 20 }, { m: 'jan', s: 'c', n: 50 }, { m: 'fev', s: 'a', n: 5 }];
+      const ser = { champ: 's', valeurs: { a: {}, b: {} }, autres: { libelle: 'Autres' } }, mes = { type: 'somme', champ: 'n' };
+      d = mk(); const be = StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 'b', dimension: { champ: 'm' }, series: ser, mesure: mes }).items; d.remove();
+      d = mk(); const li = StatsKit.bloc(d, L, { type: 'lignes', titre: 'l', dimension: { champ: 'm' }, series: ser, mesure: mes }).items; d.remove();
+      const autres = its => its.find(i => i.cle === 'jan').series.__autres__;
+      r.autresBarres = autres(be); r.autresCourbe = autres(li);
+      d = mk(); const ai = StatsKit.bloc(d, L, { type: 'aires', titre: 'a', dimension: { champ: 'm' }, series: ser, mesure: mes }).items; d.remove();
+      r.autresAires = autres(ai); r.feva = li.find(i => i.cle === 'fev').series.b;
+      // 4. tuiles automatiques : série vide → « Non renseigné », la barre et son détail comptent les mêmes lignes
+      const csv = DemoIO.parserCsv('ville;sexe;type\nA;F;x\nA;;y\nA;M;z\nB;F;y\nC;M;x').lignes;
+      const t = DemoAuto.proposer(csv).tuiles.find(x => x.type === 'barres-empilees' && x.dimension.champ === 'ville');
+      d = mk(); const ba = StatsKit.bloc(d, csv, DemoSpec.versConfig(t));
+      r.auto = { total: ba.items.reduce((a, i) => a + i.valeur, 0), A: ba.items.find(i => i.cle === 'A').valeur, autres: t.series.autres && t.series.autres.libelle };
+      const barreA = d.querySelector('[data-sk-cle="A"]'); if (barreA) barreA.click();
+      r.auto.detail = (d.querySelector('.sk-detail-tete b') || {}).parentNode ? d.querySelector('.sk-detail-tete span').textContent : '';
+      d.remove();
+      // 5. carte en détail : le nom du fond est converti comme pour une tuile
+      const D = window.DemoDonnees.jeux.find(j => j.id === 'D').lignes.filter(x => x.annee === 2025);
+      d = mk(); StatsKit.bloc(d, D, DemoSpec.versConfig({ type: 'barres', titre: 't', dimension: { champ: 'continent' },
+        detail: { type: 'carte', titre: 'pays', dimension: { champ: 'iso3' }, mesure: { type: 'moyenne', champ: 'esperance_vie' }, fond: 'monde', cleFond: 'iso3' } }));
+      d.querySelector('[data-sk-cle="Europe"]').click();
+      r.carteDetail = d.querySelectorAll('.sk-detail path.sk-zone-ok').length; r.paysEurope = new Set(D.filter(x => x.continent === 'Europe').map(x => x.iso3)).size; d.remove();
+      return r;
+    });
+  }
+  A(/Pas de 1 trop fin.*1\s000 intervalles \(200 au plus\).*Pas conseillé : 100/.test(au.msg) && au.barres === 0 && au.total === 1001,
+    'audit 1 — histogramme : pas trop fin → message et pas conseillé, aucune barre ; au pas conseillé, les 1 001 observations → ' + JSON.stringify({ msg: au.msg, total: au.total }));
+  A(!au.injecte && !/injecte|"/.test(au.vbTexte) && /^0 0 \d+ \d+$/.test(au.vbTexte) && / 260$/.test(au.vbNombre) && /hauteur/.test(au.spec),
+    'audit 2 — hauteur : texte ignoré (rien d’injecté), nombre appliqué, refus à l’éditeur JSON → ' + JSON.stringify({ vb: au.vbTexte, vbN: au.vbNombre, spec: au.spec }));
+  A(au.autresBarres === 50 && au.autresCourbe === 50 && au.autresAires === 50 && au.feva === 0,
+    'audit 3 — « Autres » : 50 dans les barres empilées, les courbes et les aires ; série sans ligne = valeur vide de la mesure → ' + JSON.stringify(au));
+  A(au.auto.total === 5 && au.auto.A === 3 && au.auto.autres === 'Non renseigné' && /— 3/.test(au.auto.detail),
+    'audit 4 — tuiles automatiques : série vide → « Non renseigné », barre A = 3 = son détail, total 5 → ' + JSON.stringify(au.auto));
+  A(au.carteDetail === au.paysEurope && au.carteDetail > 30, 'audit 5 — carte en détail : fond converti, ' + au.carteDetail + ' pays d’Europe dessinés');
+
   // Orientation : barres verticales (SVG à axes, une colonne par catégorie) ; histogramme vertical par défaut, barres jointives,
   // intervalles automatiques tous affichés, axe gradué aux bornes ; histogramme horizontal ; moyenne refusée
   const ori = await p.evaluate(() => {

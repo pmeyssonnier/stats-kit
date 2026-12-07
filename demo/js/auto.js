@@ -75,7 +75,7 @@
     autresCats.slice(0, 5).forEach(function (c) {
       var t = { titre: c.nom, dimension: { champ: c.nom } };
       if (c.distincts > 12) { t.type = 'treemap'; t.dimension.top = 12; t.dimension.autres = 'Autres'; }
-      else if (serie) { t.type = 'barres-empilees'; t.series = { champ: serie.nom, valeurs: valeursSerie(lignes, serie.nom) }; t.sousTitre = 'par ' + serie.nom; }
+      else if (serie) { t.type = 'barres-empilees'; t.series = seriePour(lignes, serie.nom); t.sousTitre = 'par ' + serie.nom; }
       else if (c.distincts <= 6) t.type = 'donut';
       else t.type = 'barres';
       var d = detailPour(c); if (d && t.type !== 'treemap') t.detail = d;
@@ -83,7 +83,7 @@
     });
     nums.slice(0, 2).forEach(function (c) {   // distribution d'une colonne numérique : histogramme (intervalles automatiques), empilé par série
       var t = { type: 'histogramme', titre: c.nom + ' (distribution)', dimension: { champ: c.nom }, mesure: { type: 'compte' } };
-      if (serie) { t.series = { champ: serie.nom, valeurs: valeursSerie(lignes, serie.nom) }; t.sousTitre = 'par ' + serie.nom; }
+      if (serie) { t.series = seriePour(lignes, serie.nom); t.sousTitre = 'par ' + serie.nom; }
       var d = detailPour(c); if (d) t.detail = d;
       tuiles.push(t);
     });
@@ -100,6 +100,13 @@
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0];
   }
   var COULEURS_SERIE = ['#1a237e', '#c2185b'];
+  // Séries d'une tuile automatique : les deux valeurs de la colonne, et « Non renseigné » (série « autres ») quand des cellules sont
+  // vides — sans elle, ces lignes ne seraient dans aucune série : la barre les perdrait, son détail (toutes les lignes) les compterait.
+  function seriePour(lignes, champ) {
+    var s = { champ: champ, valeurs: valeursSerie(lignes, champ) };
+    if (lignes.some(function (r) { return vide(r[champ]); })) s.autres = { libelle: 'Non renseigné', couleur: '#9e9e9e' };
+    return s;
+  }
   function valeursSerie(lignes, champ) {
     var v = {}, k = 0;
     lignes.forEach(function (r) { var x = r[champ]; if (!vide(x) && !v[x] && k < 2) v[x] = { libelle: String(x), couleur: COULEURS_SERIE[k++] }; });
