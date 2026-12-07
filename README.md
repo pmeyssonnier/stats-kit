@@ -1,5 +1,7 @@
 # StatsKit
 
+**▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT
+
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points,
 indicateurs (KPI) — avec détail au clic, infobulle et export en image. **Sans dépendance**, en un seul script classique
@@ -7,8 +9,9 @@ indicateurs (KPI) — avec détail au clic, infobulle et export en image. **Sans
 
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
 
-**Démonstration** : ouvrir `demo/index.html` (en ligne ou en double-clic) — trois jeux de données fictifs, toutes les sortes
-de graphiques, import / export CSV et Excel, tuiles ajoutées au formulaire ou en JSON.
+**Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
+`main`) ou `demo/index.html` en double-clic — trois jeux de données fictifs, toutes les sortes de graphiques, import / export
+CSV et Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
 |---|---|

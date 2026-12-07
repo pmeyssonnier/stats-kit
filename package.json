@@ -3,9 +3,16 @@
   "version": "0.3.1",
   "description": "Blocs statistiques pilotés par une configuration (barres, anneau, pyramide, treemap, Sankey, lignes, aires, nuage…), sans dépendance.",
   "license": "MIT",
+  "homepage": "https://pmeyssonnier.github.io/stats-kit/demo/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pmeyssonnier/stats-kit.git"
+  },
   "private": true,
   "main": "src/stats-kit.js",
-  "files": ["src/"],
+  "files": [
+    "src/"
+  ],
   "scripts": {
     "lint": "eslint src demo/js tests --max-warnings 0",
     "test": "node tests/stats-kit.test.js && node tests/stats-kit-demo.test.js",
