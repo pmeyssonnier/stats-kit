@@ -63,6 +63,15 @@ comme la v0.3.1 publiée.
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Refonte visuelle** reprise d'un prototype :
+  - palette verte claire et sombre ;
+  - bandeau avec marque, « Importer », exports CSV / Excel groupés et bouton de thème à bascule (`aria-pressed`) ;
+  - bloc d'introduction « Explorer les données » avec le choix du jeu ;
+  - barre « Filtres » pour les sélecteurs ;
+  - barre d'outils en deux groupes ;
+  - boutons sans émojis.
+  Les boutons « Colonnes » indiquent leur état (`aria-pressed`). Les identifiants utilisés par le script sont inchangés.
+  La légende cliquable du prototype n'est pas reprise : son code ne figurait pas dans la page enregistrée.
 - **Export Excel des sélecteurs** : feuille « hierarchies » (un bloc par sélecteur hiérarchique : ses niveaux en colonnes,
   une ligne par chemin complet — continent, pays —, nombre de lignes de données et « retenu » oui / non selon la sélection) ;
   colonne « resume » en clair dans « configuration » (ex. « continent › pays : Europe, Amériques › Brésil »). Le réimport suit

@@ -3,7 +3,7 @@
  * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer (après confirmation). Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
- *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
+ *   mesures… ; « statskit-demo.config », bouton « Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees.
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees */
@@ -284,7 +284,7 @@
         + '<button type="button" class="lien sel-retirer" data-sel-retirer>✕ Retirer le sélecteur</button></div></div></details>';
     }).join('');
     var cols = colonnesSel(), hier = hierarchies();
-    html += '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">➕ Ajouter un sélecteur…</option><option value="__hier">🌳 Créer une hiérarchie…</option>'
+    html += '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">Ajouter un sélecteur…</option><option value="__hier">🌳 Créer une hiérarchie…</option>'
       + (hier.length ? '<optgroup label="Hiérarchies">' + hier.map(function (h) { return '<option value="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</option>'; }).join('') + '</optgroup>' : '')
       + (cols.length ? '<optgroup label="Colonnes">' + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; }).join('') + '</optgroup>' : '') + '</select>';
     b.innerHTML = html;
@@ -507,7 +507,7 @@
         tete.parentNode.insertBefore(note, tete.nextSibling);
       }
     });
-    if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile : cliquez « ➕ Ajouter une tuile » ou « ✨ Tuiles automatiques ».</p>';
+    if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile : cliquez « Ajouter une tuile » ou « Tuiles automatiques ».</p>';
     majFormulaire();
   }
 
@@ -1190,14 +1190,17 @@
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
   });
-  function theme(t) { document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
+  function theme(t) {   // bouton à bascule : « Thème sombre » enfoncé = page sombre
+    var sombre = t === 'dark'; document.documentElement.setAttribute('data-theme', sombre ? 'dark' : 'light');
+    $('btnTheme').setAttribute('aria-pressed', sombre ? 'true' : 'false');
+  }
   $('btnTheme').addEventListener('click', function () {
     var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(t); retenir('theme', t);
   });
   function colonnes(n) {
     var b = document.querySelector('#choixCols button[data-cols="' + n + '"]'); if (!b) return;
     $('grille').setAttribute('data-cols', String(n));
-    document.querySelectorAll('#choixCols button').forEach(function (x) { x.classList.toggle('actif', x === b); });
+    document.querySelectorAll('#choixCols button').forEach(function (x) { x.classList.toggle('actif', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
   }
   $('selPalette').innerHTML = optionsPalette('Couleurs des tuiles');
   $('fPalette').innerHTML = optionsPalette('Palette de la page');

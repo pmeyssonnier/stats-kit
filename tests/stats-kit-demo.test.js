@@ -122,6 +122,7 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(tt[4] === ord0[0], '⠿ + Fin : tuile en dernière place');
   await p.keyboard.press('Home'); A((await titres())[0] === ord0[0], '⠿ + Début : tuile en première place');
   const glisser = async (de, vers, apres) => {
+    await p.evaluate(() => document.getElementById('grille').scrollIntoView());   // tuiles visées dans la fenêtre (souris réelle)
     const h = await p.locator('#grille .carte:nth-child(' + de + ') [data-deplacer]').boundingBox(), c = await p.locator('#grille .carte:nth-child(' + vers + ')').boundingBox();
     await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p.mouse.down();
     await p.mouse.move(c.x + c.width * (apres ? 0.8 : 0.2), c.y + c.height * (apres ? 0.8 : 0.2), { steps: 6 });
