@@ -475,6 +475,13 @@
           'Amériques': { libelle: 'Amériques', couleur: CONTINENTS['Amériques'] }, 'Océanie': { libelle: 'Océanie', couleur: CONTINENTS['Océanie'] },
           Asie: { libelle: 'Asie', couleur: CONTINENTS.Asie }, Afrique: { libelle: 'Afrique', couleur: CONTINENTS.Afrique } } },
         mesure: { type: 'moyenne', champ: 'esperance_vie' }, format: 'decimal' },
+      { type: 'bulles', titre: 'Continents par niveau de revenu en 2025', sousTitre: 'Une bulle par continent et par niveau ; surface = population ; cliquer la légende pour comparer un niveau',
+        filtre: EN_2025, regrouper: true, dimension: { champ: 'continent' },
+        series: { champ: 'niveau_revenu', valeurs: { faible: { libelle: 'Revenu faible', couleur: '#e65100' }, intermediaire: { libelle: 'Revenu intermédiaire', couleur: '#f9a825' },
+          eleve: { libelle: 'Revenu élevé', couleur: '#2e7d32' } } },
+        x: { champ: 'pib_hab', libelle: 'PIB par habitant (€)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
+        mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, libelleTaille: 'population (millions)', format: 'entier',
+        detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
     ],
   };
   // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.

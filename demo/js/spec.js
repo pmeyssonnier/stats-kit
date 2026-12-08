@@ -14,7 +14,8 @@
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
- *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie)
+ *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
+ *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
  *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
  *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
  *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))
@@ -27,6 +28,10 @@
  *   ou hiérarchie (arbre) : { niveaux: ['continent', 'pays'], chemins?: [['Europe'], ['Asie', 'Japon']], portee?: 'choix' }
  *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles et indicateurs choisis, les autres
  *   ont la clé du sélecteur — « continent » ou « continent › pays » — dans horsSelecteurs).
+ * Colonne dérivée (calculée sur chaque ligne, gardée avec la configuration) : { nom, source, calcul }
+ *   calcul : 'annee' (2025), 'trimestre' (« 2025 T1 »), 'semestre' (« 2025 S1 »), 'mois' (numéro 1 à 12), d'après une colonne de
+ *   dates ou de mois : « 2025-03 », « 2025-03-15 », « 15/03/2025 », « 2025 T1 », « 2025 S2 », une année seule, ou une date Excel lue
+ *   comme date. Valeur illisible → cellule vide.
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {
@@ -289,5 +294,49 @@
     return e;
   }
 
-  root.DemoSpec = { TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
+  // ── Colonnes dérivées ──────────────────────────────────────────────────────
+  var DERIVATIONS = {
+    annee: { libelle: 'Année (2025)', nom: 'annee' },
+    trimestre: { libelle: 'Trimestre (2025 T1)', nom: 'trimestre' },
+    semestre: { libelle: 'Semestre (2025 S1)', nom: 'semestre' },
+    mois: { libelle: 'Mois de l’année (1 à 12)', nom: 'mois_num' },
+  };
+  // Date ou période → { a: année, m?: mois, t?: trimestre, s?: semestre } ; null si illisible.
+  function partiesDate(v) {
+    if (v instanceof Date && !isNaN(v)) return { a: v.getFullYear(), m: v.getMonth() + 1 };
+    if (typeof v === 'number') return Number.isInteger(v) && v >= 1000 && v <= 9999 ? { a: v } : null;
+    var t = String(v == null ? '' : v).trim(), x, m;
+    if ((x = /^(\d{4})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?(?:[ T].*)?$/.exec(t))) m = +x[2];
+    else if ((x = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t))) return +x[2] >= 1 && +x[2] <= 12 ? { a: +x[3], m: +x[2] } : null;
+    else if ((x = /^(\d{4})[-\s]?[TQ]([1-4])$/i.exec(t))) return { a: +x[1], t: +x[2] };
+    else if ((x = /^(\d{4})[-\s]?S([12])$/i.exec(t))) return { a: +x[1], s: +x[2] };
+    else if (/^\d{4}$/.test(t)) return { a: +t };
+    else return null;
+    return m >= 1 && m <= 12 ? { a: +x[1], m: m } : null;
+  }
+  // Valeur dérivée d'une cellule ('' si la cellule ne donne pas cette information : « 2025 » n'a pas de trimestre).
+  function deriver(calcul, v) {
+    var p = partiesDate(v); if (!p) return '';
+    var tr = p.t || (p.m ? Math.ceil(p.m / 3) : null), se = p.s || (tr ? Math.ceil(tr / 2) : null);
+    if (calcul === 'annee') return p.a;
+    if (calcul === 'trimestre') return tr ? p.a + ' T' + tr : '';
+    if (calcul === 'semestre') return se ? p.a + ' S' + se : '';
+    if (calcul === 'mois') return p.m || '';
+    return '';
+  }
+  // cols : colonnes existantes SANS la colonne dérivée elle-même (son nom ne doit pas en écraser une autre).
+  function erreursDerivee(d, cols) {
+    if (!objet(d)) return ['La colonne dérivée doit être un objet JSON { nom, source, calcul }.'];
+    var e = [];
+    if (!texte(d.nom)) e.push('Colonne dérivée : le nom (nom) manque.');
+    else if (cols && cols.indexOf(d.nom.trim()) >= 0) e.push('Colonne dérivée : « ' + d.nom + ' » existe déjà.');
+    else if (d.nom !== d.nom.trim()) e.push('Colonne dérivée : nom sans espace au début ni à la fin.');
+    if (!texte(d.source)) e.push('Colonne dérivée : la colonne source (source) manque.');
+    else if (cols && cols.indexOf(d.source) < 0) e.push('Colonne dérivée : la colonne source « ' + d.source + ' » n’existe pas.');
+    if (!propre(DERIVATIONS, d.calcul)) e.push('Colonne dérivée : calcul inconnu (' + Object.keys(DERIVATIONS).join(', ') + ').');
+    return e;
+  }
+  function resumeDerivee(d) { return d.nom + ' = ' + ((DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase() + ' de « ' + d.source + ' »'; }
+
+  root.DemoSpec = { DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);

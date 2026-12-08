@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a6f9fe4655">
-<link rel="stylesheet" href="app.css?v=abec55ee36">
+<link rel="stylesheet" href="app.css?v=15bb2f8f53">
 </head>
 <body>
 <header class="bandeau">
@@ -75,6 +75,10 @@
   </section>
 
   <section id="pTableau" role="tabpanel" aria-labelledby="tTableau" hidden>
+    <div class="outils-tableau">
+      <button type="button" id="btnDerivee" class="bouton clair"><span aria-hidden="true">+</span> Colonne dérivée</button>
+      <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
+    </div>
     <div id="tableau"></div>
   </section>
 </main>
@@ -98,7 +102,7 @@
         <label>Sous-titre <input id="fSousTitre" type="text" placeholder="(aucun)"></label>
         <label>Type <select id="fType"></select></label>
         <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
-        <label data-sauf="nuage bulles carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
+        <label data-sauf="nuage carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
         <label data-sauf="nuage" class="si-mesure">Mesure <select id="fMesure">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
@@ -189,6 +193,22 @@
   </form>
 </dialog>
 
+<dialog id="dlgDerivee" class="dlg-confirmer dlg-derivee" aria-labelledby="derTitre" aria-describedby="derAide">
+  <form method="dialog">
+    <h2 id="derTitre">Créer une colonne dérivée</h2>
+    <p id="derAide">Une nouvelle colonne calculée sur chaque ligne à partir d’une colonne de dates ou de mois (ex. l’année de « 2025-03 »).
+      Elle sert ensuite dans les tuiles, les KPI et les sélecteurs, et elle est gardée avec la configuration.</p>
+    <div class="champs der-champs">
+      <label>À partir de <select id="derSource"></select></label>
+      <label>Calcul <select id="derCalcul"></select></label>
+      <label>Nom de la colonne <input id="derNom" type="text" autocomplete="off" spellcheck="false" maxlength="40"></label>
+    </div>
+    <div id="derEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="derOk" class="bouton plein">Créer</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgHier" class="dlg-confirmer dlg-hier" aria-labelledby="hierTitre" aria-describedby="hierAide">
   <form method="dialog">
     <h2 id="hierTitre">Créer une hiérarchie</h2>
@@ -204,15 +224,15 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=27cf8b5df1"></script>
+<script src="lib/stats-kit.js?v=2b7963ed89"></script>
 <script src="lib/xlsx.full.min.js?v=cc015130aa"></script>
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
-<script src="js/spec.js?v=bb25c257a3"></script>
+<script src="js/spec.js?v=36a19247ba"></script>
 <script src="js/auto.js?v=fa71d3762e"></script>
-<script src="js/io.js?v=a66c934d79"></script>
-<script src="js/tableau.js?v=a81b19781c"></script>
-<script src="js/donnees-demo.js?v=05fc27cfbb"></script>
-<script src="js/app.js?v=dc6c6a97fb"></script>
+<script src="js/io.js?v=400cd16c17"></script>
+<script src="js/tableau.js?v=9aa5f02dd2"></script>
+<script src="js/donnees-demo.js?v=317278a743"></script>
+<script src="js/app.js?v=3543c64713"></script>
 </body>
 </html>

@@ -576,15 +576,40 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       bulles: c[1].querySelectorAll('.sk-axes circle').length, x0: (c[1].querySelector('.sk-axes text.sk-axe-txt[text-anchor="middle"]') || {}).textContent,
       continents: c[2].querySelectorAll('.sk-axes circle').length, etiq: c[2].querySelectorAll('.sk-bulle-txt').length,
       internet: c[3].querySelectorAll('rect.sk-case').length, co2: lignesCO2.length, co2Premier: lignesCO2[0],
-      capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length };
+      capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length,
+      parNiveau: c[8].querySelectorAll('.sk-axes circle').length, legNiveau: [...c[8].querySelectorAll('.sk-legende .sk-serie')].map(b => b.textContent),
+      attendus: new Set(D.filter(r => String(r.annee) === '2025').map(r => r.continent + '|' + r.niveau_revenu)).size };
   });
-  A(jd.n === 8 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
+  A(jd.n === 9 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
     && ['FIN', 'DNK', 'BOL', 'HND', 'GTM', 'NIC', 'ECU'].every(c => jd.codes.includes(c)),
-    'jeu D : 8 tuiles, ' + jd.nPays + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
+    'jeu D : 9 tuiles, ' + jd.nPays + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
   A(jd.pays === jd.nPays && !jd.hors && jd.capitales === jd.nPays, 'jeu D : carte du monde — chaque code ISO3 trouve son pays, une capitale placée par pays');
   A(jd.bulles === jd.nPays && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5, 'jeu D : bulles par pays en 2025 (axe du PIB à partir de 0), 5 continents tous étiquetés');
   A(jd.internet === 50 && jd.co2 === 15 && jd.co2Premier === jd.co2Max && jd.niveaux === 15 && jd.courbes === 5,
     'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : le plus fort émetteur en tête), 5 courbes');
+  A(jd.parNiveau === jd.attendus && jd.parNiveau > 5 && jd.legNiveau.join('|') === 'Revenu faible|Revenu intermédiaire|Revenu élevé',
+    'jeu D : bulles par continent ET par niveau de revenu (série), légende des 3 niveaux → ' + jd.parNiveau + ' / ' + jd.attendus);
+  // Légende cliquable des bulles par série : un niveau ne garde que ses bulles ; clic sur une bulle = détail de ses pays
+  const bs = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[8];
+    c.querySelector('.sk-serie').click();
+    const n = c.querySelectorAll('.sk-axes circle').length, coul = new Set([...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('fill')));
+    const tip = c.querySelector('.sk-axes circle').getAttribute('data-sk-tip');
+    c.querySelector('.sk-axes circle.sk-clic').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const det = !!c.querySelector('.sk-detail .sk-barres, .sk-detail .sk-barre, .sk-detail svg, .sk-detail [data-sk-cle]');
+    c.querySelector('.sk-serie').click();
+    return { n, coul: [...coul], tip, det, retour: c.querySelectorAll('.sk-axes circle').length }; });
+  A(bs.n >= 1 && bs.n < jd.parNiveau && bs.coul.length === 1 && bs.coul[0] === '#e65100' && /\nniveau_revenu : Revenu faible\n/.test(bs.tip) && bs.det && bs.retour === jd.parNiveau,
+    'bulles par série : légende cliquable (un niveau), infobulle « niveau_revenu : … », clic = détail, second clic = toutes → ' + JSON.stringify(bs));
+  // Bulles par ligne avec série : couleur = série (valeurs non listées → « Autres »), la dimension reste dans l'infobulle
+  const bl = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+    const L = []; ['A', 'B'].forEach((c, i) => ['F', 'M', 'X'].forEach((sx, j) => L.push({ c, s: sx, x: i + 1, y: j + 1, t: 1 + j, n: c + sx })));
+    StatsKit.bloc(d, L, { type: 'bulles', x: { champ: 'x' }, y: { champ: 'y' }, taille: { champ: 't' }, dimension: { champ: 'c' }, etiquette: { champ: 'n' },
+      series: { champ: 's', valeurs: { F: { libelle: 'Femmes', couleur: '#ad1457' }, M: { libelle: 'Hommes', couleur: '#1565c0' } }, autres: { libelle: 'Autres', couleur: '#9e9e9e' } } });
+    const c = [...d.querySelectorAll('.sk-axes circle')], r = { n: c.length, coul: [...new Set(c.map(e => e.getAttribute('fill')))].sort(),
+      leg: [...d.querySelectorAll('.sk-serie')].map(b => b.textContent), tip: (c.find(e => /^AF/.test(e.getAttribute('data-sk-tip'))) || { getAttribute: () => '' }).getAttribute('data-sk-tip') };
+    d.remove(); return r; });
+  A(bl.n === 6 && bl.coul.join() === '#1565c0,#9e9e9e,#ad1457' && bl.leg.join() === 'Femmes,Hommes,Autres' && /^AF\nc : A\ns : Femmes\n/.test(bl.tip),
+    'bulles par ligne avec série : couleur et légende par série (« Autres » compris), infobulle nom › dimension › série → ' + JSON.stringify(bl));
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
@@ -1118,6 +1143,67 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(await pp.evaluate(() => window.Demo.courant().tuiles.length > 1 && !JSON.parse(localStorage.getItem('statskit-demo.config') || '{}').A),
     'configuration gardée invalide (colonne inconnue) : ignorée et effacée, jeu A d’origine');
   await cp.close();
+
+  // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──
+  {
+    const cd = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }); const pd = await cd.newPage();
+    pd.on('pageerror', e => errs.push('dérivée : ' + e.message));
+    await pd.goto(URL_DEMO); await pd.waitForSelector('#grille .carte');
+    const fmts = await pd.evaluate(() => ['2025-03', '2025-11-30', '15/03/2025', '2025 T3', '2025-S2', 2024, '2024', 'mars', '', '2025-13']
+      .map(v => ['annee', 'trimestre', 'semestre', 'mois'].map(c => DemoSpec.deriver(c, v)).join('/')).join(' | '));
+    A(fmts === '2025/2025 T1/2025 S1/3 | 2025/2025 T4/2025 S2/11 | 2025/2025 T1/2025 S1/3 | 2025/2025 T3/2025 S2/ | 2025//2025 S2/ | 2024/// | 2024/// | /// | /// | ///',
+      'colonne dérivée : formats lus (« 2025-03 », « 2025-11-30 », « 15/03/2025 », « 2025 T3 », « 2025-S2 », année seule) ; illisible ou mois 13 → vide → ' + fmts);
+    await pd.selectOption('#selJeu', 'C'); await pd.click('#tTableau');
+    await pd.click('#btnDerivee');
+    const dlg = await pd.evaluate(() => ({ sources: [...document.querySelectorAll('#derSource option')].map(o => o.value), calculs: [...document.querySelectorAll('#derCalcul option')].map(o => o.value),
+      nom: document.getElementById('derNom').value, apercu: document.getElementById('derEtat').textContent, ok: !document.getElementById('derOk').disabled }));
+    A(dlg.sources.join() === 'mois' && dlg.calculs.join() === 'annee,trimestre,semestre,mois' && dlg.nom === 'annee' && /2025-\d\d → 2025/.test(dlg.apercu) && /2 valeur\(s\)/.test(dlg.apercu) && dlg.ok,
+      'colonne dérivée : source « mois » seule proposée (colonne de mois), 4 calculs, nom « annee », aperçu « 2025-03 → 2025 », 2 valeurs → ' + JSON.stringify(dlg));
+    await pd.fill('#derNom', 'mois'); const pris = await pd.evaluate(() => ({ e: document.getElementById('derEtat').textContent, off: document.getElementById('derOk').disabled }));
+    A(/existe déjà/.test(pris.e) && pris.off, 'colonne dérivée : un nom déjà pris est refusé (« Créer » inactif)');
+    await pd.fill('#derNom', 'annee'); await pd.click('#derOk');
+    const cree = await pd.evaluate(() => { const j = window.Demo.courant(), i = j.colonnes.indexOf('annee');
+      return { apres: j.colonnes[i - 1], ok: j.lignes.every(r => r.annee === Number(String(r.mois).slice(0, 4))), th: [...document.querySelectorAll('#tableau th')].map(t => t.textContent).find(t => /^annee/.test(t)),
+        puce: document.getElementById('listeDerivees').textContent, msg: document.getElementById('message').textContent, garde: JSON.parse(localStorage.getItem('statskit-demo.config')).C.derivees }; });
+    A(cree.apres === 'mois' && cree.ok && /dérivée de mois/.test(cree.th) && /annee/.test(cree.puce) && /créée/.test(cree.msg)
+      && JSON.stringify(cree.garde) === '[{"nom":"annee","source":"mois","calcul":"annee"}]',
+      'colonne dérivée : « annee » placée après « mois », valeur juste sur chaque ligne, signalée dans le tableau, gardée dans la configuration → ' + JSON.stringify(cree));
+    // une tuile qui s'en sert (heatmap province × année), puis rechargement : colonne et tuile reprises
+    await pd.evaluate(() => { const j = window.Demo.courant(); j.tuiles.push({ type: 'heatmap', titre: 'Naissances par année', dimension: { champ: 'province' }, colonnes: { champ: 'annee' }, mesure: { type: 'somme', champ: 'naissances' } }); });
+    await pd.click('#btnDerivee'); await pd.selectOption('#derCalcul', 'trimestre'); await pd.click('#derOk');   // déclenche garderConfig + rendu
+    await pd.reload(); await pd.waitForSelector('#tableau table'); await pd.selectOption('#selJeu', 'C');   // onglet Tableau gardé
+    await pd.click('#tGraphes'); await pd.waitForSelector('#grille .carte');
+    const relu = await pd.evaluate(() => { const j = window.Demo.courant(), c = [...document.querySelectorAll('#grille .carte')].find(e => /Naissances par année/.test(e.textContent));
+      return { cols: j.colonnes.filter(x => /annee|trimestre/.test(x)), cases: c ? c.querySelectorAll('rect.sk-case').length : 0, err: c ? !!c.querySelector('.sk-erreur, .erreur') : true, t: j.lignes[0].trimestre, attendu: new Set(j.lignes.map(r => r.province)).size * new Set(j.lignes.map(r => r.annee)).size }; });
+    A(relu.cols.join() === 'annee,trimestre' && relu.cases === relu.attendu && relu.cases >= 20 && !relu.err && /^\d{4} T[1-4]$/.test(relu.t),
+      'colonne dérivée : après rechargement, « annee » et « trimestre » recalculées, la tuile qui s’en sert est dessinée (une case par province et par année) → ' + JSON.stringify(relu));
+    // suppression refusée tant qu'une tuile s'en sert ; « trimestre » (libre) supprimée puis rétablie par « Annuler »
+    await pd.click('#tTableau');
+    await pd.click('#listeDerivees li:first-child .der-x');
+    const refus = await pd.evaluate(() => ({ m: document.getElementById('message').textContent, cols: window.Demo.courant().colonnes.includes('annee') }));
+    A(/sert à : tuile « Naissances par année »/.test(refus.m) && refus.cols, 'colonne dérivée utilisée par une tuile : suppression refusée, avec le nom de la tuile');
+    await pd.click('#listeDerivees li:nth-child(2) .der-x');
+    const sup = await pd.evaluate(() => ({ cols: window.Demo.courant().colonnes.includes('trimestre'), cell: 'trimestre' in window.Demo.courant().lignes[0] }));
+    await pd.click('#message .lien');
+    const ret = await pd.evaluate(() => window.Demo.courant().colonnes.includes('trimestre'));
+    A(!sup.cols && !sup.cell && ret, 'colonne dérivée libre : supprimée (colonne et cellules), puis rétablie par « Annuler »');
+    // export Excel : ligne « colonne » dans « configuration » ; réimport → recalculée (pas en double), tuile reprise
+    const [dx] = await Promise.all([pd.waitForEvent('download'), pd.click('#btnXlsx')]);
+    const fx = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'skder-')), 'der.xlsx'); await dx.saveAs(fx);
+    const xr = await pd.evaluate(async b64 => {
+      const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+      const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'colonne');
+      const re = await DemoIO.lire(new File([u], 'der.xlsx'));
+      await window.Demo.importer(new File([u], 'der.xlsx')); await new Promise(r => setTimeout(r, 400));
+      const j = window.Demo.courant();
+      return { resume: conf.map(r => r.resume), derivees: re.derivees.map(d => d.nom), colsLues: re.colonnes.filter(c => /annee|trimestre/.test(c)).length,
+        importe: j.colonnes.filter(c => /annee|trimestre/.test(c)), tuile: j.tuiles.some(t => t.titre === 'Naissances par année'), nom: j.nom, juste: j.lignes.every(r => r.annee === Number(String(r.mois).slice(0, 4))) };
+    }, fs.readFileSync(fx).toString('base64'));
+    A(xr.resume.join(' | ') === 'annee = année de « mois » | trimestre = trimestre de « mois »' && xr.derivees.join() === 'annee,trimestre' && xr.colsLues === 0
+      && xr.importe.join() === 'annee,trimestre' && xr.tuile && /importé/.test(xr.nom) && xr.juste,
+      'export Excel : colonnes dérivées dans « configuration » (résumé en clair) ; réimport → recalculées une seule fois, tuile reprise → ' + JSON.stringify(xr));
+    await cd.close();
+  }
 
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();
