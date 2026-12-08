@@ -84,7 +84,7 @@
     if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
     var points = type === 'carte' && $('fCleFond').value === '';
     document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
-    $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : type === 'bulles' ? (parLigne ? 'Couleur des bulles' : 'Une bulle par')
+    $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
       : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : AXES[type] ? 'Axe horizontal' : 'Dimension';
     $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
   }
@@ -603,6 +603,7 @@
       if (ta) { t.taille = { champ: ta }; if (dim) t.dimension = { champ: dim }; det = ''; mes = 'compte'; }
       else { t.regrouper = true; t.dimension = dimPour(dim, 30); }
       // série : couleur et légende (cliquable) ; regroupées, une bulle par catégorie ET par valeur de la série
+      if (serie && serie === dim) return refus('Bulles : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
       if (serie) t.series = toutesSeries(serie);
     } else if (type === 'carte') {   // zones reliées par une propriété du fond, ou points placés par latitude / longitude
       var fo = $('fFond').value, cf = $('fCleFond').value;
@@ -1142,6 +1143,7 @@
   $('fTaille').addEventListener('change', selonType);
   $('fCleFond').addEventListener('change', selonType);
   $('fDetail').addEventListener('change', selonType);
+  $('fSerie').addEventListener('change', selonType);
   $('fDetMesure').addEventListener('change', selonType);
   $('fDim').addEventListener('change', selonType);
   $('fFiltreChamp').addEventListener('change', function () { majFiltreVal(); selonType(); });

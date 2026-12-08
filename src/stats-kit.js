@@ -1119,7 +1119,7 @@
         var ls = par[g.cle]; if (!ls.length) return;
         var x = moy(ls, (cfg.x || {}).champ), y = moy(ls, (cfg.y || {}).champ), t = calculer(ls, mesure);
         if (x == null || y == null || t == null) return;
-        var item = { cle: it.cle + SEP + g.cle, libelle: it.libelle + ' · ' + g.libelle, valeur: t, lignes: ls, couleur: g.couleur };
+        var item = { cle: it.cle + SEP + g.cle, libelle: it.libelle + ' × ' + g.libelle, valeur: t, lignes: ls, couleur: g.couleur };
         if (cfg.infobulle) item.info = lignesInfo(ls, cfg.infobulle, C);
         vues.add(g.cle);
         sub.push(item);
