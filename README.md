@@ -328,19 +328,23 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles et KPI choisis.
+- **Colonnes dérivées** (onglet Tableau, « + Colonne dérivée ») : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
+  calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…), avec aperçu. La colonne sert
+  ensuite comme les autres (tuiles, KPI, sélecteurs) ; elle est gardée avec la configuration et exportée dans la feuille
+  `configuration` (ligne `colonne`), puis recalculée au réimport. ✕ la retire, sauf si un KPI, une tuile ou un sélecteur s'en sert.
 - **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
   toute la page (🎨) ou par tuile, thème clair / sombre.
 - **Tuiles et KPI** ajoutés ou modifiés au formulaire (onglets Données, Apparence, Détail au clic) ; le JSON généré s'affiche à
   côté sur demande (« { } JSON »), synchronisé en direct et validé (colonnes existantes, tranches, couleurs, formats, couple
   graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
 - **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
-  par KPI, tuile ou sélecteur, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
+  par KPI, tuile, sélecteur ou colonne dérivée, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
   hiérarchique et ce qui est retenu, en lecture seule).
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et KPI / tuiles modifiés des jeux livrés
   (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
   configuration). Aucune donnée n'est envoyée.
 
-Format JSON d'une tuile, d'un indicateur et d'un sélecteur : en tête de `demo/js/spec.js`.
+Format JSON d'une tuile, d'un indicateur, d'un sélecteur et d'une colonne dérivée : en tête de `demo/js/spec.js`.
 
 ## Tests
 

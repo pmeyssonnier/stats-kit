@@ -20,6 +20,7 @@
   function dessiner(el, jeu, analyse) {
     var etat = { col: null, sens: 1, page: 0 };
     var genre = {}; (analyse || []).forEach(function (c) { genre[c.nom] = c.genre; });
+    var derivee = {}; (jeu.derivees || []).forEach(function (d) { derivee[d.nom] = d; });   // colonnes dérivées : signalées sous leur nom
     function rendu() {
       var lignes = jeu.lignes.slice();
       if (etat.col) lignes.sort(function (a, b) { return etat.sens * cmp(a[etat.col], b[etat.col]); });
@@ -29,7 +30,8 @@
       var tete = jeu.colonnes.map(function (c) {
         var fl = etat.col === c ? (etat.sens > 0 ? ' ▲' : ' ▼') : '';
         return '<th scope="col"><button type="button" data-col="' + esc(c) + '" aria-label="Trier par ' + esc(c) + '">' + esc(c) + fl + '</button>'
-          + '<span class="genre g-' + esc(genre[c] || '') + '">' + esc(GENRES[genre[c]] || '') + '</span></th>';
+          + '<span class="genre g-' + esc(genre[c] || '') + (derivee[c] ? ' g-derivee' : '') + '"' + (derivee[c] ? ' title="' + esc(root.DemoSpec ? root.DemoSpec.resumeDerivee(derivee[c]) : '') + '"' : '') + '>'
+          + esc((GENRES[genre[c]] || '') + (derivee[c] ? ' · dérivée de ' + derivee[c].source : '')) + '</span></th>';
       }).join('');
       var corps = vues.map(function (r) {
         return '<tr>' + jeu.colonnes.map(function (c) { var v = r[c]; return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';

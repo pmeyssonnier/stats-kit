@@ -7,7 +7,8 @@
  *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
  *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
  *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs ;
- *                              colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon ») + feuille « hierarchies »
+ *                              colonnes dérivées « colonne » ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
+ *                              « annee = année de « mois » ») + feuille « hierarchies »
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
  *                              suit la colonne json de « configuration »).
  * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.XLSX (SheetJS) et window.DemoSpec.
@@ -83,17 +84,33 @@
   }
 
   // Indicateurs et tuiles de la feuille « configuration » : ceux qui citent une colonne absente des données sont écartés (comptés).
+  // Colonnes dérivées (genre « colonne ») lues en premier : les tuiles peuvent s'en servir. Leur valeur, si la feuille de données
+  // l'a aussi (export précédent), est recalculée : la colonne de données du même nom est retirée par lire().
   function lireConfig(ws, colonnes) {
-    var kpis = [], tuiles = [], selecteurs = [], ignorees = 0;
+    var kpis = [], tuiles = [], selecteurs = [], derivees = [], ignorees = 0, rangs = [];
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
+      rangs.push({ genre: genre, obj: obj });
+    });
+    var base = colonnes.slice();
+    rangs.filter(function (x) { return x.genre === 'colonne'; }).forEach(function (x) {
+      // colonnes permises : celles des données, sauf la copie exportée de cette colonne (recalculée), plus les dérivées déjà lues ;
+      // la source est une colonne des données, pas une autre dérivée
+      var d = x.obj, deja = derivees.map(function (o) { return o.nom; });
+      var cols = base.filter(function (c) { return (!d || c !== d.nom) && deja.indexOf(c) < 0; }).concat(deja);
+      if (!DemoSpec.erreursDerivee(d, cols).length && deja.indexOf(d.source) < 0) derivees.push(d); else ignorees++;
+    });
+    colonnes = base.filter(function (c) { return !derivees.some(function (d) { return d.nom === c; }); }).concat(derivees.map(function (d) { return d.nom; }));
+    rangs.forEach(function (x) {
+      var genre = x.genre, obj = x.obj;
+      if (genre === 'colonne') return;
       if (genre === 'kpi' && DemoSpec.valideKpi(obj, colonnes)) kpis.push(obj);
       else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, ignorees: ignorees };
+    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, derivees: derivees, ignorees: ignorees };
   }
 
   function lire(fichier) {
@@ -111,7 +128,13 @@
         if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
           var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
           // Feuille présente = configuration voulue, même sans KPI ni tuile (on les avait tous supprimés) : pas de tuiles automatiques.
-          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.ignorees = c.ignorees;
+          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.ignorees = c.ignorees;
+          // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
+          var noms = c.derivees.map(function (d) { return d.nom; });
+          if (noms.length) {
+            res.colonnes = entetes.filter(function (h) { return noms.indexOf(h) < 0; });
+            lignes.forEach(function (o) { noms.forEach(function (n) { delete o[n]; }); });
+          }
         }
         return res;
       });
@@ -177,7 +200,8 @@
     var conf = [['genre', 'json', 'resume']]
       .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k), k.libelle || '']; }))
       .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
-      .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }));
+      .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
+      .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }));
     var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
     var h = feuilleHier(jeu);

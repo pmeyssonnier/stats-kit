@@ -3,7 +3,9 @@
  * fenêtre « Ajouter / Modifier une tuile » (formulaire en onglets Données · Apparence · Détail au clic ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer (après confirmation). Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (KPI et tuiles modifiés : détail au clic, types,
- *   mesures… ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
+ *   mesures… ; sélecteurs ; colonnes dérivées ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
+ *   Onglet Tableau : « + Colonne dérivée » (année, trimestre, semestre ou numéro du mois d'une colonne de dates / mois) ; ✕ la retire
+ *   (refusé tant qu'un KPI, une tuile ou un sélecteur s'en sert).
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees.
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees */
@@ -23,23 +25,56 @@
   var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, j);
-    ORIGINE[j.id] = JSON.stringify({ kpis: j.kpis, tuiles: j.tuiles, selecteurs: j.selecteurs || [] });
+    ORIGINE[j.id] = JSON.stringify({ kpis: j.kpis, tuiles: j.tuiles, selecteurs: j.selecteurs || [], derivees: j.derivees || [] });
     var o = JSON.parse(ORIGINE[j.id]), c = configs[j.id];   // copies : les modifications ne touchent pas DemoDonnees
-    var ok = c && Array.isArray(c.kpis) && Array.isArray(c.tuiles)
+    // colonnes dérivées d'abord : les tuiles gardées peuvent s'en servir
+    var okDer = c && (c.derivees == null || (Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)));
+    jeu.derivees = okDer && c.derivees ? c.derivees : o.derivees; appliquerDerivees(jeu);
+    var ok = okDer && Array.isArray(c.kpis) && Array.isArray(c.tuiles)
       && c.kpis.every(function (k) { return k && typeof k === 'object' && !DemoSpec.erreursKpi(k, jeu.colonnes).length; })
       && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; })
       && (c.selecteurs == null || (Array.isArray(c.selecteurs) && c.selecteurs.every(function (s) { return !DemoSpec.erreursSelecteur(s, jeu.colonnes).length; })));
-    if (c && !ok) delete configs[j.id];
+    if (c && !ok) { delete configs[j.id]; jeu.derivees = o.derivees; appliquerDerivees(jeu); }
     jeu.kpis = ok ? c.kpis : o.kpis; jeu.tuiles = ok ? c.tuiles : o.tuiles; jeu.selecteurs = ok && c.selecteurs ? c.selecteurs : o.selecteurs;
     return jeu;
   });
   ecrireStockage(CLE_CONFIG, configs);   // une configuration refusée est effacée
-  function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify({ kpis: jeu.kpis, tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [] }) !== ORIGINE[jeu.id]; }
+  function etat(jeu) { return { kpis: jeu.kpis, tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [] }; }
+  function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify(etat(jeu)) !== ORIGINE[jeu.id]; }
   // À appeler après chaque changement de KPI ou de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
   function garderConfig(jeu) {
     if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) return;   // jeu importé : ses données ne sont pas gardées, sa configuration non plus
-    if (modifie(jeu)) configs[jeu.id] = { kpis: jeu.kpis, tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [] }; else delete configs[jeu.id];
+    if (modifie(jeu)) configs[jeu.id] = etat(jeu); else delete configs[jeu.id];
     ecrireStockage(CLE_CONFIG, configs);
+  }
+  // ── Colonnes dérivées (ex. « annee » d'après « mois ») ──────────────────────
+  // Calculées sur chaque ligne du jeu, placées juste après leur colonne source ; refaites à chaque changement (les anciennes
+  // sont d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée).
+  function colonnesBase(jeu) { var d = jeu.derivesAppliquees || []; return jeu.colonnes.filter(function (c) { return d.indexOf(c) < 0; }); }
+  function derivationsValides(liste, base) {
+    var noms = [];
+    return liste.every(function (d) {
+      var ok = !DemoSpec.erreursDerivee(d, base.concat(noms)).length; if (ok) noms.push(d.nom); return ok;
+    });
+  }
+  function appliquerDerivees(jeu) {
+    var base = colonnesBase(jeu), anciens = jeu.derivesAppliquees || [];
+    if (anciens.length) jeu.lignes.forEach(function (r) { anciens.forEach(function (n) { delete r[n]; }); });
+    var cols = base.slice();
+    (jeu.derivees || []).forEach(function (d) {
+      jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source]); });
+      var i = cols.indexOf(d.source) + 1;
+      while (i < cols.length && (jeu.derivees || []).some(function (x) { return x.nom === cols[i] && x.source === d.source; })) i++;
+      cols.splice(i, 0, d.nom);
+    });
+    jeu.colonnes = cols; jeu.derivesAppliquees = (jeu.derivees || []).map(function (d) { return d.nom; });
+  }
+  // Une colonne dérivée sert-elle à un KPI, une tuile ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
+  function usagesColonne(jeu, nom) {
+    var cite = function (o) { var trouve = false; JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre') trouve = true; return v; }); return trouve; };
+    return jeu.kpis.filter(cite).map(function (k) { return 'KPI « ' + k.libelle + ' »'; })
+      .concat(jeu.tuiles.filter(cite).map(function (t) { return 'tuile « ' + (t.titre || t.type) + ' »'; }))
+      .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + cleSel(x) + ' »'; }));
   }
   var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
@@ -445,6 +480,87 @@
     if (retourHier && retourHier.isConnected) retourHier.focus();
   });
 
+  // ── Colonnes dérivées : fenêtre « Créer une colonne dérivée » (onglet Tableau) ──
+  var retourDer = null;
+  // Colonnes de dates ou de mois : au moins 80 % des valeurs renseignées (sur 500) lisibles comme une date ou une période.
+  function echantillon(col) {
+    var v = []; courant.lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 500; }); return v;
+  }
+  function calculsPossibles(col) {
+    var v = echantillon(col); if (!v.length) return [];
+    // des nombres seuls ne sont des années que s'ils sont peu nombreux (un revenu de 1 961 € n'est pas une année), comme pour le détail
+    if (v.every(function (x) { return typeof x === 'number'; }) && new Set(v).size > 60) return [];
+    return Object.keys(DemoSpec.DERIVATIONS).filter(function (c) {
+      return v.filter(function (x) { return DemoSpec.deriver(c, x) !== ''; }).length >= v.length * 0.8;
+    });
+  }
+  function sourcesDerivee() { return colonnesBase(courant).filter(function (c) { return calculsPossibles(c).length; }); }
+  function nomPropose(calcul, source) {
+    var n = DemoSpec.DERIVATIONS[calcul].nom, cols = courant.colonnes;
+    if (cols.indexOf(n) < 0) return n;
+    for (var i = 2, m = n + '_' + source; ; i++, m = n + '_' + source + '_' + i) if (cols.indexOf(m) < 0) return m;
+  }
+  function derEnCours() { return { nom: $('derNom').value.trim(), source: $('derSource').value, calcul: $('derCalcul').value }; }
+  function majDerivee(changeNom) {
+    var src = $('derSource').value, possibles = src ? calculsPossibles(src) : [], avant = $('derCalcul').value;
+    $('derCalcul').innerHTML = possibles.map(function (c) { return '<option value="' + c + '">' + esc(DemoSpec.DERIVATIONS[c].libelle) + '</option>'; }).join('');
+    if (possibles.indexOf(avant) >= 0) $('derCalcul').value = avant;
+    if (changeNom && $('derCalcul').value) $('derNom').value = nomPropose($('derCalcul').value, src);
+    var d = derEnCours(), err = src ? DemoSpec.erreursDerivee(d, courant.colonnes) : ['Aucune colonne de dates ou de mois dans ce jeu (ex. « 2025-03 », « 15/03/2025 », « 2025 T1 »).'];
+    var etat = $('derEtat'); etat.classList.toggle('erreur', !!err.length);
+    if (err.length) etat.textContent = err[0];
+    else {
+      var vus = new Map();
+      courant.lignes.forEach(function (r) { var x = DemoSpec.deriver(d.calcul, r[d.source]); if (!vus.has(x)) vus.set(x, r[d.source]); });
+      var vides = vus.has('') ? courant.lignes.filter(function (r) { return DemoSpec.deriver(d.calcul, r[d.source]) === ''; }).length : 0;
+      var ex = Array.from(vus.keys()).filter(function (x) { return x !== ''; }).slice(0, 3).map(function (x) { return vus.get(x) + ' → ' + x; });
+      etat.innerHTML = '<p class="der-apercu">' + esc(ex.join(' · ')) + '</p><p class="der-apercu">' + (vus.size - (vides ? 1 : 0)) + ' valeur(s) différente(s)'
+        + (vides ? ' ; ' + vides.toLocaleString('fr-BE') + ' ligne(s) sans valeur lisible : cellule vide' : '') + '.</p>';
+    }
+    $('derOk').disabled = !!err.length;
+  }
+  $('btnDerivee').addEventListener('click', function () {
+    var src = sourcesDerivee();
+    $('derSource').innerHTML = src.length ? src.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '<option value="">(aucune colonne de dates)</option>';
+    retourDer = document.activeElement; majDerivee(true); $('dlgDerivee').showModal();
+  });
+  $('derSource').addEventListener('change', function () { majDerivee(true); });
+  $('derCalcul').addEventListener('change', function () { majDerivee(true); });
+  $('derNom').addEventListener('input', function () { majDerivee(false); });
+  $('dlgDerivee').addEventListener('close', function () {
+    if ($('dlgDerivee').returnValue !== 'oui') { if (retourDer && retourDer.isConnected) retourDer.focus(); return; }
+    var d = derEnCours(), jeu = courant;
+    if (DemoSpec.erreursDerivee(d, jeu.colonnes).length) return;
+    jeu.derivees = (jeu.derivees || []).concat([d]); appliquerDerivees(jeu); analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu();
+    message('Colonne « ' + d.nom + ' » créée (' + DemoSpec.resumeDerivee(d).replace(/^[^=]+= /, '') + ') : elle est proposée dans les tuiles, les KPI et les sélecteurs.', 'ok',
+      { libelle: 'Annuler', fn: function () { retirerDerivee(jeu, d.nom, true); } });
+    $('btnDerivee').focus();
+  });
+  function retirerDerivee(jeu, nom, sansAnnuler) {
+    var us = usagesColonne(jeu, nom);
+    if (us.length) { message('La colonne « ' + nom + ' » sert à : ' + us.join(', ') + '. Retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
+    var avant = jeu.derivees, i = avant.findIndex(function (d) { return d.nom === nom; }); if (i < 0) return;
+    jeu.derivees = avant.slice(0, i).concat(avant.slice(i + 1)); appliquerDerivees(jeu);
+    if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes);
+    garderConfig(jeu); rendu();
+    message('Colonne « ' + nom + ' » supprimée.', 'ok', sansAnnuler ? null : { libelle: 'Annuler', fn: function () {
+      jeu.derivees = avant; appliquerDerivees(jeu); if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu(); message('Colonne « ' + nom + ' » rétablie.', 'ok');
+    } });
+  }
+  function listeDerivees() {
+    var l = courant.derivees || [];
+    $('listeDerivees').innerHTML = l.map(function (d, i) {
+      return '<li title="' + esc(DemoSpec.resumeDerivee(d)) + '">' + esc(d.nom) + ' <span class="g-derivee">← ' + esc(d.source) + '</span>'
+        + '<button type="button" class="der-x" data-der="' + i + '" aria-label="Supprimer la colonne dérivée ' + esc(d.nom) + '">✕</button></li>';
+    }).join('');
+    $('listeDerivees').hidden = !l.length;
+  }
+  $('listeDerivees').addEventListener('click', function (e) {
+    var b = e.target.closest('.der-x'); if (!b) return;
+    var d = (courant.derivees || [])[+b.dataset.der]; if (d) retirerDerivee(courant, d.nom);
+    var reste = $('listeDerivees').querySelector('.der-x'); (reste || $('btnDerivee')).focus();
+  });
+
   // ── Rendu ────────────────────────────────────────────────────────────────────
   function rendu() {
     cacheFiltre = {};
@@ -454,7 +570,7 @@
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     majOnglets(); barreSelecteurs();
     $('btnOrigine').hidden = !modifie(courant);
-    if (onglet === 'tableau') { DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return; }
+    if (onglet === 'tableau') { listeDerivees(); DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return; }
     // KPI : chacun sur ses lignes (sélecteurs qui le concernent)
     var defs = DemoSpec.versIndicateurs(courant.kpis);
     defs.forEach(function (d, k) { var L = lignesPour(courant.kpis[k]); if (L !== courant.lignes) d.lignes = L; });
@@ -1126,10 +1242,11 @@
       if (!r.lignes.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
       var prop = DemoAuto.proposer(r.lignes);
       var jeu = { id: 'imp' + (++nImport), nom: r.nom + ' (importé)', description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
-        kpis: r.config ? r.kpis : prop.kpis, tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [] };   // feuille « configuration » présente : elle fait foi, même vide
-      jeux.push(jeu); choisir(jeu);
+        kpis: r.config ? r.kpis : prop.kpis, tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
+        derivees: r.config ? r.derivees || [] : [] };
+      appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
       message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
-        + (r.config ? 'reprises de la feuille « configuration » (' + r.kpis.length + ' KPI, ' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
+        + (r.config ? 'reprises de la feuille « configuration » (' + r.kpis.length + ' KPI, ' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
     }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
   }
 
@@ -1158,11 +1275,12 @@
   });
   // Retour aux KPI et tuiles d'origine du jeu (A / B / C), avec « Annuler ».
   $('btnOrigine').addEventListener('click', function () {
-    var jeu = courant, avant = { kpis: jeu.kpis, tuiles: jeu.tuiles, selecteurs: jeu.selecteurs }, o = JSON.parse(ORIGINE[jeu.id]);
-    jeu.kpis = o.kpis; jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; garderConfig(jeu); rendu();
+    var jeu = courant, avant = { kpis: jeu.kpis, tuiles: jeu.tuiles, selecteurs: jeu.selecteurs, derivees: jeu.derivees }, o = JSON.parse(ORIGINE[jeu.id]);
+    jeu.kpis = o.kpis; jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; jeu.derivees = o.derivees; appliquerDerivees(jeu); analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu();
     message('KPI et tuiles d’origine rétablis.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
-      jeu.kpis = avant.kpis; jeu.tuiles = avant.tuiles; jeu.selecteurs = avant.selecteurs; garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
+      jeu.kpis = avant.kpis; jeu.tuiles = avant.tuiles; jeu.selecteurs = avant.selecteurs; jeu.derivees = avant.derivees; appliquerDerivees(jeu);
+      if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
     } });
   });
   $('formTuile').addEventListener('submit', enregistrer);

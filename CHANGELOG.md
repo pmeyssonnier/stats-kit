@@ -15,6 +15,14 @@ Version de développement : `0.5.0-dev` (`StatsKit.version`, `package.json`).
 
 ### Démonstration
 - Formulaire : champ « Série » pour les bulles. Jeu D : tuile « Continents par niveau de revenu en 2025 ».
+- **Colonnes dérivées** (onglet Tableau, « + Colonne dérivée ») : `{ nom, source, calcul }` — année, trimestre (« 2025 T1 »),
+  semestre ou numéro du mois d'une colonne de dates ou de mois (« 2025-03 », « 2025-03-15 », « 15/03/2025 », « 2025 T1 »,
+  « 2025 S2 », année seule ; illisible → cellule vide). Seules les colonnes de dates sont proposées (des nombres nombreux, comme
+  un revenu, ne sont pas des années) ; aperçu et nom refusé s'il existe déjà. La colonne est placée après sa source, signalée
+  dans le tableau (« dérivée de mois »), utilisable dans les tuiles, KPI et sélecteurs, gardée avec la configuration
+  (`statskit-demo.config`) et exportée dans la feuille « configuration » (genre `colonne`, résumé « annee = année de « mois » ») ;
+  au réimport, elle est recalculée (la copie de la feuille de données n'est pas gardée en double). ✕ la retire (avec
+  « Annuler »), refusé tant qu'un KPI, une tuile ou un sélecteur s'en sert.
 
 ## [0.4.0] — 2026-12-08
 
