@@ -31,7 +31,8 @@
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
- *                catégorie (x, y = moyennes, taille = mesure, cliquable)
+ *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
+ *                par catégorie ET par série)
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
  *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
@@ -734,8 +735,10 @@
     });
     return items;
   }
-  function preparerNuage(lignes, cfg, C, filtrer) {
+  // S (facultatif, bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
+  function preparerNuage(lignes, cfg, C, filtrer, S) {
     var lx = lecteur((cfg.x || {}).champ), ly = lecteur((cfg.y || {}).champ), dim = cfg.dimension, lg = dim ? lecteur(dim.champ) : null;
+    var serieDe = S ? affecteurSeries(cfg.series, S) : null;
     var ln = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque point (ex. le pays)
     var lt = cfg.type === 'bulles' ? lecteur((cfg.taille || {}).champ) : null;
     var pts = [];
@@ -743,19 +746,30 @@
       var x = num(lx(r)), y = num(ly(r)); if (x == null || y == null) return;
       var g = lg ? lg(r) : '', n = ln ? ln(r) : null;
       var t = lt ? num(lt(r)) : null; if (lt && t == null) return;
-      pts.push({ x: x, y: y, t: t, g: estVide(g) ? '' : String(g), nom: estVide(n) ? '' : String(n) });
+      var d = estVide(g) ? '' : String(g);
+      if (serieDe) { var k = serieDe(r); if (k == null) return; pts.push({ x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) }); return; }
+      pts.push({ x: x, y: y, t: t, g: d, nom: estVide(n) ? '' : String(n) });
     });
+    var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+    if (S) {
+      var presentes = new Set(pts.map(function (p) { return p.g; }));
+      var gs = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; })
+        .filter(function (s) { return presentes.has(s.cle); });
+      return finirNuage(pts, gs, cfg, filtrer, lib);
+    }
     var cles = Array.from(new Set(pts.map(function (p) { return p.g; })));
     cles.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
-    var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
     var groupes = cles.map(function (g, k) {
       return { cle: g, libelle: lib(g), couleur: dim && propre(dim.couleurs, g) ? dim.couleurs[g] : C.palette[k % C.palette.length] };
     });
+    return finirNuage(pts, groupes, cfg, filtrer, lib);
+  }
+  function finirNuage(pts, groupes, cfg, filtrer, lib) {
     // Filtrer avant d'échantillonner, pour qu'une série rare reste sélectionnable et garde sa couleur.
     if (filtrer) pts = filtrer(groupes, pts, function (p) { return p.g; });
     var total = pts.length, max = cfg.maxPoints || 4000;
     if (total > max) { var pas = total / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }
-    return { points: pts, total: total, groupes: groupes };
+    return { points: pts, total: total, groupes: groupes, libDim: lib };
   }
   function txtX(x, y, t, ancre, cls) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + ancre + '" class="' + (cls || 'sk-axe-txt') + '">' + esc(t) + '</text>'; }
   // Cadre commun : marges, grille horizontale et graduations de l'axe des y (gauche ; droite pour la ligne d'un combine).
@@ -1060,7 +1074,9 @@
 
   // Bulles : nuage de points dont la SURFACE suit une 3ᵉ valeur. Une bulle par ligne (taille: { champ }) ou, avec regrouper: true,
   // une par catégorie de la dimension (x, y = moyennes ; taille = mesure du bloc ; cliquable pour le détail).
-  function preparerBulles(lignes, cfg, C, filtrer) {
+  // Avec des séries (S) : couleur et légende (cliquable) par série ; regroupées, une bulle par catégorie ET par série.
+  function preparerBulles(lignes, cfg, C, filtrer, S) {
+    if (cfg.regrouper && cfg.dimension && S) return bullesParSerie(lignes, cfg, C, filtrer, S);
     if (cfg.regrouper && cfg.dimension) {
       var items = agreger(lignes, { dimension: cfg.dimension, mesure: cfg.mesure, infobulle: cfg.infobulle }, C), pts = [];
       items.forEach(function (it, k) {
@@ -1070,8 +1086,18 @@
       });
       return { points: pts, total: pts.length, groupes: [], items: items, regroupe: true };
     }
-    var d = preparerNuage(lignes, cfg, C, filtrer), coul = dico();
+    var d = preparerNuage(lignes, cfg, C, filtrer, S), coul = dico();
     d.groupes.forEach(function (g) { coul[g.cle] = g; });
+    if (S) {
+      // couleur = série ; nom = etiquette, sinon la catégorie de la dimension ; l'infobulle rappelle la catégorie et la série
+      d.points = d.points.map(function (p) {
+        var dl = p.d !== '' ? d.libDim(p.d) : '';
+        return { x: p.x, y: p.y, t: p.t, libelle: p.nom || dl, groupe: p.nom ? dl : '', serie: coul[p.g].libelle, couleur: coul[p.g].couleur };
+      });
+      d.noms = !!(cfg.etiquette && cfg.etiquette.champ);
+      d.items = [];
+      return d;
+    }
     // libelle = nom du point (etiquette), sinon sa catégorie ; groupe = la catégorie (couleur), rappelée dans l'infobulle sous le nom
     d.points = d.points.map(function (p) {
       var g = p.g !== '' ? coul[p.g].libelle : '';
@@ -1080,6 +1106,29 @@
     d.noms = !!(cfg.etiquette && cfg.etiquette.champ);
     d.items = [];
     return d;
+  }
+  function bullesParSerie(lignes, cfg, C, filtrer, S) {
+    var serieDe = affecteurSeries(cfg.series, S), mesure = cfg.mesure || { type: 'compte' };
+    var groupes = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; });
+    var items = agreger(lignes, { dimension: cfg.dimension, mesure: mesure }, C), pts = [], sub = [], vues = new Set();
+    var moy = function (ls, champ) { return calculer(ls, { type: 'moyenne', champ: champ }); };
+    items.forEach(function (it) {
+      var par = dico(); groupes.forEach(function (g) { par[g.cle] = []; });
+      it.lignes.forEach(function (r) { var k = serieDe(r); if (k != null) par[k].push(r); });
+      groupes.forEach(function (g) {
+        var ls = par[g.cle]; if (!ls.length) return;
+        var x = moy(ls, (cfg.x || {}).champ), y = moy(ls, (cfg.y || {}).champ), t = calculer(ls, mesure);
+        if (x == null || y == null || t == null) return;
+        var item = { cle: it.cle + SEP + g.cle, libelle: it.libelle + ' · ' + g.libelle, valeur: t, lignes: ls, couleur: g.couleur };
+        if (cfg.infobulle) item.info = lignesInfo(ls, cfg.infobulle, C);
+        vues.add(g.cle);
+        sub.push(item);
+        pts.push({ x: x, y: y, t: t, item: item, libelle: it.libelle, serie: g.libelle, couleur: g.couleur, g: g.cle });
+      });
+    });
+    groupes = groupes.filter(function (g) { return vues.has(g.cle); });
+    if (filtrer) pts = filtrer(groupes, pts, function (p) { return p.g; });
+    return { points: pts, total: pts.length, groupes: groupes, items: sub, regroupe: true };
   }
   function htmlBulles(d, o) {
     var pts = d.points; if (!pts.length) return htmlVide(o);
@@ -1097,7 +1146,7 @@
     var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
-      var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
+      var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '') + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n' + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul) + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
@@ -1229,7 +1278,8 @@
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
-      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
+      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',
+      libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
@@ -1433,7 +1483,7 @@
         api.items = []; corps.innerHTML = legende + htmlNuage(nu, o); return;
       }
       if (cf.type === 'bulles') {
-        var bu = preparerBulles(lignes, cf, C, filtrer);
+        var bu = preparerBulles(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
         api.items = bu.items; corps.innerHTML = legende + htmlBulles(bu, o); return;
       }
       if (cf.type === 'heatmap') { api.items = preparerHeatmap(lignes, cf, C); corps.innerHTML = htmlHeatmap(api.items, o); return; }

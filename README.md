@@ -97,7 +97,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
-| `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
+| `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine), couleur et légende des bulles (regroupées : une bulle par catégorie et par valeur) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
 | `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) ; il peut avoir son propre `detail` (hiérarchie, ex. région → province → commune) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
@@ -258,6 +258,12 @@ StatsKit.bloc('bul', lignes, { type: 'bulles', x: { champ: 'chomage_pct' }, y: {
 // … ou une bulle par catégorie : x, y = moyennes, surface = mesure, cliquable (détail).
 StatsKit.bloc('bul2', lignes, { type: 'bulles', regrouper: true, dimension: { champ: 'commune' }, x: { champ: 'chomage_pct' },
   y: { champ: 'revenu_median' }, mesure: { type: 'somme', champ: 'naissances' } });
+// … avec une série : couleur et légende cliquable par valeur ; regroupées, une bulle par catégorie ET par valeur
+// (ex. un continent × un niveau de revenu ; x, y = moyennes des lignes du couple, surface = mesure, clic = détail du couple).
+// Par ligne, la série colore les bulles et la dimension reste rappelée dans l'infobulle.
+StatsKit.bloc('bul3', lignes, { type: 'bulles', regrouper: true, dimension: { champ: 'continent' }, x: { champ: 'pib_hab' },
+  y: { champ: 'esperance_vie' }, mesure: { type: 'somme', champ: 'population_m' },
+  series: { champ: 'niveau_revenu', valeurs: { faible: { libelle: 'Revenu faible' }, eleve: { libelle: 'Revenu élevé' } }, autres: { libelle: 'Autres' } } });
 // Carte choroplèthe : les valeurs de la dimension sont celles d'une propriété des zones du fond (GeoJSON, lon / lat WGS84) ;
 // sansDonnee: false = ne dessiner que les zones renseignées (ex. les pays d'un continent filtré), sans les autres en gris.
 StatsKit.bloc('monde', lignes, { type: 'carte', fond: geojsonMonde, cleFond: 'iso3', dimension: { champ: 'nationalite' } });

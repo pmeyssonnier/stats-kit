@@ -7,6 +7,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 Version de développement : `0.5.0-dev` (`StatsKit.version`, `package.json`).
 
+### Graphiques
+- **Bulles par série** (`bulles` + `series`) : couleur et légende cliquable par valeur de la série (« Autres » compris).
+  Regroupées (`regrouper: true`), une bulle par catégorie **et** par valeur : x, y = moyennes des lignes du couple, surface =
+  mesure, clic = détail du couple (ex. continent × niveau de revenu). Par ligne, la série colore les bulles et la dimension
+  reste rappelée dans l'infobulle (nom › dimension › série).
+
+### Démonstration
+- Formulaire : champ « Série » pour les bulles. Jeu D : tuile « Continents par niveau de revenu en 2025 ».
+
 ## [0.4.0] — 2026-12-08
 
 Nouveaux graphiques (histogramme, barres empilées 100 %, heatmap, bulles, carte), palettes nommées, orientation des

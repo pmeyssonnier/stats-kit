@@ -14,7 +14,8 @@
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
- *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie)
+ *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
+ *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
  *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
  *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
  *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))

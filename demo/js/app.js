@@ -602,6 +602,8 @@
       t.x = { champ: bx }; t.y = { champ: by }; if (!$('fTitre').value.trim()) t.titre = by + ' selon ' + bx;
       if (ta) { t.taille = { champ: ta }; if (dim) t.dimension = { champ: dim }; det = ''; mes = 'compte'; }
       else { t.regrouper = true; t.dimension = dimPour(dim, 30); }
+      // série : couleur et légende (cliquable) ; regroupées, une bulle par catégorie ET par valeur de la série
+      if (serie) t.series = toutesSeries(serie);
     } else if (type === 'carte') {   // zones reliées par une propriété du fond, ou points placés par latitude / longitude
       var fo = $('fFond').value, cf = $('fCleFond').value;
       t.fond = fo; t.large = true;

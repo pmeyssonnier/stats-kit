@@ -576,15 +576,40 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       bulles: c[1].querySelectorAll('.sk-axes circle').length, x0: (c[1].querySelector('.sk-axes text.sk-axe-txt[text-anchor="middle"]') || {}).textContent,
       continents: c[2].querySelectorAll('.sk-axes circle').length, etiq: c[2].querySelectorAll('.sk-bulle-txt').length,
       internet: c[3].querySelectorAll('rect.sk-case').length, co2: lignesCO2.length, co2Premier: lignesCO2[0],
-      capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length };
+      capitales: c[5].querySelectorAll('svg.sk-carte circle').length, niveaux: c[6].querySelectorAll('rect.sk-case').length, courbes: c[7].querySelectorAll('.sk-axes path[fill="none"]').length,
+      parNiveau: c[8].querySelectorAll('.sk-axes circle').length, legNiveau: [...c[8].querySelectorAll('.sk-legende .sk-serie')].map(b => b.textContent),
+      attendus: new Set(D.filter(r => String(r.annee) === '2025').map(r => r.continent + '|' + r.niveau_revenu)).size };
   });
-  A(jd.n === 8 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
+  A(jd.n === 9 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
     && ['FIN', 'DNK', 'BOL', 'HND', 'GTM', 'NIC', 'ECU'].every(c => jd.codes.includes(c)),
-    'jeu D : 8 tuiles, ' + jd.nPays + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
+    'jeu D : 9 tuiles, ' + jd.nPays + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
   A(jd.pays === jd.nPays && !jd.hors && jd.capitales === jd.nPays, 'jeu D : carte du monde — chaque code ISO3 trouve son pays, une capitale placée par pays');
   A(jd.bulles === jd.nPays && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5, 'jeu D : bulles par pays en 2025 (axe du PIB à partir de 0), 5 continents tous étiquetés');
   A(jd.internet === 50 && jd.co2 === 15 && jd.co2Premier === jd.co2Max && jd.niveaux === 15 && jd.courbes === 5,
     'jeu D : heatmaps 5 × 10 et « top 15 » trié par la mesure (CO₂ : le plus fort émetteur en tête), 5 courbes');
+  A(jd.parNiveau === jd.attendus && jd.parNiveau > 5 && jd.legNiveau.join('|') === 'Revenu faible|Revenu intermédiaire|Revenu élevé',
+    'jeu D : bulles par continent ET par niveau de revenu (série), légende des 3 niveaux → ' + jd.parNiveau + ' / ' + jd.attendus);
+  // Légende cliquable des bulles par série : un niveau ne garde que ses bulles ; clic sur une bulle = détail de ses pays
+  const bs = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[8];
+    c.querySelector('.sk-serie').click();
+    const n = c.querySelectorAll('.sk-axes circle').length, coul = new Set([...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('fill')));
+    const tip = c.querySelector('.sk-axes circle').getAttribute('data-sk-tip');
+    c.querySelector('.sk-axes circle.sk-clic').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const det = !!c.querySelector('.sk-detail .sk-barres, .sk-detail .sk-barre, .sk-detail svg, .sk-detail [data-sk-cle]');
+    c.querySelector('.sk-serie').click();
+    return { n, coul: [...coul], tip, det, retour: c.querySelectorAll('.sk-axes circle').length }; });
+  A(bs.n >= 1 && bs.n < jd.parNiveau && bs.coul.length === 1 && bs.coul[0] === '#e65100' && /\nniveau_revenu : Revenu faible\n/.test(bs.tip) && bs.det && bs.retour === jd.parNiveau,
+    'bulles par série : légende cliquable (un niveau), infobulle « niveau_revenu : … », clic = détail, second clic = toutes → ' + JSON.stringify(bs));
+  // Bulles par ligne avec série : couleur = série (valeurs non listées → « Autres »), la dimension reste dans l'infobulle
+  const bl = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+    const L = []; ['A', 'B'].forEach((c, i) => ['F', 'M', 'X'].forEach((sx, j) => L.push({ c, s: sx, x: i + 1, y: j + 1, t: 1 + j, n: c + sx })));
+    StatsKit.bloc(d, L, { type: 'bulles', x: { champ: 'x' }, y: { champ: 'y' }, taille: { champ: 't' }, dimension: { champ: 'c' }, etiquette: { champ: 'n' },
+      series: { champ: 's', valeurs: { F: { libelle: 'Femmes', couleur: '#ad1457' }, M: { libelle: 'Hommes', couleur: '#1565c0' } }, autres: { libelle: 'Autres', couleur: '#9e9e9e' } } });
+    const c = [...d.querySelectorAll('.sk-axes circle')], r = { n: c.length, coul: [...new Set(c.map(e => e.getAttribute('fill')))].sort(),
+      leg: [...d.querySelectorAll('.sk-serie')].map(b => b.textContent), tip: (c.find(e => /^AF/.test(e.getAttribute('data-sk-tip'))) || { getAttribute: () => '' }).getAttribute('data-sk-tip') };
+    d.remove(); return r; });
+  A(bl.n === 6 && bl.coul.join() === '#1565c0,#9e9e9e,#ad1457' && bl.leg.join() === 'Femmes,Hommes,Autres' && /^AF\nc : A\ns : Femmes\n/.test(bl.tip),
+    'bulles par ligne avec série : couleur et légende par série (« Autres » compris), infobulle nom › dimension › série → ' + JSON.stringify(bl));
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
