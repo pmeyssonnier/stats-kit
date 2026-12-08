@@ -66,7 +66,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.5.0-dev';   // entre deux versions publiées : « X.Y.Z-dev » (la branche main ne se confond pas avec la dernière publiée)
+  var VERSION = '0.5.0';   // entre deux versions publiées : « X.Y.Z-dev » (la branche main ne se confond pas avec la dernière publiée)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
