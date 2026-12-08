@@ -3,6 +3,10 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+Version de développement : `0.5.0-dev` (`StatsKit.version`, `package.json`).
+
 ## [0.4.0] — 2026-12-08
 
 Nouveaux graphiques (histogramme, barres empilées 100 %, heatmap, bulles, carte), palettes nommées, orientation des
