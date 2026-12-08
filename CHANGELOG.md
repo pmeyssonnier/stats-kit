@@ -22,6 +22,16 @@ comme la v0.3.1 publiée.
 - Carte en détail : le nom du fond était déjà converti sur `main` depuis l'audit. Un test le vérifie désormais.
 
 ### Graphiques
+- **Légende cliquable** : avec au moins deux séries (barres, empilées, histogramme, lignes, aires, combine) ou deux
+  catégories (nuage, bulles), chaque entrée est un bouton (`aria-pressed`) qui ne garde que les séries choisies, sans
+  changer leurs couleurs. Aucune série choisie : toutes s'affichent. Le focus reste sur le bouton ; une nouvelle
+  configuration (`maj`) efface la sélection. Le nuage et les bulles filtrent avant l'échantillonnage.
+- **Barres simples par série** (`type: 'barres'` + `series`) : barres empilées. Une moyenne ou une médiane y est refusée,
+  comme pour les barres empilées : `compatible(type, mesure, series)`.
+- **Barres empilées avec valeurs négatives** : chaque série s'empile de son côté de zéro, dans sa couleur, à l'horizontale
+  comme à la verticale. Avant, cela donnait le message « valeurs négatives ».
+- **Barres + ligne par série** (`combine` + `series`) : barres groupées (axe de gauche) et une courbe par série (axe de
+  droite) ; une série absente d'une catégorie ne donne pas de point ; infobulle par série.
 - KPI : `infobulle` (liste de mesures, comme pour un bloc) est maintenant affichée au survol, sous `info` ; elle était
   acceptée par la validation de la démo mais jamais dessinée.
 - **Histogramme** (`type: 'histogramme'`) : distribution d'une colonne numérique en intervalles contigus de même largeur
@@ -63,6 +73,16 @@ comme la v0.3.1 publiée.
 - `indicateurs` : `lignes` propres à un indicateur (ex. lignes filtrées par un sélecteur), à la place de celles du bloc.
 
 ### Démonstration
+- **Refonte visuelle** reprise d'un prototype :
+  - palette verte claire et sombre ;
+  - bandeau avec marque, « Importer », exports CSV / Excel groupés et bouton de thème à bascule (`aria-pressed`) ;
+  - bloc d'introduction « Explorer les données » avec le choix du jeu ;
+  - barre « Filtres » pour les sélecteurs ;
+  - barre d'outils en deux groupes ;
+  - boutons sans émojis.
+  Les boutons « Colonnes » indiquent leur état (`aria-pressed`). Les identifiants utilisés par le script sont inchangés.
+  La démo reprend aussi le prototype complet (fichiers sources) : formulaire avec une série pour « barres » et
+  « barres + ligne », série « Non renseigné » quand la colonne a des cellules vides.
 - **Export Excel des sélecteurs** : feuille « hierarchies » (un bloc par sélecteur hiérarchique : ses niveaux en colonnes,
   une ligne par chemin complet — continent, pays —, nombre de lignes de données et « retenu » oui / non selon la sélection) ;
   colonne « resume » en clair dans « configuration » (ex. « continent › pays : Europe, Amériques › Brésil »). Le réimport suit

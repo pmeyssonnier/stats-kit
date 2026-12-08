@@ -53,7 +53,7 @@
  *   infobulle  : [{ type: 'part' | 'moyenne' | 'mediane' | 'distinct' | 'somme', champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' ou fonction(n, texte) }]
  *   niveaux    : [dimension, dimension, …]   (Sankey : une colonne par dimension)
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
- *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite) ; libelleBarres, libelleLigne, couleurLigne, formatLigne(n)
+ *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà)
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
@@ -164,7 +164,9 @@
   var PARTS = { donut: 1, barres100: 1, 'barres-empilees': 1, 'barres-empilees100': 1, pyramide: 1, treemap: 1, histogramme: 1 };
   // Sankey : flux pondérés par 1 ou par la valeur d'une colonne → nombre de lignes ou somme SANS dédoublonnage (un « une fois par
   // ménage » n'aurait pas de sens dans des flux ligne à ligne : la mesure serait ignorée).
-  function compatible(type, m) { return type === 'sankey' ? additive(m) : !PARTS[type] || additive(m) || cleUnique(m) != null; }
+  function compatible(type, m, series) {
+    return type === 'sankey' ? additive(m) : !(PARTS[type] || (type === 'barres' && series)) || additive(m) || cleUnique(m) != null;
+  }
   function lecteur(champ) { return typeof champ === 'function' ? champ : function (r) { return r == null ? undefined : r[champ]; }; }
   function estVide(v) { return v == null || v === ''; }
   // Part d'un total en texte (« 12 % » arrondi, « <1 % » pour une part non nulle minuscule).
@@ -447,9 +449,12 @@
     return it.info ? s + '\n' + it.info : s;
   }
   function sommeItems(items) { return items.reduce(function (s, i) { return s + (i.valeur || 0); }, 0); }
-  function htmlLegende(series, o) {
-    return '<div class="sk-legende">' + series.map(function (S, k) {
-      return '<span><i style="background:' + esc(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle) + '</span>';
+  function htmlLegende(series, o, selection) {
+    return '<div class="sk-legende' + (selection && selection.size ? ' sk-legende-filtree' : '') + '">' + series.map(function (S, k) {
+      var lib = '<i aria-hidden="true" style="background:' + esc(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle);
+      return selection
+        ? '<button type="button" class="sk-serie" data-sk-serie="' + k + '" aria-pressed="' + selection.has(S.cle) + '">' + lib + '</button>'
+        : '<span>' + lib + '</span>';
     }).join('') + '</div>';
   }
 
@@ -461,12 +466,25 @@
       + (it.info ? '\n' + it.info : '');
   }
   function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ' sur ' + o.fmt(it.valeur) + ')'; }
+  function pileSignee(it, series) {
+    var min = 0, max = 0;
+    var segments = series.map(function (s) {
+      var v = it.series[s.cle] || 0, base = v < 0 ? min : max, fin = base + v;
+      if (v < 0) min = fin; else max = fin;
+      return { debut: Math.min(base, fin), fin: Math.max(base, fin), valeur: v };
+    });
+    return { min: min, max: max, segments: segments };
+  }
+  function empilementNegatif(items, series) {
+    return items.some(function (it) { return series.some(function (s) { return it.series[s.cle] < 0; }); });
+  }
 
   // Barres horizontales — mode : 'simple' (une couleur), 'empilees' (une portion par série), 'empilees100' (portions en % de la
   // barre, qui vaut 100 %), 'cent' (part du total, en %).
   function htmlBarres(items, o, mode) {
     if (!items.length) return htmlVide(o);
     if (mode === 'simple' && items.some(function (i) { return i.valeur < 0; })) return htmlDivergentes(items, o);
+    if (mode === 'empilees' && empilementNegatif(items, o.series)) return htmlDivergentes(items, o, o.series);
     var tot = sommeItems(items), max = maxListe(items.map(function (i) { return i.valeur || 0; })) || 1;
     var rows = items.map(function (it, k) {
       var segs, val, tip = texteTip(it, tot, o);
@@ -500,20 +518,28 @@
     return ((mode === 'empilees' || mode === 'empilees100') && o.legende !== false ? htmlLegende(o.series, o) : '') + rows;
   }
 
-  // Barres divergentes (barres simples avec au moins une valeur négative) : axe zéro placé selon l'étendue (plus grand négatif à
-  // gauche, plus grand positif à droite), barre négative à gauche de l'axe dans la couleur « negatif », pas de pourcentage du total.
-  function htmlDivergentes(items, o) {
+  // Les séries gardent leur couleur et s'empilent séparément de chaque côté de zéro.
+  function htmlDivergentes(items, o, series) {
     var neg = 0, pos = 0;
-    items.forEach(function (i) { var v = i.valeur; if (v != null && v < neg) neg = v; if (v != null && v > pos) pos = v; });
+    var piles = series ? items.map(function (it) { return pileSignee(it, series); }) : null;
+    if (piles) piles.forEach(function (p) { neg = Math.min(neg, p.min); pos = Math.max(pos, p.max); });
+    else items.forEach(function (i) { var v = i.valeur; if (v != null && v < neg) neg = v; if (v != null && v > pos) pos = v; });
     var etendue = (pos - neg) || 1, zero = -neg / etendue * 100;
     var oN = Object.assign({}, o, { negatifs: true });
-    return '<div class="sk-divergentes">' + items.map(function (it) {
-      var v = it.valeur, l = v == null ? 0 : Math.abs(v) / etendue * 100, gauche = v < 0 ? zero - l : zero;   // null : pas de barre, « — »
+    function segment(gauche, largeur, couleur, tip) {
+      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + esc(couleur) + '"' + (tip ? attrTip(tip) : '') + '></div>';
+    }
+    return (series && o.legende !== false ? htmlLegende(series, o) : '') + '<div class="sk-divergentes">' + items.map(function (it, k) {
+      var v = it.valeur, l = v == null ? 0 : Math.abs(v) / etendue * 100;
       var coul = v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (it.couleur || o.couleur || o.palette[0]);
+      var barres = piles ? piles[k].segments.map(function (s, j) {
+        return s.valeur ? segment((s.debut - neg) / etendue * 100, (s.fin - s.debut) / etendue * 100, series[j].couleur || o.palette[j % o.palette.length],
+          it.libelle + ' — ' + series[j].libelle + ' : ' + o.fmt(s.valeur)) : '';
+      }).join('') : v == null ? '' : segment(v < 0 ? zero - l : zero, l, coul);
       return '<div class="sk-ligne' + (v < 0 ? ' sk-neg' : '') + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(texteTip(it, 0, oN)) + '>'
         + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste sk-piste-div">'
         + '<div class="sk-zero" style="left:' + zero.toFixed(1) + '%"></div>'
-        + (v == null ? '' : '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + l.toFixed(1) + '%;background:' + esc(coul) + '"></div>') + '</div>'
+        + barres + '</div>'
         + '<div class="sk-val">' + esc(o.fmt(v)) + '</div></div>';
     }).join('') + '</div>';
   }
@@ -689,35 +715,47 @@
     var dim = Object.assign({ ordre: cfg.dimension && cfg.dimension.classes ? 'classes' : 'cle' }, cfg.dimension || {});
     var items = agreger(lignes, { dimension: dim, mesure: cfg.mesure, infobulle: cfg.infobulle }, C);
     var S = listeSeries(cfg.series), serieDe = S ? affecteurSeries(cfg.series, S) : null;
+    var ligne = cfg.type === 'combine' ? cfg.mesureLigne || { type: 'compte' } : null;
     items.forEach(function (it) {
       if (S) {   // même affectation que les barres (« Autres » compris) ; une série sans ligne garde la valeur de calculer([]) (vide d'une courbe)
         var par = dico(); S.forEach(function (s) { par[s.cle] = []; });
         it.lignes.forEach(function (r) { var k = serieDe(r); if (k != null) par[k].push(r); });
         it.series = dico();
         S.forEach(function (s) { it.series[s.cle] = calculer(par[s.cle], cfg.mesure); });
+        if (ligne) {
+          it.series2 = dico();
+          S.forEach(function (s) {
+            var lignesSerie = par[s.cle];
+            it.series2[s.cle] = lignesSerie.length ? calculer(lignesSerie, ligne) : null;
+          });
+        }
       }
-      if (cfg.type === 'combine') it.valeur2 = calculer(it.lignes, cfg.mesureLigne || { type: 'compte' });
+      if (ligne) it.valeur2 = calculer(it.lignes, ligne);
     });
     return items;
   }
-  function preparerNuage(lignes, cfg, C) {
+  function preparerNuage(lignes, cfg, C, filtrer) {
     var lx = lecteur((cfg.x || {}).champ), ly = lecteur((cfg.y || {}).champ), dim = cfg.dimension, lg = dim ? lecteur(dim.champ) : null;
     var ln = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque point (ex. le pays)
+    var lt = cfg.type === 'bulles' ? lecteur((cfg.taille || {}).champ) : null;
     var pts = [];
     (lignes || []).forEach(function (r) {
       var x = num(lx(r)), y = num(ly(r)); if (x == null || y == null) return;
       var g = lg ? lg(r) : '', n = ln ? ln(r) : null;
-      pts.push({ x: x, y: y, g: estVide(g) ? '' : String(g), nom: estVide(n) ? '' : String(n), r: r });
+      var t = lt ? num(lt(r)) : null; if (lt && t == null) return;
+      pts.push({ x: x, y: y, t: t, g: estVide(g) ? '' : String(g), nom: estVide(n) ? '' : String(n) });
     });
-    var total = pts.length, max = cfg.maxPoints || 4000;
-    if (pts.length > max) { var pas = pts.length / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }   // échantillon régulier
-    var groupes = [];
-    pts.forEach(function (p) { if (groupes.indexOf(p.g) < 0) groupes.push(p.g); });
-    groupes.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+    var cles = Array.from(new Set(pts.map(function (p) { return p.g; })));
+    cles.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
     var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
-    return { points: pts, total: total, groupes: groupes.map(function (g, k) {
+    var groupes = cles.map(function (g, k) {
       return { cle: g, libelle: lib(g), couleur: dim && propre(dim.couleurs, g) ? dim.couleurs[g] : C.palette[k % C.palette.length] };
-    }) };
+    });
+    // Filtrer avant d'échantillonner, pour qu'une série rare reste sélectionnable et garde sa couleur.
+    if (filtrer) pts = filtrer(groupes, pts, function (p) { return p.g; });
+    var total = pts.length, max = cfg.maxPoints || 4000;
+    if (total > max) { var pas = total / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }
+    return { points: pts, total: total, groupes: groupes };
   }
   function txtX(x, y, t, ancre, cls) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + ancre + '" class="' + (cls || 'sk-axe-txt') + '">' + esc(t) + '</text>'; }
   // Cadre commun : marges, grille horizontale et graduations de l'axe des y (gauche ; droite pour la ligne d'un combine).
@@ -798,8 +836,9 @@
     var tot = sommeItems(items), cent = mode === 'cent', c100 = mode === 'empilees100', S = mode === 'empilees' || c100 ? o.series : null;
     var haut = function (it) { return c100 ? (it.valeur ? 100 : 0) : cent ? (tot ? it.valeur / tot * 100 : 0) : it.valeur; };
     var part = function (it, s) { return c100 ? partSerie(it, s) : (it.series[s.cle] || 0); };
-    var vals = items.map(haut).filter(function (v) { return v != null; }).concat([0]);
-    var neg = !S && !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
+    var piles = S && !c100 && empilementNegatif(items, S) ? items.map(function (it) { return pileSignee(it, S); }) : null;
+    var vals = piles ? piles.flatMap(function (p) { return [p.min, p.max]; }) : items.map(haut).filter(function (v) { return v != null; }).concat([0]);
+    var neg = !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
     var oA = cent || c100 ? Object.assign({}, o, { fmt: function (v) { return Math.round(v) + ' %'; } }) : o;
     var bornes = contigu && items.every(function (it) { return it.classe && isFinite(it.classe.min) && isFinite(it.classe.max); });
     var r = cadre(oA, echelleY(minListe(vals), maxListe(vals), true, 5), null, { h: 16, b: 26 });
@@ -813,7 +852,11 @@
     items.forEach(function (it, i) {
       var x = xc(i) - bw / 2, v = haut(it);
       if (v == null) return;
-      if (S) {
+      if (piles) {
+        piles[i].segments.forEach(function (s, j) {
+          if (s.valeur) corps += rect(x, r.y(s.fin), r.y(s.debut) - r.y(s.fin), S[j].couleur || o.palette[j % o.palette.length]);
+        });
+      } else if (S) {
         var cum = 0;
         S.forEach(function (s, j) {
           var w = part(it, s); if (!w) return;
@@ -826,7 +869,8 @@
         var y = r.y(v), coul = v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cent ? couleurDe(it, i, o) : (it.couleur || o.couleur || o.palette[0]);
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
-      if (etiquettes && !c100) corps += txtX(xc(i), v < 0 ? r.y(v) + 12 : r.y(v) - 4, cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle', 'sk-axe-txt sk-col-val');
+      var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle', 'sk-axe-txt sk-col-val');
     });
     var axe = '';
     if (bornes) {   // graduations aux bornes : 0, 10, 20… (un libellé sur k pour qu'ils ne se chevauchent pas)
@@ -845,28 +889,46 @@
       + svgAxes(r, corps + axe + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
   }
 
-  // Barres + ligne : barres de la mesure (axe de gauche, depuis zéro, négatives comprises) et ligne d'une 2ᵉ mesure (axe de droite).
+  // Barres groupées (axe de gauche) et une courbe par série (axe de droite).
   function htmlCombine(items, o) {
     if (!items.length) return htmlVide(o);
-    var vb = items.map(function (i) { return i.valeur; }).filter(function (v) { return v != null; }).concat([0]);
-    var vl = items.map(function (i) { return i.valeur2; }).filter(function (v) { return v != null; });
+    var S = o.series, cb = o.couleur || o.palette[0], cl = o.couleurLigne || o.palette[2 % o.palette.length];
+    var traces = (S || [null]).map(function (s, j) {
+      return {
+        couleur: s ? s.couleur || o.palette[j % o.palette.length] : cl,
+        barres: items.map(function (it) { return s ? it.series && it.series[s.cle] : it.valeur; }),
+        ligne: items.map(function (it) { return s ? it.series2 && it.series2[s.cle] : it.valeur2; }),
+      };
+    });
+    var vb = traces.flatMap(function (t) { return t.barres; }).filter(function (v) { return v != null; }).concat([0]);
+    var vl = traces.flatMap(function (t) { return t.ligne; }).filter(function (v) { return v != null; });
     var eG = echelleY(minListe(vb), maxListe(vb), true, 5), eD = vl.length ? echelleY(minListe(vl), maxListe(vl), false, eG.ticks.length - 1) : null;
     var r = cadre(o, eG, eD), n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
-    var cb = o.couleur || o.palette[0], cl = o.couleurLigne || o.palette[2 % o.palette.length], z = r.y(0), corps = '';
-    items.forEach(function (it, i) {
-      if (it.valeur == null) return;
-      var y = r.y(it.valeur), bw = Math.max(2, larg * 0.62);
-      corps += '<rect x="' + (xc(i) - bw / 2).toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
-        + esc(it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cb) + '"/>';
+    var z = r.y(0), corps = '', pas = larg * 0.82 / Math.max(1, traces.length), bw = S ? pas * 0.9 : Math.max(2, larg * 0.62);
+    traces.forEach(function (t, j) {
+      t.barres.forEach(function (v, i) {
+        if (v == null || (S && v === 0)) return;
+        var y = r.y(v), x = xc(i) + (j - (traces.length - 1) / 2) * pas - bw / 2;
+        var coul = S ? t.couleur : v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cb;
+        corps += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
+          + esc(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
+      });
     });
-    if (eD) {
-      var pts = items.map(function (it, i) { return it.valeur2 == null ? null : [xc(i), r.yD(it.valeur2)]; });
-      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + esc(cl) + '" stroke-width="2.2" stroke-linejoin="round"/>';
-      pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.8" fill="' + esc(cl) + '"/>'; });
-    }
-    var fL = o.fmtLigne || o.fmt;
-    var tip = function (it) { return it.libelle + '\n' + o.libBarres + ' : ' + o.fmt(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2) + (it.info ? '\n' + it.info : ''); };
-    return htmlLegende([{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o)
+    if (eD) traces.forEach(function (t) {
+      var pts = t.ligne.map(function (v, i) { return v == null ? null : [xc(i), r.yD(v)]; });
+      if (!pts.some(Boolean)) return;
+      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + esc(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
+      pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
+    });
+    var fL = function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); };
+    var tip = function (it) {
+      var mesures = S ? o.libBarres + ' / ' + o.libLigne + '\n' + S.map(function (s) {
+        return s.libelle + ' : ' + o.fmt(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
+      }).join('\n') : o.libBarres + ' : ' + o.fmt(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
+      return it.libelle + '\n' + mesures + (it.info ? '\n' + it.info : '');
+    };
+    var legende = o.legende === false ? '' : htmlLegende(S || [{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o);
+    return legende + (S ? '<p class="sk-note">← ' + esc(o.libBarres) + ' · ' + esc(o.libLigne) + ' →</p>' : '')
       + svgAxes(r, corps + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T('ariaCombine') });
   }
 
@@ -877,8 +939,8 @@
     var ex = echelleY(minListe(pts.map(function (p) { return p.x; })), maxListe(pts.map(function (p) { return p.x; })), false, 6);
     var eY = echelleY(minListe(pts.map(function (p) { return p.y; })), maxListe(pts.map(function (p) { return p.y; })), false, 5);
     var r = cadre(o, eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
-    var coul = {}; d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
-    var lib = {}; d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
+    var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
+    var lib = dico(); d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
     var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
     var rp = pts.length > 1500 ? 1.8 : 3;
@@ -998,7 +1060,7 @@
 
   // Bulles : nuage de points dont la SURFACE suit une 3ᵉ valeur. Une bulle par ligne (taille: { champ }) ou, avec regrouper: true,
   // une par catégorie de la dimension (x, y = moyennes ; taille = mesure du bloc ; cliquable pour le détail).
-  function preparerBulles(lignes, cfg, C) {
+  function preparerBulles(lignes, cfg, C, filtrer) {
     if (cfg.regrouper && cfg.dimension) {
       var items = agreger(lignes, { dimension: cfg.dimension, mesure: cfg.mesure, infobulle: cfg.infobulle }, C), pts = [];
       items.forEach(function (it, k) {
@@ -1008,13 +1070,13 @@
       });
       return { points: pts, total: pts.length, groupes: [], items: items, regroupe: true };
     }
-    var d = preparerNuage(lignes, cfg, C), lt = lecteur((cfg.taille || {}).champ), coul = {};
+    var d = preparerNuage(lignes, cfg, C, filtrer), coul = dico();
     d.groupes.forEach(function (g) { coul[g.cle] = g; });
     // libelle = nom du point (etiquette), sinon sa catégorie ; groupe = la catégorie (couleur), rappelée dans l'infobulle sous le nom
     d.points = d.points.map(function (p) {
-      var t = num(lt(p.r)), g = coul[p.g] && p.g !== '' ? coul[p.g].libelle : '';
-      return t == null ? null : { x: p.x, y: p.y, t: t, libelle: p.nom || g, groupe: p.nom ? g : '', couleur: coul[p.g].couleur };
-    }).filter(Boolean);
+      var g = p.g !== '' ? coul[p.g].libelle : '';
+      return { x: p.x, y: p.y, t: p.t, libelle: p.nom || g, groupe: p.nom ? g : '', couleur: coul[p.g].couleur };
+    });
     d.noms = !!(cfg.etiquette && cfg.etiquette.champ);
     d.items = [];
     return d;
@@ -1136,7 +1198,10 @@
       var mh = o.series ? 'empilees' : 'simple';
       return o.orientation === 'horizontale' ? '<div class="sk-contigu">' + htmlBarres(items, o, mh) + '</div>' : htmlColonnes(items, o, mh, true);
     }
-    if (MODES_BARRES[type]) return o.orientation === 'verticale' ? htmlColonnes(items, o, MODES_BARRES[type], false) : htmlBarres(items, o, MODES_BARRES[type]);
+    if (MODES_BARRES[type]) {
+      var mode = type === 'barres' && o.series ? 'empilees' : MODES_BARRES[type];
+      return o.orientation === 'verticale' ? htmlColonnes(items, o, mode, false) : htmlBarres(items, o, mode);
+    }
     if (type === 'donut') return htmlDonut(items, o);
     if (type === 'pyramide') return htmlPyramide(items, o);
     if (type === 'treemap') return htmlTreemap(items, o);
@@ -1301,6 +1366,7 @@
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
     var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
+    var selection = new Set(), seriesLegende = [];
     var api = { el: el, items: [], config: cfg };
 
     function monter() {
@@ -1315,6 +1381,16 @@
       var b = el.querySelector('.sk-png');
       if (b) b.addEventListener('click', function () { api.exporterPng(); });
       var activer = function (e) {
+        var serie = e.type === 'click' && e.target.closest && e.target.closest('[data-sk-serie]');
+        if (serie && corps.contains(serie)) {
+          var i = Number(serie.getAttribute('data-sk-serie')), cle = seriesLegende[i].cle;
+          if (selection.has(cle)) selection.delete(cle); else selection.add(cle);
+          api.fermerDetail();
+          tracer();
+          var bouton = corps.querySelector('[data-sk-serie="' + i + '"]');
+          if (bouton) bouton.focus({ preventScroll: true });
+          return;
+        }
         var p = e.target.closest && e.target.closest('[data-sk-cle]');
         if (!p || !corps.contains(p)) return;
         if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); }
@@ -1337,13 +1413,29 @@
     }
     function tracer() {
       var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
-      var o = optionsRendu(cf, C, corps);
+      var o = optionsRendu(cf, C, corps), legende = '', ls = lignes;
+      seriesLegende = [];
+      function filtrer(series, donnees, lire) {
+        if (o.legende === false || series.length < 2) { selection.clear(); return donnees; }
+        var cles = new Set(series.map(function (s) { return s.cle; }));
+        selection.forEach(function (k) { if (!cles.has(k)) selection.delete(k); });
+        seriesLegende = series;
+        legende = htmlLegende(series, o, selection);
+        o.legende = false;   // la légende complète reste visible au-dessus du graphique filtré
+        return selection.size ? (donnees || []).filter(function (d) { return selection.has(lire(d)); }) : donnees;
+      }
       // Couple graphique / mesure impossible, ou valeurs négatives dans un graphique de parts : message à la place du graphique,
       // rien de faux n'est dessiné (cf. compatible()).
-      var refus = function (txt) { api.items = []; corps.innerHTML = '<p class="sk-erreur">' + esc(txt) + '</p>'; };
-      if (!compatible(cf.type, cf.mesure || {})) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
-      if (cf.type === 'nuage') { api.items = []; corps.innerHTML = htmlNuage(preparerNuage(lignes, cf, C), o); return; }
-      if (cf.type === 'bulles') { var bu = preparerBulles(lignes, cf, C); api.items = bu.items; corps.innerHTML = htmlBulles(bu, o); return; }
+      var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
+      if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
+      if (cf.type === 'nuage') {
+        var nu = preparerNuage(lignes, cf, C, filtrer);
+        api.items = []; corps.innerHTML = legende + htmlNuage(nu, o); return;
+      }
+      if (cf.type === 'bulles') {
+        var bu = preparerBulles(lignes, cf, C, filtrer);
+        api.items = bu.items; corps.innerHTML = legende + htmlBulles(bu, o); return;
+      }
       if (cf.type === 'heatmap') { api.items = preparerHeatmap(lignes, cf, C); corps.innerHTML = htmlHeatmap(api.items, o); return; }
       if (cf.type === 'carte') { var ca = preparerCarte(lignes, cf, C); api.items = ca.items; corps.innerHTML = htmlCarte(ca, o); return; }
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }   // couches empilées
@@ -1357,20 +1449,32 @@
         var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
         refus(C.T('tropIntervalles').replace('{pas}', nb(trop.pas)).replace('{n}', nb(trop.n)).replace('{max}', MAX_INTERVALLES).replace('{conseil}', nb(trop.conseil))); return;
       }
-      api.items = typeof cf.preparer === 'function' ? (cf.preparer(lignes, api) || []) : AXES[cf.type] ? preparerAxes(lignes, cf, C)
-        : agreger(lignes, hi || cf, C);
+      cf = hi || cf;
+      if (o.series && !cf.preparer && ['lignes', 'aires', 'combine', 'barres', 'barres-empilees', 'barres-empilees100', 'histogramme'].indexOf(cf.type) >= 0) {
+        ls = filtrer(o.series, lignes, affecteurSeries(cf.series, o.series));
+        if (selection.size) {
+          var valeurs = dico(), autres = null;
+          o.series = o.series.map(function (s, i) {
+            return Object.assign({}, s, { couleur: s.couleur || o.palette[i % o.palette.length] });
+          }).filter(function (s) { return selection.has(s.cle); });
+          o.series.forEach(function (s) { if (s.cle === CLE_AUTRES) autres = s; else valeurs[s.cle] = s; });
+          cf = Object.assign({}, cf, { series: Object.assign({}, cf.series, { valeurs: valeurs, autres: autres }) });
+        }
+      }
+      api.items = typeof cf.preparer === 'function' ? (cf.preparer(ls, api) || []) : AXES[cf.type] ? preparerAxes(ls, cf, C)
+        : agreger(ls, cf, C);
       // Mesure dédoublonnée : additive seulement sans clé partagée entre catégories ; sinon parts refusées, barres sans pourcentage.
       if (api.items.doublons === 0) o.additif = true;
-      if (api.items.doublons > 0 && PARTS[cf.type]) {
+      if (api.items.doublons > 0 && (PARTS[cf.type] || (cf.type === 'barres' && o.series))) {
         var cu = cleUnique(cf.mesure);
         refus(C.T('doublons').replace('{n}', api.items.doublons).replace('{cle}', typeof cu === 'string' ? cu : C.T('cleUnique'))); return;
       }
-      // Négatifs : barres simples (divergentes), lignes, combine et aire seule les placent sous l'axe zéro ; ailleurs → message.
-      var negOk = cf.type === 'barres' || cf.type === 'lignes' || cf.type === 'combine' || (cf.type === 'aires' && !cf.series);
+      // Les barres simples ou empilées, les lignes, le combiné et l'aire seule acceptent les négatifs.
+      var negOk = cf.type === 'barres' || cf.type === 'barres-empilees' || cf.type === 'lignes' || cf.type === 'combine' || (cf.type === 'aires' && !cf.series);
       if (!negOk && api.items.some(function (i) { return i.valeur < 0 || (i.series && Object.keys(i.series).some(function (k) { return i.series[k] < 0; })); })) {
         refus(C.T('negatif')); return;
       }
-      corps.innerHTML = rendre(cf.type, api.items, o);
+      corps.innerHTML = legende + rendre(cf.type, api.items, o);
     }
 
     // Détail : bloc dessiné sous le graphique, sur les lignes de l'élément cliqué (un second clic sur le même élément le referme).
@@ -1397,7 +1501,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
+      if (retouche) { selection.clear(); cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;

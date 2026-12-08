@@ -97,7 +97,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
-| `series` | partage de chaque barre (barres empilées, barres empilées 100 %, pyramide, histogramme) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }` |
+| `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
 | `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) ; il peut avoir son propre `detail` (hiérarchie, ex. région → province → commune) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
@@ -108,7 +108,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
 | `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
-| `legende: false` | sans légende (barres empilées) |
+| `legende: false` | sans légende. Avec au moins deux séries (ou deux catégories de nuage / bulles), la légende est **cliquable** : chaque entrée est un bouton (`aria-pressed`) qui ne garde que les séries choisies ; aucune choisie = toutes |
 | `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut) |
 | `indice` (pyramide), `libelles: 'classique'`, `infobulleRubans: false` (Sankey) | réglages propres à un type |
 | `format(n)`, `langue` | mise en forme des nombres (jamais appelée sur une valeur absente : « — ») |

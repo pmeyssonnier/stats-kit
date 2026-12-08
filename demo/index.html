@@ -9,41 +9,65 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=9fcd09e5a0">
-<link rel="stylesheet" href="app.css?v=b221d49698">
+<link rel="stylesheet" href="lib/stats-kit.css?v=a6f9fe4655">
+<link rel="stylesheet" href="app.css?v=abec55ee36">
 </head>
 <body>
 <header class="bandeau">
-  <h1>StatsKit <small id="version"></small></h1>
-  <label class="jeu"><span>Jeu de données</span> <select id="selJeu"></select></label>
-  <span class="pousse"></span>
-  <button type="button" id="btnImport" class="bouton" title="Importer un fichier CSV ou un classeur Excel">📥 Importer</button>
-  <input type="file" id="fichier" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods" hidden>
-  <button type="button" id="btnCsv" class="bouton" title="Exporter les données du jeu courant en CSV">📤 CSV</button>
-  <button type="button" id="btnXlsx" class="bouton" title="Exporter les données et la configuration des tuiles en classeur Excel">📤 Excel</button>
-  <button type="button" id="btnTheme" class="bouton" aria-label="Changer de thème">🌓</button>
+  <div class="bandeau-interieur">
+    <div class="marque"><span class="marque-icone" aria-hidden="true"><i></i><i></i><i></i></span>
+      <strong>StatsKit</strong><small id="version"></small></div>
+    <div class="fichiers" role="group" aria-label="Importer ou exporter des données">
+      <button type="button" id="btnImport" class="bouton plein" title="Importer un fichier CSV ou un classeur Excel"><span aria-hidden="true">↑</span> Importer</button>
+      <input type="file" id="fichier" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods" hidden>
+      <div class="exports" role="group" aria-label="Exporter">
+        <button type="button" id="btnCsv" class="bouton" aria-label="Exporter en CSV" title="Exporter les données du jeu courant en CSV">CSV</button>
+        <button type="button" id="btnXlsx" class="bouton" aria-label="Exporter en Excel" title="Exporter les données et la configuration des tuiles en classeur Excel">Excel</button>
+      </div>
+    </div>
+    <button type="button" id="btnTheme" class="bouton theme" aria-label="Thème sombre" aria-pressed="false" title="Changer de thème">
+      <span class="theme-icone" aria-hidden="true"></span>
+    </button>
+  </div>
 </header>
 
 <main>
-  <p class="intro"><span id="description"></span> <span id="resume" class="resume"></span></p>
+  <section class="intro" aria-labelledby="titrePage">
+    <div class="intro-texte">
+      <h1 id="titrePage">Explorer les données</h1>
+      <p id="description"></p>
+    </div>
+    <div class="intro-jeu">
+      <label class="jeu" for="selJeu">Jeu de données</label>
+      <select id="selJeu"></select>
+      <p id="resume" class="resume"></p>
+    </div>
+  </section>
   <p id="message" class="message" role="status" hidden></p>
 
-  <div id="selecteurs" class="selecteurs" role="group" aria-label="Sélecteurs (filtres de la page)"></div>
+  <div class="filtres">
+    <span id="titreFiltres" class="filtres-titre">Filtres</span>
+    <div id="selecteurs" class="selecteurs" role="group" aria-labelledby="titreFiltres"></div>
+  </div>
   <div class="onglets" id="ongletsPage" role="tablist" aria-label="Affichage">
-    <button type="button" role="tab" id="tGraphes" data-onglet="graphes" aria-controls="pGraphes" aria-selected="true">📊 Graphiques</button>
-    <button type="button" role="tab" id="tTableau" data-onglet="tableau" aria-controls="pTableau" aria-selected="false" tabindex="-1">📋 Tableau</button>
+    <button type="button" role="tab" id="tGraphes" data-onglet="graphes" aria-controls="pGraphes" aria-selected="true">Graphiques</button>
+    <button type="button" role="tab" id="tTableau" data-onglet="tableau" aria-controls="pTableau" aria-selected="false" tabindex="-1">Tableau</button>
   </div>
 
   <section id="pGraphes" role="tabpanel" aria-labelledby="tGraphes">
     <div class="outils">
-      <div class="choix" id="choixCols" role="group" aria-label="Colonnes">
-        <span>Colonnes :</span><button type="button" data-cols="1">1</button><button type="button" data-cols="2" class="actif">2</button><button type="button" data-cols="3">3</button>
+      <div class="outils-affichage">
+        <div class="choix" id="choixCols" role="group" aria-label="Colonnes">
+          <span>Colonnes</span><button type="button" data-cols="1" aria-pressed="false">1</button><button type="button" data-cols="2" aria-pressed="true" class="actif">2</button><button type="button" data-cols="3" aria-pressed="false">3</button>
+        </div>
+        <label class="choix-palette" title="Palette de tous les graphiques (une tuile peut avoir la sienne)">Palette <select id="selPalette"></select><span class="apercu" id="apercuPalette" aria-hidden="true"></span></label>
       </div>
-      <label class="choix-palette" title="Palette de tous les graphiques (une tuile peut avoir la sienne)">🎨 Palette <select id="selPalette"></select><span class="apercu" id="apercuPalette" aria-hidden="true"></span></label>
-      <span class="boutons"><button type="button" id="btnAjout" class="bouton plein">➕ Ajouter une tuile</button>
-        <button type="button" id="btnAjoutKpi" class="bouton clair">➕ Ajouter un KPI</button>
-        <button type="button" id="btnAuto" class="bouton clair" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">✨ Tuiles automatiques</button>
-        <button type="button" id="btnOrigine" class="bouton clair" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux KPI et tuiles d'origine du jeu">↺ Tuiles d'origine</button></span>
+      <div class="outils-actions">
+        <button type="button" id="btnAjout" class="bouton plein"><span aria-hidden="true">+</span> Ajouter une tuile</button>
+        <button type="button" id="btnAjoutKpi" class="bouton clair">Ajouter un KPI</button>
+        <button type="button" id="btnAuto" class="bouton discret" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">Tuiles automatiques</button>
+        <button type="button" id="btnOrigine" class="bouton discret" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux KPI et tuiles d'origine du jeu">Tuiles d'origine</button>
+      </div>
     </div>
     <div id="kpis"></div>
     <div class="grille" id="grille" data-cols="2"></div>
@@ -74,7 +98,7 @@
         <label>Sous-titre <input id="fSousTitre" type="text" placeholder="(aucun)"></label>
         <label>Type <select id="fType"></select></label>
         <label><span id="lblDim">Dimension</span> <select id="fDim"></select></label>
-        <label data-sauf="nuage combine bulles carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
+        <label data-sauf="nuage bulles carte"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
         <label data-sauf="nuage" class="si-mesure">Mesure <select id="fMesure">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
@@ -180,15 +204,15 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=8eb13cecfe"></script>
+<script src="lib/stats-kit.js?v=353a0b4269"></script>
 <script src="lib/xlsx.full.min.js?v=cc015130aa"></script>
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
-<script src="js/spec.js?v=1a04316651"></script>
+<script src="js/spec.js?v=bb25c257a3"></script>
 <script src="js/auto.js?v=fa71d3762e"></script>
 <script src="js/io.js?v=a66c934d79"></script>
 <script src="js/tableau.js?v=a81b19781c"></script>
 <script src="js/donnees-demo.js?v=05fc27cfbb"></script>
-<script src="js/app.js?v=e0cf943372"></script>
+<script src="js/app.js?v=dc6c6a97fb"></script>
 </body>
 </html>

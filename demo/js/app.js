@@ -284,7 +284,7 @@
         + '<button type="button" class="lien sel-retirer" data-sel-retirer>✕ Retirer le sélecteur</button></div></div></details>';
     }).join('');
     var cols = colonnesSel(), hier = hierarchies();
-    html += '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">➕ Ajouter un sélecteur…</option><option value="__hier">🌳 Créer une hiérarchie…</option>'
+    html += '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">Ajouter un sélecteur…</option><option value="__hier">Créer une hiérarchie…</option>'
       + (hier.length ? '<optgroup label="Hiérarchies">' + hier.map(function (h) { return '<option value="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</option>'; }).join('') + '</optgroup>' : '')
       + (cols.length ? '<optgroup label="Colonnes">' + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; }).join('') + '</optgroup>' : '') + '</select>';
     b.innerHTML = html;
@@ -507,7 +507,7 @@
         tete.parentNode.insertBefore(note, tete.nextSibling);
       }
     });
-    if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile : cliquez « ➕ Ajouter une tuile » ou « ✨ Tuiles automatiques ».</p>';
+    if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile. Ajoutez une tuile ou générez les tuiles automatiques.</p>';
     majFormulaire();
   }
 
@@ -556,9 +556,14 @@
   }
   var COULEURS = ['#1a237e', '#c2185b', '#00897b', '#f9a825', '#6a1b9a', '#2e7d32'];
   function valeursSerie(champ, max) {
-    var n = {}; courant.lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
-    var o = {}; Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max).forEach(function (v, k) { o[v] = { libelle: v, couleur: COULEURS[k] }; });
+    var n = Object.create(null); courant.lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
+    var o = Object.create(null); Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max).forEach(function (v, k) { o[v] = { libelle: v, couleur: COULEURS[k] }; });
     return o;
+  }
+  function toutesSeries(champ) {
+    var series = { champ: champ, valeurs: valeursSerie(champ, Infinity) };
+    if (courant.lignes.some(function (r) { return r[champ] == null || r[champ] === ''; })) series.autres = { libelle: 'Non renseigné' };
+    return series;
   }
   function dimPour(champ, top) {
     var c = analyse.find(function (x) { return x.nom === champ; }) || {}, d = { champ: champ };
@@ -613,7 +618,7 @@
       if (!$('fTitre').value.trim()) t.titre = dim + ' × ' + serie;
     } else if (AXES[type]) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
       t.dimension = dimPour(dim, 1000); t.large = true;
-      if (serie && type !== 'combine') t.series = { champ: serie, valeurs: valeursSerie(serie, 8) };
+      if (serie) t.series = type === 'combine' ? toutesSeries(serie) : { champ: serie, valeurs: valeursSerie(serie, 8) };
       if (type === 'combine') {
         var mL = $('fMesureL').value, cL = $('fChampL').value;
         if (mL !== 'compte' && !cL) return refus('Barres + ligne : la mesure de la ligne porte sur une colonne, choisissez-la.');
@@ -633,7 +638,9 @@
       t.niveaux = niv.map(function (c) { return dimPour(c, 8); }); t.large = true;
     } else {
       t.dimension = dimPour(dim, type === 'treemap' ? 15 : 12);
-      if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
+      if (serie && (type === 'barres' || type === 'barres-empilees')) {
+        t.series = toutesSeries(serie);
+      } else if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
         if (!serie) { return refus('Ce type de tuile demande une série (colonne qui partage chaque barre, ex. sexe).'); }
         t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
       }
@@ -644,7 +651,7 @@
     var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
-      if (!StatsKit.compatible(type, { type: mes, champ: champ })) {
+      if (!StatsKit.compatible(type, { type: mes, champ: champ }, t.series)) {
         return refus((TYPES_LIB[type] || type) + (type === 'sankey' ? ' : les flux s’additionnent' : ' : les parts ou les segments s’additionnent')
           + ' — choisissez « Nombre de lignes » ou « Somme »' + (type === 'sankey' ? '' : ' (ou « Valeurs distinctes », vérifiées sur les données)')
           + ' ; une moyenne ou une médiane ne s’additionne pas.');
@@ -1188,16 +1195,24 @@
   });
   $('ongletsPage').addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
     onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
   });
-  function theme(t) { document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
+  function theme(t) {
+    var sombre = t === 'dark';
+    document.documentElement.setAttribute('data-theme', sombre ? 'dark' : 'light');
+    $('btnTheme').setAttribute('aria-pressed', String(sombre));
+  }
   $('btnTheme').addEventListener('click', function () {
     var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(t); retenir('theme', t);
   });
   function colonnes(n) {
     var b = document.querySelector('#choixCols button[data-cols="' + n + '"]'); if (!b) return;
     $('grille').setAttribute('data-cols', String(n));
-    document.querySelectorAll('#choixCols button').forEach(function (x) { x.classList.toggle('actif', x === b); });
+    document.querySelectorAll('#choixCols button').forEach(function (x) {
+      x.classList.toggle('actif', x === b);
+      x.setAttribute('aria-pressed', String(x === b));
+    });
   }
   $('selPalette').innerHTML = optionsPalette('Couleurs des tuiles');
   $('fPalette').innerHTML = optionsPalette('Palette de la page');
