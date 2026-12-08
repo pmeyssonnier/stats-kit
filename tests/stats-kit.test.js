@@ -144,6 +144,10 @@ const ivP = SK.intervalles([-3, 14], { pas: 5 }).map(c => c.min + '…' + c.max)
 A(ivP === '-5…0 0…5 5…10 10…15', 'intervalles au pas imposé (5), du multiple sous le minimum → ' + ivP);
 A(SK.intervalles([0, 100], { intervalles: 4 }).length === 4 && SK.intervalles([7, 7]).length === 1 && SK.intervalles(['', 'x']).length === 0,
   'intervalles : nombre imposé (4), valeur unique (1 intervalle), aucune valeur numérique (aucun)');
+// compatible(type, mesure, séries) : des barres simples AVEC séries s'additionnent comme des barres empilées
+A(SK.compatible('barres', { type: 'moyenne', champ: 'x' }) && !SK.compatible('barres', { type: 'moyenne', champ: 'x' }, [{ cle: 'a' }])
+  && SK.compatible('barres', { type: 'somme', champ: 'x' }, [{ cle: 'a' }]) && !SK.compatible('barres-empilees', { type: 'moyenne', champ: 'x' }),
+  'compatible : moyenne permise en barres simples, refusée dès qu’elles ont des séries ; somme toujours permise');
 // Pas trop fin (audit) : jamais d'histogramme tronqué — aucun intervalle, et « trop » dit combien il en faudrait et propose un pas
 const mille = Array.from({ length: 1001 }, (_x, i) => ({ v: i }));
 const ivT = SK.intervalles(mille.map(r => r.v), { pas: 1 });

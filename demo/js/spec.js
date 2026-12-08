@@ -227,7 +227,7 @@
     if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
     erreursMesure(t.mesure, 'Mesure', e, cols);
-    if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure)) {
+    if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure, t.series)) {
       e.push('Mesure « ' + t.mesure.type + ' » incompatible avec « ' + t.type + ' » : ses parts s’additionnent, choisissez « compte » ou « somme »'
         + (t.type === 'treemap' ? ' (ou « distinct »).' : '.'));
     }
