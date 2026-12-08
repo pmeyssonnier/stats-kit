@@ -4,14 +4,14 @@
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
-indicateurs (KPI) — avec détail au clic, infobulle et export en image. **Sans dépendance**, en un seul script classique
+indicateurs (KPI) — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
 
 **Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
-`main`) ou `demo/index.html` en double-clic — trois jeux de données fictifs, toutes les sortes de graphiques, import / export
-CSV et Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
+`main`) ou `demo/index.html` en double-clic — quatre jeux de données fictifs, toutes les sortes de graphiques, filtres simples ou
+hiérarchiques, import / export CSV et Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
 |---|---|
@@ -71,7 +71,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `infoLignes(lignes, defs, config?)` | texte d'infobulle (une ligne par mesure) | texte |
 | `nombre(valeur)` | lecture **stricte** d'un nombre (voir *Nombres*) | nombre ou `null` |
 | `additive(mesure)` | la mesure s'additionne-t-elle toujours entre sous-groupes ? | booléen |
-| `compatible(type, mesure)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration) | booléen |
+| `compatible(type, mesure, series?)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration ; des barres avec `series` se lisent comme des parts) | booléen |
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
 | `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
@@ -84,7 +84,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | Propriété | Rôle |
 |---|---|
 | `el`, `config`, `items` | conteneur, configuration courante, items dessinés |
-| `maj(lignes, retouche?)` | redessine avec de nouvelles lignes (et, facultatif, des réglages modifiés) |
+| `maj(lignes, retouche?)` | redessine avec de nouvelles lignes (et, facultatif, des réglages modifiés : la sélection de la légende est alors effacée) |
 | `ouvrirDetail(cle)`, `fermerDetail()` | ouvre / ferme le détail d'un élément (un second clic sur le même le referme) |
 | `exporterPng(nom?)` | exporte le bloc en image |
 
@@ -109,7 +109,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
 | `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
 | `legende: false` | sans légende. Avec au moins deux séries (ou deux catégories de nuage / bulles), la légende est **cliquable** : chaque entrée est un bouton (`aria-pressed`) qui ne garde que les séries choisies ; aucune choisie = toutes |
-| `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut) |
+| `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut), hauteur en pixels ; un nombre > 0 (au plus 10 000), toute autre valeur est ignorée |
 | `indice` (pyramide), `libelles: 'classique'`, `infobulleRubans: false` (Sankey) | réglages propres à un type |
 | `format(n)`, `langue` | mise en forme des nombres (jamais appelée sur une valeur absente : « — ») |
 | `textes`, `traduire(cle, defaut)` | remplacer les textes de `TEXTES` (traduction) |
@@ -173,7 +173,9 @@ Trois façons de lire des barres avec une série ou des parts :
 
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
-suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe).
+suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe). Au plus **200 intervalles** : un `pas`
+trop fin pour l'étendue des valeurs n'est pas tronqué en silence, un message donne le nombre nécessaire et un pas conseillé
+(`intervalles(…).trop = { n, pas, conseil }`).
 
 `orientation: 'verticale'` dessine les barres en colonnes (axe des valeurs à gauche, valeur au-dessus de chaque colonne si
 elle tient) ; `orientation: 'horizontale'` dessine l'histogramme en lignes jointives.
@@ -226,7 +228,7 @@ StatsKit.bloc('chomage', lignes, { type: 'lignes', titre: 'Chômage moyen', dime
   mesure: { type: 'moyenne', champ: 'chomage_pct' } });
 // Aires : sans série, une aire jusqu'à l'axe zéro (négatifs dessous) ; avec série, couches EMPILÉES (compte ou somme).
 StatsKit.bloc('naiss', lignes, { type: 'aires', dimension: { champ: 'mois' }, series: { … }, mesure: { type: 'somme', champ: 'naissances' } });
-// Barres + ligne : deux mesures, deux axes (barres à gauche, ligne à droite).
+// Barres + ligne : deux mesures, deux axes (barres à gauche, ligne à droite) ; avec une série : barres groupées et une ligne par valeur.
 StatsKit.bloc('combi', lignes, { type: 'combine', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' },
   mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleBarres: 'Naissances', libelleLigne: 'Chômage (%)', couleurLigne: '#c62828' });
 // Nuage : un point par ligne (x, y numériques), couleur par catégorie ; au-delà de maxPoints (4 000), échantillon régulier signalé.
@@ -239,6 +241,8 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
 - Libellés de l'axe horizontal espacés pour ne pas se chevaucher (un sur deux, un sur cinq… selon la largeur).
 - Infobulle et détail au clic par catégorie de l'axe horizontal (une bande invisible par mois, sur toute la hauteur).
 - Dessin dans un repère à la taille réelle du bloc (texte net) ; `hauteur` fixe la hauteur en pixels.
+- Légende cliquable (deux séries ou plus) : un clic ne garde que les séries choisies, axes recalculés ; le nuage et les bulles
+  filtrent leurs catégories **avant** l'échantillonnage.
 
 ## Heatmap, bulles et carte
 
@@ -289,7 +293,9 @@ StatsKit.indicateurs('kpis', lignes, [
 
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
-`doublons`, `cleUnique`, `sankeyMesure`, `negatif`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`. `{n}`, `{m}`, `{cle}`, `{total}` y sont remplacés.
+`doublons`, `cleUnique`, `sankeyMesure`, `negatif`, `tropIntervalles`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`,
+`ariaBulles`, `ariaCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`, `tailleBulles`, `sansDonnee`,
+`horsCarte`. `{n}`, `{m}`, `{cle}`, `{total}`, `{pas}`, `{max}`, `{conseil}`, `{t}`, `{liste}` y sont remplacés.
 
 ## Styles
 
@@ -300,22 +306,35 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 ## Accessibilité
 
 - Élément cliquable = bouton au clavier (Tab, Entrée / Espace) ; avec un détail, `aria-expanded` indique s'il est ouvert.
+- Légende cliquable : chaque entrée est un bouton dont `aria-pressed` dit si la série est retenue.
 - Anneau : un seul arrêt de tabulation par part (la légende) ; treemap cliquable exposé en `role="group"`.
 - Infobulle au survol, au toucher (lue quelques secondes) et au focus clavier ; Échap la ferme.
 - Tailles tactiles : laissées à la page hôte (la démo agrandit ses cibles à 44 px sous `pointer: coarse`).
 
 ## Application de démonstration
 
-`demo/index.html` : jeux fictifs A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs mensuels de 31 communes belges, les plus grandes villes de chaque province : soldes négatifs, séries dans le temps, heatmap, hiérarchie région → province → commune en bulles, barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie / population, heatmaps continent × année), onglets Graphiques / Tableau (500 lignes par page), import CSV
-ou Excel, export CSV (anti-formule) ou Excel (feuille `donnees` + feuille `configuration`, une ligne JSON par KPI ou tuile),
-tuiles proposées automatiquement (histogramme pour une colonne numérique), choix de l'orientation des barres, ajout / modification au formulaire (onglets Données, Apparence, Détail au clic) le JSON, généré par le formulaire, s'affiche à côté sur demande (bouton « { } JSON ») et reste synchronisé en direct (avec validation : colonnes existantes,
-tranches, couleurs, formats, couple graphique / mesure). Palette au choix pour toute la page (bouton 🎨, elle remplace les couleurs des tuiles) ou par tuile (formulaire).
-Préférences d'affichage gardées dans le navigateur
-(`statskit-demo.prefs`, palette comprise), ainsi que les KPI et tuiles modifiés des jeux A, B et C — détail au clic compris —
-(`statskit-demo.config`, bouton « ↺ Tuiles d'origine » pour revenir à l'origine) ; un jeu importé n'est pas gardé
-(l'export Excel conserve sa configuration). Aucune donnée n'est envoyée.
+`demo/index.html` (en ligne ou en double-clic, sans serveur) :
 
-Format JSON d'une tuile : en tête de `demo/js/spec.js`.
+- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs
+  mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
+  barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie /
+  population, heatmaps continent × année).
+- **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
+  retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
+  en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles et KPI choisis.
+- **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
+  toute la page (🎨) ou par tuile, thème clair / sombre.
+- **Tuiles et KPI** ajoutés ou modifiés au formulaire (onglets Données, Apparence, Détail au clic) ; le JSON généré s'affiche à
+  côté sur demande (« { } JSON »), synchronisé en direct et validé (colonnes existantes, tranches, couleurs, formats, couple
+  graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
+- **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
+  par KPI, tuile ou sélecteur, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
+  hiérarchique et ce qui est retenu, en lecture seule).
+- **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et KPI / tuiles modifiés des jeux livrés
+  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
+  configuration). Aucune donnée n'est envoyée.
+
+Format JSON d'une tuile, d'un indicateur et d'un sélecteur : en tête de `demo/js/spec.js`.
 
 ## Tests
 
