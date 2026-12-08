@@ -3,10 +3,12 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.4.0] — 2026-12-08
 
-Version de développement : `0.4.0-dev` (`StatsKit.version`, `package.json`). La branche `main` ne s'identifie plus
-comme la v0.3.1 publiée.
+Nouveaux graphiques (histogramme, barres empilées 100 %, heatmap, bulles, carte), palettes nommées, orientation des
+barres, légende cliquable, séries sur les barres simples et le barres + ligne, corrections de l'audit du 7 décembre ;
+démonstration refaite (jeu D, sélecteurs hiérarchiques, export Excel des hiérarchies). Pendant le développement, `main`
+s'identifiait comme `0.4.0-dev`.
 
 ### Corrections (audit du 7 décembre 2026)
 - **Histogramme** : un pas trop fin pour la plage (ex. pas 1 de 0 à 1 000, soit 1 000 intervalles) n'est plus tronqué à
