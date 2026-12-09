@@ -436,6 +436,11 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
   libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge. À accepter tous ou au choix (« Appliquer », puis
   « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
+- **Colonnes du jeu** (onglet Tableau, « ☰ Colonnes… ») : décocher les colonnes inutiles pour les retirer du jeu (tableau,
+  formulaires, sélecteurs, analyse, export) ; recherche, « Décocher les colonnes vides ». Une colonne utilisée par une tuile,
+  un sélecteur ou une colonne dérivée reste protégée (l'usage est cité). Retrait gardé avec la configuration (`retirees`),
+  « Annuler » ; les puces « 🚫 colonne ↺ » la remettent avec ses valeurs et son dictionnaire. Le contrôle de qualité propose
+  « Retirer la colonne » pour une colonne vide.
 - **Qualité des données** (onglet Tableau, panneau « 🩺 Qualité des données », liseré vert, orange ou rouge) : erreurs (texte
   parmi des nombres, dates illisibles, âges impossibles), alertes (lignes en double, variantes d'écriture d'une même valeur
   — « Liège » / « liege » —, espaces en trop, codes pays inconnus, valeurs extrêmes, colonnes dérivées non calculées, colonne
@@ -476,7 +481,7 @@ Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne déri
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
-`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `pays.js` (référentiel des pays)
+`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays)
 et `app.js` (le reste de la page, qui installe les modules précédents).
 
 ## Tests
@@ -507,6 +512,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-acces` | clavier, lecteurs d'écran, tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs », tranches, export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
+| `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

@@ -1,6 +1,7 @@
 /* demo/js/derivees.js — COLONNES DÉRIVÉES de la démo (ex. « annee » d'après « mois », « tranche_age » d'après « age »,
  *   « continent » d'après un code pays).
  *   Calculs (sans état) : colonnesBase(jeu), derivationsValides(liste, base), appliquer(jeu), usages(jeu, nom, libSel?).
+ *     appliquer() retire aussi les colonnes de jeu.retirees (valeurs gardées à part dans jeu.reserve, rétablies si on les remet).
  *     Calculées sur chaque ligne du jeu, placées juste après leur colonne source ; refaites à chaque changement (les anciennes sont
  *     d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée).
  *   installer(ctx) → { listeDerivees, retirerDerivee } : fenêtre « Créer une colonne dérivée » et liste de l'onglet Tableau.
@@ -14,17 +15,33 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
 
-  function colonnesBase(jeu) { var d = jeu.derivesAppliquees || []; return jeu.colonnes.filter(function (c) { return d.indexOf(c) < 0; }); }
+  // Colonnes des DONNÉES (sans les dérivées), retirées comprises : relevées au premier calcul.
+  function colonnesBase(jeu) {
+    if (Array.isArray(jeu.colonnesDonnees)) return jeu.colonnesDonnees;
+    var d = jeu.derivesAppliquees || []; return jeu.colonnes.filter(function (c) { return d.indexOf(c) < 0; });
+  }
   function derivationsValides(liste, base) {
     var noms = [];
     return liste.every(function (d) {
       var ok = !DemoSpec.erreursDerivee(d, base.concat(noms)).length; if (ok) noms.push(d.nom); return ok;
     });
   }
+  // Colonnes retirées (jeu.retirees) : leurs valeurs quittent les lignes (rangées à part, jeu.reserve, pour les rétablir) ; elles
+  // disparaissent du tableau, des formulaires, des sélecteurs, de l'analyse et de l'export.
   function appliquerDerivees(jeu) {
     var base = colonnesBase(jeu), anciens = jeu.derivesAppliquees || [];
+    jeu.colonnesDonnees = base;
     if (anciens.length) jeu.lignes.forEach(function (r) { anciens.forEach(function (n) { delete r[n]; }); });
-    var cols = base.slice();
+    var ret = (jeu.retirees || []).filter(function (c) { return base.indexOf(c) >= 0; }), res = jeu.reserve || (jeu.reserve = {});
+    Object.keys(res).forEach(function (c) {
+      if (ret.indexOf(c) >= 0) return;
+      var v = res[c]; jeu.lignes.forEach(function (r, i) { r[c] = v[i]; }); delete res[c];
+    });
+    ret.forEach(function (c) {
+      if (Object.prototype.hasOwnProperty.call(res, c)) return;
+      res[c] = jeu.lignes.map(function (r) { return r[c]; }); jeu.lignes.forEach(function (r) { delete r[c]; });
+    });
+    var cols = base.filter(function (c) { return ret.indexOf(c) < 0; });
     (jeu.derivees || []).forEach(function (d) {
       jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source], d); });
       var i = cols.indexOf(d.source) + 1;
