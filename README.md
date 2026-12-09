@@ -384,13 +384,33 @@ Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, v
 ```sh
 npm install
 npm run lint                     # ESLint, 0 erreur / 0 avertissement
-npm test                         # calculs (sans navigateur) puis démonstration (Playwright)
+npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
+npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
+node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
 npm run empreintes               # après une modification de la démo : empreintes ?v=… de demo/index.html (cache du navigateur)
 ```
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.
-La suite de la démonstration couvre les écrans 360 → 1280 px, le clavier, le tactile, les performances (10 000 / 100 000 /
-200 000 lignes) et les cas limites (additivité, doublons, négatifs, valeurs absentes, Sankey, échelles, détail au clic).
+
+| Suite (`tests/`) | Contenu |
+|---|---|
+| `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types, `compatible`, échappement |
+| `demo-calculs` | démo, sans navigateur : validation (tuiles, KPI, sélecteurs, colonnes dérivées), conversion, dates, tuiles proposées |
+| `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
+| `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, KPI |
+| `demo-import` | import CSV, tuile ajoutée, export Excel → réimport |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, validation, export CSV, tableau paginé |
+| `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
+| `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
+| `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
+| `demo-aller-retour` | chaque tuile et KPI des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
+| `demo-acces` | clavier, lecteurs d'écran, tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
+| `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
+| `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
+| `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
+
+Chaque suite de la démo ouvre sa propre page (`tests/_demo.js`) et pose son état de départ (jeu choisi, CSV importé…) : elles
+sont indépendantes et peuvent être lancées seules.
 
 ## Licence
 

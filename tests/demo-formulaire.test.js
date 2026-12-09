@@ -1,0 +1,231 @@
+/*
+ * tests/demo-formulaire.test.js — démonstration de StatsKit : formulaire « Ajouter / Modifier » : champs par type, séries, détail au clic, réglages, JSON ↔ formulaire.
+ * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-formulaire.test.js   (toutes les suites : npm test)
+ */
+const { A } = require('./_harness');
+const { ouvrirDemo, choisirJeu } = require('./_demo');
+
+(async () => {
+  const { b, p, fin } = await ouvrirDemo();
+  // état de départ : JSON affiché à côté du formulaire (préférence gardée), jeu C
+  await p.evaluate(() => localStorage.setItem('statskit-demo.prefs', JSON.stringify({ json: true })));
+  await p.reload(); await p.waitForSelector('#grille .carte');
+  await choisirJeu(p, 'C');
+  // Formulaire : champs propres aux nouveaux types
+  const fo = await p.evaluate(() => {
+    const vis = id => !document.getElementById(id).closest('label').hidden, r = {};
+    const ch = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    ch('fType', 'heatmap'); r.heat = { serie: vis('fSerie'), lbl: document.getElementById('lblSerie').textContent, x: vis('fX') };
+    ch('fType', 'bulles'); r.bul = { x: vis('fX'), taille: vis('fTaille'), mesure: vis('fMesure'), dim: document.getElementById('lblDim').textContent };
+    ch('fTaille', 'population'); r.bulLigne = { mesure: vis('fMesure'), dim: document.getElementById('lblDim').textContent }; ch('fTaille', '');
+    ch('fType', 'carte'); r.carte = { fond: vis('fFond'), cle: vis('fCleFond'), lat: vis('fLat') };
+    ch('fFond', 'belgique'); r.cles = [...document.getElementById('fCleFond').options].map(o => o.value);
+    ch('fCleFond', ''); r.points = { lat: vis('fLat'), latVal: document.getElementById('fLat').value, lonVal: document.getElementById('fLon').value, dim: document.getElementById('lblDim').textContent };
+    ch('fType', 'barres'); r.barres = { taille: vis('fTaille'), fond: vis('fFond'), serie: document.getElementById('lblSerie').textContent };
+    return r;
+  });
+  A(fo.heat.serie && fo.heat.lbl === 'Colonnes' && !fo.heat.x && fo.bul.x && fo.bul.taille && fo.bul.mesure && fo.bul.dim === 'Une bulle par'
+    && !fo.bulLigne.mesure && fo.bulLigne.dim === 'Couleur des bulles' && fo.carte.fond && fo.carte.cle && !fo.carte.lat
+    && fo.cles.join() === 'region,province,' && fo.points.lat && fo.points.latVal === 'lat' && fo.points.lonVal === 'lon' && fo.points.dim === 'Un point par'
+    && !fo.barres.taille && !fo.barres.fond && fo.barres.serie === 'Série',
+  'formulaire : « Colonnes » (heatmap), taille des bulles (sans mesure par ligne), fond de carte, liaison aux zones ou latitude / longitude détectées → ' + JSON.stringify(fo));
+  // Formulaire : série pour « barres + ligne » (toutes les valeurs) et « barres » (barres par série, « Non renseigné » si vides)
+  const pf = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();   // page neuve : aucune fenêtre héritée
+  await pf.goto(p.url()); await pf.waitForSelector('#grille .carte');
+  await pf.selectOption('#selJeu', 'C'); await pf.waitForFunction(() => /744 lignes/.test(document.getElementById('resume').textContent));
+  await pf.click('#btnAjout'); await pf.selectOption('#fType', 'combine');
+  const serieCombine = await pf.isVisible('#fSerie');
+  await pf.selectOption('#fDim', 'mois'); await pf.selectOption('#fSerie', 'region');
+  const jC = JSON.parse(await pf.inputValue('#fJson'));
+  await pf.selectOption('#fType', 'barres'); await pf.selectOption('#fDim', 'commune'); await pf.selectOption('#fSerie', 'region');
+  const jB = JSON.parse(await pf.inputValue('#fJson'));
+  await pf.click('#fAnnuler');
+  await pf.context().close();
+  A(serieCombine && jC.type === 'combine' && jC.series && Object.keys(jC.series.valeurs).sort().join() === 'Bruxelles,Flandre,Wallonie' && !jC.series.autres
+    && jB.type === 'barres' && jB.series && Object.keys(jB.series.valeurs).length === 3,
+    'formulaire : série proposée pour « barres + ligne » et « barres » (toutes les valeurs de la colonne) → ' + JSON.stringify({ serieCombine, jC, jB }));
+  // Cas limites des graphiques à axes
+  const ax = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d); const r = {};
+    const L = [{ m: '1', v: 3 }, { m: '2', v: '' }, { m: '3', v: 5 }, { m: '4', v: -2 }];
+    StatsKit.bloc(d, L, { type: 'lignes', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'moyenne', champ: 'v' } });
+    r.morceaux = (d.querySelector('.sk-axes path[fill="none"]').getAttribute('d').match(/M/g) || []).length;   // trou au mois 2 : 2 tronçons
+    r.zeroLignes = d.querySelectorAll('.sk-axe-zero').length;
+    StatsKit.bloc(d, L.map(x => ({ ...x, s: 'a' })), { type: 'aires', titre: 't', dimension: { champ: 'm' }, series: { champ: 's', valeurs: { a: {} } }, mesure: { type: 'moyenne', champ: 'v' } });
+    r.airesMoy = (d.querySelector('.sk-erreur') || {}).textContent || '';
+    StatsKit.bloc(d, Array.from({ length: 5000 }, (_, i) => ({ x: i % 97, y: i % 13 })), { type: 'nuage', titre: 't', x: { champ: 'x' }, y: { champ: 'y' } });
+    r.points = d.querySelectorAll('.sk-axes circle').length; r.note = (d.querySelector('.sk-note') || {}).textContent || '';
+    StatsKit.bloc(d, L, { type: 'combine', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'compte' } });
+    r.barresNeg = [...d.querySelectorAll('.sk-axes rect[rx]')].filter(b => /negatif/.test(b.getAttribute('fill'))).length;
+    d.remove(); return r;
+  });
+  // Échelles : graduations rondes (1 / 2 / 2,5 / 5 × 10ⁿ), zéro inclus pour barres et aires, pas pour des lignes loin de zéro, négatifs couverts
+  const ech = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const graduations = () => [...d.querySelectorAll('.sk-axes text.sk-axe-txt[text-anchor="end"]')].map(t => Number(t.textContent.replace(/[\s\u202f\u00a0]/g, '').replace(',', '.')));
+    const r = {};
+    const L = (vals) => vals.map((v, i) => ({ m: String(i + 1).padStart(2, '0'), v }));
+    StatsKit.bloc(d, L([120, 1698, 917]), { type: 'aires', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, adaptatif: false });
+    r.aires = graduations();
+    StatsKit.bloc(d, L([11.2, 12.9, 14.6]), { type: 'lignes', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' } });
+    r.lignes = graduations();
+    StatsKit.bloc(d, L([-260, 340, 15]), { type: 'combine', titre: 't', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'compte' } });
+    r.combine = graduations();
+    d.remove(); return r;
+  });
+  const rond = l => l.length >= 3 && l.every((v, i) => !i || Math.abs((v - l[i - 1]) - (l[1] - l[0])) < 1e-9) && /^(1|2|2\.5|5)$/.test(String((l[1] - l[0]) / Math.pow(10, Math.floor(Math.log10(l[1] - l[0])))));
+  A(rond(ech.aires) && ech.aires[0] === 0 && ech.aires[ech.aires.length - 1] >= 1698, 'échelle des aires : graduations rondes depuis 0, jusqu’au-delà du maximum → ' + ech.aires.join(' '));
+  A(rond(ech.lignes) && ech.lignes[0] > 0 && ech.lignes[0] <= 11.2 && ech.lignes[ech.lignes.length - 1] >= 14.6, 'échelle des lignes : resserrée sur les valeurs (pas forcée à 0) → ' + ech.lignes.join(' '));
+  A(rond(ech.combine) && ech.combine[0] <= -260 && ech.combine.includes(0) && ech.combine[ech.combine.length - 1] >= 340, 'échelle des barres + ligne : couvre −260 … 340 et passe par 0 → ' + ech.combine.join(' '));
+  A(ax.morceaux === 2 && ax.zeroLignes === 1, 'lignes : valeur absente = trou dans la courbe (2 tronçons), axe zéro tracé (valeur négative)');
+  A(/incompatible/.test(ax.airesMoy), 'aires empilées d’une moyenne → message (les couches s’additionnent)');
+  A(ax.points === 4000 && /4\D?000 points sur 5\D?000/.test(ax.note), 'nuage de 5 000 lignes : échantillon régulier de 4 000 points, signalé → ' + ax.note);
+  A(ax.barresNeg === 1, 'barres + ligne : barre négative sous l’axe zéro, dans la couleur des négatifs');
+  // Formulaire : nuage (axes x / y) et barres + ligne (mesure de la ligne)
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'nuage');
+  const vis = await p.evaluate(() => ({ x: !document.getElementById('fX').closest('label').hidden, mes: !document.getElementById('fMesure').closest('label').hidden, dim: document.getElementById('lblDim').textContent }));
+  await p.click('#tDonnees'); await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.selectOption('#fDim', 'region'); await p.click('#fValider');
+  const tn = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(vis.x && !vis.mes && vis.dim === 'Couleur des points' && tn.type === 'nuage' && tn.x.champ === 'revenu_median' && tn.y.champ === 'chomage_pct' && tn.dimension.champ === 'region',
+    'formulaire « Nuage » : axes x / y, couleur des points, sans mesure → ' + JSON.stringify({ x: tn.x, y: tn.y }));
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'deces'); await p.selectOption('#fMesureL', 'moyenne'); await p.selectOption('#fChampL', 'chomage_pct'); await p.click('#fValider');
+  const tc = await p.evaluate(() => { const l = window.Demo.courant().tuiles; const c = document.querySelectorAll('#grille .carte'); return { t: l[l.length - 1], svg: !!c[c.length - 1].querySelector('.sk-axe-droit') }; });
+  A(tc.t.type === 'combine' && tc.t.mesure.champ === 'deces' && tc.t.mesureLigne.type === 'moyenne' && tc.t.mesureLigne.champ === 'chomage_pct' && tc.t.large && tc.svg,
+    'formulaire « Barres + ligne » : barres = somme des décès, ligne = chômage moyen (axe de droite)');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
+  A(await p.evaluate(() => /Aires empilées/.test(document.getElementById('dlgErreur').textContent)), 'formulaire : aires empilées d’une moyenne refusées');
+  await p.click('#fAnnuler');
+  const vNu = await p.evaluate(() => [DemoSpec.erreurs({ type: 'nuage', x: { champ: 'a' } }), DemoSpec.erreurs({ type: 'combine', dimension: { champ: 'm' } })]);
+  A(vNu[0].some(e => /axe y/.test(e)) && vNu[1].some(e => /mesure de la ligne/.test(e)), 'validation JSON : nuage sans axe y, barres + ligne sans mesure de ligne → erreurs');
+  // Détail au clic d'une période : la valeur de la période répartie (même mesure que la tuile), pas un nombre de lignes
+  await p.click('#grille [data-modifier="1"]'); await p.click('#tDetail'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
+  const det = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
+  await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=14');   // 2026-03
+  const rep = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[1], bloc = window.Demo.courant().tuiles[1];
+    const vals = [...c.querySelectorAll('.sk-detail .sk-ligne .sk-val')].map(v => Number(v.textContent.replace(/[\s\u202f\u00a0]/g, '').replace('−', '-')));
+    const mois = c.querySelector('.sk-ligne.sk-actif .sk-lbl').textContent, attendu = Number(c.querySelector('.sk-ligne.sk-actif .sk-val').textContent.replace(/[\s\u202f\u00a0]/g, ''));
+    return { mois, attendu, vals, somme: vals.reduce((a, b) => a + b, 0), titre: bloc.titre };
+  });
+  A(det.type === 'barres' && det.mesure.type === 'somme' && det.mesure.champ === 'solde_naturel',
+    'formulaire : détail « par commune » = même mesure que la tuile (somme du solde naturel), en barres (la colonne a des négatifs) → ' + JSON.stringify({ type: det.type, mesure: det.mesure }));
+  A(rep.vals.length === 13 && rep.somme === rep.attendu && !rep.vals.every(v => v === 1),
+    'clic sur ' + rep.mois + ' : détail par commune (12 premières + « Autres ») = solde de la période réparti (' + rep.vals.join(' ') + ' ; somme ' + rep.somme + ' = ' + rep.attendu + ')');
+  // Choix du graphique du détail : treemap refusé (solde négatif), lignes accepté ; « Automatique » réaffiché pour un type automatique
+  await p.click('#grille [data-modifier="1"]');
+  const autoAff = await p.evaluate(() => document.getElementById('fDetailType').value);
+  await p.click('#tDetail'); await p.selectOption('#fDetailType', 'treemap'); await p.click('#fValider');
+  const refusTm = await p.evaluate(() => ({ err: document.getElementById('dlgErreur').textContent, ouvert: document.getElementById('dlgTuile').open }));
+  await p.click('#tDetail'); await p.selectOption('#fDetailType', 'lignes'); await p.click('#fValider');
+  const dLig = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
+  await p.click('#grille .carte:nth-child(2) .sk-ligne.sk-clic >> nth=3');
+  const dlRendu = await p.evaluate(() => !!document.querySelectorAll('#grille .carte')[1].querySelector('.sk-detail .sk-axes path'));
+  A(autoAff === 'auto' && refusTm.ouvert && /négatives/.test(refusTm.err) && dLig.type === 'lignes' && dLig.mesure.champ === 'solde_naturel' && dlRendu,
+    'graphique du détail au choix : « Automatique » affiché, treemap refusé (valeurs négatives), lignes enregistré et dessiné → ' + refusTm.err.slice(0, 70));
+  // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 12 provinces → treemap ; colonne numérique (comptage) → histogramme
+  const autoTypes = [];
+  for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'province', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
+    await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
+    if (champ) await p.click('#tDonnees'); await p.selectOption('#fChamp', champ);
+    await p.click('#tDetail'); await p.selectOption('#fDetail', det); await p.click('#fValider');
+    autoTypes.push(det + '→' + await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].detail.type; }));
+  }
+  A(autoTypes.join(' ') === 'mois→lignes region→donut province→treemap revenu_median→histogramme',
+    'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
+  // Sous-titre, top N, filtre (Données) ; couleur unique, format, largeur (Apparence)
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'commune');
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
+  await p.fill('#fTitre', 'Naissances flamandes'); await p.fill('#fSousTitre', 'Top 5 des communes'); await p.fill('#fTop', '5');
+  const filtreCache = await p.evaluate(() => document.getElementById('fFiltreVal').closest('label').hidden);
+  await p.selectOption('#fFiltreChamp', 'region'); await p.selectOption('#fFiltreVal', 'Flandre');
+  await p.click('#tApparence'); await p.selectOption('#fCouleurMode', 'unique'); await p.fill('#fCouleur', '#c62828');
+  await p.selectOption('#fFormat', 'entier'); await p.selectOption('#fLarge', 'pleine'); await p.click('#fValider');
+  const ap = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { t, large: c.classList.contains('large'), st: (c.querySelector('.sk-sous-titre, .sk-soustitre, .sk-st') || {}).textContent || c.textContent,
+      lignes: [...c.querySelectorAll('.sk-ligne')].map(e => e.textContent), coul: getComputedStyle(c.querySelector('.sk-barre')).backgroundColor }; });
+  A(filtreCache && ap.t.sousTitre === 'Top 5 des communes' && ap.t.dimension.top === 5 && ap.t.dimension.autres === 'Autres' && ap.t.filtre.champ === 'region' && ap.t.filtre.valeur === 'Flandre'
+    && ap.t.couleur === '#c62828' && ap.t.format === 'entier' && ap.t.large === true,
+    'formulaire : sous-titre, top 5, filtre region = Flandre, couleur unique, format entier, pleine largeur → JSON ' + JSON.stringify(ap.t).slice(0, 160));
+  A(ap.large && /Top 5 des communes/.test(ap.st) && ap.lignes.length === 6 && /Autres/.test(ap.lignes[5]) && !ap.lignes.some(l => /Liège|Bruxelles|Namur/.test(l)) && ap.coul === 'rgb(198, 40, 40)',
+    'tuile dessinée : pleine largeur, sous-titre, 5 communes flamandes + « Autres », en rouge → ' + ap.lignes.length + ' lignes, ' + ap.coul);
+  const kAp = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
+  await p.click('#grille [data-modifier="' + kAp + '"]');
+  const reAp = await p.evaluate(() => ['fSousTitre', 'fTop', 'fFiltreChamp', 'fFiltreVal', 'fCouleurMode', 'fCouleur', 'fFormat', 'fLarge'].map(id => document.getElementById(id).value).join('|'));
+  await p.click('#tDonnees'); await p.fill('#fTop', ''); await p.click('#tApparence'); await p.selectOption('#fLarge', 'demi'); await p.selectOption('#fCouleurMode', ''); await p.click('#fValider');
+  const ap2 = await p.evaluate(k => window.Demo.courant().tuiles[k], kAp);
+  A(reAp === 'Top 5 des communes|5|region|Flandre|unique|#c62828|entier|pleine' && !ap2.dimension.top && !ap2.dimension.autres && !ap2.large && !ap2.couleur && ap2.filtre.valeur === 'Flandre',
+    'relu au formulaire ; top vidé → toutes les valeurs, « Une colonne », couleur de la palette (filtre gardé) → ' + reAp);
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  // Couleur d'un KPI au formulaire
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.selectOption('#kCouleurMode', 'unique'); await p.fill('#kCouleur', '#00897b'); await p.click('#fValider');
+  A(await p.evaluate(() => window.Demo.courant().kpis[0].couleur === '#00897b' && /--sk-kpi:\s*#00897b/.test(document.querySelector('#kpis .sk-kpi').getAttribute('style') || '')), 'KPI : couleur choisie au formulaire');
+  await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.selectOption('#kCouleurMode', ''); await p.click('#fValider');
+  A(await p.evaluate(() => !('couleur' in window.Demo.courant().kpis[0])), 'KPI : « Par défaut » retire la couleur');
+  // Titre et mesure du détail au formulaire (onglet Détail au clic) : écrits dans le JSON, relus, gardés quand on ne change que le titre
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
+  await p.click('#tDetail');
+  const avantDet = await p.evaluate(() => ({ titre: document.getElementById('fDetTitre').closest('label').hidden, champ: document.getElementById('lblDetChamp').hidden }));
+  await p.selectOption('#fDetail', 'commune'); await p.fill('#fDetTitre', 'Communes de la région'); await p.selectOption('#fDetMesure', 'moyenne');
+  const champVu = await p.evaluate(() => !document.getElementById('lblDetChamp').hidden);
+  await p.selectOption('#fDetChamp', 'chomage_pct'); await p.click('#fValider');
+  const dTit = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(avantDet.titre && avantDet.champ && champVu && dTit.detail.titre === 'Communes de la région' && dTit.detail.mesure.type === 'moyenne' && dTit.detail.mesure.champ === 'chomage_pct'
+    && dTit.detail.type === 'barres' && dTit.mesure.champ === 'naissances' && !('mesurePropre' in dTit.detail),
+    'détail : titre et mesure propres (moyenne du chômage sous une somme de naissances), champs cachés sans colonne de détail → ' + JSON.stringify(dTit.detail));
+  const kDet = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
+  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail');
+  const relDet = await p.evaluate(() => ({ t: document.getElementById('fDetTitre').value, m: document.getElementById('fDetMesure').value, c: document.getElementById('fDetChamp').value }));
+  await p.fill('#fDetTitre', ''); await p.click('#fValider');
+  const dTit2 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
+  A(relDet.t === 'Communes de la région' && relDet.m === 'moyenne' && relDet.c === 'chomage_pct' && dTit2.titre === 'par commune' && dTit2.mesure.type === 'moyenne',
+    'détail relu au formulaire ; titre vidé → automatique (« par commune »), mesure propre gardée → ' + JSON.stringify(relDet));
+  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail'); await p.selectOption('#fDetMesure', ''); await p.click('#fValider');
+  const dTit3 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
+  A(dTit3.mesure && dTit3.mesure.type === 'somme' && dTit3.mesure.champ === 'naissances', '« Celle de la tuile » : le détail reprend la mesure de la tuile');
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
+  await p.selectOption('#selJeu', 'A');
+  const kEmp = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.detail && t.detail.type === 'barres-empilees'));
+  await p.click('#grille [data-modifier="' + kEmp + '"]'); await p.click('#tDonnees'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
+  A(await p.evaluate(k => { const t = window.Demo.courant().tuiles[k]; return t.titre === 'Retitrée' && t.detail.type === 'barres-empilees' && !!t.detail.series; }, kEmp),
+    'détail « barres empilées » (hors liste) gardé tel quel quand on retitre la tuile au formulaire');
+  await p.selectOption('#selJeu', 'C');
+  // StatsKit : un détail sans mesure propre reprend celle du bloc
+  const her = await p.evaluate(() => { const d = document.createElement('div'); document.body.appendChild(d);
+    const b = StatsKit.bloc(d, [{ g: 'a', c: 'x', v: 10 }, { g: 'a', c: 'y', v: 5 }, { g: 'b', c: 'x', v: 1 }],
+      { type: 'barres', titre: 't', dimension: { champ: 'g' }, mesure: { type: 'somme', champ: 'v' }, detail: { type: 'treemap', dimension: { champ: 'c' } } });
+    const s = b.ouvrirDetail('a'); const r = s.items.map(i => i.cle + ':' + i.valeur).join(' '); d.remove(); return r; });
+  A(her === 'x:10 y:5', 'StatsKit : détail sans mesure propre = mesure du bloc (somme 10 / 5, pas 1 / 1) → ' + her);
+
+  // ── Stabilisation ──
+  await p.selectOption('#selJeu', 'B'); await p.waitForFunction(() => /460 lignes/.test(document.getElementById('resume').textContent));
+  // JSON → Formulaire → JSON : réglages avancés (inconnus du formulaire) gardés ; sans retouche, JSON identique
+  await p.click('#grille [data-modifier="0"]');
+  const av = await p.evaluate(() => { const t = JSON.parse(document.getElementById('fJson').value);
+    t.legende = false; t.couleurNegative = '#123456'; t.hauteur = 180; t.mesure.unite = '€'; t.reglageInconnu = { a: 1 }; return t; });
+  await p.fill('#fJson', JSON.stringify(av, null, 2));
+  await p.waitForFunction(() => /formulaire mis à jour/.test(document.getElementById('jsonEtat').textContent));
+  await p.click('#tApparence'); await p.click('#tDonnees');   // navigation dans les onglets : rien ne change
+  const rt = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
+  A(JSON.stringify(rt) === JSON.stringify(av), 'JSON → formulaire (synchro en direct) → JSON sans retouche : configuration identique (légende, hauteur, couleurNegative, unité, réglage inconnu, ratio du détail)');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'CA (retitré)');
+  const enDirect = await p.evaluate(() => JSON.parse(document.getElementById('fJson').value));
+  A(enDirect.titre === 'CA (retitré)' && enDirect.hauteur === 180 && /à jour/.test(await p.textContent('#jsonEtat')),
+    'saisie dans le formulaire : JSON réécrit aussitôt (titre), réglages avancés gardés');
+  await p.click('#fValider');
+  const sv = await p.evaluate(() => window.Demo.courant().tuiles[0]);
+  A(sv.titre === 'CA (retitré)' && sv.legende === false && sv.couleurNegative === '#123456' && sv.hauteur === 180 && sv.mesure.unite === '€' && sv.reglageInconnu.a === 1 && sv.detail.ratio === 34,
+    'titre changé au formulaire puis Enregistrer : tous les réglages avancés gardés → ' + JSON.stringify({ t: sv.titre, l: sv.legende, h: sv.hauteur, r: sv.detail && sv.detail.ratio }));
+  // KPI « nombre de ménages » (compte, une fois par ménage) : le formulaire garde « une fois par »
+  await p.click('#btnAjoutKpi');
+  await p.fill('#fJson', JSON.stringify({ libelle: 'Clients', mesure: { type: 'compte', distinct: 'client' }, couleur: '#00897b', infobulle: [{ type: 'somme', champ: 'montant', libelle: 'CA : {n}' }] }));
+  await p.waitForFunction(() => document.getElementById('kLibelle').value === 'Clients');
+  await p.fill('#kLibelle', 'Clients (une fois)'); await p.click('#fValider');
+  const kc = await p.evaluate(() => { const l = window.Demo.courant().kpis; return l[l.length - 1]; });
+  A(kc.libelle === 'Clients (une fois)' && kc.mesure.type === 'compte' && kc.mesure.distinct === 'client' && kc.couleur === '#00897b' && kc.infobulle.length === 1,
+    'KPI compte « une fois par client » modifié au formulaire : distinct, couleur et infobulle gardés → ' + JSON.stringify(kc));
+
+  await fin();
+})();

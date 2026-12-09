@@ -1,0 +1,140 @@
+/*
+ * tests/demo-memoire.test.js — démonstration de StatsKit : mémoire du navigateur (préférences, palette, configuration des jeux) et colonnes dérivées.
+ * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-memoire.test.js   (toutes les suites : npm test)
+ */
+const { A } = require('./_harness');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { ouvrirDemo } = require('./_demo');
+
+(async () => {
+  const { b, errs, URL_DEMO, fin } = await ouvrirDemo();
+  // Préférences d'affichage gardées d'une ouverture à l'autre (onglet, colonnes, thème, jeu) ; stockage illisible → valeurs par défaut
+  const cp = await b.newContext({ viewport: { width: 1280, height: 900 } }); const pp = await cp.newPage();
+  pp.on('pageerror', e => errs.push('préférences : ' + e.message));
+  await pp.goto(URL_DEMO); await pp.waitForSelector('#grille .carte');
+  await pp.selectOption('#selJeu', 'B'); await pp.click('#choixCols [data-cols="3"]'); await pp.click('#btnTheme'); await pp.click('#tTableau');
+  await pp.reload(); await pp.waitForSelector('#tableau table');
+  const pr = await pp.evaluate(() => ({ jeu: document.getElementById('selJeu').value, cols: document.getElementById('grille').dataset.cols,
+    actif: document.querySelector('#choixCols .actif').dataset.cols, theme: document.documentElement.dataset.theme,
+    onglet: document.querySelector('#ongletsPage [aria-selected="true"]').dataset.onglet, cle: Object.keys(localStorage) }));
+  A(pr.jeu === 'B' && pr.cols === '3' && pr.actif === '3' && pr.theme === 'dark' && pr.onglet === 'tableau' && pr.cle.join() === 'statskit-demo.prefs',
+    'préférences reprises après rechargement : jeu B, 3 colonnes, thème sombre, onglet Tableau → ' + JSON.stringify(pr));
+  await pp.evaluate(() => localStorage.setItem('statskit-demo.prefs', '{pas du json'));
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  A(await pp.evaluate(() => document.getElementById('selJeu').value === 'A' && document.documentElement.dataset.theme === 'light'),
+    'préférences illisibles : ignorées, page par défaut (jeu A, thème clair)');
+
+  // Palette de la page : appliquée à toutes les tuiles (couleurs fixées comprises), gardée après rechargement ; une tuile garde la sienne
+  await pp.selectOption('#selPalette', 'bleus');
+  const couleursPage = () => pp.evaluate(() => [...document.querySelectorAll('#grille .sk-barre, #grille svg rect:not(.sk-bande), #grille circle, #grille path[fill]:not([fill="none"])')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor).filter(c => c && c !== 'none' && !/^rgba?\(0, 0, 0, 0\)|transparent/.test(c)));
+  const bleus = await pp.evaluate(() => StatsKit.PALETTES.bleus.map(c => { const e = document.createElement('i'); e.style.color = c; document.body.appendChild(e); const r = getComputedStyle(e).color; e.remove(); return [c, r]; }).flat());
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const cp1 = await couleursPage();
+  A(await pp.inputValue('#selPalette') === 'bleus' && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
+    'palette de la page « bleus » : toutes les tuiles en bleus, aperçu affiché, gardée après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
+  const t0 = await pp.evaluate(() => window.Demo.courant().tuiles[0].palette);
+  const c0 = await pp.evaluate(() => [...document.querySelectorAll('#grille .carte:nth-child(1) .sk-barre, #grille .carte:nth-child(1) svg rect:not(.sk-bande), #grille .carte:nth-child(1) circle')]
+    .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor));
+  A(t0 === 'chaude' && c0.some(c => /#7f0000|#b30000|rgb\(127, 0, 0\)|rgb\(179, 0, 0\)/.test(c)), 'palette propre à une tuile (« chaude ») : prioritaire sur celle de la page → ' + c0.slice(0, 3).join(' '));
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
+  await pp.selectOption('#selPalette', '');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles[0].palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette),
+    'retour à « Palette de la page » puis « Couleurs des tuiles » : rien ne reste');
+
+  // Configuration des jeux A / B / C gardée d'une ouverture à l'autre (ex. le détail au clic d'une tuile) ; « ↺ Tuiles d'origine » l'efface
+  const detail0 = () => pp.evaluate(() => { const t = window.Demo.courant().tuiles[0]; return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; });
+  const origine = await detail0(), cols = await pp.evaluate(() => window.Demo.courant().colonnes);
+  const autre = cols.find(c => c !== origine);
+  A(await pp.evaluate(() => document.getElementById('btnOrigine').hidden), 'configuration d’origine : bouton « ↺ Tuiles d’origine » caché');
+  await pp.click('#grille .carte:nth-child(1) [data-modifier]'); await pp.click('#tDetail'); await pp.selectOption('#fDetail', autre); await pp.click('#fValider');
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const gard = { detail: await detail0(), bouton: await pp.evaluate(() => !document.getElementById('btnOrigine').hidden),
+    cles: await pp.evaluate(() => Object.keys(localStorage).sort().join()) };
+  A(gard.detail === autre && gard.bouton && gard.cles === 'statskit-demo.config,statskit-demo.prefs',
+    'détail au clic modifié : gardé après rechargement (« ' + origine + ' » → « ' + autre + ' »), bouton « ↺ Tuiles d’origine » visible → ' + JSON.stringify(gard));
+  await pp.click('#btnOrigine'); await pp.reload(); await pp.waitForSelector('#grille .carte');
+  A(await detail0() === origine && await pp.evaluate(() => document.getElementById('btnOrigine').hidden && !localStorage.getItem('statskit-demo.config')),
+    '« ↺ Tuiles d’origine » : configuration d’origine rétablie et effacée du navigateur');
+  // Tuiles automatiques de chaque jeu : acceptées à la relecture (même validation que l'onglet JSON) → gardées
+  const auto = {};
+  for (const id of ['A', 'B', 'C', 'D']) {
+    await pp.selectOption('#selJeu', id); await pp.click('#btnAuto');
+    auto[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles }));
+  }
+  await pp.reload(); await pp.waitForSelector('#grille .carte');
+  const relu = {};
+  for (const id of ['A', 'B', 'C', 'D']) { await pp.selectOption('#selJeu', id); relu[id] = await pp.evaluate(() => JSON.stringify({ k: window.Demo.courant().kpis, t: window.Demo.courant().tuiles })); }
+  A(['A', 'B', 'C', 'D'].every(id => relu[id] === auto[id]), 'tuiles automatiques des jeux A, B, C et D gardées telles quelles après rechargement');
+  await pp.evaluate(() => localStorage.setItem('statskit-demo.config', JSON.stringify({ A: { kpis: [], tuiles: [{ type: 'barres', dimension: { champ: 'colonne_inconnue' } }] } })));
+  await pp.reload(); await pp.waitForSelector('#grille .carte'); await pp.selectOption('#selJeu', 'A');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles.length > 1 && !JSON.parse(localStorage.getItem('statskit-demo.config') || '{}').A),
+    'configuration gardée invalide (colonne inconnue) : ignorée et effacée, jeu A d’origine');
+  await cp.close();
+
+  // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──
+  {
+    const cd = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }); const pd = await cd.newPage();
+    pd.on('pageerror', e => errs.push('dérivée : ' + e.message));
+    await pd.goto(URL_DEMO); await pd.waitForSelector('#grille .carte');
+    const fmts = await pd.evaluate(() => ['2025-03', '2025-11-30', '15/03/2025', '2025 T3', '2025-S2', 2024, '2024', 'mars', '', '2025-13']
+      .map(v => ['annee', 'trimestre', 'semestre', 'mois'].map(c => DemoSpec.deriver(c, v)).join('/')).join(' | '));
+    A(fmts === '2025/2025 T1/2025 S1/3 | 2025/2025 T4/2025 S2/11 | 2025/2025 T1/2025 S1/3 | 2025/2025 T3/2025 S2/ | 2025//2025 S2/ | 2024/// | 2024/// | /// | /// | ///',
+      'colonne dérivée : formats lus (« 2025-03 », « 2025-11-30 », « 15/03/2025 », « 2025 T3 », « 2025-S2 », année seule) ; illisible ou mois 13 → vide → ' + fmts);
+    await pd.selectOption('#selJeu', 'C'); await pd.click('#tTableau');
+    await pd.click('#btnDerivee');
+    const dlg = await pd.evaluate(() => ({ sources: [...document.querySelectorAll('#derSource option')].map(o => o.value), calculs: [...document.querySelectorAll('#derCalcul option')].map(o => o.value),
+      nom: document.getElementById('derNom').value, apercu: document.getElementById('derEtat').textContent, ok: !document.getElementById('derOk').disabled }));
+    A(dlg.sources.join() === 'mois' && dlg.calculs.join() === 'annee,trimestre,semestre,mois' && dlg.nom === 'annee' && /2025-\d\d → 2025/.test(dlg.apercu) && /2 valeur\(s\)/.test(dlg.apercu) && dlg.ok,
+      'colonne dérivée : source « mois » seule proposée (colonne de mois), 4 calculs, nom « annee », aperçu « 2025-03 → 2025 », 2 valeurs → ' + JSON.stringify(dlg));
+    await pd.fill('#derNom', 'mois'); const pris = await pd.evaluate(() => ({ e: document.getElementById('derEtat').textContent, off: document.getElementById('derOk').disabled }));
+    A(/existe déjà/.test(pris.e) && pris.off, 'colonne dérivée : un nom déjà pris est refusé (« Créer » inactif)');
+    await pd.fill('#derNom', 'annee'); await pd.click('#derOk');
+    const cree = await pd.evaluate(() => { const j = window.Demo.courant(), i = j.colonnes.indexOf('annee');
+      return { apres: j.colonnes[i - 1], ok: j.lignes.every(r => r.annee === Number(String(r.mois).slice(0, 4))), th: [...document.querySelectorAll('#tableau th')].map(t => t.textContent).find(t => /^annee/.test(t)),
+        puce: document.getElementById('listeDerivees').textContent, msg: document.getElementById('message').textContent, garde: JSON.parse(localStorage.getItem('statskit-demo.config')).C.derivees }; });
+    A(cree.apres === 'mois' && cree.ok && /dérivée de mois/.test(cree.th) && /annee/.test(cree.puce) && /créée/.test(cree.msg)
+      && JSON.stringify(cree.garde) === '[{"nom":"annee","source":"mois","calcul":"annee"}]',
+      'colonne dérivée : « annee » placée après « mois », valeur juste sur chaque ligne, signalée dans le tableau, gardée dans la configuration → ' + JSON.stringify(cree));
+    // une tuile qui s'en sert (heatmap province × année), puis rechargement : colonne et tuile reprises
+    await pd.evaluate(() => { const j = window.Demo.courant(); j.tuiles.push({ type: 'heatmap', titre: 'Naissances par année', dimension: { champ: 'province' }, colonnes: { champ: 'annee' }, mesure: { type: 'somme', champ: 'naissances' } }); });
+    await pd.click('#btnDerivee'); await pd.selectOption('#derCalcul', 'trimestre'); await pd.click('#derOk');   // déclenche garderConfig + rendu
+    await pd.reload(); await pd.waitForSelector('#tableau table'); await pd.selectOption('#selJeu', 'C');   // onglet Tableau gardé
+    await pd.click('#tGraphes'); await pd.waitForSelector('#grille .carte');
+    const relu = await pd.evaluate(() => { const j = window.Demo.courant(), c = [...document.querySelectorAll('#grille .carte')].find(e => /Naissances par année/.test(e.textContent));
+      return { cols: j.colonnes.filter(x => /annee|trimestre/.test(x)), cases: c ? c.querySelectorAll('rect.sk-case').length : 0, err: c ? !!c.querySelector('.sk-erreur, .erreur') : true, t: j.lignes[0].trimestre, attendu: new Set(j.lignes.map(r => r.province)).size * new Set(j.lignes.map(r => r.annee)).size }; });
+    A(relu.cols.join() === 'annee,trimestre' && relu.cases === relu.attendu && relu.cases >= 20 && !relu.err && /^\d{4} T[1-4]$/.test(relu.t),
+      'colonne dérivée : après rechargement, « annee » et « trimestre » recalculées, la tuile qui s’en sert est dessinée (une case par province et par année) → ' + JSON.stringify(relu));
+    // suppression refusée tant qu'une tuile s'en sert ; « trimestre » (libre) supprimée puis rétablie par « Annuler »
+    await pd.click('#tTableau');
+    await pd.click('#listeDerivees li:first-child .der-x');
+    const refus = await pd.evaluate(() => ({ m: document.getElementById('message').textContent, cols: window.Demo.courant().colonnes.includes('annee') }));
+    A(/sert à : tuile « Naissances par année »/.test(refus.m) && refus.cols, 'colonne dérivée utilisée par une tuile : suppression refusée, avec le nom de la tuile');
+    await pd.click('#listeDerivees li:nth-child(2) .der-x');
+    const sup = await pd.evaluate(() => ({ cols: window.Demo.courant().colonnes.includes('trimestre'), cell: 'trimestre' in window.Demo.courant().lignes[0] }));
+    await pd.click('#message .lien');
+    const ret = await pd.evaluate(() => window.Demo.courant().colonnes.includes('trimestre'));
+    A(!sup.cols && !sup.cell && ret, 'colonne dérivée libre : supprimée (colonne et cellules), puis rétablie par « Annuler »');
+    // export Excel : ligne « colonne » dans « configuration » ; réimport → recalculée (pas en double), tuile reprise
+    const [dx] = await Promise.all([pd.waitForEvent('download'), pd.click('#btnXlsx')]);
+    const fx = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'skder-')), 'der.xlsx'); await dx.saveAs(fx);
+    const xr = await pd.evaluate(async b64 => {
+      const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+      const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'colonne');
+      const re = await DemoIO.lire(new File([u], 'der.xlsx'));
+      await window.Demo.importer(new File([u], 'der.xlsx')); await new Promise(r => setTimeout(r, 400));
+      const j = window.Demo.courant();
+      return { resume: conf.map(r => r.resume), derivees: re.derivees.map(d => d.nom), colsLues: re.colonnes.filter(c => /annee|trimestre/.test(c)).length,
+        importe: j.colonnes.filter(c => /annee|trimestre/.test(c)), tuile: j.tuiles.some(t => t.titre === 'Naissances par année'), nom: j.nom, juste: j.lignes.every(r => r.annee === Number(String(r.mois).slice(0, 4))) };
+    }, fs.readFileSync(fx).toString('base64'));
+    A(xr.resume.join(' | ') === 'annee = année de « mois » | trimestre = trimestre de « mois »' && xr.derivees.join() === 'annee,trimestre' && xr.colsLues === 0
+      && xr.importe.join() === 'annee,trimestre' && xr.tuile && /importé/.test(xr.nom) && xr.juste,
+      'export Excel : colonnes dérivées dans « configuration » (résumé en clair) ; réimport → recalculées une seule fois, tuile reprise → ' + JSON.stringify(xr));
+    await cd.close();
+  }
+
+  await fin();
+})();

@@ -1,0 +1,94 @@
+/*
+ * tests/demo-acces.test.js — démonstration de StatsKit : accessibilité, tactile (44 px), performances (10 000 à 200 000 lignes), écrans 360 à 1280 px.
+ * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-acces.test.js   (toutes les suites : npm test)
+ */
+const { A } = require('./_harness');
+const path = require('path');
+const { ouvrirDemo, choisirJeu } = require('./_demo');
+
+(async () => {
+  const { b, p, srv, errs, etat, URL_DEMO, dir, fin } = await ouvrirDemo();
+  await choisirJeu(p, 'B');   // état de départ : jeu B
+  // Clavier et lecteurs d'écran : Importer atteignable, détail annoncé (aria-expanded), treemap cliquable exposé, un arrêt par part d'anneau
+  const kb = await p.evaluate(() => {
+    const imp = document.getElementById('btnImport'); imp.focus();
+    const bar = document.querySelector('#grille .sk-ligne.sk-clic');
+    return { imp: document.activeElement === imp && imp.tagName === 'BUTTON', exp: bar.getAttribute('aria-expanded'),
+      ...(() => { const d = document.createElement('div'); document.body.appendChild(d);   // anneau cliquable (celui du jeu B a été changé en barres plus haut)
+        StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }, { a: 'y' }], { type: 'donut', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+        const r = { cercles: d.querySelectorAll('circle[tabindex]').length, cerclesCle: d.querySelectorAll('circle[data-sk-cle]').length, legende: d.querySelectorAll('.sk-leg-ligne[tabindex="0"]').length };
+        d.remove(); return r; })() };
+  });
+  await p.focus('#grille .sk-ligne.sk-clic'); await p.keyboard.press('Enter');
+  const kb2 = await p.evaluate(() => ({ exp: document.querySelector('#grille .sk-ligne.sk-actif').getAttribute('aria-expanded'), det: !!document.querySelector('#grille .sk-detail-tete') }));
+  A(kb.imp && kb.exp === 'false' && kb2.exp === 'true' && kb2.det && kb.cercles === 0 && kb.cerclesCle === 2 && kb.legende === 2,
+    'clavier : « Importer » est un bouton ; Entrée ouvre le détail, aria-expanded false → true ; anneau : un seul arrêt par part (légende) → ' + JSON.stringify(Object.assign(kb, { apres: kb2.exp })));
+  A(await p.evaluate(() => { const d = document.createElement('div'); document.body.appendChild(d);
+    StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }], { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+    const r = d.querySelector('svg').getAttribute('role') === 'group' && d.querySelectorAll('g[role="button"]').length === 2; d.remove(); return r; }),
+    'treemap cliquable : svg role="group" (boutons exposés aux lecteurs d’écran)');
+  // Export sans KPI ni tuile puis réimport : rien ne réapparaît (pas de tuiles automatiques)
+  await p.evaluate(() => { const c = window.Demo.courant(); c.kpis.length = 0; c.tuiles.length = 0; window.Demo.choisir(c); });
+  const [dv] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fv = path.join(dir, 'vide.xlsx'); await dv.saveAs(fv);
+  await p.setInputFiles('#fichier', fv); await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+  const vide = await etat();
+  A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /0 KPI, 0 tuile\)/.test(vide.msg),
+    'export puis réimport sans KPI ni tuile : 0 KPI, 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
+
+  // Tactile : cibles d'au moins 44 px (lignes de barres : 32 px)
+  {
+    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const pt = await ct.newPage();
+    await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte');
+    const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
+      // Zones d'une carte et bulles : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8), la liste reste au clavier.
+      if (!r.width || e.matches('.sk-zone, circle')) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
+      .map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)));
+    A(!petits.length, 'tactile (390 px) : boutons, listes et icônes ≥ 44 px, lignes de barres ≥ 32 px' + (petits.length ? ' → ' + petits.slice(0, 5).join(', ') : ''));
+    await ct.close();
+  }
+
+  // Performances : import CSV + analyse + tuiles, puis tableau, page suivante et tri, à 10 000 / 100 000 / 200 000 lignes
+  for (const n of [10000, 100000, 200000]) {
+    const r = await p.evaluate(async n => {
+      const nats = ['BE', 'FR', 'NL', 'IT', 'MA', 'RO', 'ES', 'PL']; const l = ['hh;sexe;age;nationalite;revenu;commune'];
+      for (let i = 0; i < n; i++) l.push((i >> 1) + ';' + (i % 2 ? 'M' : 'F') + ';' + (i * 7 % 95) + ';' + nats[i % 8] + ';' + ((i * 37) % 5000 + 800) + ',5;C' + (i % 40));
+      const f = new File([l.join('\n')], 'perf' + n + '.csv'); const msg = document.getElementById('message');
+      const t0 = performance.now();
+      await new Promise(res => { const o = new MutationObserver(() => { if (/importées/.test(msg.textContent)) { o.disconnect(); res(); } }); o.observe(msg, { childList: true, subtree: true, characterData: true }); window.Demo.importer(f); });
+      const t1 = performance.now(); document.getElementById('tTableau').click();
+      const t2 = performance.now(); document.querySelector('#tableau [data-page="1"]').click();
+      const t3 = performance.now(); document.querySelectorAll('#tableau th button')[2].click();
+      const t4 = performance.now(); const info = document.querySelector('#tableau .tab-info').textContent; document.getElementById('tGraphes').click();
+      return { n, importer: Math.round(t1 - t0), tableau: Math.round(t2 - t1), page: Math.round(t3 - t2), tri: Math.round(t4 - t3),
+        lignes: window.Demo.courant().lignes.length, tuiles: document.querySelectorAll('#grille .carte').length, info };
+    }, n);
+    // plafonds larges (CI à 2 cœurs) : mesuré en local ≈ 0,1 / 0,6 / 1,2 s pour l'import, < 50 ms pour le tableau
+    A(r.lignes === n && r.tuiles >= 3 && r.importer < 20000 && r.tableau < 3000 && r.page < 3000 && r.tri < 5000 && /page 1 \//.test(r.info),
+      n.toLocaleString('fr-BE') + ' lignes : import + tuiles ' + r.importer + ' ms, tableau ' + r.tableau + ' ms, page suivante ' + r.page + ' ms, tri ' + r.tri + ' ms');
+  }
+
+  // Écrans 360 / 412 / 768 / 1280 px : aucun défilement horizontal (graphiques A et B, tableau, fenêtre), valeurs des KPI entières
+  for (const w of [360, 412, 768, 1280]) {
+    const cv = await b.newContext({ viewport: { width: w, height: 800 } }); const pv = await cv.newPage();
+    pv.on('pageerror', e => errs.push(w + ' px : ' + e.message));
+    await pv.goto(URL_DEMO); await pv.waitForSelector('#grille .carte');
+    const deborde = () => pv.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#kpis .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
+    const r = { A: await deborde(), kA: await coupes() };
+    await pv.selectOption('#selJeu', 'B'); r.B = await deborde(); r.kB = await coupes();
+    await pv.selectOption('#selJeu', 'D'); r.D = await deborde(); r.kD = await coupes();
+    await pv.selectOption('#selJeu', 'C'); r.C = await deborde(); r.kC = await coupes();
+    r.xC = await pv.evaluate(() => { const t = [...document.querySelectorAll('#grille .sk-axes')][0]; if (!t) return 'aucun axe';   // libellés de l'axe x sans chevauchement
+      const b = [...t.querySelectorAll('text.sk-axe-txt[text-anchor="middle"]')].map(e => e.getBBox()); return b.some((x, i) => i && x.x < b[i - 1].x + b[i - 1].width) ? 'chevauchement' : b.length; });
+    await pv.selectOption('#selJeu', 'B');
+    await pv.click('#tTableau'); r.tab = await deborde(); await pv.click('#tGraphes');
+    await pv.click('#btnAjout'); r.dlg = await deborde();
+    r.dlgDedans = await pv.evaluate(() => { const x = document.getElementById('dlgTuile').getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth; });
+    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4,
+      w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre), aucune valeur de KPI coupée → ' + JSON.stringify(r));
+    await cv.close();
+  }
+
+  await fin();
+})();

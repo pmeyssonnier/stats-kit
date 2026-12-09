@@ -56,6 +56,20 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   niveaux, mesure, détail) reste écrite en code. Sans changement visible (champs et JSON comparés avant / après sur toutes
   les tuiles et tous les KPI des jeux A à E, et pour chaque type en ajout).
 
+### Tests
+- **Suites découpées par thème** : `tests/stats-kit-demo.test.js` (1 392 lignes, un seul scénario) devient 11 suites
+  indépendantes (`demo-base`, `demo-tuiles`, `demo-import`, `demo-graphiques`, `demo-cartes`, `demo-selecteurs`,
+  `demo-formulaire`, `demo-acces`, `demo-memoire`, `demo-jeux`, `demo-chargement`). Chacune ouvre sa page
+  (`tests/_demo.js` : `ouvrirDemo`, `choisirJeu`, `importerCsv`) et pose son état de départ ; les 213 vérifications sont
+  toutes conservées.
+- **`demo-calculs`** (nouveau, sans navigateur, < 0,1 s) : `DemoSpec` (validation des tuiles, KPI, sélecteurs et colonnes
+  dérivées ; conversion ; dates), `DemoAuto` (genre des colonnes, tranches, tuiles proposées valides pour chaque jeu) et
+  `StatsKit.lireDate`.
+- **`demo-aller-retour`** (nouveau) : chaque tuile et KPI des jeux A à E, ✏️ puis « Enregistrer » sans retouche → JSON
+  strictement identique.
+- **`tests/lancer.js`** : `npm test` lance les suites une par une et affiche un bilan (vérifications, échecs, durée) ;
+  `npm run test:calculs` : seulement les suites sans navigateur ; `node tests/lancer.js <suite>…` : les suites nommées.
+
 ## [0.5.0] — 2026-12-09
 
 Bulles par série (couleur, légende cliquable, une bulle par catégorie et par série) ; démonstration : colonnes dérivées

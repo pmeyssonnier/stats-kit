@@ -1,6 +1,6 @@
 /*
  * tests/stats-kit.test.js — StatsKit (src/stats-kit.js) : calculs PURS, sans navigateur.
- * La démonstration (demo/) en charge une copie (demo/lib/stats-kit.js), contrôlée par tests/stats-kit-demo.test.js.
+ * La démonstration (demo/) en charge une copie (demo/lib/stats-kit.js), contrôlée par tests/demo-base.test.js (calculs de la démo : tests/demo-calculs.test.js).
  * Mesures (compte, somme, moyenne, médiane, distinct, part, « une fois par clé »), agrégation (classes, séries, tri,
  * « top N + Autres »), préparation du Sankey, échappement des rendus. Données fictives.
  */
