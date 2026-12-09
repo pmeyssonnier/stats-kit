@@ -3,6 +3,10 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+Version de développement : `0.7.0-dev` (`StatsKit.version`, `package.json`).
+
 ## [0.6.0] — 2026-12-09
 
 Registre des types (`StatsKit.types`), rendu factorisé et `StatsKit.esc` ; nuage par série et diagramme de Gantt ;
