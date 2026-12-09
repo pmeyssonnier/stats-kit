@@ -3,7 +3,12 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.7.0] — 2026-12-09
+
+Le KPI devient une tuile (type `kpi` : un chiffre, un chiffre par valeur d'une dimension, ou plusieurs mesures) avec un
+seul bouton « + Ajouter une tuile ▾ » et une bande de KPI ; trois nouveaux types de tuile : table (dimensions et mesures,
+total, tri au clic), tableau croisé (lignes × colonnes, totaux, chaleur) et jauge (demi-cercle, seuils, objectif), avec
+des exemples dans les jeux A, B et D. Les configurations et classeurs de la 0.6.0 (KPI à part) sont repris.
 
 ### Bibliothèque
 - **Type `kpi` dans le registre** (`StatsKit.types`, dessiné par `StatsKit.bloc`) : un indicateur est un bloc comme un
