@@ -19,6 +19,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.click('#propositions summary');
   await p.uncheck('#propListe input[value="pays-hier:nationalite"]');
   await p.click('#propOk');
+  await p.waitForFunction(() => window.Demo.courant().derivees.length === 4, null, { timeout: 5000 }).catch(() => {});
   const b1 = await p.evaluate(() => { const j = window.Demo.courant();
     return { cols: j.colonnes.slice(-3), der: j.derivees.map(d => d.nom).join(), ids: [...document.querySelectorAll('#propListe input')].map(i => i.value), msg: document.getElementById('message').textContent,
       garde: JSON.parse(localStorage.getItem('statskit-demo.config')).A.derivees.length, eu: j.lignes.filter(l => l.nationalite === 'BEL').every(l => l.sous_continent === 'Europe de l\'Ouest' && l.continent === 'Europe') }; });
@@ -46,7 +47,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.fill('#chValeurs tr[data-v="F"] .ch-lib', 'Femmes (F)');
   await p.click('#chValeurs tr[data-v="F"] [data-monter]');
   await p.click('#chOk');
-  const d1 = await p.evaluate(() => ({ e: window.Demo.courant().champs.sexe, sel: document.activeElement.dataset.champ || document.activeElement.id }));
+  await p.waitForFunction(() => { const e = window.Demo.courant().champs.sexe; return e && e.libelles && e.libelles.F === 'Femmes (F)'; }, null, { timeout: 5000 }).catch(() => {});   // « close » de la fenêtre : asynchrone
+  const d1 = await p.evaluate(() => ({ e: Object.assign({ libelles: {}, ordre: [], couleurs: {} }, window.Demo.courant().champs.sexe), sel: document.activeElement.dataset.champ || document.activeElement.id }));
   A(d1.e.nom === 'Sexe' && d1.e.libelles.F === 'Femmes (F)' && d1.e.ordre.join() === 'F,M' && d1.e.couleurs.M === '#1a237e', 'Enregistrer : libellé et ordre écrits dans le dictionnaire → ' + JSON.stringify(d1.e));
   await p.click('#tGraphes');
   const leg = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')].find(c => /Femmes \(F\)/.test(c.textContent)); return c ? c.querySelector('h3, .carte-titre')?.textContent || 'ok' : null; });
@@ -68,6 +70,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const t0 = await p.evaluate(() => ({ vu: !document.getElementById('derTranches').hidden, bornes: document.getElementById('derBornes').value, unite: document.getElementById('derUnite').value }));
   await p.fill('#derBornes', '18 ; 65'); await p.fill('#derNom', 'grand_age');
   await p.click('#derOk');
+  await p.waitForFunction(() => window.Demo.courant().derivees.some(d => d.nom === 'grand_age'), null, { timeout: 5000 }).catch(() => {});
   const t1 = await p.evaluate(() => { const j = window.Demo.courant(); return { d: j.derivees.find(d => d.nom === 'grand_age'), v: [...new Set(j.lignes.map(l => l.grand_age))].sort() }; });
   A(t0.vu && /^15 ; 25 .*75$/.test(t0.bornes) && t0.unite === 'ans' && t1.d && t1.d.classes.length === 3 && t1.v.join() === '0 – 17 ans,18 – 64 ans,65 ans et +',
     'colonne dérivée « tranches » : bornes d’âge proposées (15 … 75 ans), bornes saisies → 3 tranches → ' + JSON.stringify({ t0, v: t1.v }));
