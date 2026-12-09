@@ -26,6 +26,7 @@
  *   exporterPng(el, nomFichier?)            → image PNG de l'élément (repli SVG si le navigateur refuse le canvas)
  *   types                                   → registre des types de graphique (lecture seule) : { barres: { libelle, famille, parts?,
  *                                             negatif?, large?, champs: [...] }, … } — cf. « Registre des types »
+ *   esc(texte)                              → texte échappé pour HTML / SVG (& < > " ')
  *   PALETTE, TEXTES, encreSur(hex), pctTxt(n, total), version
  *
  * Configuration d'un bloc :
@@ -691,7 +692,7 @@
         + '<rect x="' + r.x.toFixed(2) + '" y="' + r.y.toFixed(2) + '" width="' + r.w.toFixed(2) + '" height="' + r.h.toFixed(2) + '" fill="' + esc(col) + '" class="sk-tuile"/>' + txt + '</g>';
     }).join('');
     // Tuiles cliquables : role="group" (sous role="img", les boutons seraient invisibles des lecteurs d'écran).
-    return '<svg class="sk-svg" viewBox="0 0 ' + W + ' ' + H + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaTreemap')) + '">' + svg + '</svg>';
+    return svgRacine('sk-svg', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
   }
 
   // Sankey à N colonnes : nœuds empilés proportionnels, rubans de Bézier qui
@@ -737,7 +738,7 @@
           + attrTip(tip) + '>' + esc(c.libelles[k]) + '</text>';
       }).join('');
     }).join('');
-    return '<svg class="sk-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.T('ariaSankey')) + '">' + flows + noeuds + '</svg>';
+    return svgRacine('sk-svg', W, H, false, o.T('ariaSankey')) + flows + noeuds + '</svg>';
   }
 
   // ── Graphiques à AXES : lignes, aires, barres + ligne (« combine »), nuage de points ───────────────────────────────────
@@ -848,7 +849,14 @@
     }).join('');
   }
   function chemin(pts) { var d = '', ouvert = false; pts.forEach(function (p) { if (!p) { ouvert = false; return; } d += (ouvert ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); ouvert = true; }); return d; }
-  function svgAxes(r, corps, aria) { return '<svg class="sk-svg sk-axes" viewBox="0 0 ' + r.W + ' ' + r.H + '" role="' + (aria.clic ? 'group' : 'img') + '" aria-label="' + esc(aria.label) + '">' + r.svg + corps + '</svg>'; }
+  // Racine SVG commune : classes, repère en pixels, rôle (« group » si des éléments sont cliquables, sinon « img ») et nom accessible.
+  function svgRacine(classes, W, H, clic, aria) { return '<svg class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="' + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
+  function svgAxes(r, corps, aria) { return svgRacine('sk-svg sk-axes', r.W, r.H, aria.clic, aria.label) + r.svg + corps + '</svg>'; }
+  // Graduations verticales d'un axe x numérique (nuage, bulles) : grille, trait du zéro, valeur sous l'axe.
+  function grilleX(ex, X, r) {
+    return ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
+      + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
+  }
 
   // Lignes (une courbe par série) et aires (une couche ; empilées avec des séries).
   function htmlCourbes(items, o, aires) {
@@ -1000,8 +1008,7 @@
     var r = cadre(o, eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
     var lib = dico(); d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
-    var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
-      + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
+    var s = grilleX(ex, X, r);
     var rp = pts.length > 1500 ? 1.8 : 3;
     // infobulle : nom du point, puis sa catégorie (couleur) ; avec une série, la couleur suit la série et la dimension reste rappelée
     var entete = function (p) {
@@ -1120,7 +1127,7 @@
       var t = c.valeur == null ? '' : String(o.fmt(c.valeur));
       if (t && t.length * 6.2 + 4 <= cw && ch >= 16) s += '<text x="' + (x + cw / 2).toFixed(1) + '" y="' + (y + ch / 2 + 3.5).toFixed(1) + '" text-anchor="middle" class="sk-case-txt' + (e && e.fonce ? ' sk-fonce' : '') + '">' + esc(t) + '</text>';
     });
-    return '<svg class="sk-svg sk-heatmap" viewBox="0 0 ' + W + ' ' + H + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaHeatmap')) + '">' + s + '</svg>' + htmlEchelle(ech, o);
+    return svgRacine('sk-svg sk-heatmap', W, H, o.clic, o.T('ariaHeatmap')) + s + '</svg>' + htmlEchelle(ech, o);
   }
 
   // Bulles : nuage de points dont la SURFACE suit une 3ᵉ valeur. Une bulle par ligne (taille: { champ }) ou, avec regrouper: true,
@@ -1192,8 +1199,7 @@
     var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     // rayon de la plus grande bulle : plus petit quand les bulles sont nombreuses (moins de recouvrements)
     var nb = d.points.length, R = nb > 40 ? Math.max(6, Math.min(16, (r.x1 - r.x0) / 30)) : nb > 10 ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)), rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
-    var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
-      + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
+    var s = grilleX(ex, X, r);
     var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
@@ -1288,7 +1294,7 @@
       s += eti.svg();
     }
     var hors = choro && d.horsCarte.length ? '<p class="sk-note">' + esc(o.T('horsCarte').replace('{n}', d.horsCarte.length).replace('{liste}', d.horsCarte.slice(0, 5).map(function (i) { return i.libelle; }).join(', ') + (d.horsCarte.length > 5 ? '…' : ''))) + '</p>' : '';
-    return '<svg class="sk-svg sk-carte" viewBox="0 0 ' + W + ' ' + H + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaCarte')) + '">' + s + '</svg>'
+    return svgRacine('sk-svg sk-carte', W, H, o.clic, o.T('ariaCarte')) + s + '</svg>'
       + (choro ? htmlEchelle(ech, o, o.sansDonnee === false ? '' : '<span class="sk-sans"><i></i>' + esc(o.T('sansDonnee')) + '</span>') : '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 0))) + '</p>') + hors;
   }
 
@@ -1406,26 +1412,24 @@
       s += '<line x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>' + txtX(xa + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
     }
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
-      + '<svg class="sk-svg sk-axes sk-gantt" viewBox="0 0 ' + W + ' ' + (H + (auj != null ? 8 : 0)) + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaGantt')) + '">' + s + '</svg>' + note;
+      + svgRacine('sk-svg sk-axes sk-gantt', W, H + (auj != null ? 8 : 0), o.clic, o.T('ariaGantt')) + s + '</svg>' + note;
   }
 
+  var RENDUS = {
+    histogramme: function (items, o) {
+      var m = o.series ? 'empilees' : 'simple';
+      return o.orientation === 'horizontale' ? '<div class="sk-contigu">' + htmlBarres(items, o, m) + '</div>' : htmlColonnes(items, o, m, true);
+    },
+    donut: htmlDonut, pyramide: htmlPyramide, treemap: htmlTreemap, sankey: htmlSankey, combine: htmlCombine,
+    lignes: function (items, o) { return htmlCourbes(items, o, false); },
+    aires: function (items, o) { return htmlCourbes(items, o, true); },
+  };
   function rendre(type, items, o) {
-    if (type === 'histogramme') {
-      var mh = o.series ? 'empilees' : 'simple';
-      return o.orientation === 'horizontale' ? '<div class="sk-contigu">' + htmlBarres(items, o, mh) + '</div>' : htmlColonnes(items, o, mh, true);
-    }
     if (MODES_BARRES[type]) {
       var mode = type === 'barres' && o.series ? 'empilees' : MODES_BARRES[type];
       return o.orientation === 'verticale' ? htmlColonnes(items, o, mode, false) : htmlBarres(items, o, mode);
     }
-    if (type === 'donut') return htmlDonut(items, o);
-    if (type === 'pyramide') return htmlPyramide(items, o);
-    if (type === 'treemap') return htmlTreemap(items, o);
-    if (type === 'sankey') return htmlSankey(items, o);
-    if (type === 'lignes') return htmlCourbes(items, o, false);
-    if (type === 'aires') return htmlCourbes(items, o, true);
-    if (type === 'combine') return htmlCombine(items, o);
-    return htmlVide(o);
+    return Object.prototype.hasOwnProperty.call(RENDUS, type) ? RENDUS[type](items, o) : htmlVide(o);
   }
   // Options de rendu à partir d'une configuration (bloc) ou d'options directes (dessiner).
   function libMesure(m) { return (m.type || 'compte') + (typeof m.champ === 'string' ? ' ' + m.champ : ''); }
@@ -1580,6 +1584,21 @@
 
   // ── Bloc complet ─────────────────────────────────────────────────────────────
   var HERITE = ['palette', 'imposerPalette', 'textes', 'traduire', 'format', 'langue', 'adaptatif'];
+  // Dessin des types à préparation propre : x = { lignes, cf, C, o, filtrer, S (séries ou null) } → { items, html } ou { refus }.
+  var DESSINS = {
+    nuage: function (x) { return { items: [], html: htmlNuage(preparerNuage(x.lignes, x.cf, x.C, x.filtrer, x.S), x.o) }; },
+    bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
+    gantt: function (x) {
+      var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);
+      if (x.cf.infobulle) d.items.forEach(function (it) { it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C); });
+      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui })) };
+    },
+    heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
+    carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
+    sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
+  };
+  // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
+  var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, histogramme: 1 };
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
     var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
@@ -1645,34 +1664,21 @@
       // rien de faux n'est dessiné (cf. compatible()).
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
       if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
-      if (cf.type === 'nuage') {
-        var nu = preparerNuage(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
-        api.items = []; corps.innerHTML = legende + htmlNuage(nu, o); return;
+      // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
+      // agreger / preparerAxes puis rendre().
+      if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
+        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null });
+        if (d.refus) { api.items = []; refus(d.refus); return; }
+        api.items = d.items; corps.innerHTML = legende + d.html; return;
       }
-      if (cf.type === 'bulles') {
-        var bu = preparerBulles(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
-        api.items = bu.items; corps.innerHTML = legende + htmlBulles(bu, o); return;
-      }
-      if (cf.type === 'gantt') {
-        var ga = preparerGantt(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
-        if (cf.infobulle) ga.items.forEach(function (it) { it.info = lignesInfo(it.lignes, cf.infobulle, C); });
-        api.items = ga.items; corps.innerHTML = legende + htmlGantt(ga, Object.assign(o, { langue: C.langue, aujourdhui: cf.aujourdhui })); return;
-      }
-      if (cf.type === 'heatmap') { api.items = preparerHeatmap(lignes, cf, C); corps.innerHTML = htmlHeatmap(api.items, o); return; }
-      if (cf.type === 'carte') { var ca = preparerCarte(lignes, cf, C); api.items = ca.items; corps.innerHTML = htmlCarte(ca, o); return; }
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }   // couches empilées
-      if (cf.type === 'sankey') {
-        var sk = preparerSankey(lignes, cf, C); api.items = [];
-        if (sk.negatif) { refus(C.T('negatif')); return; }
-        corps.innerHTML = htmlSankey(sk, o); return;
-      }
       var hi = cf.type === 'histogramme' && !cf.preparer ? cfgHistogramme(lignes, cf, C) : null, trop = hi && hi.dimension.classes.trop;
       if (trop) {
         var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
         refus(C.T('tropIntervalles').replace('{pas}', nb(trop.pas)).replace('{n}', nb(trop.n)).replace('{max}', MAX_INTERVALLES).replace('{conseil}', nb(trop.conseil))); return;
       }
       cf = hi || cf;
-      if (o.series && !cf.preparer && ['lignes', 'aires', 'combine', 'barres', 'barres-empilees', 'barres-empilees100', 'histogramme'].indexOf(cf.type) >= 0) {
+      if (o.series && !cf.preparer && LEGENDE_FILTRE[cf.type]) {
         ls = filtrer(o.series, lignes, affecteurSeries(cf.series, o.series));
         if (selection.size) {
           var valeurs = dico(), autres = null;
@@ -1754,7 +1760,7 @@
   }
 
   root.StatsKit = {
-    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES,
+    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES, esc: esc,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },

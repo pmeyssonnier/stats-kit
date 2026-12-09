@@ -12,6 +12,10 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   parts d'un total, valeurs négatives, pleine largeur conseillée, champs lus). La bibliothèque en dérive ses règles
   (`compatible`, valeurs négatives, graphiques à axes) ; la démo, sa liste de types, ses libellés, la validation et les champs
   affichés par le formulaire (`data-champ` au lieu de listes de types). Comportement inchangé.
+- **Rendu factorisé**, sans changement visible (rendu de toutes les tuiles des jeux A à E comparé octet par octet) :
+  aiguillage de `bloc()` et de `rendre()` par tables (`DESSINS`, `RENDUS`) au lieu de chaînes de `if` ; racine SVG commune
+  (`svgRacine`) ; graduations de l'axe x numérique communes au nuage et aux bulles (`grilleX`).
+- **`StatsKit.esc(texte)`** : l'échappement HTML de la bibliothèque, exposé ; la démo l'utilise au lieu de ses deux copies.
 - **Nuage par série** (`nuage` + `series`) : la couleur et la légende cliquable suivent la série (« Autres » compris), comme
   pour les bulles par ligne ; la légende filtre avant l'échantillonnage (au-delà de `maxPoints`). La dimension, si elle est
   donnée, reste rappelée dans l'infobulle (nom › dimension › série).
