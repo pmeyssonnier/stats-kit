@@ -25,8 +25,11 @@ hiérarchiques, import / export CSV et Excel, tuiles ajoutées au formulaire ou 
 Ce dépôt est la **référence** de StatsKit. Chaque version est publiée (étiquette `vX.Y.Z`, *release* GitHub avec
 `stats-kit.js`, `stats-kit.css` et leurs empreintes sha256) ; un projet qui embarque StatsKit en **copie une version
 publiée sans la modifier** et vérifie l'empreinte par un test (« non-dérive »). Une évolution se fait ici, puis se recopie.
-`StatsKit.version` donne la version chargée. Entre deux versions publiées, la branche `main` porte la version suivante
-suffixée de `-dev` (ex. `0.4.0-dev`) : elle ne se confond pas avec la dernière publiée. Historique : `CHANGELOG.md`.
+`StatsKit.version` donne la version chargée. Pas de version de développement : `main` garde le numéro de la dernière
+version publiée ; les évolutions s'inscrivent sous « Non publié » dans `CHANGELOG.md`, et le numéro ne change qu'au moment
+de publier (`StatsKit.version`, `package.json`, `package-lock.json`, puis `npm run demo`). Seuls les fichiers de la
+*release*, vérifiés par leur empreinte, font foi : une copie prise sur `main` entre deux versions peut porter le même numéro
+qu'eux sans leur être identique.
 
 ## Démarrage
 
