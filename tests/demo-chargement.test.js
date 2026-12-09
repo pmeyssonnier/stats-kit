@@ -56,5 +56,17 @@ const { ouvrirDemo } = require('./_demo');
   A(rg.spec && rg.options && !rg.inconnus.length && !rg.sansChamp.length && rg.anciens === 0,
     'registre : DemoSpec.TYPES et la liste du formulaire viennent de StatsKit.types ; chaque data-champ existe dans le registre et chaque champ du registre a son contrôle → ' + JSON.stringify(rg));
 
+  // ── Jetons de design : la démo déclare rayons et espacements ; StatsKit reprend les rayons de la page (repli si absents) ──
+  const jt = await p.evaluate(() => {
+    const css = (el, p) => getComputedStyle(el).getPropertyValue(p).trim(), racine = document.documentElement;
+    const kpi = document.querySelector('#kpis .sk-kpi'), avant = getComputedStyle(kpi).borderTopLeftRadius;
+    racine.style.setProperty('--rayon-l', '3px'); const suit = getComputedStyle(kpi).borderTopLeftRadius; racine.style.removeProperty('--rayon-l');
+    const nu = document.createElement('div'); nu.className = 'sk-bloc'; document.body.appendChild(nu);   // page sans jetons : valeurs de repli
+    racine.style.setProperty('--rayon-s', 'initial'); const repli = css(nu, '--sk-rayon'); racine.style.removeProperty('--rayon-s'); nu.remove();
+    return { rayons: ['--rayon-xs', '--rayon-s', '--rayon-m', '--rayon-l'].map(v => css(racine, v)).join(' '), esp: css(racine, '--esp-3'), avant, suit, repli };
+  });
+  A(jt.rayons === '4px 6px 8px 10px' && jt.esp === '8px' && jt.avant === '10px' && jt.suit === '3px' && jt.repli === '6px',
+    'jetons : rayons et espacements de la démo ; un indicateur StatsKit suit --rayon-l de la page, et retombe sur 6 px sans jeton → ' + JSON.stringify(jt));
+
   await fin();
 })();

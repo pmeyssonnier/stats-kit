@@ -330,6 +330,16 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `stats-kit.css` reprend les jetons de la page hôte quand ils existent (`--c-texte`, `--c-surface`, `--c-accent`,
 `--c-danger`…) et propose sinon ses propres valeurs ; thème sombre sous `:root[data-theme="dark"]`. Variables utiles :
 `--sk-lbl` (largeur des libellés des barres), `--sk-negatif` (barres négatives), `--sk-kpi` (liseré d'un indicateur).
+Rayons : `--sk-rayon-xs`, `--sk-rayon`, `--sk-rayon-m`, `--sk-rayon-l` reprennent les jetons de forme de la page
+(`--rayon-xs` 4 px, `--rayon-s` 6 px, `--rayon-m` 8 px, `--rayon-l` 10 px par défaut) : une page aux angles plus ronds ou plus
+vifs les redéfinit une fois, les blocs suivent.
+
+Jetons de la démo (`demo/app.css`, en tête) : couleurs `--c-*` (deux thèmes), rayons `--rayon-*`, espacements `--esp-1` à
+`--esp-5` (4, 6, 8, 12, 16 px), ombres `--ombre-*`, couleurs du bandeau d'accueil `--intro-*` (toujours foncé). Les rares
+valeurs hors échelle (pictogramme du logo, pastilles de palette) sont des réglages optiques laissés en clair.
+
+Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque dans `demo/lib/` et met à jour les empreintes
+`?v=…` de `demo/index.html` ; `npm run demo:verifier` signale une copie ou une empreinte périmée sans rien modifier.
 
 ## Accessibilité
 
@@ -387,7 +397,7 @@ npm run lint                     # ESLint, 0 erreur / 0 avertissement
 npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
 npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
 node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
-npm run empreintes               # après une modification de la démo : empreintes ?v=… de demo/index.html (cache du navigateur)
+npm run demo                     # après une modification de src/ ou de la démo : copie dans demo/lib/ + empreintes ?v=…
 ```
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.

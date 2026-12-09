@@ -15,6 +15,8 @@
   ],
   "scripts": {
     "lint": "eslint src demo/js tests scripts --max-warnings 0",
+    "demo": "node scripts/demo.js",
+    "demo:verifier": "node scripts/demo.js --verifier",
     "empreintes": "node scripts/empreintes.js",
     "test": "node tests/lancer.js",
     "test:calculs": "node tests/lancer.js --calculs"

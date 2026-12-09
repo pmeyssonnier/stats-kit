@@ -24,6 +24,8 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   par série ; avancement (partie foncée, 0–1 ou 0–100 %) ; trait « aujourd'hui » ; axe du temps adaptatif ; infobulle
   (dates, durée, avancement) ; clic sur une rangée → détail. Lignes aux dates illisibles ou inversées : ignorées et signalées.
 - **`StatsKit.lireDate(v, fin?)`** : lecture des dates (`Date`, `AAAA-MM-JJ`, `JJ/MM/AAAA`, `AAAA-MM`, `AAAA`, série Excel).
+- `stats-kit.css` : rayons par variables `--sk-rayon-xs`, `--sk-rayon`, `--sk-rayon-m`, `--sk-rayon-l`, qui reprennent les
+  jetons `--rayon-*` de la page hôte quand ils existent (valeurs de repli inchangées : 4, 6, 8, 10 px).
 
 ### Démonstration
 - **SheetJS chargé à la demande** (premier import ou export Excel) : 930 Ko de moins à l'ouverture (0,5 Mo au lieu de
@@ -55,6 +57,12 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   réglages simples en découlent. Ajouter un réglage = une ligne de table. La partie propre à chaque type (dimension, série,
   niveaux, mesure, détail) reste écrite en code. Sans changement visible (champs et JSON comparés avant / après sur toutes
   les tuiles et tous les KPI des jeux A à E, et pour chaque type en ajout).
+- **`npm run demo`** (`scripts/demo.js`) : recopie `src/stats-kit.js` et `src/stats-kit.css` dans `demo/lib/` et met à jour
+  les empreintes `?v=…`, en une commande ; `npm run demo:verifier` contrôle sans rien modifier.
+- **Jetons de design** en tête de `demo/app.css` : rayons (`--rayon-xs` à `--rayon-bandeau`, `--rayon-rond`), espacements
+  (`--esp-1` à `--esp-5`), ombres (`--ombre-*`, `--voile-fenetre`) et couleurs du bandeau d'accueil (`--intro-*`) au lieu
+  de valeurs en dur (70 usages). Rendu identique au pixel près (40 captures : thèmes clair et sombre, 1280 et 390 px, jeux
+  A à E, fenêtre, menu, tableau, sélecteur).
 
 ### Tests
 - **Suites découpées par thème** : `tests/stats-kit-demo.test.js` (1 392 lignes, un seul scénario) devient 11 suites
