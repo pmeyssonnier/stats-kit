@@ -37,10 +37,8 @@ body { margin: 0; background: var(--c-fond); color: var(--c-texte); font: 14px/1
 .marque-icone i { background: currentColor; width: 4px; height: 8px; border-radius: 1px; }
 .marque-icone i:nth-child(2) { height: 13px; }
 .marque-icone i:nth-child(3) { height: 18px; }
-.fichiers, .exports { display: flex; align-items: center; gap: var(--esp-3); }
-.exports { gap: 0; border: 1px solid var(--c-bordure); border-radius: var(--rayon-m); }
-.exports .bouton { border: 0; border-radius: 0; }
-.exports .bouton + .bouton { border-left: 1px solid var(--c-bordure); }
+.fichiers { display: flex; align-items: center; gap: var(--esp-3); }
+#btnXlsx { border: 1px solid var(--c-bordure); }
 .bouton.theme { width: 38px; justify-content: center; border-color: var(--c-bordure); }
 .theme-icone { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 6px -4px 0 currentColor; }
 [data-theme="dark"] .theme-icone { border: 2px dotted currentColor; background: currentColor; background-clip: content-box; padding: 2px; box-shadow: none; }

@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=a0c33579fd">
+<link rel="stylesheet" href="app.css?v=4a7c823782">
 </head>
 <body>
 <header class="bandeau">
@@ -20,10 +20,7 @@
     <div class="fichiers" role="group" aria-label="Importer ou exporter des données">
       <button type="button" id="btnImport" class="bouton plein" title="Importer un fichier CSV ou un classeur Excel"><span aria-hidden="true">↑</span> Importer</button>
       <input type="file" id="fichier" accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods" hidden>
-      <div class="exports" role="group" aria-label="Exporter">
-        <button type="button" id="btnCsv" class="bouton" aria-label="Exporter en CSV" title="Exporter les données du jeu courant en CSV">CSV</button>
-        <button type="button" id="btnXlsx" class="bouton" aria-label="Exporter en Excel" title="Exporter les données et la configuration des tuiles en classeur Excel">Excel</button>
-      </div>
+      <button type="button" id="btnXlsx" class="bouton" title="Exporter le jeu courant en classeur Excel : données, tuiles, sélecteurs, colonnes dérivées, libellés et couleurs (réimportable)"><span aria-hidden="true">↓</span> Exporter</button>
     </div>
     <button type="button" id="btnTheme" class="bouton theme" aria-label="Thème sombre" aria-pressed="false" title="Changer de thème">
       <span class="theme-icone" aria-hidden="true"></span>
@@ -336,7 +333,7 @@
 <script src="js/pays.js?v=fa0747ea48"></script>
 <script src="js/spec.js?v=1bb0c9e38c"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=a72d31e755"></script>
+<script src="js/io.js?v=08a0d81144"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=8cabded855"></script>
 <script src="js/selecteurs.js?v=09840fac19"></script>
@@ -346,6 +343,6 @@
 <script src="js/stockage.js?v=77c7fade7f"></script>
 <script src="js/derivees.js?v=fa725d9564"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=4255c8e74e"></script>
+<script src="js/app.js?v=d1db0789ed"></script>
 </body>
 </html>

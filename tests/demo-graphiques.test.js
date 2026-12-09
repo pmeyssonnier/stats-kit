@@ -3,12 +3,10 @@
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-graphiques.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
-const fs = require('fs');
-const path = require('path');
 const { ouvrirDemo, importerCsv } = require('./_demo');
 
 (async () => {
-  const { p, dir, fin } = await ouvrirDemo();
+  const { p, fin } = await ouvrirDemo();
   await importerCsv(p);   // état de départ : le CSV de logements importé (jeu courant)
   // Audit : histogramme au pas trop fin, hauteur piégée, « Autres » des courbes, tuiles automatiques et série vide, carte en détail
   const au = await auditEval();
@@ -271,12 +269,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   const sep = await p.evaluate(() => { const r = DemoIO.parserCsv('"a;b;c;d",x,y\n"1;2",3,4\n"5;6",7,8'); return { cols: r.colonnes, v: r.lignes[0]['a;b;c;d'] }; });
   A(sep.cols.join('|') === 'a;b;c;d|x|y' && sep.v === '1;2', 'import CSV : « ; » entre guillemets ignoré pour choisir le séparateur → ' + sep.cols.join(' | '));
 
-  // Export CSV : BOM, séparateur « ; », cellules dangereuses neutralisées
-  const cel = await p.evaluate(() => [DemoIO.cellule('=1+1'), DemoIO.cellule('@x'), DemoIO.cellule(-5), DemoIO.cellule('a;b')]);
-  A(cel[0] === "'=1+1" && cel[1] === "'@x" && cel[2] === '-5' && cel[3] === '"a;b"', 'export CSV : anti-formule (texte =, @ → apostrophe ; nombre négatif intact), guillemets → ' + cel.join(' | '));
-  const [dc] = await Promise.all([p.waitForEvent('download'), p.click('#btnCsv')]);
-  const fc = path.join(dir, 'e.csv'); await dc.saveAs(fc); const txt = fs.readFileSync(fc, 'utf8');
-  A(txt.charCodeAt(0) === 0xFEFF && txt.split('\r\n')[0] === '﻿ville;type;surface;loyer;chambres;code', 'export CSV : BOM UTF-8 et en-tête « ; »');
+  // Plus de bouton d'export CSV : un seul « Exporter » (classeur Excel, réimportable)
+  A(await p.evaluate(() => !document.getElementById('btnCsv') && /Exporter/.test(document.getElementById('btnXlsx').textContent)), 'un seul bouton « Exporter » (Excel), pas de bouton CSV');
 
   // Tableau paginé (500 lignes par page) : jamais tout le jeu d'un coup
   await p.evaluate(() => {

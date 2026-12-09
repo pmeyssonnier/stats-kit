@@ -1,5 +1,5 @@
 /* demo/js/app.js — page de démonstration de StatsKit : choix du jeu de données (A, B ou importé), onglets
- * « Graphiques » (tuiles : indicateurs KPI et graphiques) et « Tableau », import / export CSV et Excel, tuiles proposées automatiquement,
+ * « Graphiques » (tuiles : indicateurs KPI et graphiques) et « Tableau », import CSV ou Excel, export Excel (bouton « Exporter »), tuiles proposées automatiquement,
  * bouton « + Ajouter une tuile » (Indicateur (KPI) ou Graphique, chacun son formulaire ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer (après confirmation). Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (tuiles modifiées : détail au clic, types,
@@ -441,7 +441,6 @@
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnImport').addEventListener('click', function () { $('fichier').click(); });
   $('fichier').addEventListener('change', function () { var f = this.files[0]; if (f) importer(f); this.value = ''; });
-  $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
   $('btnXlsx').addEventListener('click', function () {
     var b = this; if (!window.XLSX) message('Préparation du module Excel…');
     b.disabled = true;
