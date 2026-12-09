@@ -181,4 +181,6 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
   A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine' && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
 }
 
+A(SK.esc('<a href="x">l\'&</a>') === '&lt;a href=&quot;x&quot;&gt;l&#39;&amp;&lt;/a&gt;' && SK.esc(null) === '' && SK.esc(0) === '0', 'esc : & < > " \' échappés, null → chaîne vide');
+
 bilan();

@@ -3,13 +3,15 @@
  *   (catégorie, nombre, identifiant…), pages de 500 lignes (« ◀ Précédentes » / « Suivantes ▶ ») : jamais tout le
  *   jeu d'un coup dans la page (200 000 lignes figeraient le navigateur). Tout texte est échappé.
  * Script CLASSIQUE ; expose window.DemoTableau.
+ * Dépend de window.StatsKit (échappement HTML : StatsKit.esc).
  */
+/* global StatsKit */
 (function (root) {
   'use strict';
 
   var LIMITE = 500;
   var GENRES = { categorie: 'catégorie', nombre: 'nombre', identifiant: 'identifiant', texte: 'texte', vide: 'vide' };
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
   function cmp(a, b) {
     var na = typeof a === 'number', nb = typeof b === 'number';
     if (na && nb) return a - b;

@@ -140,7 +140,7 @@
     if ([].some.call($('fCleFond').options, function (o) { return o.value === v; })) $('fCleFond').value = v;
   }
 
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
   // Message sous le bandeau ; action facultative = bouton (ex. « Annuler » après une suppression).
   function message(txt, genre, action) {
     var m = $('message'); m.textContent = txt || ''; m.className = 'message' + (genre ? ' ' + genre : ''); m.hidden = !txt;

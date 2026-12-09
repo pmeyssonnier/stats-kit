@@ -76,6 +76,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
 | `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps` ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`). Sert à construire un formulaire ou valider une configuration | objet gelé |
+| `esc(texte)` | échappement HTML / SVG (`& < > " '`), celui qu'utilise la bibliothèque pour tout texte injecté | texte |
 | `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
 | `encreSur(couleur)`, `pctTxt(n, total)` | encre lisible sur un fond, pourcentage arrondi (« <1 % ») | texte |
 
