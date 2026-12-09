@@ -3,9 +3,13 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.6.0] — 2026-12-09
 
-Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
+Registre des types (`StatsKit.types`), rendu factorisé et `StatsKit.esc` ; nuage par série et diagramme de Gantt ;
+démonstration plus légère (SheetJS chargé à la demande, 0,5 Mo au lieu de 1,4 Mo à l'ouverture), thème du système,
+menu ⋯ du jeu, jeu E, `app.js` découpé en quatre scripts, formulaire piloté par une table de champs, jetons de design ;
+tests découpés en 14 suites. Plan de l'audit du 9 décembre 2026 réalisé. Pendant le développement, `main` s'identifiait
+comme `0.6.0-dev`.
 
 ### Graphiques
 - **Registre des types** (`StatsKit.types`, lecture seule) : une seule déclaration par type de graphique (libellé, famille,
@@ -77,6 +81,8 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   strictement identique.
 - **`tests/lancer.js`** : `npm test` lance les suites une par une et affiche un bilan (vérifications, échecs, durée) ;
   `npm run test:calculs` : seulement les suites sans navigateur ; `node tests/lancer.js <suite>…` : les suites nommées.
+- Sans Playwright installé (ou avec un `CHROMIUM_PATH` erroné), un seul message dit quoi faire (`npm ci`, puis
+  `npx playwright-core install chromium`) au lieu d'une pile d'erreurs par suite ; les suites sans navigateur tournent.
 
 ## [0.5.0] — 2026-12-09
 
