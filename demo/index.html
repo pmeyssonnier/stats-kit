@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=b583bd9c90">
-<link rel="stylesheet" href="app.css?v=7215be8834">
+<link rel="stylesheet" href="app.css?v=cda4633bef">
 </head>
 <body>
 <header class="bandeau">
@@ -41,7 +41,13 @@
       <label class="jeu" for="selJeu">Jeu de données</label>
       <div class="jeu-ligne">
         <select id="selJeu"></select>
-        <button id="btnRenommer" type="button" class="jeu-btn" title="Renommer ce jeu importé" hidden>✎ Renommer</button>
+        <button id="btnMenuJeu" type="button" class="jeu-btn jeu-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="menuJeu"
+          aria-label="Actions sur le jeu de données" title="Renommer ou supprimer ce jeu de données">⋯</button>
+        <div id="menuJeu" class="menu-jeu" role="menu" aria-label="Jeu de données" hidden>
+          <button type="button" role="menuitem" id="mRenommer" tabindex="-1">✎ Renommer…</button>
+          <button type="button" role="menuitem" id="mSupprimer" tabindex="-1" class="danger">🗑 Supprimer…</button>
+          <button type="button" role="menuitem" id="mRetablir" tabindex="-1" hidden>↺ Rétablir les jeux de démonstration</button>
+        </div>
       </div>
       <form id="formNom" class="jeu-ligne" hidden>
         <input id="nomJeu" maxlength="80" autocomplete="off" aria-label="Nouveau nom du jeu de données">
@@ -245,6 +251,6 @@
 <script src="js/io.js?v=c3f8bbe78b"></script>
 <script src="js/tableau.js?v=9aa5f02dd2"></script>
 <script src="js/donnees-demo.js?v=ea7d0f0119"></script>
-<script src="js/app.js?v=721b69b70e"></script>
+<script src="js/app.js?v=e961aa73ff"></script>
 </body>
 </html>

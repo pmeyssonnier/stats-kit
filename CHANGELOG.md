@@ -24,9 +24,13 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   aujourd'hui », série facultative) ; validation de la configuration (`debut`, `fin`, `avancement`, `aujourdhui`).
 - Nouveau jeu fictif **E — planning de projet** : 17 tâches et un comité de pilotage mensuel, deux Gantt (par tâche et par
   responsable), charge par responsable et par phase, avancement moyen.
-- **Renommer un jeu importé** (bouton « ✎ Renommer » près de la liste des jeux ; Entrée valide, Échap annule) : nom non
-  vide et unique (casse ignorée), aussitôt dans la liste. Il nomme le fichier exporté et, écrit dans la feuille
-  « configuration » (ligne `jeu`), est repris au réimport. Deux imports du même nom sont distingués (« (2) »).
+- **Menu ⋯ du jeu de données** (près de la liste des jeux ; flèches, Échap, clic à côté) :
+  - **Renommer** n'importe quel jeu (Entrée valide, Échap annule) : nom non vide et unique (casse ignorée), aussitôt dans la
+    liste. Il nomme le fichier exporté et, écrit dans la feuille « configuration » (ligne `jeu`), est repris au réimport ;
+    deux jeux du même nom sont distingués (« (2) »). Le nom d'un jeu livré est gardé dans le navigateur.
+  - **Supprimer** le jeu (après confirmation, puis « Annuler » dans le message) : un jeu importé est oublié ; un jeu livré
+    est retiré de la liste (gardé dans le navigateur) et revient par **Rétablir les jeux de démonstration**. Le dernier jeu
+    ne peut pas être supprimé.
 
 ## [0.5.0] — 2026-12-09
 

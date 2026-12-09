@@ -76,6 +76,18 @@
       .concat(jeu.tuiles.filter(cite).map(function (t) { return 'tuile « ' + (t.titre || t.type) + ' »'; }))
       .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + cleSel(x) + ' »'; }));
   }
+  // Noms donnés aux jeux livrés et jeux livrés retirés de la liste : gardés dans les préférences (pas dans la configuration :
+  // « Tuiles d'origine » ne les touche pas). Un nom vide, trop long ou en double, ou tout retirer, est ignoré.
+  var nomsOrigine = {}, masques = [];
+  jeux.forEach(function (j) { nomsOrigine[j.id] = j.nom; });
+  if (prefs.noms && typeof prefs.noms === 'object') jeux.forEach(function (j) {
+    var n = prefs.noms[j.id];
+    if (typeof n === 'string' && n.trim() && n.length <= 80 && !jeux.some(function (x) { return x !== j && x.nom.toLocaleLowerCase('fr') === n.toLocaleLowerCase('fr'); })) { j.nom = n; j.renomme = true; }
+  });
+  if (Array.isArray(prefs.masques)) {
+    var retires = jeux.filter(function (j) { return prefs.masques.indexOf(j.id) >= 0; });
+    if (retires.length < jeux.length) retires.forEach(function (j) { masques.push(j); jeux.splice(jeux.indexOf(j), 1); });
+  }
   var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
   var edition = null;   // indice de la tuile ouverte dans la fenêtre de modification (null : ajout)
   var sousOnglet = 'donnees';   // onglet du formulaire de tuile : 'donnees' | 'apparence' | 'detail'
@@ -144,11 +156,60 @@
   // ── Sélecteur de jeu ─────────────────────────────────────────────────────────
   function majSelecteur() {
     $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>' + esc(j.nom) + '</option>'; }).join('');
-    $('btnRenommer').hidden = !courant || !importe(courant); fermerNom();
+    fermerMenu(false); fermerNom();
   }
-  // Renommer un jeu importé (les jeux d'origine gardent leur nom) : nom non vide, unique dans la liste.
   function importe(jeu) { return !Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id); }
-  function nomPris(nom, sauf) { var n = nom.toLocaleLowerCase('fr'); return jeux.some(function (j) { return j !== sauf && j.nom.toLocaleLowerCase('fr') === n; }); }
+  function garderNomsMasques() {
+    var noms = {}; jeux.concat(masques).forEach(function (j) { if (!importe(j) && j.nom !== nomsOrigine[j.id]) noms[j.id] = j.nom; });
+    prefs.noms = noms; prefs.masques = masques.map(function (j) { return j.id; }); ecrireStockage(CLE_PREFS, prefs);
+  }
+  // ── Menu ⋯ du jeu : Renommer, Supprimer, Rétablir les jeux de démonstration (flèches, Échap, clic à côté) ──
+  function itemsMenu() { return Array.prototype.filter.call($('menuJeu').querySelectorAll('[role="menuitem"]'), function (b) { return !b.hidden; }); }
+  function ouvrirMenu() {
+    var seul = jeux.length < 2;
+    $('mSupprimer').setAttribute('aria-disabled', String(seul));
+    $('mSupprimer').title = seul ? 'Il faut garder au moins un jeu de données.' : '';
+    $('mRetablir').hidden = !masques.length;
+    $('mRetablir').textContent = '↺ Rétablir les jeux de démonstration (' + masques.length + ')';
+    $('menuJeu').hidden = false; $('btnMenuJeu').setAttribute('aria-expanded', 'true'); itemsMenu()[0].focus();
+  }
+  function fermerMenu(focus) {
+    if ($('menuJeu').hidden) return;
+    $('menuJeu').hidden = true; $('btnMenuJeu').setAttribute('aria-expanded', 'false'); if (focus) $('btnMenuJeu').focus();
+  }
+  // Suppression (après confirmation) : un jeu livré est seulement retiré de la liste (rétablissable) ; un jeu importé est oublié.
+  function demanderSuppressionJeu() {
+    if (jeux.length < 2) { message('Il faut garder au moins un jeu de données.', 'alerte'); return; }
+    var jeu = courant;
+    confirmer('Supprimer le jeu de données ?', importe(jeu)
+      ? '« ' + jeu.nom + ' » et ses données importées seront retirés de la page. Pour le retrouver ensuite, il faudra réimporter le fichier.'
+      : '« ' + jeu.nom + ' » sera retiré de la liste. Il pourra être rétabli par le menu ⋯ › « Rétablir les jeux de démonstration ».',
+    'Supprimer', function () { supprimerJeu(jeu); });
+  }
+  function supprimerJeu(jeu) {
+    var k = jeux.indexOf(jeu); if (k < 0 || jeux.length < 2) return;
+    jeux.splice(k, 1); if (!importe(jeu)) { masques.push(jeu); garderNomsMasques(); }
+    choisir(jeux[Math.max(0, k - 1)]); $('selJeu').focus();
+    message('Jeu « ' + jeu.nom + ' » supprimé.', 'ok', { libelle: 'Annuler', fn: function () {
+      var m = masques.indexOf(jeu); if (m >= 0) masques.splice(m, 1);
+      if (nomPris(jeu.nom, jeu)) jeu.nom = nomUnique(jeu.nom);
+      jeux.splice(Math.min(k, jeux.length), 0, jeu); garderNomsMasques(); choisir(jeu); message('Jeu « ' + jeu.nom + ' » rétabli.', 'ok');
+    } });
+  }
+  function retablirJeux() {
+    var n = masques.length; if (!n) return;
+    masques.splice(0).forEach(function (j) {
+      if (nomPris(j.nom, j)) j.nom = nomUnique(j.nom);
+      var ordre = DemoDonnees.jeux.map(function (x) { return x.id; }), i = ordre.indexOf(j.id), pos = 0;   // à sa place parmi les jeux livrés
+      while (pos < jeux.length && !importe(jeux[pos]) && ordre.indexOf(jeux[pos].id) < i) pos++;
+      jeux.splice(pos, 0, j);
+    });
+    garderNomsMasques(); majSelecteur(); $('selJeu').focus();
+    message(n + (n > 1 ? ' jeux de démonstration rétablis.' : ' jeu de démonstration rétabli.'), 'ok');
+  }
+  // Renommer n'importe quel jeu : nom non vide, unique (casse ignorée) parmi les jeux, retirés compris. Jeu livré : nom gardé
+  // dans le navigateur ; tout jeu renommé : nom écrit dans l'export Excel (repris au réimport).
+  function nomPris(nom, sauf) { var n = nom.toLocaleLowerCase('fr'); return jeux.concat(masques).some(function (j) { return j !== sauf && j.nom.toLocaleLowerCase('fr') === n; }); }
   function nomUnique(nom) { var n = nom, k = 2; while (nomPris(n)) n = nom + ' (' + (k++) + ')'; return n; }
   function ouvrirNom() {
     $('selJeu').parentNode.hidden = true; $('formNom').hidden = false;
@@ -159,8 +220,10 @@
     nom = String(nom || '').replace(/\s+/g, ' ').trim();
     if (!nom) { message('Le nom du jeu ne peut pas être vide.', 'alerte'); return false; }
     if (nomPris(nom, courant)) { message('Un autre jeu s’appelle déjà « ' + nom + ' ».', 'alerte'); return false; }
-    var avant = courant.nom; courant.nom = nom; courant.renomme = true; majSelecteur(); $('selJeu').focus();
-    if (nom !== avant) message('Jeu renommé : « ' + nom + ' » (gardé dans l’export Excel).', 'ok'); else message('');
+    var avant = courant.nom; courant.nom = nom; courant.renomme = importe(courant) || nom !== nomsOrigine[courant.id];
+    if (!importe(courant)) garderNomsMasques();
+    majSelecteur(); $('selJeu').focus();
+    if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
   function choisir(jeu) { courant = jeu; if (DemoDonnees.jeux.some(function (j) { return j.id === jeu.id; })) retenir('jeu', jeu.id); edition = null; deplies = {}; analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
@@ -1299,10 +1362,25 @@
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
   if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
-  $('btnRenommer').addEventListener('click', ouvrirNom);
+  $('btnMenuJeu').addEventListener('click', function () { if ($('menuJeu').hidden) ouvrirMenu(); else fermerMenu(true); });
+  $('btnMenuJeu').addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && $('menuJeu').hidden) { e.preventDefault(); ouvrirMenu(); } });
+  $('menuJeu').addEventListener('keydown', function (e) {
+    var l = itemsMenu(), i = l.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); fermerMenu(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
+    else if (e.key === 'Tab') fermerMenu(false);
+  });
+  document.addEventListener('click', function (e) { if (!$('menuJeu').hidden && !e.target.closest('#menuJeu, #btnMenuJeu')) fermerMenu(false); });
+  $('mRenommer').addEventListener('click', function () { fermerMenu(false); ouvrirNom(); });
+  $('mSupprimer').addEventListener('click', function () {
+    if (this.getAttribute('aria-disabled') === 'true') { fermerMenu(true); message('Il faut garder au moins un jeu de données.', 'alerte'); return; }
+    fermerMenu(true); demanderSuppressionJeu();
+  });
+  $('mRetablir').addEventListener('click', function () { fermerMenu(false); retablirJeux(); });
   $('formNom').addEventListener('submit', function (e) { e.preventDefault(); renommer($('nomJeu').value); });
-  $('nomAnnuler').addEventListener('click', function () { fermerNom(); message(''); $('btnRenommer').focus(); });
-  $('nomJeu').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); fermerNom(); message(''); $('btnRenommer').focus(); } });
+  $('nomAnnuler').addEventListener('click', function () { fermerNom(); message(''); $('btnMenuJeu').focus(); });
+  $('nomJeu').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); fermerNom(); message(''); $('btnMenuJeu').focus(); } });
   $('selJeu').addEventListener('change', function () { choisir(jeux.find(function (j) { return j.id === $('selJeu').value; })); message(''); });
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnImport').addEventListener('click', function () { $('fichier').click(); });
