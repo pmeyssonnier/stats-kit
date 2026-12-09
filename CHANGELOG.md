@@ -19,8 +19,21 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   celui des barres (une courbe en % n'est plus graduée en euros).
 - **Gantt** : l'échelle de l'avancement vaut pour toute la colonne (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas
   100 %) ; `avancement.sur` (1 ou 100) l'impose.
+- **Image PNG** : la place des boutons retirés de l'image (⬇, ✏️, ✕…) restait vide ; l'en-tête et le bloc reprennent leur
+  hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Import d'un classeur filtré** : la sélection des sélecteurs fait partie de l'export ; au réimport, elle filtrait la page sans
+  le dire (ex. jeu D exporté avec « Europe » : 400 lignes affichées sur 1 710, comme si des pays manquaient). Le message
+  d'import le signale maintenant (« Filtre repris du fichier (…) : 400 lignes affichées sur 1 710 ») avec un bouton
+  « Afficher toutes les lignes ».
+- **Un seul bouton d'export** : « ↓ Exporter » (classeur Excel : données, tuiles, sélecteurs, colonnes dérivées, libellés et
+  couleurs ; réimportable). L'export CSV, qui ne gardait que les données, est retiré.
+- **Jeux importés gardés** : un fichier CSV ou Excel importé est retrouvé après un rechargement de la page (données, tuiles,
+  sélecteurs, colonnes dérivées ou retirées, dictionnaire, nom ; jeu courant repris), dans IndexedDB (`demo/js/stockage.js`),
+  jusqu'à sa suppression par le menu ⋯. Stockage refusé : un message invite à réimporter après un rechargement.
+- **KPI sur téléphone** : sur écran tactile, une tuile KPI n'affiche plus que ⠿ et « ⋯ » ; « ⋯ » ouvre un menu (Modifier,
+  Dupliquer, Image (PNG), Supprimer ; flèches, Échap). L'en-tête tient sur une ligne : tuile de 167 à 97 px de haut.
 - **Retirer des colonnes du jeu** (onglet Tableau, « ☰ Colonnes… ») : cases à cocher, recherche, « Décocher les colonnes
   vides » ; colonnes utilisées (tuiles, sélecteurs, colonnes dérivées) protégées. Retrait gardé (`retirees`), « Annuler »,
   « ↺ » pour remettre une colonne (valeurs et dictionnaire retrouvés) ; colonnes retirées absentes de l'export. Le contrôle de
@@ -42,6 +55,7 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   ménage dérivées, dictionnaire) ; D déduit le sous-continent de l'ISO3 (sélecteur continent › sous-continent › pays).
 
 ### Tests
+- Nouvelle suite `demo-stockage` (jeux importés gardés).
 - `demo-calculs` : référentiel des pays, tranches, dictionnaire, propositions ; nouvelle suite `demo-dictionnaire`.
 - Suites `demo-qualite` et `demo-colonnes` ; non-régressions : histogramme de petites valeurs, dates Excel, axe droit du combiné, avancement du Gantt.
 

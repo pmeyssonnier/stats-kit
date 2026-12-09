@@ -5,8 +5,6 @@
  *       XLSX / XLS (SheetJS, lib/xlsx.full.min.js) : feuille « donnees » (sinon la 1re feuille), et feuille « configuration »
  *       facultative (colonnes genre | json : une ligne par tuile « tuile », KPI compris, cf. js/spec.js) → mêmes graphiques.
  *       Ancien export (lignes « kpi » : { libelle, mesure, … }) : chaque KPI devient une tuile « kpi », en tête.
- *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
- *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
  *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
  *                              colonnes dérivées « colonne » ; dictionnaire du jeu « champ » : { champ, nom?, libelles?, couleurs?,
  *                              ordre? }, une ligne par colonne réglée ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
@@ -190,22 +188,7 @@
     });
   }
 
-  function telecharger(blob, nom) {
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-  }
 
-  // Cellule CSV : anti-formule (texte commençant par = + - @ → apostrophe) puis guillemets si nécessaire.
-  function cellule(v) {
-    var s = v == null ? '' : String(v);
-    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
-    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-  function exporterCsv(jeu) {
-    var cols = jeu.colonnes, l = [cols.map(cellule).join(';')];
-    jeu.lignes.forEach(function (r) { l.push(cols.map(function (c) { return cellule(r[c]); }).join(';')); });
-    telecharger(new Blob(['\uFEFF' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }), nomFichier(jeu, 'csv'));
-  }
 
   // Sélecteur → niveaux et chemins retenus (une colonne : chaque valeur est un chemin d'un niveau).
   function niveauxSel(s) { return s.niveaux || [s.champ]; }
@@ -268,5 +251,5 @@
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, chargerXlsx: chargerXlsx, cellule: cellule };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, chargerXlsx: chargerXlsx };
 })(typeof window !== 'undefined' ? window : globalThis);

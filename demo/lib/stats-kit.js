@@ -1735,9 +1735,11 @@
 
   // ── Export PNG d'un élément ──────────────────────────────────────────────────
   // Copie des styles CALCULÉS (variables CSS résolues, thème) dans le clone : l'image ne dépend d'aucune feuille.
+  // Hauteurs NON copiées pour les éléments HTML (le SVG garde les siennes) : sans les boutons retirés de l'image, l'en-tête et le
+  // bloc reprennent leur hauteur naturelle (sinon un vide reste à la place des boutons, ex. une tuile KPI sur téléphone).
   function copierStyles(src, dst) {
     var cs = root.getComputedStyle(src), txt = '';
-    for (var i = 0; i < cs.length; i++) { var k = cs[i]; txt += k + ':' + cs.getPropertyValue(k) + ';'; }
+    for (var i = 0; i < cs.length; i++) txt += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
     dst.setAttribute('style', txt);
     var a = src.children, b = dst.children;
     for (var j = 0; j < a.length && j < b.length; j++) copierStyles(a[j], b[j]);
@@ -1755,8 +1757,20 @@
     var w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight), nom = nomSur(nomFichier);
     var clone = el.cloneNode(true);
     copierStyles(el, clone);
-    clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) { x.remove(); });   // boutons : pas dans l'image
+    // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
+    var libres = [clone];
+    clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) {
+      for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
+      x.remove();
+    });
+    libres.forEach(function (a) { ['height', 'min-height', 'block-size', 'min-block-size'].forEach(function (k) { a.style.removeProperty(k); }); });
     clone.style.margin = '0';
+    // Hauteur de l'image : celle du clone sans les boutons (mesurée hors de l'écran), jamais plus que le bloc
+    var hors = doc.createElement('div');
+    hors.setAttribute('style', 'position:absolute;left:-100000px;top:0;width:' + w + 'px;height:auto;display:block');
+    hors.appendChild(clone); doc.body.appendChild(hors);
+    var hc = Math.ceil(clone.offsetHeight); doc.body.removeChild(hors); hors.removeChild(clone);
+    if (hc > 0 && hc < h) h = hc;
     var fond = root.getComputedStyle(el).backgroundColor;
     if (!fond || fond === 'rgba(0, 0, 0, 0)' || fond === 'transparent') {   // bloc sans fond propre : celui du premier ancêtre qui en a un
       for (var p = el.parentElement; p; p = p.parentElement) {

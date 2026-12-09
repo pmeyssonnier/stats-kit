@@ -37,10 +37,8 @@ body { margin: 0; background: var(--c-fond); color: var(--c-texte); font: 14px/1
 .marque-icone i { background: currentColor; width: 4px; height: 8px; border-radius: 1px; }
 .marque-icone i:nth-child(2) { height: 13px; }
 .marque-icone i:nth-child(3) { height: 18px; }
-.fichiers, .exports { display: flex; align-items: center; gap: var(--esp-3); }
-.exports { gap: 0; border: 1px solid var(--c-bordure); border-radius: var(--rayon-m); }
-.exports .bouton { border: 0; border-radius: 0; }
-.exports .bouton + .bouton { border-left: 1px solid var(--c-bordure); }
+.fichiers { display: flex; align-items: center; gap: var(--esp-3); }
+#btnXlsx { border: 1px solid var(--c-bordure); }
 .bouton.theme { width: 38px; justify-content: center; border-color: var(--c-bordure); }
 .theme-icone { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 6px -4px 0 currentColor; }
 [data-theme="dark"] .theme-icone { border: 2px dotted currentColor; background: currentColor; background-clip: content-box; padding: 2px; box-shadow: none; }
@@ -415,3 +413,22 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .col-liste li.col-bloquee label { cursor: not-allowed; }
 .retirees li { text-decoration: none; opacity: .9; }
 @media (pointer: coarse) { .col-liste label { min-height: 44px; } .col-outils input[type="search"] { min-height: 44px; } }
+
+/* Tuiles KPI sur écran tactile : « ⋯ » ouvre un menu (Modifier, Dupliquer, Image, Supprimer) au lieu de quatre icônes de 44 px
+   qui passaient sur deux lignes et doublaient la hauteur de la tuile. */
+.tuile-menu-btn { display: none; }
+@media (pointer: coarse) {
+  .carte-kpi .tuile-actions > .tuile-ico:not(.tuile-menu-btn), .carte-kpi .sk-png { display: none; }
+  .carte-kpi .tuile-actions > .tuile-menu-btn { display: inline-flex; font-size: 20px; }
+  .carte.carte-kpi > .bloc > .sk-entete { flex-wrap: nowrap; align-items: flex-start; margin-bottom: 0; }
+  .carte.carte-kpi > .bloc > .sk-entete > :has(> .sk-titre), .carte.carte-kpi > .bloc > .sk-entete > .sk-titre { flex: 1 1 auto; min-width: 0; align-self: center; }
+  .carte.carte-kpi > .bloc > .sk-entete .tuile-poignee-zone { margin: -4px 0 0 -10px; }
+  .carte.carte-kpi > .bloc > .sk-entete .tuile-actions { order: 3; margin: -4px -10px 0 0; }
+}
+.menu-tuile { position: fixed; z-index: 60; min-width: 190px; padding: 4px; display: grid; background: var(--c-surface); border: 1px solid var(--c-bordure);
+  border-radius: var(--rayon-m, 10px); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.menu-tuile[hidden] { display: none; }
+.menu-tuile button { min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--c-texte); font: inherit; text-align: left; cursor: pointer; }
+.menu-tuile button:hover, .menu-tuile button:focus-visible { background: var(--c-surface-2); }
+.menu-tuile .menu-suppr { color: var(--c-alerte); }

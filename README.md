@@ -11,7 +11,7 @@ Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vie
 
 **Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
 `main`) ou `demo/index.html` en double-clic — quatre jeux de données fictifs, toutes les sortes de graphiques, filtres simples ou
-hiérarchiques, import / export CSV et Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
+hiérarchiques, import CSV ou Excel, export Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
 |---|---|
@@ -458,24 +458,27 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   avec environ 0,5 Mo au lieu de 1,4 Mo. En cas d'échec (hors ligne), un message le dit et un nouveau clic réessaie.
 - **Tuiles** : un indicateur (KPI) ou un graphique. Bouton « + Ajouter une tuile » : **Indicateur (KPI)** ou **Graphique**,
   chacun son formulaire ; ✏️ ouvre celui de la tuile. Un KPI est une tuile comme les autres (⠿ déplacer, ⧉ dupliquer, ⬇ PNG,
-  ✏️, ✕) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
+  ✏️, ✕ ; sur écran tactile, ⠿ et un menu « ⋯ » pour garder la tuile compacte) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
   (« + Ajouter un indicateur »). Les KPI d'un chiffre qui se suivent forment une **bande** sur toute la largeur, autant par
   ligne que la place le permet (2 sur téléphone) ; les autres prennent la place d'un graphique. **Table**, **tableau croisé** et **jauge** sont des types de graphique : 2ᵉ dimension et « + Ajouter une mesure » pour la table,
   lignes × colonnes pour le tableau croisé, minimum, maximum, objectif et seuils (« 30 ; 45 », sens des couleurs) pour la jauge.
   Formulaire du graphique : onglets Données,
   Apparence, Détail au clic ; le JSON généré s'affiche à côté sur demande (« { } JSON »), synchronisé en direct et validé
   (colonnes existantes, tranches, couleurs, formats, couple graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
-- **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
+- **Import** CSV ou Excel ; **export** (bouton « ↓ Exporter ») en classeur Excel, réimportable : feuille `donnees`, feuille `configuration` (une ligne JSON
   par tuile — KPI compris —, sélecteur ou colonne dérivée ; un classeur d'une version précédente, aux lignes `kpi` à part, est
   repris : ses KPI deviennent des tuiles en tête, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
-  hiérarchique et ce qui est retenu, en lecture seule).
+  hiérarchique et ce qui est retenu, en lecture seule). La sélection des sélecteurs est exportée : au réimport, un message
+  dit combien de lignes elle affiche sur le total, avec « Afficher toutes les lignes ».
 - **Menu ⋯ du jeu** (à côté de la liste des jeux) : **Renommer** tout jeu (nom non vide et unique, aussitôt dans la liste ;
   il nomme le fichier exporté et, écrit dans la feuille `configuration`, ligne `jeu`, est repris au réimport) ; **Supprimer**
   (après confirmation, « Annuler » ensuite ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
   Noms et retraits des jeux livrés sont gardés dans le navigateur (`statskit-demo.prefs`) ; un jeu importé supprimé est oublié.
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et tuiles modifiées des jeux livrés
-  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
-  configuration). Aucune donnée n'est envoyée.
+  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; **jeux importés** (CSV, Excel) gardés avec leurs données, tuiles,
+  sélecteurs, colonnes dérivées ou retirées et leur nom (IndexedDB `statskit-demo`, `demo/js/stockage.js`), jusqu'à leur
+  suppression (menu ⋯ › Supprimer). Si le navigateur refuse (navigation privée, place), un message le dit : il faudra
+  réimporter le fichier. Aucune donnée n'est envoyée.
 
 Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne dérivée et du dictionnaire : en tête de `demo/js/spec.js`.
 
@@ -504,7 +507,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, export CSV, tableau paginé |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
@@ -514,6 +517,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
+| `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 
