@@ -375,6 +375,10 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 Format JSON d'une tuile, d'un indicateur, d'un sélecteur et d'une colonne dérivée : en tête de `demo/js/spec.js`.
 
+Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
+`donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
+`derivees.js` (colonnes dérivées) et `app.js` (le reste de la page, qui installe les trois modules précédents).
+
 ## Tests
 
 ```sh

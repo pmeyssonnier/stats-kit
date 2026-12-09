@@ -44,6 +44,11 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   - **Supprimer** le jeu (après confirmation, puis « Annuler » dans le message) : un jeu importé est oublié ; un jeu livré
     est retiré de la liste (gardé dans le navigateur) et revient par **Rétablir les jeux de démonstration**. Le dernier jeu
     ne peut pas être supprimé.
+- **`js/app.js` découpé** en quatre scripts, sans changement visible (rendu des tuiles et champs du formulaire comparés avant /
+  après) : `js/formulaire.js` (fenêtre « Ajouter / Modifier », infobulle, KPI, JSON, champs selon le type, palettes),
+  `js/selecteurs.js` (barre des sélecteurs, hiérarchies), `js/derivees.js` (colonnes dérivées) et `js/app.js` (jeux, menu ⋯,
+  onglets, rendu, actions sur les tuiles, import / export) : 1 492 lignes avant, 453 après. Chaque module reçoit d'`app.js` un
+  contexte commun (`courant()`, `analyse()`, `garderConfig`, `rendu`, `message`, `choisir`) et lui renvoie une petite API.
 
 ## [0.5.0] — 2026-12-09
 
