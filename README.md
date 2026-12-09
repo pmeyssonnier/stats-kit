@@ -361,6 +361,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 - **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
   par KPI, tuile, sélecteur ou colonne dérivée, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
   hiérarchique et ce qui est retenu, en lecture seule).
+- **Renommer** un jeu importé (« ✎ Renommer » à côté de la liste des jeux) : nom non vide et unique, aussitôt dans la liste ;
+  il donne son nom au fichier exporté et, écrit dans la feuille `configuration` (ligne `jeu`), est repris au réimport.
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et KPI / tuiles modifiés des jeux livrés
   (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
   configuration). Aucune donnée n'est envoyée.

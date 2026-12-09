@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=b583bd9c90">
-<link rel="stylesheet" href="app.css?v=05e3fb102a">
+<link rel="stylesheet" href="app.css?v=7215be8834">
 </head>
 <body>
 <header class="bandeau">
@@ -39,7 +39,15 @@
     </div>
     <div class="intro-jeu">
       <label class="jeu" for="selJeu">Jeu de données</label>
-      <select id="selJeu"></select>
+      <div class="jeu-ligne">
+        <select id="selJeu"></select>
+        <button id="btnRenommer" type="button" class="jeu-btn" title="Renommer ce jeu importé" hidden>✎ Renommer</button>
+      </div>
+      <form id="formNom" class="jeu-ligne" hidden>
+        <input id="nomJeu" maxlength="80" autocomplete="off" aria-label="Nouveau nom du jeu de données">
+        <button type="submit" class="jeu-btn">OK</button>
+        <button id="nomAnnuler" type="button" class="jeu-btn">Annuler</button>
+      </form>
       <p id="resume" class="resume"></p>
     </div>
   </section>
@@ -234,9 +242,9 @@
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
 <script src="js/spec.js?v=0fc43dfc46"></script>
 <script src="js/auto.js?v=fa71d3762e"></script>
-<script src="js/io.js?v=400cd16c17"></script>
+<script src="js/io.js?v=c3f8bbe78b"></script>
 <script src="js/tableau.js?v=9aa5f02dd2"></script>
 <script src="js/donnees-demo.js?v=ea7d0f0119"></script>
-<script src="js/app.js?v=bdccd2e99e"></script>
+<script src="js/app.js?v=721b69b70e"></script>
 </body>
 </html>

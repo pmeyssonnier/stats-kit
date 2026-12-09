@@ -24,6 +24,9 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   aujourd'hui », série facultative) ; validation de la configuration (`debut`, `fin`, `avancement`, `aujourdhui`).
 - Nouveau jeu fictif **E — planning de projet** : 17 tâches et un comité de pilotage mensuel, deux Gantt (par tâche et par
   responsable), charge par responsable et par phase, avancement moyen.
+- **Renommer un jeu importé** (bouton « ✎ Renommer » près de la liste des jeux ; Entrée valide, Échap annule) : nom non
+  vide et unique (casse ignorée), aussitôt dans la liste. Il nomme le fichier exporté et, écrit dans la feuille
+  « configuration » (ligne `jeu`), est repris au réimport. Deux imports du même nom sont distingués (« (2) »).
 
 ## [0.5.0] — 2026-12-09
 

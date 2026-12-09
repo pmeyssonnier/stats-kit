@@ -144,6 +144,24 @@
   // ── Sélecteur de jeu ─────────────────────────────────────────────────────────
   function majSelecteur() {
     $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>' + esc(j.nom) + '</option>'; }).join('');
+    $('btnRenommer').hidden = !courant || !importe(courant); fermerNom();
+  }
+  // Renommer un jeu importé (les jeux d'origine gardent leur nom) : nom non vide, unique dans la liste.
+  function importe(jeu) { return !Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id); }
+  function nomPris(nom, sauf) { var n = nom.toLocaleLowerCase('fr'); return jeux.some(function (j) { return j !== sauf && j.nom.toLocaleLowerCase('fr') === n; }); }
+  function nomUnique(nom) { var n = nom, k = 2; while (nomPris(n)) n = nom + ' (' + (k++) + ')'; return n; }
+  function ouvrirNom() {
+    $('selJeu').parentNode.hidden = true; $('formNom').hidden = false;
+    $('nomJeu').value = courant.nom; $('nomJeu').focus(); $('nomJeu').select();
+  }
+  function fermerNom() { $('formNom').hidden = true; $('selJeu').parentNode.hidden = false; }
+  function renommer(nom) {
+    nom = String(nom || '').replace(/\s+/g, ' ').trim();
+    if (!nom) { message('Le nom du jeu ne peut pas être vide.', 'alerte'); return false; }
+    if (nomPris(nom, courant)) { message('Un autre jeu s’appelle déjà « ' + nom + ' ».', 'alerte'); return false; }
+    var avant = courant.nom; courant.nom = nom; courant.renomme = true; majSelecteur(); $('selJeu').focus();
+    if (nom !== avant) message('Jeu renommé : « ' + nom + ' » (gardé dans l’export Excel).', 'ok'); else message('');
+    return true;
   }
   function choisir(jeu) { courant = jeu; if (DemoDonnees.jeux.some(function (j) { return j.id === jeu.id; })) retenir('jeu', jeu.id); edition = null; deplies = {}; analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
@@ -1269,7 +1287,7 @@
     DemoIO.lire(fichier).then(function (r) {
       if (!r.lignes.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
       var prop = DemoAuto.proposer(r.lignes);
-      var jeu = { id: 'imp' + (++nImport), nom: r.nom + ' (importé)', description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
+      var jeu = { id: 'imp' + (++nImport), nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu, description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
         kpis: r.config ? r.kpis : prop.kpis, tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
         derivees: r.config ? r.derivees || [] : [] };
       appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
@@ -1281,6 +1299,10 @@
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
   if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
+  $('btnRenommer').addEventListener('click', ouvrirNom);
+  $('formNom').addEventListener('submit', function (e) { e.preventDefault(); renommer($('nomJeu').value); });
+  $('nomAnnuler').addEventListener('click', function () { fermerNom(); message(''); $('btnRenommer').focus(); });
+  $('nomJeu').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); fermerNom(); message(''); $('btnRenommer').focus(); } });
   $('selJeu').addEventListener('change', function () { choisir(jeux.find(function (j) { return j.id === $('selJeu').value; })); message(''); });
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnImport').addEventListener('click', function () { $('fichier').click(); });

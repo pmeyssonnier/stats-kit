@@ -1,5 +1,5 @@
 /* demo/js/io.js — IMPORT et EXPORT d'un jeu de données (CSV ou classeur Excel), 100 % local (aucun envoi).
- *   lire(fichier)            → Promise<{ nom, lignes, colonnes, config?, kpis?, tuiles?, ignorees }>   (config : feuille « configuration » présente)
+ *   lire(fichier)            → Promise<{ nom, lignes, colonnes, config?, kpis?, tuiles?, nomJeu?, ignorees }>   (config : feuille « configuration » présente)
  *       CSV / TSV / TXT : séparateur détecté (; , ou tabulation), guillemets gérés, BOM retiré, nombres reconnus (« 12,5 » compris ;
  *       un nombre commençant par 0 — téléphone, code — reste du texte).
  *       XLSX / XLS (SheetJS, lib/xlsx.full.min.js) : feuille « donnees » (sinon la 1re feuille), et feuille « configuration »
@@ -87,7 +87,7 @@
   // Colonnes dérivées (genre « colonne ») lues en premier : les tuiles peuvent s'en servir. Leur valeur, si la feuille de données
   // l'a aussi (export précédent), est recalculée : la colonne de données du même nom est retirée par lire().
   function lireConfig(ws, colonnes) {
-    var kpis = [], tuiles = [], selecteurs = [], derivees = [], ignorees = 0, rangs = [];
+    var kpis = [], tuiles = [], selecteurs = [], derivees = [], ignorees = 0, rangs = [], nomJeu = '';
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
@@ -105,12 +105,13 @@
     rangs.forEach(function (x) {
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
+      if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80); else ignorees++; return; }
       if (genre === 'kpi' && DemoSpec.valideKpi(obj, colonnes)) kpis.push(obj);
       else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, derivees: derivees, ignorees: ignorees };
+    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, derivees: derivees, ignorees: ignorees, nomJeu: nomJeu };
   }
 
   function lire(fichier) {
@@ -129,6 +130,7 @@
           var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
           // Feuille présente = configuration voulue, même sans KPI ni tuile (on les avait tous supprimés) : pas de tuiles automatiques.
           res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.ignorees = c.ignorees;
+          if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
           // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
           var noms = c.derivees.map(function (d) { return d.nom; });
           if (noms.length) {
@@ -198,6 +200,7 @@
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
+      .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
       .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k), k.libelle || '']; }))
       .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))

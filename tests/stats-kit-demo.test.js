@@ -1268,6 +1268,40 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
     'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
 
+  // ── Renommer un jeu importé ──
+  await p.selectOption('#selJeu', 'A'); await p.waitForTimeout(200);
+  const nmA = await p.evaluate(() => document.getElementById('btnRenommer').hidden);
+  await p.evaluate(async csv => { await window.Demo.importer(new File([csv], 'loyers.csv', { type: 'text/csv' })); }, CSV);
+  await p.waitForFunction(() => /importé/.test(window.Demo.courant().nom));
+  const nmI = await p.evaluate(() => ({ nom: window.Demo.courant().nom, bouton: !document.getElementById('btnRenommer').hidden }));
+  await p.click('#btnRenommer');
+  const nmO = await p.evaluate(() => ({ form: !document.getElementById('formNom').hidden, sel: document.getElementById('selJeu').offsetParent === null, val: document.getElementById('nomJeu').value, focus: document.activeElement.id }));
+  await p.fill('#nomJeu', '   '); await p.press('#nomJeu', 'Enter');
+  const nmV = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.fill('#nomJeu', 'b — VENTES fictives'); await p.press('#nomJeu', 'Enter');
+  const nmD = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.press('#nomJeu', 'Escape');
+  const nmE = await p.evaluate(() => ({ ferme: document.getElementById('formNom').hidden, nom: window.Demo.courant().nom }));
+  await p.click('#btnRenommer'); await p.fill('#nomJeu', '  Loyers   2026 '); await p.click('#formNom button[type=submit]');
+  const nmN = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { nom: window.Demo.courant().nom, option: s.options[s.selectedIndex].textContent,
+    liste: [...s.options].map(o => o.textContent), ferme: document.getElementById('formNom').hidden, msg: document.getElementById('message').textContent }; });
+  A(nmA && nmI.bouton && /^loyers \(importé\)$/.test(nmI.nom), 'renommer : bouton absent pour un jeu d’origine, présent pour un jeu importé → ' + JSON.stringify(nmI));
+  A(nmO.form && nmO.sel && nmO.val === nmI.nom && nmO.focus === 'nomJeu', 'renommer : champ ouvert à la place de la liste, prérempli, focus → ' + JSON.stringify(nmO));
+  A(nmV.ouvert && /vide/.test(nmV.msg) && nmD.ouvert && /déjà/.test(nmD.msg) && nmE.ferme && nmE.nom === nmI.nom, 'renommer : nom vide ou déjà pris (casse ignorée) refusé, Échap annule → ' + JSON.stringify([nmV, nmD, nmE]));
+  A(nmN.nom === 'Loyers 2026' && nmN.option === 'Loyers 2026' && nmN.liste.includes('Loyers 2026') && nmN.ferme && /renommé/.test(nmN.msg), 'renommer : nouveau nom (espaces réduits) dans la liste des jeux → ' + JSON.stringify(nmN));
+  // Export Excel → réimport : le nom est repris (rendu unique : le jeu renommé est encore là)
+  const [dn] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fn2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sknom-')), 'nom.xlsx'); await dn.saveAs(fn2);
+  const nmX = await p.evaluate(async b64 => {
+    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+    const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'jeu');
+    await window.Demo.importer(new File([u], 'nom.xlsx')); await new Promise(r => setTimeout(r, 300));
+    const s = document.getElementById('selJeu');
+    return { conf: conf.map(r => r.resume), nom: window.Demo.courant().nom, liste: [...s.options].map(o => o.textContent).filter(t => /Loyers/.test(t)), msg: document.getElementById('message').textContent };
+  }, fs.readFileSync(fn2).toString('base64'));
+  A(/statskit_Loyers_2026\.xlsx$/.test(dn.suggestedFilename()) && nmX.conf.join() === 'nom du jeu : Loyers 2026' && nmX.nom === 'Loyers 2026 (2)' && nmX.liste.join() === 'Loyers 2026,Loyers 2026 (2)' && !/ignorée/.test(nmX.msg),
+    'renommer : nom dans le fichier et la feuille « configuration » ; réimport → nom repris (« (2) » s’il est déjà pris) → ' + dn.suggestedFilename() + ' ' + JSON.stringify(nmX));
+
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();
   bilan();
