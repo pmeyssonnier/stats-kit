@@ -1268,13 +1268,18 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
     'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
 
-  // ── Renommer un jeu importé ──
-  await p.selectOption('#selJeu', 'A'); await p.waitForTimeout(200);
-  const nmA = await p.evaluate(() => document.getElementById('btnRenommer').hidden);
+  // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
+  const renommerPar = async () => { await p.click('#btnMenuJeu'); await p.click('#mRenommer'); };
   await p.evaluate(async csv => { await window.Demo.importer(new File([csv], 'loyers.csv', { type: 'text/csv' })); }, CSV);
   await p.waitForFunction(() => /importé/.test(window.Demo.courant().nom));
-  const nmI = await p.evaluate(() => ({ nom: window.Demo.courant().nom, bouton: !document.getElementById('btnRenommer').hidden }));
-  await p.click('#btnRenommer');
+  const nmI = await p.evaluate(() => ({ nom: window.Demo.courant().nom }));
+  await p.click('#btnMenuJeu');
+  const nmM = await p.evaluate(() => ({ ouvert: !document.getElementById('menuJeu').hidden, exp: document.getElementById('btnMenuJeu').getAttribute('aria-expanded'),
+    focus: document.activeElement.id, items: [...document.querySelectorAll('#menuJeu [role=menuitem]')].filter(b => !b.hidden).map(b => b.id) }));
+  await p.keyboard.press('ArrowDown'); const nmF = await p.evaluate(() => document.activeElement.id);
+  await p.keyboard.press('Escape'); const nmEsc = await p.evaluate(() => ({ ferme: document.getElementById('menuJeu').hidden, focus: document.activeElement.id }));
+  await p.click('#btnMenuJeu'); await p.click('#tGraphes'); const nmC = await p.evaluate(() => document.getElementById('menuJeu').hidden);
+  await renommerPar();
   const nmO = await p.evaluate(() => ({ form: !document.getElementById('formNom').hidden, sel: document.getElementById('selJeu').offsetParent === null, val: document.getElementById('nomJeu').value, focus: document.activeElement.id }));
   await p.fill('#nomJeu', '   '); await p.press('#nomJeu', 'Enter');
   const nmV = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
@@ -1282,10 +1287,11 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   const nmD = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
   await p.press('#nomJeu', 'Escape');
   const nmE = await p.evaluate(() => ({ ferme: document.getElementById('formNom').hidden, nom: window.Demo.courant().nom }));
-  await p.click('#btnRenommer'); await p.fill('#nomJeu', '  Loyers   2026 '); await p.click('#formNom button[type=submit]');
+  await renommerPar(); await p.fill('#nomJeu', '  Loyers   2026 '); await p.click('#formNom button[type=submit]');
   const nmN = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { nom: window.Demo.courant().nom, option: s.options[s.selectedIndex].textContent,
     liste: [...s.options].map(o => o.textContent), ferme: document.getElementById('formNom').hidden, msg: document.getElementById('message').textContent }; });
-  A(nmA && nmI.bouton && /^loyers \(importé\)$/.test(nmI.nom), 'renommer : bouton absent pour un jeu d’origine, présent pour un jeu importé → ' + JSON.stringify(nmI));
+  A(/^loyers \(importé\)$/.test(nmI.nom) && nmM.ouvert && nmM.exp === 'true' && nmM.focus === 'mRenommer' && nmM.items.join() === 'mRenommer,mSupprimer' && nmF === 'mSupprimer'
+    && nmEsc.ferme && nmEsc.focus === 'btnMenuJeu' && nmC, 'menu ⋯ : Renommer / Supprimer, focus sur le 1ᵉʳ choix, flèches, Échap (focus rendu), clic à côté → ' + JSON.stringify([nmM, nmF, nmEsc, nmC]));
   A(nmO.form && nmO.sel && nmO.val === nmI.nom && nmO.focus === 'nomJeu', 'renommer : champ ouvert à la place de la liste, prérempli, focus → ' + JSON.stringify(nmO));
   A(nmV.ouvert && /vide/.test(nmV.msg) && nmD.ouvert && /déjà/.test(nmD.msg) && nmE.ferme && nmE.nom === nmI.nom, 'renommer : nom vide ou déjà pris (casse ignorée) refusé, Échap annule → ' + JSON.stringify([nmV, nmD, nmE]));
   A(nmN.nom === 'Loyers 2026' && nmN.option === 'Loyers 2026' && nmN.liste.includes('Loyers 2026') && nmN.ferme && /renommé/.test(nmN.msg), 'renommer : nouveau nom (espaces réduits) dans la liste des jeux → ' + JSON.stringify(nmN));
@@ -1301,6 +1307,38 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
   }, fs.readFileSync(fn2).toString('base64'));
   A(/statskit_Loyers_2026\.xlsx$/.test(dn.suggestedFilename()) && nmX.conf.join() === 'nom du jeu : Loyers 2026' && nmX.nom === 'Loyers 2026 (2)' && nmX.liste.join() === 'Loyers 2026,Loyers 2026 (2)' && !/ignorée/.test(nmX.msg),
     'renommer : nom dans le fichier et la feuille « configuration » ; réimport → nom repris (« (2) » s’il est déjà pris) → ' + dn.suggestedFilename() + ' ' + JSON.stringify(nmX));
+
+  // Supprimer un jeu importé (confirmation, « Annuler » le rétablit)
+  await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
+  const sp1 = await p.evaluate(() => ({ dlg: document.getElementById('dlgConfirmer').open, txt: document.getElementById('confTexte').textContent, focus: document.activeElement.id }));
+  await p.click('#confOk'); await p.waitForTimeout(200);
+  const sp2 = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { liste: [...s.options].map(o => o.textContent), courant: window.Demo.courant().nom, msg: document.getElementById('message').textContent }; });
+  await p.click('#message button.lien'); await p.waitForTimeout(200);
+  const sp3 = await p.evaluate(() => ({ courant: window.Demo.courant().nom, n: [...document.getElementById('selJeu').options].length }));
+  A(sp1.dlg && /réimporter/.test(sp1.txt) && sp1.focus === 'confNon' && !sp2.liste.includes('Loyers 2026 (2)') && sp2.courant === 'Loyers 2026' && /supprimé/.test(sp2.msg)
+    && sp3.courant === 'Loyers 2026 (2)' && sp3.n === sp2.liste.length + 1, 'supprimer un jeu importé : confirmation (focus sur Annuler), retiré de la liste, « Annuler » le rétablit → ' + JSON.stringify([sp1, sp2, sp3]));
+  // Renommer et supprimer un jeu livré : gardés après rechargement ; « Rétablir les jeux de démonstration »
+  await p.selectOption('#selJeu', 'A'); await p.waitForTimeout(200);
+  await renommerPar(); await p.fill('#nomJeu', 'Population (démo)'); await p.press('#nomJeu', 'Enter');
+  await p.selectOption('#selJeu', 'B'); await p.waitForTimeout(200);
+  await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
+  const sp4 = await p.evaluate(() => document.getElementById('confTexte').textContent);
+  await p.click('#confOk'); await p.waitForTimeout(200);
+  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+  const sp5 = await p.evaluate(() => ({ liste: [...document.getElementById('selJeu').options].map(o => o.textContent) }));
+  await p.click('#btnMenuJeu');
+  const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));
+  await p.click('#mRetablir'); await p.waitForTimeout(200);
+  const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
+  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 4
+    && sp6.visible && /\(1\)/.test(sp6.txt) && sp7 === 'A,B,C,D,E', 'jeu livré : renommé et retiré gardés après rechargement ; « Rétablir » le remet à sa place → ' + JSON.stringify([sp5, sp6, sp7]));
+  // Au moins un jeu : supprimer le dernier est refusé
+  const sp8 = await p.evaluate(() => { const J = window.Demo.jeux; J.splice(1); window.Demo.choisir(J[0]); return J.length; });
+  await p.click('#btnMenuJeu');
+  const sp9 = await p.evaluate(() => document.getElementById('mSupprimer').getAttribute('aria-disabled'));
+  await p.click('#mSupprimer', { force: true });   // aria-disabled : cliquable, mais sans effet
+  const sp10 = await p.evaluate(() => ({ dlg: document.getElementById('dlgConfirmer').open, msg: document.getElementById('message').textContent }));
+  A(sp8 === 1 && sp9 === 'true' && !sp10.dlg && /au moins un/.test(sp10.msg), 'dernier jeu : « Supprimer » désactivé, aucune suppression → ' + JSON.stringify([sp9, sp10]));
 
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();
