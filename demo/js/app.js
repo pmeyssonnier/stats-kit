@@ -7,9 +7,10 @@
  *   Onglet Tableau : « + Colonne dérivée » (année, trimestre, semestre ou numéro du mois d'une colonne de dates / mois) ; ✕ la retire
  *   (refusé tant qu'une tuile ou un sélecteur s'en sert).
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees (js/derivees.js), DemoSelecteurs (js/selecteurs.js),
- *   DemoFormulaire (js/formulaire.js), DemoDictionnaire (js/dictionnaire.js : dictionnaire du jeu, réglages proposés), DemoPays (js/pays.js).
+ *   DemoFormulaire (js/formulaire.js), DemoDictionnaire (js/dictionnaire.js : dictionnaire du jeu, réglages proposés), DemoPays (js/pays.js),
+ *   DemoQualite (js/qualite.js : contrôle de qualité des données).
  */
-/* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire */
+/* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite */
 (function () {
   'use strict';
 
@@ -200,7 +201,10 @@
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     majOnglets(); sel.barre(); dico.bandeau();
     $('btnOrigine').hidden = !modifie(courant);
-    if (onglet === 'tableau') { derivees.listeDerivees(); dico.listeChamps(); DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return; }
+    if (onglet === 'tableau') {
+      derivees.listeDerivees(); dico.listeChamps(); qual.panneau(); page = qual.filtrer(page);
+      DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return;
+    }
     var grille = $('grille'), bande = null, champsJeu = DemoSpec.champsDuJeu(courant);
     grille.innerHTML = '';
     courant.tuiles.forEach(function (t, k) {
@@ -368,7 +372,7 @@
     garderConfig: garderConfig, rendu: function () { rendu(); }, message: message, libSelecteur: function (s) { return sel.cle(s); },
     appliquerDerivees: appliquerDerivees,
   };
-  var form = DemoFormulaire.installer(ctx), sel = DemoSelecteurs.installer(ctx), derivees = DemoDerivees.installer(ctx), dico = DemoDictionnaire.installer(ctx);
+  var form = DemoFormulaire.installer(ctx), sel = DemoSelecteurs.installer(ctx), derivees = DemoDerivees.installer(ctx), dico = DemoDictionnaire.installer(ctx), qual = DemoQualite.installer(ctx);
 
 
   // ── Évènements ───────────────────────────────────────────────────────────────

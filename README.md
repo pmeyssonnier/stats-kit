@@ -111,7 +111,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
-| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ }` (0–1 ou 0–100 %), trait du jour (`true` ou une date) |
+| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100`), trait du jour (`true` ou une date) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
@@ -436,6 +436,12 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
   libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge. À accepter tous ou au choix (« Appliquer », puis
   « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
+- **Qualité des données** (onglet Tableau, panneau « 🩺 Qualité des données », liseré vert, orange ou rouge) : erreurs (texte
+  parmi des nombres, dates illisibles, âges impossibles), alertes (lignes en double, variantes d'écriture d'une même valeur
+  — « Liège » / « liege » —, espaces en trop, codes pays inconnus, valeurs extrêmes, colonnes dérivées non calculées, colonne
+  vide, valeurs manquantes nombreuses) et remarques (quelques valeurs manquantes, valeurs sans libellé dans le dictionnaire).
+  Exemples cités ; « Voir les lignes » réduit le tableau aux lignes concernées. L'export Excel ajoute une feuille `qualite`
+  (un problème par ligne, ignorée au réimport).
 - **Référentiel des pays** (`demo/js/pays.js`, `DemoPays`) : environ 250 pays et territoires, ISO3, ISO2, nom français (noms
   anglais reconnus aussi) et 25 sous-continents de la classification de l'ONU, adaptée : Amérique du Nord, Amérique centrale,
   Caraïbes, Amérique du Sud ; l'Asie de l'Ouest partagée en Proche-Orient, Moyen-Orient (Iran compris) et Caucase ; Afrique du
@@ -470,7 +476,7 @@ Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne déri
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
-`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `pays.js` (référentiel des pays)
+`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `pays.js` (référentiel des pays)
 et `app.js` (le reste de la page, qui installe les modules précédents).
 
 ## Tests
@@ -500,6 +506,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran, tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs », tranches, export Excel du dictionnaire |
+| `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

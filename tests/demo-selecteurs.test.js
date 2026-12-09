@@ -95,7 +95,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
       n: h.length - 2, pays: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size, france: ligne('Europe', 'France'), belgique: ligne('Europe', 'Belgique'), bresil: ligne('Amériques', 'Brésil'),
       chili: ligne('Amériques', 'Chili'), reimport: JSON.stringify(re.selecteurs) === JSON.stringify(window.Demo.courant().selecteurs), donnees: re.lignes.length === window.Demo.courant().lignes.length };
   }, fs.readFileSync(fH).toString('base64'));
-  A(JSON.stringify(xH.feuilles) === '["donnees","configuration","hierarchies"]' && xH.memeJson && /^continent › pays : Europe › Albanie, .*Amériques › Brésil/.test(xH.resume)
+  A(JSON.stringify(xH.feuilles.slice(0, 3)) === '["donnees","configuration","hierarchies"]' && xH.memeJson && /^continent › pays : Europe › Albanie, .*Amériques › Brésil/.test(xH.resume)
     && /^continent › pays — \d+ choix$/.test(xH.titre) && JSON.stringify(xH.entetes) === '["continent","pays","lignes","retenu"]' && xH.n === xH.pays
     && xH.france[3] === 'non' && xH.belgique[3] === 'oui' && xH.belgique[2] === 10 && xH.bresil[3] === 'oui' && xH.chili[3] === 'non' && xH.reimport && xH.donnees,
   'export Excel : sélecteur hiérarchique (json identique au réimport, résumé en clair, feuille « hierarchies » : un pays par ligne, retenu oui / non) → ' + JSON.stringify(xH));

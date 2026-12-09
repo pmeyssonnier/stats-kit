@@ -68,5 +68,16 @@ const { ouvrirDemo, CSV } = require('./_demo');
   A(ancien.t.join() === 'kpi:Logements,kpi:Loyer moyen,barres:Par ville' && ancien.kpi.join() === '3,716,7 €' && /\(3 tuiles\)/.test(ancien.msg) && /1 ligne\(s\) de configuration ignorée/.test(ancien.msg),
     'import d’un ancien classeur (lignes « kpi ») : KPI convertis en tuiles en tête, KPI à colonne absente écarté (compté) → ' + JSON.stringify(ancien));
 
+  // Vraies cellules de date d'Excel (nombre au format date) → « AAAA-MM-JJ » : colonnes dérivées (mois) calculées
+  const dx = await p.evaluate(async () => {
+    await DemoIO.chargerXlsx();
+    const ws = XLSX.utils.aoa_to_sheet([['date', 'quand', 'n'], [new Date(2025, 2, 15), new Date(2025, 10, 30, 14, 30), 1], ['texte', 45000, 2]], { cellDates: true });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'donnees');
+    const re = await DemoIO.lire(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'dates.xlsx'));
+    return { l: re.lignes, mois: re.lignes.map(l => DemoSpec.deriver('mois', l.date)) };
+  });
+  A(dx.l[0].date === '2025-03-15' && dx.l[0].quand === '2025-11-30 14:30' && dx.l[1].date === 'texte' && dx.l[1].quand === 45000 && dx.mois[0] === 3,
+    'import Excel : cellules de date → « 2025-03-15 » (heure gardée), nombre ordinaire inchangé, colonne dérivée « mois » calculée → ' + JSON.stringify(dx));
+
   await fin();
 })();

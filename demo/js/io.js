@@ -10,7 +10,7 @@
  *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
  *                              colonnes dérivées « colonne » ; dictionnaire du jeu « champ » : { champ, nom?, libelles?, couleurs?,
  *                              ordre? }, une ligne par colonne réglée ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
- *                              « annee = année de « mois » ») + feuille « hierarchies »
+ *                              « annee = année de « mois » ») + feuille « hierarchies » + feuille « qualite » (problèmes détectés, ignorée au réimport)
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
  *                              suit la colonne json de « configuration »).
  *   chargerXlsx()            → Promise<XLSX> : SheetJS chargé à la demande (adresse lue dans <template id="srcXlsx"> de la page,
@@ -21,7 +21,7 @@
 (function (root) {
   'use strict';
 
-  var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration', FEUILLE_HIER = 'hierarchies';
+  var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration', FEUILLE_HIER = 'hierarchies', FEUILLE_QUALITE = 'qualite';
 
   // SheetJS n'est chargé qu'au premier besoin : 930 Ko de moins à l'ouverture de la page. Un <script> ajouté fonctionne aussi en
   // file:// et respecte la CSP (script-src 'self').
@@ -142,13 +142,28 @@
     return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, champs: champs, ignorees: ignorees, nomJeu: nomJeu };
   }
 
+  // Vraies cellules de date d'Excel (nombre de jours au format date, ou type « d ») → texte « AAAA-MM-JJ » (« AAAA-MM-JJ HH:MM »
+  // avec une heure), lu partout (colonnes dérivées, Gantt, tri) ; sans fuseau horaire (le code de date est décomposé tel quel).
+  function datesEnTexte(ws) {
+    var deux = function (n) { return (n < 10 ? '0' : '') + n; };
+    Object.keys(ws).forEach(function (k) {
+      if (k.charAt(0) === '!') return;
+      var c = ws[k], p = null;
+      if (c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) p = XLSX.SSF.parse_date_code(c.v);
+      else if (c.t === 'd' && c.v instanceof Date && !isNaN(c.v)) p = { y: c.v.getFullYear(), m: c.v.getMonth() + 1, d: c.v.getDate(), H: c.v.getHours(), M: c.v.getMinutes() };
+      if (!p || !p.y) return;
+      c.t = 's'; c.v = p.y + '-' + deux(p.m) + '-' + deux(p.d) + (p.H || p.M ? ' ' + deux(p.H) + ':' + deux(p.M) : ''); delete c.w; delete c.z;   // sans format : lue comme texte
+    });
+  }
+
   function lire(fichier) {
     var nom = nomSans(fichier.name);
     if (/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) {
       return Promise.all([fichier.arrayBuffer(), chargerXlsx()]).then(function (r) {
-        var buf = r[0], wb = XLSX.read(buf, { type: 'array' });
-        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER; });
+        var buf = r[0], wb = XLSX.read(buf, { type: 'array', cellNF: true });   // cellNF : format des cellules (dates)
+        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE; });
         if (!fd) throw new Error('Aucune feuille de données dans ce classeur.');
+        datesEnTexte(wb.Sheets[fd]);
         var brut = XLSX.utils.sheet_to_json(wb.Sheets[fd], { header: 1, defval: '', raw: true });
         var entetes = entetesUniques(brut[0] || []);
         var lignes = brut.slice(1).filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); })
@@ -241,6 +256,14 @@
       var wh = XLSX.utils.aoa_to_sheet(h), larg = 0; h.forEach(function (l) { larg = Math.max(larg, l.length); });
       wh['!cols'] = Array.from({ length: larg }, function (_x, i) { return { wch: i < larg - 2 ? 24 : 9 }; });
       XLSX.utils.book_append_sheet(wb, wh, FEUILLE_HIER);
+    }
+    // Feuille « qualite » (lecture seule, ignorée au réimport) : un problème par ligne, s'il y en a
+    var q = root.DemoQualite ? root.DemoQualite.analyser(jeu).problemes : [];
+    if (q.length) {
+      var wq = XLSX.utils.aoa_to_sheet([['gravite', 'colonne', 'controle', 'nombre', 'detail', 'exemples']].concat(q.map(function (p) {
+        return [p.gravite, p.colonne || '(toutes)', p.titre, p.n, p.detail, p.exemples.join(' ; ')]; })));
+      wq['!cols'] = [{ wch: 8 }, { wch: 18 }, { wch: 30 }, { wch: 8 }, { wch: 90 }, { wch: 50 }];
+      XLSX.utils.book_append_sheet(wb, wq, FEUILLE_QUALITE);
     }
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }

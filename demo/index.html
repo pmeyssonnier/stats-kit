@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=4cd336e87f">
+<link rel="stylesheet" href="app.css?v=b752709efd">
 </head>
 <body>
 <header class="bandeau">
@@ -110,6 +110,11 @@
       <button type="button" id="btnChamps" class="bouton clair" title="Nom affiché, libellés, couleurs et ordre des valeurs d’une colonne, pour toutes les tuiles"><span aria-hidden="true">🏷</span> Libellés et couleurs</button>
       <ul id="listeChamps" class="derivees" aria-label="Colonnes réglées (libellés et couleurs)" hidden></ul>
     </div>
+    <details id="qualite" class="qualite">
+      <summary><span aria-hidden="true">🩺</span> <span id="qualiteTitre">Qualité des données</span></summary>
+      <ul id="qualiteListe" class="qualite-liste"></ul>
+    </details>
+    <p id="qualiteFiltre" class="qualite-filtre" role="status" hidden></p>
     <div id="tableau"></div>
   </section>
 </main>
@@ -306,7 +311,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=d9e9c4234d"></script>
+<script src="lib/stats-kit.js?v=15c8ae860d"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -315,13 +320,14 @@
 <script src="js/pays.js?v=fa0747ea48"></script>
 <script src="js/spec.js?v=690ee2c1fb"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=a6893a0c59"></script>
+<script src="js/io.js?v=ff1faf0ee4"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=8cabded855"></script>
 <script src="js/selecteurs.js?v=09840fac19"></script>
 <script src="js/dictionnaire.js?v=65c2bfc7fc"></script>
+<script src="js/qualite.js?v=cff497c1ef"></script>
 <script src="js/derivees.js?v=025baba516"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=24f7c67ed9"></script>
+<script src="js/app.js?v=50e8e21a64"></script>
 </body>
 </html>

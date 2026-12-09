@@ -9,7 +9,20 @@ Les réglages communs d'une colonne se font une fois, au niveau du jeu de donné
 (tranches) en colonnes dérivées, libellés et couleurs des valeurs dans un dictionnaire, hiérarchie géographique
 pays › sous-continent › continent, le tout proposé automatiquement quand le jeu ne le contient pas.
 
+### Corrections (bibliothèque et démo)
+- **Histogramme** : avec de très petites valeurs (1e-7…), les bornes étaient arrondies à 0 et des observations disparaissaient
+  sans avertissement ; les décimales du pas sont maintenant comptées à toute échelle. Les observations hors des classes
+  imposées sont signalées sous le graphique (« N observation(s) hors des intervalles »).
+- **Import Excel** : les vraies cellules de date (nombre au format date) arrivaient en nombres, et les colonnes dérivées
+  (« mois »…) restaient vides ; elles sont lues « AAAA-MM-JJ » (« AAAA-MM-JJ HH:MM » avec une heure).
+- **Barres + ligne** (`combine`) : l'axe de droite prend le format de la ligne (`formatLigne`), comme l'infobulle, et non
+  celui des barres (une courbe en % n'est plus graduée en euros).
+- **Gantt** : l'échelle de l'avancement vaut pour toute la colonne (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas
+  100 %) ; `avancement.sur` (1 ou 100) l'impose.
+
 ### Démonstration
+- **Contrôle de qualité des données** (onglet Tableau, « 🩺 ») : erreurs, alertes et remarques par colonne, exemples, « Voir
+  les lignes » ; feuille Excel `qualite` à l'export.
 - **Colonnes dérivées « tranches »** d'une colonne de nombres : bornes (« 15 ; 25 ; 35 »), unité (« ans »), libellés
   « 0 – 14 ans » … « 75 ans et + » ; bornes d'âge proposées. Les valeurs gardent l'ordre des tranches partout.
 - **Colonnes dérivées géographiques** : pays, sous-continent ou continent d'après un code ISO3, ISO2 ou un nom de pays.
@@ -26,6 +39,7 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
 
 ### Tests
 - `demo-calculs` : référentiel des pays, tranches, dictionnaire, propositions ; nouvelle suite `demo-dictionnaire`.
+- Suite `demo-qualite` ; non-régressions : histogramme de petites valeurs, dates Excel, axe droit du combiné, avancement du Gantt.
 
 ## [0.7.0] — 2026-12-09
 

@@ -383,3 +383,21 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .ch-deplacer button { width: 28px; height: 26px; border: 1px solid var(--c-bordure); background: var(--c-surface); color: inherit; cursor: pointer; border-radius: 4px; }
 .ch-ouvrir { white-space: nowrap; }
 @media (pointer: coarse) { .ch-deplacer button, .ch-coul input { min-width: 44px; min-height: 44px; } .ch-table .ch-lib { min-height: 44px; } }
+
+/* Contrôle de qualité des données (onglet Tableau) */
+.qualite { margin: 0 0 12px; border: 1px solid var(--c-bordure); border-left: 4px solid var(--c-bordure); border-radius: 8px; background: var(--c-surface); }
+.qualite.q-erreur { border-left-color: #c62828; }
+.qualite.q-alerte { border-left-color: #ef6c00; }
+.qualite.q-ok { border-left-color: #2e7d32; }
+.qualite summary { padding: 10px 14px; cursor: pointer; font-weight: 600; min-height: 24px; }
+.qualite-liste { list-style: none; margin: 0; padding: 0 14px 10px; display: grid; gap: 8px; }
+.qualite-liste li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 8px 10px; border-radius: 6px; background: var(--c-surface-2); }
+.qualite-liste li.q-actif { outline: 2px solid var(--c-accent); }
+.qualite-liste li.q-ok-msg { display: block; background: transparent; color: var(--c-texte-2); }
+.qualite-liste .q-detail { color: var(--c-texte-2); }
+.qualite-liste .q-ex { display: block; margin-top: 4px; font-size: .9em; color: var(--c-texte-2); }
+.qualite-liste .q-ex code { margin-right: 6px; padding: 0 4px; border-radius: 4px; background: var(--c-fond); white-space: pre; }
+.qualite-filtre { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: var(--c-surface-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 600px) { .qualite-liste li { grid-template-columns: auto 1fr; } .qualite-liste .q-voir { grid-column: 1 / -1; } }
+@media (pointer: coarse) { .qualite summary, .qualite-liste .q-voir, .qualite-filtre .lien { min-height: 44px; } }
