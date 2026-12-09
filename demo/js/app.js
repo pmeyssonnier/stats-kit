@@ -86,7 +86,7 @@
     histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
     pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
     lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)',
-    bulles: 'Bulles (x, y, taille)', heatmap: 'Heatmap (tableau croisé coloré)', carte: 'Carte (zones ou points)' };
+    bulles: 'Bulles (x, y, taille)', heatmap: 'Heatmap (tableau croisé coloré)', carte: 'Carte (zones ou points)', gantt: 'Gantt (tâches de début à fin)' };
   var AXES = { lignes: 1, aires: 1, combine: 1 };
   // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
   var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
@@ -119,7 +119,7 @@
     if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
     var points = type === 'carte' && $('fCleFond').value === '';
     document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
-    $('lblDim').textContent = type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
+    $('lblDim').textContent = type === 'gantt' ? 'Une rangée par (tâche)' : type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
       : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : AXES[type] ? 'Axe horizontal' : 'Dimension';
     $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
   }
@@ -646,7 +646,12 @@
     inp.value = h.toLowerCase(); inp.dataset.orig = c || ''; inp.dataset.hex = inp.value;
   }
   function couleurDe(inp) { return inp.dataset.orig && inp.value === inp.dataset.hex ? inp.dataset.orig : inp.value; }
-  var LARGES = ['carte', 'heatmap', 'lignes', 'aires', 'combine', 'sankey'];   // pleine largeur par défaut
+  var LARGES = ['carte', 'heatmap', 'lignes', 'aires', 'combine', 'sankey', 'gantt'];   // pleine largeur par défaut
+  function colonneDates(col) {
+    var v = []; courant.lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 300; });
+    if (!v.length || (v.every(function (x) { return typeof x === 'number'; }) && new Set(v).size > 60 && !v.every(function (x) { return x > 20000 && x < 100000; }))) return false;
+    return v.filter(function (x) { return StatsKit.lireDate(x) != null; }).length >= v.length * 0.8;
+  }
   function majFormulaire() {
     var utiles = analyse.filter(function (c) { return c.genre !== 'vide'; }), nums = analyse.filter(function (c) { return c.genre === 'nombre' || c.genre === 'categorie'; });
     $('fType').innerHTML = DemoSpec.TYPES.map(function (t) { return '<option value="' + t + '">' + esc(TYPES_LIB[t]) + '</option>'; }).join('');
@@ -662,6 +667,13 @@
     $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
     $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
     $('fEtiq').innerHTML = options(utiles, '(aucun : la catégorie)');
+    // Gantt : colonnes de dates (au moins 80 % des valeurs renseignées lisibles par StatsKit.lireDate), début puis fin
+    var dates = analyse.filter(function (c) { return c.genre !== 'vide' && colonneDates(c.nom); });
+    $('fDebut').innerHTML = options(dates); $('fFin').innerHTML = options(dates);
+    var dDeb = dates.find(function (c) { return /d[ée]but|start|depuis/i.test(c.nom); }), dFin = dates.find(function (c) { return /^fin|fin$|_fin|end|jusqu/i.test(c.nom); });
+    if (dDeb) $('fDebut').value = dDeb.nom; if (dFin) $('fFin').value = dFin.nom; else if (dates.length > 1) $('fFin').selectedIndex = 1;
+    $('fAvance').innerHTML = options(numeriques, '(aucun)');   // numériques : 0 / 25 / 50 / 100 % = peu de valeurs distinctes
+    var cAv = numeriques.find(function (c) { return /avanc|progr|r[ée]alis/i.test(c.nom); }); if (cAv) $('fAvance').value = cAv.nom;
     ['lat', 'lon'].forEach(function (a) { var c = numeriques.find(function (x) { return new RegExp('^(' + a + '|' + (a === 'lat' ? 'latitude' : 'longitude|lng') + ')$', 'i').test(x.nom); }); if (c) $(a === 'lat' ? 'fLat' : 'fLon').value = c.nom; });
     var fonds = window.DemoFonds || {};
     $('fFond').innerHTML = Object.keys(fonds).map(function (k) { return '<option value="' + esc(k) + '">' + esc(fonds[k].libelle) + '</option>'; }).join('');
@@ -724,6 +736,16 @@
       // série : couleur et légende (cliquable) ; regroupées, une bulle par catégorie ET par valeur de la série
       if (serie && serie === dim) return refus('Bulles : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
       if (serie) t.series = toutesSeries(serie);
+    } else if (type === 'gantt') {   // une rangée par valeur de la dimension (la tâche), une barre par ligne de début à fin
+      var de = $('fDebut').value, fi = $('fFin').value;
+      if (!de || !fi) return refus('Gantt : choisissez les colonnes de début et de fin (dates : « 2026-12-09 », « 09/12/2026 »…).');
+      t.dimension = { champ: dim }; t.debut = { champ: de }; t.fin = { champ: fi }; t.large = true;
+      if ($('fAvance').value) t.avancement = { champ: $('fAvance').value };
+      if ($('fAuj').checked) t.aujourdhui = true;
+      if (serie && serie === dim) return refus('Gantt : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
+      if (serie) t.series = toutesSeries(serie);
+      if (!$('fTitre').value.trim()) t.titre = 'Planning par ' + dim;
+      mes = 'compte';
     } else if (type === 'carte') {   // zones reliées par une propriété du fond, ou points placés par latitude / longitude
       var fo = $('fFond').value, cf = $('fCleFond').value;
       t.fond = fo; t.large = true;
@@ -851,8 +873,8 @@
   function copie(o) { return JSON.parse(JSON.stringify(o)); }
   function fusionner(orig, t) {
     var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
-    ['x', 'y', 'taille', 'lat', 'lon', 'colonnes'].forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
-    ['regrouper', 'fond', 'cleFond', 'cadrage'].forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
+    ['x', 'y', 'taille', 'lat', 'lon', 'colonnes', 'debut', 'fin', 'avancement'].forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
+    ['regrouper', 'fond', 'cleFond', 'cadrage', 'aujourdhui'].forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
     if (t.mesureLigne) {
       var ol = orig.mesureLigne || {};
       r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
@@ -1119,6 +1141,9 @@
     val('fFormat', t.format || '');
     $('fLarge').value = t.large ? 'pleine' : LARGES.indexOf(t.type) >= 0 ? 'demi' : '';
     if (t.x) val('fX', t.x.champ); if (t.y) val('fY', t.y.champ);
+    if (t.debut) val('fDebut', t.debut.champ); if (t.fin) val('fFin', t.fin.champ);
+    if (t.avancement) val('fAvance', t.avancement.champ); else if (t.type === 'gantt') $('fAvance').value = '';   // nouvelle tuile : colonne devinée conservée
+    $('fAuj').checked = !!t.aujourdhui;
     $('fTaille').value = ''; if (t.taille) val('fTaille', t.taille.champ);
     if (typeof t.fond === 'string') val('fFond', t.fond); majCles();
     if (t.type === 'carte') $('fCleFond').value = t.cleFond || ''; else $('fCleFond').selectedIndex = 0;

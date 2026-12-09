@@ -4,7 +4,7 @@
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
-indicateurs (KPI) — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
+diagramme de Gantt, indicateurs (KPI) — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
@@ -69,6 +69,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `calculer(lignes, mesure)` | une mesure sur un ensemble de lignes | nombre, ou `null` si aucune donnée |
 | `preparerSankey(lignes, config)` | colonnes et flux d'un Sankey | `{ colonnes, flux, total, negatif }` |
 | `infoLignes(lignes, defs, config?)` | texte d'infobulle (une ligne par mesure) | texte |
+| `lireDate(valeur, fin?)` | lecture d'une date : objet `Date`, `AAAA-MM-JJ`, `JJ/MM/AAAA`, `AAAA-MM`, `AAAA`, numéro de série Excel ; `fin: true` lit `AAAA-MM` et `AAAA` comme le **dernier** jour de la période | `Date` (minuit UTC) ou `null` |
 | `nombre(valeur)` | lecture **stricte** d'un nombre (voir *Nombres*) | nombre ou `null` |
 | `additive(mesure)` | la mesure s'additionne-t-elle toujours entre sous-groupes ? | booléen |
 | `compatible(type, mesure, series?)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration ; des barres avec `series` se lisent comme des parts) | booléen |
@@ -92,7 +93,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'bulles'`, `'heatmap'`, `'carte'` |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'` |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -104,6 +105,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
+| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ }` (0–1 ou 0–100 %), trait du jour (`true` ou une date) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
@@ -284,6 +286,23 @@ StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ
 - Bulles et points : étiquettes (≤ 40 bulles) posées sans chevauchement ni sur une autre bulle, sinon omises au-delà de 8 (le nom reste dans l'infobulle) ;
   note « Surface des bulles : … (la plus grande : …) ».
 
+## Diagramme de Gantt
+
+```js
+// Une barre par ligne, de « debut » à « fin » ; une rangée par valeur de la dimension (la tâche). Couleur et légende
+// cliquable par série ; partie foncée = avancement ; trait pointillé « aujourd'hui ».
+StatsKit.bloc('plan', lignes, { type: 'gantt', dimension: { champ: 'tache' }, debut: { champ: 'debut' }, fin: { champ: 'fin' },
+  series: { champ: 'phase' }, avancement: { champ: 'avancement' }, aujourdhui: true,
+  detail: { dimension: { champ: 'responsable' }, mesure: { type: 'somme', champ: 'charge_j' }, type: 'barres' } });
+```
+
+- Plusieurs lignes pour une même valeur (un comité mensuel, ou `dimension: { champ: 'responsable' }` pour le plan de charge
+  de chacun) se suivent sur la même rangée.
+- Rangées triées par date de début, ou selon `dimension.ordre` (liste, `'libelle'`, `'cle'`, fonction).
+- Axe du temps adapté à la durée (jours, semaines, mois, trimestres, années). Infobulle : série, dates, durée en jours,
+  avancement, puis les mesures de `infobulle`. Clic sur une rangée → détail sur ses lignes.
+- Lignes sans dates lisibles, ou finissant avant de commencer : ignorées et signalées sous le graphique.
+
 ## Indicateurs (KPI)
 
 ```js
@@ -325,7 +344,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 - **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
   barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie /
-  population, heatmaps continent × année).
+  population, heatmaps continent × année) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
+  responsable, charge par phase).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles et KPI choisis.

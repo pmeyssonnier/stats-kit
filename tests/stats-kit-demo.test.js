@@ -1219,6 +1219,55 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     await cd.close();
   }
 
+  // ── Diagramme de Gantt (jeu E) ──
+  await p.selectOption('#selJeu', 'E'); await p.waitForFunction(() => /24 lignes/.test(document.getElementById('resume').textContent));
+  if (await p.isVisible('#tGraphes')) await p.click('#tGraphes');
+  const ge = await p.evaluate(() => {
+    const L = DemoDonnees.jeux.find(j => j.id === 'E'), g = [...document.querySelectorAll('#grille svg.sk-gantt')];
+    const d = StatsKit.lireDate, iso = x => x && x.toISOString().slice(0, 10);
+    const libs = [...g[0].querySelectorAll('.sk-gantt-lib')].map(t => t.textContent);
+    return { cartes: document.querySelectorAll('#grille .carte').length, n: g.length, rangs: g.map(s => s.querySelectorAll('rect.sk-bande').length),
+      barres: g.map(s => s.querySelectorAll('g.sk-clic').length), lignes: L.lignes.length, taches: new Set(L.lignes.map(r => r.tache)).size,
+      resp: new Set(L.lignes.map(r => r.responsable)).size, auj: g.map(s => !!s.querySelector('.sk-gantt-auj')), premier: libs[0], ordre: libs.length,
+      invalides: L.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(L.lignes[0]))).map(t => t.titre),
+      dates: [iso(d('2026-03-15')), iso(d('15/03/2026')), iso(d('2026-02', true)), iso(d('2026', true)), iso(d(46096)), d('n’importe'), d('2026-13-01')],
+      tip: (g[0].querySelector('g.sk-clic[data-sk-tip]') || {}).getAttribute && g[0].querySelector('g.sk-clic').getAttribute('data-sk-tip') };
+  });
+  A(ge.cartes === 5 && ge.n === 2 && ge.invalides.length === 0, 'jeu E : 5 tuiles dont 2 diagrammes de Gantt, toutes valides → ' + JSON.stringify(ge));
+  A(ge.rangs[0] === ge.taches && ge.rangs[1] === ge.resp && ge.barres[0] === ge.lignes && ge.barres[1] === ge.lignes,
+    'Gantt : une rangée par tâche (ou par responsable), une barre par ligne (comité mensuel = plusieurs barres sur une rangée)');
+  A(ge.auj[0] && !ge.auj[1] && ge.premier === 'Ateliers de besoins' && /phase : Cadrage/.test(ge.tip) && /Avancement : 100 %/.test(ge.tip) && /\(\d+ j\)/.test(ge.tip),
+    'Gantt : trait « aujourd’hui » si demandé, rangées triées par date de début, infobulle (série, dates, durée, avancement)');
+  A(ge.dates.join() === '2026-03-15,2026-03-15,2026-02-28,2026-12-31,2026-03-15,,', 'lireDate : AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM et AAAA (fin de période), série Excel ; texte ou mois invalide → null → ' + ge.dates.join());
+  // Légende cliquable : n'afficher qu'une phase
+  const carteG = p.locator('#grille .carte').first();
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gf = await carteG.evaluate(c => ({ barres: c.querySelectorAll('svg.sk-gantt g.sk-clic').length, rangs: c.querySelectorAll('svg.sk-gantt rect.sk-bande').length }));
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gr = await carteG.evaluate(c => c.querySelectorAll('svg.sk-gantt g.sk-clic').length);
+  A(gf.barres === 7 && gf.rangs === 1 && gr === ge.lignes, 'Gantt : légende → seule la phase Pilotage (7 comités sur 1 rangée), puis retour à toutes les barres → ' + JSON.stringify(gf) + ' / ' + gr);
+  // Clic sur une barre → détail de la rangée
+  await carteG.locator('svg.sk-gantt g.sk-clic').first().click(); await p.waitForTimeout(300);
+  const gd = await carteG.evaluate(c => { const d = c.querySelector('.sk-detail'); return d ? d.textContent : ''; });
+  A(/Ateliers de besoins/.test(gd) && / j/.test(gd), 'Gantt : clic sur une tâche → détail (charge par responsable) → ' + gd.slice(0, 80));
+  // Lignes illisibles ignorées et signalées ; date de fin avant le début
+  const gi = await p.evaluate(() => { const el = document.createElement('div'); document.body.appendChild(el);   // sans détail : rangées non cliquables
+    StatsKit.bloc(el, [{ t: 'A', d: '2026-01-05', f: '2026-01-20' }, { t: 'B', d: 'demain', f: '2026-02-01' }, { t: 'C', d: '2026-03-01', f: '2026-02-01' }, { t: 'D', d: '2026-02', f: '2026-03' }],
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' } });
+    const r = { rangs: el.querySelectorAll('.sk-gantt-lib').length, txt: el.textContent, tip: [...el.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')).join(' / ') }; el.remove(); return r; });
+  A(gi.rangs === 2 && /2 lignes ignorées/.test(gi.txt) && /\(59 j\)/.test(gi.tip), 'Gantt : dates illisibles ou fin < début → lignes ignorées et signalées ; AAAA-MM en fin = dernier jour du mois → ' + JSON.stringify(gi));
+  // Formulaire : créer un Gantt
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
+  const fg = await p.evaluate(() => ({ deb: document.getElementById('fDebut').value, fin: document.getElementById('fFin').value, av: document.getElementById('fAvance').value,
+    vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
+    cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));
+  await p.selectOption('#fDim', 'responsable'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, rangs: c.querySelectorAll('.sk-gantt-lib').length }; });
+  A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache, 'formulaire Gantt : champs début / fin / avancement devinés et affichés, mesure masquée → ' + JSON.stringify(fg));
+  A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
+    'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
+
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();
   bilan();

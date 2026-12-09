@@ -4,7 +4,7 @@
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
  *   C. des indicateurs communaux mensuels (valeurs négatives, séries dans le temps) ;
  *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps).
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D] } ; un jeu = { id, nom, description, lignes, kpis, tuiles }.
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, kpis, tuiles }.
  */
 (function (root) {
   'use strict';
@@ -487,5 +487,66 @@
   // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.
   PAYS_D.forEach(function (c) { D.tuiles[0].dimension.libelles[c[0]] = c[1]; });
 
-  root.DemoDonnees = { jeux: [A, B, C, D] };
+  // ── Jeu E : planning d'un projet fictif (diagramme de Gantt) ──
+  // Une ligne par tâche (ou par séance : le comité de pilotage revient chaque mois, sur la même rangée), dates AAAA-MM-JJ,
+  // avancement en %, charge en jours-personne ; durée en jours calendaires (début et fin compris).
+  var TACHES = [
+    ['Ateliers de besoins', 'Cadrage', 'Alice', '2026-09-01', '2026-09-18', 100, 12],
+    ['Note de cadrage', 'Cadrage', 'Bruno', '2026-09-14', '2026-09-30', 100, 8],
+    ['Validation du budget', 'Cadrage', 'Chloé', '2026-10-01', '2026-10-02', 100, 1],
+    ['Maquettes', 'Conception', 'Diane', '2026-10-01', '2026-10-30', 100, 20],
+    ['Architecture technique', 'Conception', 'Bruno', '2026-10-05', '2026-10-23', 100, 15],
+    ['Plan de tests', 'Conception', 'Émile', '2026-10-19', '2026-11-06', 100, 10],
+    ['Socle technique', 'Réalisation', 'Bruno', '2026-11-02', '2026-11-27', 100, 18],
+    ['Pages publiques', 'Réalisation', 'Diane', '2026-11-16', '2026-12-23', 60, 25],
+    ['Espace client', 'Réalisation', 'Farid', '2026-11-23', '2027-01-29', 35, 35],
+    ['Moteur de recherche', 'Réalisation', 'Farid', '2026-12-01', '2027-01-15', 20, 16],
+    ['Import des contenus', 'Réalisation', 'Alice', '2027-01-04', '2027-01-22', 0, 9],
+    ['Tests fonctionnels', 'Recette', 'Émile', '2027-01-18', '2027-02-12', 0, 18],
+    ['Accessibilité', 'Recette', 'Diane', '2027-02-01', '2027-02-12', 0, 6],
+    ['Corrections', 'Recette', 'Farid', '2027-02-08', '2027-02-26', 0, 12],
+    ['Formation', 'Déploiement', 'Chloé', '2027-02-22', '2027-03-05', 0, 5],
+    ['Mise en ligne', 'Déploiement', 'Bruno', '2027-03-08', '2027-03-08', 0, 1],
+    ['Suivi après mise en ligne', 'Déploiement', 'Émile', '2027-03-09', '2027-03-31', 0, 8],
+  ];
+  ['2026-09-30', '2026-10-28', '2026-11-25', '2026-12-16', '2027-01-27', '2027-02-24', '2027-03-31'].forEach(function (d) {
+    TACHES.push(['Comité de pilotage', 'Pilotage', 'Chloé', d, d, d < '2026-12-01' ? 100 : 0, 1]);
+  });
+  var PHASES = { valeurs: { Cadrage: { libelle: 'Cadrage', couleur: '#5e35b1' }, Conception: { libelle: 'Conception', couleur: '#1e88e5' },
+    'Réalisation': { libelle: 'Réalisation', couleur: '#2e7d32' }, Recette: { libelle: 'Recette', couleur: '#f9a825' },
+    'Déploiement': { libelle: 'Déploiement', couleur: '#e65100' }, Pilotage: { libelle: 'Pilotage', couleur: '#757575' } } };
+  var ORDRE_PHASES = ['Cadrage', 'Conception', 'Réalisation', 'Recette', 'Déploiement', 'Pilotage'];
+  var E = {
+    id: 'E', nom: 'E — planning de projet (fictif)',
+    description: 'Diagramme de Gantt : une barre par tâche, de sa date de début à sa date de fin, colorée par phase, avec l’avancement et la date du jour ; le comité de pilotage revient chaque mois sur la même rangée.',
+    lignes: TACHES.map(function (t) {
+      return { tache: t[0], phase: t[1], responsable: t[2], debut: t[3], fin: t[4], avancement: t[5], charge_j: t[6],
+        duree_j: Math.round((Date.parse(t[4]) - Date.parse(t[3])) / 86400000) + 1 };
+    }),
+    kpis: [
+      { libelle: 'Tâches', mesure: { type: 'distinct', champ: 'tache' } },
+      { libelle: 'Charge totale', mesure: { type: 'somme', champ: 'charge_j' }, suffixe: ' j' },
+      { libelle: 'Avancement moyen', mesure: { type: 'moyenne', champ: 'avancement' }, decimales: 0, suffixe: ' %', couleur: '#2e7d32' },
+      { libelle: 'Durée médiane d’une tâche', mesure: { type: 'mediane', champ: 'duree_j' }, suffixe: ' j' },
+    ],
+    tuiles: [
+      { type: 'gantt', titre: 'Planning du projet', sousTitre: 'Une barre par tâche, couleur = phase, partie foncée = avancement ; cliquer une tâche : sa charge par responsable', large: true,
+        dimension: { champ: 'tache' }, debut: { champ: 'debut' }, fin: { champ: 'fin' }, avancement: { champ: 'avancement' }, aujourdhui: true,
+        series: { champ: 'phase', valeurs: PHASES.valeurs },
+        infobulle: [{ type: 'somme', champ: 'charge_j', libelle: 'Charge : {n} j' }],
+        detail: { type: 'barres', titre: 'charge par responsable (j)', dimension: { champ: 'responsable' }, mesure: { type: 'somme', champ: 'charge_j' } } },
+      { type: 'gantt', titre: 'Planning par responsable', sousTitre: 'Une rangée par personne : ses tâches à la suite', large: true,
+        dimension: { champ: 'responsable', ordre: 'libelle' }, debut: { champ: 'debut' }, fin: { champ: 'fin' }, series: { champ: 'phase', valeurs: PHASES.valeurs },
+        detail: { type: 'barres', titre: 'charge par tâche (j)', dimension: { champ: 'tache' }, mesure: { type: 'somme', champ: 'charge_j' } } },
+      { type: 'barres', titre: 'Charge par responsable', sousTitre: 'Jours-personne, par phase', dimension: { champ: 'responsable' },
+        series: { champ: 'phase', valeurs: PHASES.valeurs }, mesure: { type: 'somme', champ: 'charge_j', unite: 'j' } },
+      { type: 'donut', titre: 'Charge par phase', sousTitre: 'Jours-personne', dimension: { champ: 'phase', ordre: ORDRE_PHASES,
+        couleurs: { Cadrage: '#5e35b1', Conception: '#1e88e5', 'Réalisation': '#2e7d32', Recette: '#f9a825', 'Déploiement': '#e65100', Pilotage: '#757575' } },
+        mesure: { type: 'somme', champ: 'charge_j', unite: 'j' } },
+      { type: 'barres', titre: 'Avancement moyen par phase', sousTitre: '% réalisé (moyenne des tâches)', dimension: { champ: 'phase', ordre: ORDRE_PHASES },
+        mesure: { type: 'moyenne', champ: 'avancement', unite: '%' }, format: 'entier', couleur: '#2e7d32' },
+    ],
+  };
+
+  root.DemoDonnees = { jeux: [A, B, C, D, E] };
 })(typeof window !== 'undefined' ? window : globalThis);

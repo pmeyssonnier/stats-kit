@@ -156,3 +156,10 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-contigu .sk-piste { border-radius: 0; height: 18px; }
 .sk-contigu .sk-barre { border-radius: 0; box-shadow: inset 0 -1px 0 var(--sk-surface); }
 .sk-note { margin: 4px 0 0; font-size: 11px; color: var(--sk-encre-3); }
+
+/* Diagramme de Gantt */
+.sk-gantt-fond { fill: var(--sk-surface-2); fill-opacity: .5; }
+.sk-gantt-lib { font-size: 11.5px; fill: var(--sk-encre-2); }
+.sk-gantt g.sk-clic:hover rect, .sk-gantt g.sk-actif rect { stroke: var(--sk-encre-2); stroke-width: 1; }
+.sk-gantt-auj { stroke: var(--sk-negatif); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.sk-gantt-auj-txt { fill: var(--sk-negatif); }
