@@ -3,6 +3,30 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+Les réglages communs d'une colonne se font une fois, au niveau du jeu de données, et plus dans chaque graphique : groupes
+(tranches) en colonnes dérivées, libellés et couleurs des valeurs dans un dictionnaire, hiérarchie géographique
+pays › sous-continent › continent, le tout proposé automatiquement quand le jeu ne le contient pas.
+
+### Démonstration
+- **Colonnes dérivées « tranches »** d'une colonne de nombres : bornes (« 15 ; 25 ; 35 »), unité (« ans »), libellés
+  « 0 – 14 ans » … « 75 ans et + » ; bornes d'âge proposées. Les valeurs gardent l'ordre des tranches partout.
+- **Colonnes dérivées géographiques** : pays, sous-continent ou continent d'après un code ISO3, ISO2 ou un nom de pays.
+- **Référentiel des pays** (`demo/js/pays.js`) : ISO3, ISO2, nom français, 25 sous-continents (ONU adapté : Amérique du
+  Nord, centrale, du Sud, Caraïbes ; Proche-Orient, Moyen-Orient, Caucase…), 6 continents.
+- **Dictionnaire du jeu** (`champs`) : nom affiché, libellé et couleur par valeur, ordre ; utilisé par toutes les tuiles,
+  les sélecteurs (noms, valeurs, recherche) et les infobulles. Fenêtre « 🏷 Libellés et couleurs » (onglet Tableau), avec
+  « Remplir avec les noms des pays » pour une colonne de codes ISO. Exporté et réimporté (ligne `champ` de la feuille
+  `configuration`). Une série peut omettre `valeurs` : celles des données sont reprises, avec le dictionnaire.
+- **Détection automatique** : bandeau « 💡 réglages proposés » (noms des pays, sous-continent et continent, hiérarchie
+  continent › sous-continent › pays, sexe, tranches d'âge), à accepter tous ou au choix, « Annuler », « Ne plus proposer ».
+- **Jeux A et D allégés** : A cite ses colonnes sans répéter libellés, couleurs ni tranches (tranches d'âge et de taille du
+  ménage dérivées, dictionnaire) ; D déduit le sous-continent de l'ISO3 (sélecteur continent › sous-continent › pays).
+
+### Tests
+- `demo-calculs` : référentiel des pays, tranches, dictionnaire, propositions ; nouvelle suite `demo-dictionnaire`.
+
 ## [0.7.0] — 2026-12-09
 
 Le KPI devient une tuile (type `kpi` : un chiffre, un chiffre par valeur d'une dimension, ou plusieurs mesures) avec un

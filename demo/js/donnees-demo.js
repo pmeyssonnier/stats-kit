@@ -38,19 +38,31 @@
     }
   }
 
-  var SEXE = { champ: 'sexe', valeurs: { M: { libelle: 'Hommes', couleur: '#1a237e' }, F: { libelle: 'Femmes', couleur: '#c2185b' } } };
-  var NATIONALITE = { champ: 'nationalite', libelles: PAYS };
+  // Dictionnaire du jeu (js/spec.js, « champs ») : libellés, couleurs, ordre et nom affiché réglés UNE fois pour toutes les tuiles,
+  // les sélecteurs et les infobulles ; tranches d'âge et de taille de ménage en colonnes dérivées (« tranches »), qui gardent leur ordre.
   var TRANCHES = [[0, 14, '0 – 14 ans'], [15, 24, '15 – 24 ans'], [25, 34, '25 – 34 ans'], [35, 44, '35 – 44 ans'], [45, 54, '45 – 54 ans'], [55, 64, '55 – 64 ans'], [65, 74, '65 – 74 ans'], [75, null, '75 ans et +']];
   var MESURES_POP = [
     { type: 'part', champ: 'sexe', valeur: 'M', decimales: 0, libelle: 'Part des hommes : {n} %' },
     { type: 'moyenne', champ: 'age', decimales: 0, libelle: 'Âge moyen : {n} ans' },
     { type: 'moyenne', champ: 'taille_menage', distinct: 'nr_hh', libelle: 'Ménage moyen : {n} pers.' },
   ];
-  var DETAIL_NAT = { type: 'treemap', titre: 'par nationalité', dimension: NATIONALITE, infobulle: MESURES_POP };
+  var DETAIL_NAT = { type: 'treemap', titre: 'par nationalité', dimension: { champ: 'nationalite' }, infobulle: MESURES_POP };
+  var PAR_SEXE = { type: 'donut', titre: 'par sexe', dimension: { champ: 'sexe' } };
 
   var A = {
     id: 'A', nom: 'A — population fictive', description: 'Champs de type enquête : ménage, sexe, âge, nationalité, état civil.',
     lignes: personnes,
+    derivees: [
+      { nom: 'tranche_age', source: 'age', calcul: 'tranches', classes: TRANCHES },
+      { nom: 'tranche_taille', source: 'taille_menage', calcul: 'tranches', classes: [[1, 1, '1 membre'], [2, 2, '2 membres'], [3, 3, '3 membres'], [4, null, '4 membres et +']] },
+    ],
+    champs: {
+      sexe: { nom: 'Sexe', valeurs: { M: { libelle: 'Hommes', couleur: '#1a237e' }, F: { libelle: 'Femmes', couleur: '#c2185b' } }, ordre: ['M', 'F'] },
+      nationalite: { nom: 'Nationalité', libelles: PAYS },
+      etat_civil: { nom: 'État civil', libelles: ETAT },
+      tranche_age: { nom: 'Âge' },
+      tranche_taille: { nom: 'Taille du ménage' },
+    },
     tuiles: [
       // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
       { type: 'kpi', titre: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
@@ -60,36 +72,31 @@
       { type: 'kpi', titre: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
       { type: 'kpi', titre: '% hommes', mesure: { type: 'part', champ: 'sexe', valeur: 'M' }, decimales: 0, suffixe: ' %', couleur: '#1a237e' },
       { type: 'kpi', titre: '% femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#c2185b' },
-      // Graphiques
-      { type: 'treemap', titre: 'Nationalités', dimension: { champ: 'nationalite', libelles: PAYS, top: 9, autres: 'Autres nationalités' }, infobulle: MESURES_POP },
+      // Graphiques : colonnes citées par leur nom seul (libellés, couleurs, ordre : dictionnaire du jeu)
+      { type: 'treemap', titre: 'Nationalités', dimension: { champ: 'nationalite', top: 9, autres: 'Autres nationalités' }, infobulle: MESURES_POP },
       { type: 'pyramide', titre: 'Pyramide des âges', sousTitre: 'Cliquer une tranche : nationalités de la tranche',
-        dimension: { champ: 'age', classes: TRANCHES }, series: SEXE, mesure: { type: 'compte', unite: 'personnes' }, detail: DETAIL_NAT },
+        dimension: { champ: 'tranche_age' }, series: { champ: 'sexe' }, mesure: { type: 'compte', unite: 'personnes' }, detail: DETAIL_NAT },
       { type: 'barres-empilees', titre: 'Répartition par taille de ménage', sousTitre: 'Une ligne par ménage (sexe du référent)', largeurLibelles: 110,
         filtre: { champ: 'referent', valeur: '1' },
-        dimension: { champ: 'taille_menage', classes: [[1, 1, '1 membre'], [2, 2, '2 membres'], [3, 3, '3 membres'], [4, null, '4 membres et +']] },
-        series: SEXE, mesure: { type: 'compte', unite: 'ménages' }, detail: DETAIL_NAT },
-      { type: 'barres100', titre: 'État civil', largeurLibelles: 110, dimension: { champ: 'etat_civil', libelles: ETAT },
+        dimension: { champ: 'tranche_taille' }, series: { champ: 'sexe' }, mesure: { type: 'compte', unite: 'ménages' }, detail: DETAIL_NAT },
+      { type: 'barres100', titre: 'État civil', largeurLibelles: 110, dimension: { champ: 'etat_civil' },
         infobulle: [{ type: 'moyenne', champ: 'age', decimales: 0, libelle: 'Âge moyen : {n} ans' }],
-        detail: { type: 'barres-empilees', titre: "par tranche d'âge et sexe", dimension: { champ: 'age', classes: TRANCHES }, series: SEXE } },
+        detail: { type: 'barres-empilees', titre: "par tranche d'âge et sexe", dimension: { champ: 'tranche_age' }, series: { champ: 'sexe' } } },
       { type: 'sankey', titre: 'Nationalité → Sexe → Âge', large: true, niveaux: [
-        { champ: 'nationalite', libelles: PAYS, top: 6, autres: 'Autres' },
-        { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, ordre: ['M', 'F'], couleurs: { M: '#1a237e', F: '#c2185b' } },
-        { champ: 'age', classes: TRANCHES, couleur: '#90a4ae' }] },
+        { champ: 'nationalite', top: 6, autres: 'Autres' }, { champ: 'sexe' }, { champ: 'tranche_age', couleur: '#90a4ae' }] },
       { type: 'heatmap', titre: 'Âge × état civil', sousTitre: 'Personnes par tranche d’âge et état civil ; cliquer une case : sexe',
-        dimension: { champ: 'age', classes: TRANCHES }, colonnes: { champ: 'etat_civil', libelles: ETAT }, mesure: { type: 'compte', unite: 'personnes' },
-        detail: { type: 'donut', titre: 'par sexe', dimension: { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, couleurs: { M: '#1a237e', F: '#c2185b' } } } },
+        dimension: { champ: 'tranche_age' }, colonnes: { champ: 'etat_civil' }, mesure: { type: 'compte', unite: 'personnes' }, detail: PAR_SEXE },
       { type: 'carte', titre: 'Nationalités dans le monde', sousTitre: 'Pays colorés selon le nombre de personnes ; cliquer un pays : état civil', large: true,
-        fond: 'monde', cleFond: 'iso3', dimension: NATIONALITE, mesure: { type: 'compte', unite: 'personnes' }, infobulle: MESURES_POP,
-        detail: { type: 'barres', titre: 'par état civil', dimension: { champ: 'etat_civil', libelles: ETAT } } },
-      { type: 'table', titre: 'Profil par nationalité', sousTitre: 'Cliquer un en-tête : trier ; une ligne : pyramide des âges', dimension: { champ: 'nationalite', libelles: PAYS, nom: 'Nationalité' },
+        fond: 'monde', cleFond: 'iso3', dimension: { champ: 'nationalite' }, mesure: { type: 'compte', unite: 'personnes' }, infobulle: MESURES_POP,
+        detail: { type: 'barres', titre: 'par état civil', dimension: { champ: 'etat_civil' } } },
+      { type: 'table', titre: 'Profil par nationalité', sousTitre: 'Cliquer un en-tête : trier ; une ligne : pyramide des âges', dimension: { champ: 'nationalite' },
         mesures: [{ libelle: 'Personnes', mesure: { type: 'compte' } }, { libelle: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
           { libelle: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
           { libelle: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
           { libelle: '% femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#c2185b' }],
-        detail: { type: 'pyramide', titre: 'pyramide des âges', dimension: { champ: 'age', classes: TRANCHES }, series: SEXE } },
+        detail: { type: 'pyramide', titre: 'pyramide des âges', dimension: { champ: 'tranche_age' }, series: { champ: 'sexe' } } },
       { type: 'croise', titre: "Tranche d'âge × état civil", sousTitre: 'Personnes ; totaux de ligne et de colonne ; cliquer une case : sexe', large: true,
-        dimension: { champ: 'age', classes: TRANCHES, nom: 'Âge' }, colonnes: { champ: 'etat_civil', libelles: ETAT, nom: 'État civil' }, mesure: { type: 'compte', unite: 'personnes' },
-        detail: { type: 'donut', titre: 'par sexe', dimension: { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, couleurs: { M: '#1a237e', F: '#c2185b' } } } },
+        dimension: { champ: 'tranche_age' }, colonnes: { champ: 'etat_civil' }, mesure: { type: 'compte', unite: 'personnes' }, detail: PAR_SEXE },
       { type: 'jauge', titre: 'Part des personnes de nationalité belge', sousTitre: 'Cliquer : toutes les nationalités',
         mesure: { type: 'part', champ: 'nationalite', valeur: 'BEL' }, decimales: 0, suffixe: ' %', seuils: [
           { valeur: 0, couleur: '#90caf9', libelle: 'Minorité' }, { valeur: 50, couleur: '#1565c0', libelle: 'Majorité' }],
@@ -466,7 +473,16 @@
   var EN_2025 = { champ: 'annee', valeur: '2025' };
   var D = {
     id: 'D', nom: 'D — indicateurs par pays (fictifs)',
-    selecteurs: [{ niveaux: ['continent', 'pays'], chemins: [] }],   // sélecteur hiérarchique de la page (choix multiple)
+    // sous-continent déduit du code ISO3 (référentiel ONU adapté, js/pays.js) : rien à répéter dans les graphiques
+    derivees: [{ nom: 'sous_continent', source: 'iso3', calcul: 'sous_continent' }],
+    // dictionnaire du jeu : noms des colonnes, couleurs et libellés des valeurs, communs à tous les graphiques
+    champs: {
+      continent: { nom: 'Continent', couleurs: CONTINENTS },
+      sous_continent: { nom: 'Sous-continent' },
+      pays: { nom: 'Pays' },
+      niveau_revenu: { nom: 'Niveau de revenu', libelles: NIVEAUX.libelles, ordre: NIVEAUX.ordre }
+    },
+    selecteurs: [{ niveaux: ['continent', 'sous_continent', 'pays'], chemins: [] }],   // sélecteur hiérarchique de la page (choix multiple)
     description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
     lignes: pays,
     tuiles: [

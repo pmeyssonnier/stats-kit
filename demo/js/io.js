@@ -8,7 +8,8 @@
  *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
  *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
  *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
- *                              colonnes dérivées « colonne » ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
+ *                              colonnes dérivées « colonne » ; dictionnaire du jeu « champ » : { champ, nom?, libelles?, couleurs?,
+ *                              ordre? }, une ligne par colonne réglée ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
  *                              « annee = année de « mois » ») + feuille « hierarchies »
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
  *                              suit la colonne json de « configuration »).
@@ -108,7 +109,7 @@
   // Colonnes dérivées (genre « colonne ») lues en premier : les tuiles peuvent s'en servir. Leur valeur, si la feuille de données
   // l'a aussi (export précédent), est recalculée : la colonne de données du même nom est retirée par lire().
   function lireConfig(ws, colonnes) {
-    var kpis = [], tuiles = [], selecteurs = [], derivees = [], ignorees = 0, rangs = [], nomJeu = '';
+    var kpis = [], tuiles = [], selecteurs = [], derivees = [], champs = {}, ignorees = 0, rangs = [], nomJeu = '';
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
@@ -127,12 +128,18 @@
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
       if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80); else ignorees++; return; }
+      if (genre === 'champ') {   // dictionnaire du jeu : une ligne par colonne réglée
+        var e = obj && typeof obj === 'object' && typeof obj.champ === 'string' ? Object.assign({}, obj) : null, un = {};
+        if (e) { delete e.champ; un[obj.champ] = e; }
+        if (e && !DemoSpec.erreursChamps(un, colonnes).length) champs[obj.champ] = e; else ignorees++;
+        return;
+      }
       if (genre === 'kpi') { var t = DemoSpec.depuisKpi(obj); if (DemoSpec.valide(t, colonnes)) kpis.push(t); else ignorees++; }   // ancien format
       else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, ignorees: ignorees, nomJeu: nomJeu };
+    return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, champs: champs, ignorees: ignorees, nomJeu: nomJeu };
   }
 
   function lire(fichier) {
@@ -150,7 +157,7 @@
         if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
           var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
           // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
-          res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.ignorees = c.ignorees;
+          res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.champs = c.champs; res.ignorees = c.ignorees;
           if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
           // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
           var noms = c.derivees.map(function (d) { return d.nom; });
@@ -225,7 +232,8 @@
       .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
       .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
-      .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }));
+      .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
+      .concat(Object.keys(jeu.champs || {}).map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
     var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
     var h = feuilleHier(jeu);

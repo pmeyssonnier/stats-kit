@@ -10,11 +10,16 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
-  await choisirJeu(p, 'D');   // état de départ : jeu D (sélecteur continent › pays)
+  await choisirJeu(p, 'D');   // état de départ : jeu D (sélecteur continent › sous_continent › pays, noms du dictionnaire)
+  const d3 = await p.evaluate(() => ({ niv: window.Demo.courant().selecteurs[0].niveaux, nom: document.querySelector('#selecteurs details.sel .sel-nom').textContent }));
+  A(d3.niv.join() === 'continent,sous_continent,pays' && d3.nom === 'Continent › Sous-continent › Pays', 'jeu D : hiérarchie continent › sous-continent › pays (sous-continent déduit de l’ISO3), noms du dictionnaire → ' + JSON.stringify(d3));
+  // la suite travaille sur deux niveaux : « Modifier les niveaux » retire le sous-continent
+  await p.locator('#selecteurs details.sel summary').first().click(); await p.click('#selecteurs details.sel [data-sel-niveaux]');
+  await p.click('#hierNiveaux [data-suppr="1"]'); await p.click('#hierOk'); await p.keyboard.press('Escape');
   // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles choisies (KPI compris)
   const g0 = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type !== 'kpi'));   // 1ᵉʳ graphique (après les tuiles KPI)
   const selD = p.locator('#selecteurs details.sel').first();
-  A(await selD.locator('.sel-nom').textContent() === 'continent › pays' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur hiérarchique « continent › pays » présent, toutes les valeurs');
+  A(await selD.locator('.sel-nom').textContent() === 'Continent › Pays' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur hiérarchique « continent › pays » présent, toutes les valeurs');
   await selD.locator('summary').click(); await selD.locator('.sel-v').first().waitFor();
   const valsD = await selD.locator('.sel-v span').allTextContents();
   await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();
@@ -105,7 +110,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.selectOption('#selAjout', 'niveau_revenu');
   A(await p.evaluate(() => window.Demo.courant().selecteurs.length === 2 && document.querySelector('#selecteurs details[data-i="1"]').open && document.activeElement.classList.contains('sel-cherche')), 'ajout d’un sélecteur : ouvert, recherche sous le focus');
   await p.keyboard.type('élev');
-  A(await p.evaluate(() => [...document.querySelectorAll('#selecteurs details[data-i="1"] .sel-v')].filter(l => !l.hidden).map(l => l.textContent.trim().split(/\s/)[0]).join() === 'eleve'), 'recherche dans les valeurs, sans tenir compte des accents (« élev » → eleve)');
+  const elev = await p.evaluate(() => [...document.querySelectorAll('#selecteurs details[data-i="1"] .sel-v')].filter(l => !l.hidden).map(l => l.textContent.trim()).join());
+  A(/^Revenu élevé\s/.test(elev), 'recherche dans les libellés des valeurs, sans tenir compte des accents (« élev » → Revenu élevé) → ' + elev);
   await p.click('#selecteurs details[data-i="1"] [data-sel-retirer]');
   A(await p.evaluate(() => window.Demo.courant().selecteurs.length === 1 && /retiré/.test(document.getElementById('message').textContent)), 'retrait d’un sélecteur, avec « Annuler »');
   // Créer une hiérarchie : « 🌳 Créer une hiérarchie… », une colonne par niveau, ordre, avertissements, puis « Créer »
@@ -119,7 +125,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const hv1 = await p.evaluate(() => { const s = window.Demo.courant().selecteurs, d = document.querySelector('#selecteurs details[data-i="1"]');
     return { niv: s[1].niveaux, n: s.length, open: !!(d && d.open), nom: d.querySelector('.sel-nom').textContent, top: [...d.querySelectorAll('.sel-v span')].map(e => e.textContent), dlg: document.getElementById('dlgHier').open }; });
   A(hv0.open && hv0.foc && hv0.bloque && /« niveau_revenu » \(3 valeurs\) est moins détaillé que « pays »/.test(hvAvert) && JSON.stringify(hvOrdre) === '["niveau_revenu","continent","pays"]'
-    && JSON.stringify(hv1.niv) === JSON.stringify(hvOrdre) && hv1.n === 2 && hv1.open && !hv1.dlg && hv1.nom === 'niveau_revenu › continent › pays' && JSON.stringify(hv1.top) === '["eleve","faible","intermediaire"]',
+    && JSON.stringify(hv1.niv) === JSON.stringify(hvOrdre) && hv1.n === 2 && hv1.open && !hv1.dlg && hv1.nom === 'Niveau de revenu › Continent › Pays' && JSON.stringify(hv1.top) === '["Revenu faible","Revenu intermédiaire","Revenu élevé"]',
     'créer une hiérarchie : niveaux choisis, avertissement d’ordre, « Trier », sélecteur créé et ouvert → ' + JSON.stringify({ hv0, hvAvert, hvOrdre, hv1 }));
   // Modifier les niveaux : retirer « pays » du 1ᵉʳ sélecteur (continent › pays) → sélecteur simple « continent », choix des continents gardés
   await p.keyboard.press('Escape');
@@ -130,7 +136,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const hvDouble = await p.textContent('#hierOk');
   await p.click('#hierNiveaux [data-suppr="1"]'); await p.click('#hierOk');
   const hv2 = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], nom: document.querySelector('#selecteurs details[data-i="0"] .sel-nom').textContent }));
-  A(hvDouble === 'Appliquer' && JSON.stringify(hv2.s) === '{"champ":"continent","valeurs":["Europe"]}' && hv2.nom === 'continent',
+  A(hvDouble === 'Appliquer' && JSON.stringify(hv2.s) === '{"champ":"continent","valeurs":["Europe"]}' && hv2.nom === 'Continent',
     'modifier les niveaux : continent › pays → continent (Europe gardée, Japon retiré avec le niveau pays) → ' + JSON.stringify(hv2));
   await p.keyboard.press('Escape');
   await p.click('#btnOrigine').catch(() => {});

@@ -1,13 +1,15 @@
 /*
  * tests/demo-calculs.test.js — calculs PURS de la démonstration, sous Node (sans navigateur, quelques millisecondes) :
  *   js/spec.js (DemoSpec : validation des tuiles (KPI compris), sélecteurs et colonnes dérivées ; conversion vers StatsKit ; dates),
- *   js/auto.js (DemoAuto : genre des colonnes, tranches, tuiles proposées) et StatsKit.lireDate.
+ *   js/auto.js (DemoAuto : genre des colonnes, tranches, tuiles proposées) et StatsKit.lireDate ;
+ *   js/pays.js (DemoPays : référentiel des pays), dictionnaire du jeu et colonnes dérivées (tranches, pays), propositions (js/dictionnaire.js).
  * Les scripts de la démo sont des scripts classiques : chargés ici sur globalThis, comme dans la page sur window.
  */
 const { A, bilan } = require('./_harness');
 const { StatsKit: SK } = require('../src/stats-kit.js');
 globalThis.StatsKit = SK;
-require('../demo/js/spec.js'); require('../demo/js/auto.js'); require('../demo/js/donnees-demo.js');
+require('../demo/js/pays.js'); require('../demo/js/spec.js'); require('../demo/js/auto.js'); require('../demo/js/donnees-demo.js');
+require('../demo/js/derivees.js'); require('../demo/js/dictionnaire.js');
 const S = globalThis.DemoSpec, Au = globalThis.DemoAuto, J = globalThis.DemoDonnees.jeux;
 const iso = d => (d ? d.toISOString().slice(0, 10) : d);
 
@@ -100,5 +102,67 @@ J.forEach(j => {
   A(!('kpis' in p) && nk > 0 && p.tuiles.length > nk && enTete && !refus.length, 'proposer (jeu ' + j.id + ') : ' + nk + ' KPI en tête, ' + (p.tuiles.length - nk) + ' graphiques, tous valides' + (refus.length ? ' → ' + refus.join(' | ') : ''));
 });
 A(Au.proposer([]).tuiles.length === 0, 'proposer sans ligne : aucune tuile');
+
+// ── DemoPays : référentiel ISO3 / ISO2 / nom → pays, sous-continent (ONU adapté), continent ──
+const P = globalThis.DemoPays, pa = v => { const x = P.chercher(v); return x ? [x.iso3, x.nom, x.sousContinent, x.continent].join('/') : null; };
+A(pa('FRA') === 'FRA/France/Europe de l\'Ouest/Europe' && pa('fr') === 'FRA/France/Europe de l\'Ouest/Europe' && pa('france') === 'FRA/France/Europe de l\'Ouest/Europe' && pa('Germany') === 'DEU/Allemagne/Europe de l\'Ouest/Europe',
+  'chercher : ISO3, ISO2 (minuscules), nom français sans majuscule, nom anglais → ' + pa('FRA'));
+const sc = v => (P.chercher(v) || {}).sousContinent;
+A(sc('MEX') === 'Amérique centrale' && sc('USA') === 'Amérique du Nord' && sc('BRA') === 'Amérique du Sud' && sc('CUB') === 'Caraïbes' && sc('LBN') === 'Proche-Orient' && sc('SAU') === 'Moyen-Orient'
+  && sc('IRN') === 'Moyen-Orient' && sc('GEO') === 'Caucase' && sc('CYP') === 'Europe du Sud' && sc('EGY') === 'Afrique du Nord' && sc('JPN') === 'Asie de l\'Est',
+  'sous-continents : Amérique du Nord / centrale / du Sud, Caraïbes, Proche-Orient, Moyen-Orient (Iran compris), Caucase, Chypre en Europe du Sud');
+A(P.SOUS_CONTINENTS.length === 25 && P.SOUS_CONTINENTS.every(x => P.CONTINENTS.includes(x.continent)) && P.nombre > 240, 'référentiel : 25 sous-continents rattachés à un continent, ' + P.nombre + ' pays');
+A(pa('KOS') === pa('XKX') && pa('XKX') !== null && P.chercher('ZZZ') === null && P.chercher('') === null && P.chercher('FRA', 'iso2') === null, 'alias (KOS → Kosovo), code inconnu ou genre imposé → null');
+A(P.reconnaitre(['BEL', 'FRA', 'DEU', 'XXX', 'BEL']) === null && P.reconnaitre(J[3].lignes.map(l => l.iso3)) === 'iso3' && P.reconnaitre(J[3].lignes.map(l => l.pays)) === 'nom'
+  && P.reconnaitre(['BE', 'FR', 'DE']) === 'iso2' && P.reconnaitre(['Nord', 'Sud', 'Est']) === null && P.reconnaitre(['BEL', 'FRA']) === null,
+  'reconnaitre : ISO3, noms, ISO2 (90 % des valeurs distinctes, 3 au moins) ; régions, deux valeurs ou trop d’inconnues → null');
+
+// ── Colonnes dérivées : tranches et pays ──
+const CL = S.classesDepuisBornes([15, 25, 75], 0, true, 'ans');
+A(JSON.stringify(CL) === '[[null,14,"0 – 14 ans"],[15,24,"15 – 24 ans"],[25,74,"25 – 74 ans"],[75,null,"75 ans et +"]]', 'classesDepuisBornes : entiers → [0, 14] … « 75 ans et + » → ' + JSON.stringify(CL));
+A(JSON.stringify(S.classesDepuisBornes([2.5, 1], null, false)) === '[[1,2.5,"1 – 2,5"],[2.5,null,"2,5 et +"]]', 'classesDepuisBornes : bornes triées, décimales (b va à la suivante)');
+A([3, 14, 14.5, 15, '24', 99, '', 'abc'].map(v => S.tranche(v, CL)).join('|') === '0 – 14 ans|0 – 14 ans|0 – 14 ans|15 – 24 ans|15 – 24 ans|75 ans et +||', 'tranche : bornes, 14,5 dans la tranche du dessous, texte → vide');
+A(S.deriver('pays', 'BEL') === 'Belgique' && S.deriver('sous_continent', 'BEL') === 'Europe de l\'Ouest' && S.deriver('continent', 'Belgique') === 'Europe' && S.deriver('continent', '??') === '',
+  'deriver : pays, sous-continent, continent d’après un code ou un nom ; inconnu → vide');
+A(S.ordreDerivee({ calcul: 'tranches', classes: CL }).join('|') === '0 – 14 ans|15 – 24 ans|25 – 74 ans|75 ans et +' && S.ordreDerivee({ calcul: 'continent' })[0] === 'Afrique' && S.ordreDerivee({ calcul: 'annee' }) === null,
+  'ordreDerivee : tranches dans leur ordre, continents du référentiel, rien pour une année');
+A(!S.erreursDerivee({ nom: 'tr', source: 'age', calcul: 'tranches', classes: CL }, ['age']).length && S.erreursDerivee({ nom: 'tr', source: 'age', calcul: 'tranches' }, ['age']).length === 1
+  && !S.erreursDerivee({ nom: 'sc', source: 'iso3', calcul: 'sous_continent' }, ['iso3']).length, 'erreursDerivee : tranches sans classes refusées ; sous-continent accepté');
+A(S.resumeDerivee({ nom: 'tr', source: 'age', calcul: 'tranches', classes: CL }).endsWith('(4 tranches)'), 'resumeDerivee : nombre de tranches');
+const TP = globalThis.DemoDerivees.tranchesProposees('age', [3, 40, 88]);
+A(TP.unite === 'ans' && TP.entiers && TP.bornes.join() === '15,25,35,45,55,65,75', 'tranchesProposees : âge → 15, 25 … 75 ans → ' + JSON.stringify(TP));
+
+// ── Dictionnaire du jeu (champs) ──
+const CH = { sexe: { nom: 'Sexe', valeurs: { M: { libelle: 'Hommes', couleur: '#1a237e' }, F: { libelle: 'Femmes', couleur: '#c2185b' } }, ordre: ['M', 'F'] }, nat: { nom: 'Nationalité', libelles: { BE: 'Belge' } } };
+const E0 = S.entreeChamp(CH, 'sexe');
+A(E0.libelles.F === 'Femmes' && E0.couleurs.M === '#1a237e' && !('valeurs' in E0) && S.entreeChamp(CH, 'toString') === null && S.entreeChamp(CH, 'x') === null, 'entreeChamp : « valeurs » → libellés et couleurs ; colonne absente ou héritée → null');
+A(!S.erreursChamps(CH, ['sexe', 'nat']).length && S.erreursChamps(CH, ['sexe']).length === 1 && S.erreursChamps({ a: { couleurs: { x: 'pas une couleur' }, ordre: 'x', nom: 3 } }).length === 3 && S.erreursChamps('x').length === 1,
+  'erreursChamps : colonne absente, couleur illisible, ordre et nom de mauvais type');
+const tA = S.avecChamps({ type: 'barres', dimension: { champ: 'sexe', libelles: { F: 'Elles' } }, series: { champ: 'nat' }, x: { champ: 'nat' }, detail: { type: 'donut', dimension: { champ: 'nat' } } }, CH,
+  [{ nat: 'BE' }, { nat: 'FR' }, { nat: 'BE' }]);
+A(tA.dimension.nom === 'Sexe' && tA.dimension.libelles.F === 'Elles' && tA.dimension.libelles.M === 'Hommes' && tA.dimension.couleurs.F === '#c2185b' && tA.dimension.ordre.join() === 'M,F'
+  && tA.x.libelle === 'Nationalité' && tA.detail.dimension.libelles.BE === 'Belge' && Object.keys(tA.series.valeurs).join() === 'BE,FR' && tA.series.valeurs.BE.libelle === 'Belge' && tA.series.nom === 'Nationalité',
+  'avecChamps : nom, libellés, couleurs, ordre (la tuile l’emporte), axes, détail ; série sans valeurs → valeurs des données → ' + JSON.stringify(tA.series));
+A(S.avecChamps({ type: 'barres', dimension: { champ: 'age', classes: [[0, 9, 'enfants']] } }, { age: { nom: 'Âge', libelles: { 3: 'trois' } } }).dimension.libelles === undefined, 'avecChamps : tranches calculées dans la tuile → libellés du dictionnaire ignorés');
+A(S.libelleValeur(CH, 'sexe', 'F') === 'Femmes' && S.libelleValeur(CH, 'sexe', 'X') === 'X' && S.nomColonne(CH, 'nat') === 'Nationalité' && S.nomColonne(CH, 'autre') === 'autre', 'libelleValeur, nomColonne');
+A(S.champsDuJeu({ derivees: [{ nom: 'tr', source: 'age', calcul: 'tranches', classes: CL }], champs: { tr: { nom: 'Âge' } } }).tr.ordre.length === 4, 'champsDuJeu : ordre des tranches dérivées + réglages du jeu');
+const tl = S.valide({ type: 'barres', dimension: { champ: 'sexe' }, series: { champ: 'nat' } }, ['sexe', 'nat']);
+A(tl, 'tuile : série sans « valeurs » acceptée (valeurs tirées des données et du dictionnaire)');
+
+// ── Propositions (détection automatique) ──
+const jeuDe = (lignes, extra) => { const j = Object.assign({ id: 'T', colonnes: Object.keys(lignes[0]), lignes, derivees: [], champs: {}, selecteurs: [], tuiles: [] }, extra); globalThis.DemoDerivees.appliquer(j); return j; };
+const pays = ['BEL', 'FRA', 'DEU', 'ITA', 'MAR', 'JPN', 'BRA'];
+const jP = jeuDe(Array.from({ length: 14 }, (_, i) => ({ code: pays[i % 7], sexe: i % 2 ? 'F' : 'M', age: 5 + i * 6, v: i })));
+const prop = globalThis.DemoDictionnaire.propositions(jP).map(x => x.id);
+A(prop.join() === 'pays-noms:code,pays-regions:code,pays-hier:code,sexe:sexe,age:age', 'propositions : noms des pays (codes ISO), sous-continent et continent, hiérarchie, sexe, tranches d’âge → ' + prop.join());
+globalThis.DemoDictionnaire.propositions(jP).forEach(x => x.appliquer(jP)); globalThis.DemoDerivees.appliquer(jP);
+A(jP.champs.code.libelles.BEL === 'Belgique' && jP.colonnes.includes('sous_continent') && jP.colonnes.includes('continent') && jP.colonnes.includes('tranche_age')
+  && jP.selecteurs[0].niveaux.join() === 'continent,sous_continent,code' && jP.champs.sexe.libelles.F === 'Femmes' && !globalThis.DemoDictionnaire.propositions(jP).length,
+  'propositions appliquées : libellés, colonnes dérivées, sélecteur hiérarchique, puis plus rien à proposer → ' + jP.colonnes.join());
+A(!globalThis.DemoDictionnaire.propositions(jeuDe(pays.map(c => ({ code: c })), { ignorees: ['pays-noms:code', 'pays-regions:code', 'pays-hier:code'] })).length, 'propositions ignorées (« Ne plus proposer ») : plus proposées');
+J.forEach(j => {
+  const cols = Object.keys(j.lignes[0]).concat((j.derivees || []).map(d => d.nom));
+  A(!S.erreursChamps(j.champs, cols).length && (j.derivees || []).every(d => !S.erreursDerivee(d, cols.filter(c => c !== d.nom)).length), 'jeu ' + j.id + ' : dictionnaire et colonnes dérivées valides');
+});
 
 bilan();

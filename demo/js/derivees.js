@@ -1,12 +1,15 @@
-/* demo/js/derivees.js — COLONNES DÉRIVÉES de la démo (ex. « annee » d'après « mois »).
+/* demo/js/derivees.js — COLONNES DÉRIVÉES de la démo (ex. « annee » d'après « mois », « tranche_age » d'après « age »,
+ *   « continent » d'après un code pays).
  *   Calculs (sans état) : colonnesBase(jeu), derivationsValides(liste, base), appliquer(jeu), usages(jeu, nom, libSel?).
  *     Calculées sur chaque ligne du jeu, placées juste après leur colonne source ; refaites à chaque changement (les anciennes sont
  *     d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée).
  *   installer(ctx) → { listeDerivees, retirerDerivee } : fenêtre « Créer une colonne dérivée » et liste de l'onglet Tableau.
  *     ctx (fourni par app.js) : courant(), reanalyser(jeu), garderConfig(jeu), rendu(), message(txt, genre, action), libSelecteur(s).
- * Script CLASSIQUE ; expose window.DemoDerivees ; dépend de StatsKit (esc), DemoSpec.
+ *   tranchesProposees(nom, valeurs) → { bornes, unite, entiers, debut } : tranches proposées pour une colonne de nombres (âge : 15, 25…
+ *     75 ans ; sinon des tranches rondes, 8 au plus).
+ * Script CLASSIQUE ; expose window.DemoDerivees ; dépend de StatsKit (esc), DemoSpec, DemoAuto (classesNombre), DemoPays.
  */
-/* global StatsKit, DemoSpec */
+/* global StatsKit, DemoSpec, DemoAuto, DemoPays */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
@@ -23,7 +26,7 @@
     if (anciens.length) jeu.lignes.forEach(function (r) { anciens.forEach(function (n) { delete r[n]; }); });
     var cols = base.slice();
     (jeu.derivees || []).forEach(function (d) {
-      jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source]); });
+      jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source], d); });
       var i = cols.indexOf(d.source) + 1;
       while (i < cols.length && (jeu.derivees || []).some(function (x) { return x.nom === cols[i] && x.source === d.source; })) i++;
       cols.splice(i, 0, d.nom);
@@ -37,6 +40,18 @@
       .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }));
   }
 
+  // Tranches proposées pour une colonne de nombres : un âge (0 à 120 ans, nombres entiers) en tranches de 10 ans de 15 à 75 ;
+  // sinon des tranches rondes (DemoAuto.classesNombre, 8 au plus).
+  var AGE = /^(age|âge|age_|âge_)|(^|_)(age|âge)$/i;
+  function tranchesProposees(nom, valeurs) {
+    var n = valeurs.map(DemoSpec.nombre).filter(function (x) { return x != null; });
+    if (!n.length) return null;
+    var mn = Math.min.apply(null, n), mx = Math.max.apply(null, n), entiers = n.every(Number.isInteger);
+    if (AGE.test(nom) && entiers && mn >= 0 && mx <= 120) return { bornes: [15, 25, 35, 45, 55, 65, 75], unite: 'ans', entiers: true, debut: 0 };
+    var cl = DemoAuto.classesNombre(mn, mx);
+    return { bornes: cl.slice(1).map(function (c) { return c[0]; }), unite: '', entiers: entiers, debut: cl[0][0] };
+  }
+
   function installer(ctx) {
     var retourDer = null;
     // Colonnes de dates ou de mois : au moins 80 % des valeurs renseignées (sur 500) lisibles comme une date ou une période.
@@ -45,9 +60,14 @@
     }
     function calculsPossibles(col) {
       var v = echantillon(col); if (!v.length) return [];
-      // des nombres seuls ne sont des années que s'ils sont peu nombreux (un revenu de 1 961 € n'est pas une année), comme pour le détail
-      if (v.every(function (x) { return typeof x === 'number'; }) && new Set(v).size > 60) return [];
+      var nombres = v.filter(function (x) { return DemoSpec.nombre(x) != null; }).length >= v.length * 0.8, distincts = new Set(v.map(String)).size;
+      var pays = root.DemoPays ? DemoPays.reconnaitre(v) : null;
       return Object.keys(DemoSpec.DERIVATIONS).filter(function (c) {
+        var fam = DemoSpec.DERIVATIONS[c].famille;
+        if (fam === 'nombre') return nombres && distincts >= 3 && !pays;
+        if (fam === 'pays') return !!pays && !(c === 'pays' && pays === 'nom');   // des noms de pays : pas de « nom du pays »
+        // des nombres seuls ne sont des années que s'ils sont peu nombreux (un revenu de 1 961 € n'est pas une année), comme pour le détail
+        if (v.every(function (x) { return typeof x === 'number'; }) && distincts > 60) return false;
         return v.filter(function (x) { return DemoSpec.deriver(c, x) !== ''; }).length >= v.length * 0.8;
       });
     }
@@ -57,19 +77,38 @@
       if (cols.indexOf(n) < 0) return n;
       for (var i = 2, m = n + '_' + source; ; i++, m = n + '_' + source + '_' + i) if (cols.indexOf(m) < 0) return m;
     }
-    function derEnCours() { return { nom: $('derNom').value.trim(), source: $('derSource').value, calcul: $('derCalcul').value }; }
+    // Tranches : bornes saisies (« 15 ; 25 ; 35 », décimales avec une virgule) et unité ; entiers ou non d'après la colonne source.
+    function lireBornes(txt) {
+      var b = String(txt || '').split(/[;\s]+/).filter(Boolean).map(function (x) { return DemoSpec.nombre(x); });
+      return b.length && b.every(function (x) { return x != null; }) ? b : null;
+    }
+    function derEnCours() {
+      var d = { nom: $('derNom').value.trim(), source: $('derSource').value, calcul: $('derCalcul').value };
+      if (d.calcul === 'tranches') {
+        var b = lireBornes($('derBornes').value), v = echantillon(d.source).map(DemoSpec.nombre).filter(function (x) { return x != null; });
+        d.classes = b ? DemoSpec.classesDepuisBornes(b, v.length ? Math.min.apply(null, v) : null, v.every(Number.isInteger), $('derUnite').value) : null;
+      }
+      return d;
+    }
     function majDerivee(changeNom) {
       var src = $('derSource').value, possibles = src ? calculsPossibles(src) : [], avant = $('derCalcul').value;
       $('derCalcul').innerHTML = possibles.map(function (c) { return '<option value="' + c + '">' + esc(DemoSpec.DERIVATIONS[c].libelle) + '</option>'; }).join('');
       if (possibles.indexOf(avant) >= 0) $('derCalcul').value = avant;
-      if (changeNom && $('derCalcul').value) $('derNom').value = nomPropose($('derCalcul').value, src);
-      var d = derEnCours(), err = src ? DemoSpec.erreursDerivee(d, ctx.courant().colonnes) : ['Aucune colonne de dates ou de mois dans ce jeu (ex. « 2025-03 », « 15/03/2025 », « 2025 T1 »).'];
+      var tr = $('derCalcul').value === 'tranches';
+      $('derTranches').hidden = !tr;
+      if (changeNom && tr) {   // source ou calcul changé : tranches proposées pour cette colonne
+        var p = tranchesProposees(src, echantillon(src));
+        $('derBornes').value = p ? p.bornes.map(function (x) { return x.toLocaleString('fr-BE'); }).join(' ; ') : ''; $('derUnite').value = p ? p.unite : '';
+      }
+      if (changeNom && $('derCalcul').value) $('derNom').value = tr ? nomPropose('tranches', src).replace(/^tranche$/, 'tranche_' + src) : nomPropose($('derCalcul').value, src);
+      var d = derEnCours(), err = src ? DemoSpec.erreursDerivee(d, ctx.courant().colonnes) : ['Aucune colonne de dates, de nombres ou de pays dans ce jeu (ex. « 2025-03 », un âge, un code pays « BEL »).'];
+      if (tr && !err.length && !d.classes) err = ['Bornes illisibles : des nombres séparés par « ; » (ex. 15 ; 25 ; 35).'];
       var etat = $('derEtat'); etat.classList.toggle('erreur', !!err.length);
       if (err.length) etat.textContent = err[0];
       else {
         var vus = new Map();
-        ctx.courant().lignes.forEach(function (r) { var x = DemoSpec.deriver(d.calcul, r[d.source]); if (!vus.has(x)) vus.set(x, r[d.source]); });
-        var vides = vus.has('') ? ctx.courant().lignes.filter(function (r) { return DemoSpec.deriver(d.calcul, r[d.source]) === ''; }).length : 0;
+        ctx.courant().lignes.forEach(function (r) { var x = DemoSpec.deriver(d.calcul, r[d.source], d); if (!vus.has(x)) vus.set(x, r[d.source]); });
+        var vides = vus.has('') ? ctx.courant().lignes.filter(function (r) { return DemoSpec.deriver(d.calcul, r[d.source], d) === ''; }).length : 0;
         var ex = Array.from(vus.keys()).filter(function (x) { return x !== ''; }).slice(0, 3).map(function (x) { return vus.get(x) + ' → ' + x; });
         etat.innerHTML = '<p class="der-apercu">' + esc(ex.join(' · ')) + '</p><p class="der-apercu">' + (vus.size - (vides ? 1 : 0)) + ' valeur(s) différente(s)'
           + (vides ? ' ; ' + vides.toLocaleString('fr-BE') + ' ligne(s) sans valeur lisible : cellule vide' : '') + '.</p>';
@@ -78,12 +117,14 @@
     }
     $('btnDerivee').addEventListener('click', function () {
       var src = sourcesDerivee();
-      $('derSource').innerHTML = src.length ? src.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '<option value="">(aucune colonne de dates)</option>';
+      $('derSource').innerHTML = src.length ? src.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '<option value="">(aucune colonne utilisable)</option>';
       retourDer = document.activeElement; majDerivee(true); $('dlgDerivee').showModal();
     });
     $('derSource').addEventListener('change', function () { majDerivee(true); });
     $('derCalcul').addEventListener('change', function () { majDerivee(true); });
     $('derNom').addEventListener('input', function () { majDerivee(false); });
+    $('derBornes').addEventListener('input', function () { majDerivee(false); });
+    $('derUnite').addEventListener('input', function () { majDerivee(false); });
     $('dlgDerivee').addEventListener('close', function () {
       if ($('dlgDerivee').returnValue !== 'oui') { if (retourDer && retourDer.isConnected) retourDer.focus(); return; }
       var d = derEnCours(), jeu = ctx.courant();
@@ -97,11 +138,13 @@
       var us = usagesColonne(jeu, nom, ctx.libSelecteur);
       if (us.length) { ctx.message('La colonne « ' + nom + ' » sert à : ' + us.join(', ') + '. Retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
       var avant = jeu.derivees, i = avant.findIndex(function (d) { return d.nom === nom; }); if (i < 0) return;
+      var champsAvant = jeu.champs;   // ses réglages du dictionnaire partent avec elle (rendus par « Annuler »)
+      if (jeu.champs && Object.prototype.hasOwnProperty.call(jeu.champs, nom)) { jeu.champs = Object.assign({}, jeu.champs); delete jeu.champs[nom]; }
       jeu.derivees = avant.slice(0, i).concat(avant.slice(i + 1)); appliquerDerivees(jeu);
       ctx.reanalyser(jeu);
       ctx.garderConfig(jeu); ctx.rendu();
       ctx.message('Colonne « ' + nom + ' » supprimée.', 'ok', sansAnnuler ? null : { libelle: 'Annuler', fn: function () {
-        jeu.derivees = avant; appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Colonne « ' + nom + ' » rétablie.', 'ok');
+        jeu.derivees = avant; jeu.champs = champsAvant; appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Colonne « ' + nom + ' » rétablie.', 'ok');
       } });
     }
     function listeDerivees() {
@@ -120,5 +163,5 @@
     return { listeDerivees: listeDerivees, retirerDerivee: retirerDerivee };
   }
 
-  root.DemoDerivees = { colonnesBase: colonnesBase, derivationsValides: derivationsValides, appliquer: appliquerDerivees, usages: usagesColonne, installer: installer };
+  root.DemoDerivees = { colonnesBase: colonnesBase, derivationsValides: derivationsValides, appliquer: appliquerDerivees, usages: usagesColonne, tranchesProposees: tranchesProposees, installer: installer };
 })(typeof window !== 'undefined' ? window : globalThis);
