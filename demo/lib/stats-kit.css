@@ -200,7 +200,14 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table tr.sk-actif > * { background: var(--sk-surface-2); }
 .sk-table tr.sk-actif > :first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
 .sk-table td.sk-actif { box-shadow: inset 0 0 0 2px var(--sk-accent); }
-@media (pointer: coarse) { .sk-table th, .sk-table td { padding-block: 11px; } }
+@media (pointer: coarse) {
+  .sk-table th, .sk-table td { padding-block: 11px; }
+  .sk-table thead th:has(> .sk-tri) { padding-block: 0; }
+  .sk-table thead .sk-tri { min-height: 44px; width: 100%; }
+  .sk-table th:has(> .sk-table-cle), .sk-table td:has(> .sk-table-cle) { padding-block: 0; }
+  .sk-table-cle { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .sk-num > .sk-table-cle { justify-content: flex-end; }
+}
 
 /* ── Jauge (demi-cercle) ── */
 .sk-jauge { width: 100%; max-width: 320px; margin: 0 auto; }

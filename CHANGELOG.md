@@ -18,6 +18,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   calculé sur ses lignes), `chaleur: true` pour colorer les cases, détail au clic sur une case ou un total.
 - **Type `jauge`** (demi-cercle) : une mesure entre `min` et `max` (100 pour une part, sinon arrondi au-dessus), zones
   colorées par `seuils`, trait de la `cible`, format comme un KPI ; message si `max` ≤ `min`.
+- Table et tableau croisé sur écran tactile : boutons de tri et cases cliquables d'au moins 44 px. Bornes et objectif d'une
+  jauge sans décimales inutiles (« 50 ans », la valeur gardant les siennes). `dimension.nom` / `colonnes.nom` : nom affiché
+  dans les en-têtes au lieu du champ.
 
 ### Démonstration
 - **Un KPI est une tuile** de la grille (⠿ déplacer, ⧉ dupliquer, ⬇ PNG, ✏️, ✕, portée des sélecteurs « tuiles choisies »).
@@ -33,6 +36,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   lignes × colonnes (tableau croisé), minimum, maximum, objectif, seuils « 30 ; 45 » et sens des couleurs (jauge) ; mesures
   « part », « minimum », « maximum » proposées. Validation du JSON pour les trois types. Exemples dans le jeu B : « Ventes par
   catégorie », « Chiffre d'affaires : région × canal », « Part des commandes Web ».
+  Aussi dans le jeu A (« Profil par nationalité », « Tranche d'âge × état civil », « Part des personnes de nationalité
+  belge ») et le jeu D (« Continents en 2025 », « Population en 2025 : continent × niveau de revenu », « Espérance de vie
+  moyenne en 2025 »).
 - **Reprise de l'ancien format** : configurations gardées dans le navigateur, classeurs Excel aux lignes `kpi` et jeux
   livrés passent en tuiles KPI placées en tête ; l'export n'écrit plus de lignes `kpi`.
 

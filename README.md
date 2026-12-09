@@ -131,7 +131,8 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
   libelle: function (valeur, ligne) { … },                             // libellé affiché
   ordre: 'valeur' | 'cle' | 'libelle' | ['BE', 'FR'] | function (a, b) { … },
   top: 8, autres: 'Autres' | false,                                    // 8 premières + « Autres »
-  couleurs: { BE: '#1a237e' }, ignorerVides: true }
+  couleurs: { BE: '#1a237e' }, ignorerVides: true,
+  nom: 'Âge' }                                                        // nom affiché (en-têtes de table, infobulles) au lieu du champ
 ```
 
 **Tranches** : contiguës, sans trou ni double compte. Une valeur entre la fin d'une tranche et le début de la suivante
@@ -410,10 +411,10 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 
 `demo/index.html` (en ligne ou en double-clic, sans serveur) :
 
-- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
+- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités, table par nationalité, tableau croisé, jauge), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
   barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie /
-  population, heatmaps continent × année) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
+  population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
   responsable, charge par phase).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)

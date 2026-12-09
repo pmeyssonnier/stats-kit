@@ -21,7 +21,7 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
 (async () => {
   const { p, etat, fin } = await ouvrirDemo();
   const a = await etat();
-  A(a.jeu === 'A' && a.cartes === 7 && a.kpis === 7 && /219 lignes · 7 colonnes · 14 tuiles/.test(a.resume), 'jeu A au démarrage : 7 graphiques, 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
+  A(a.jeu === 'A' && a.cartes === 10 && a.kpis === 7 && /219 lignes · 7 colonnes · 17 tuiles/.test(a.resume), 'jeu A au démarrage : 10 graphiques (dont table, tableau croisé, jauge), 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
 
   await p.click('#tTableau');
   const t = await p.evaluate(() => ({ graphes: document.getElementById('pGraphes').hidden, lignes: document.querySelectorAll('#tableau tbody tr').length, cols: document.querySelectorAll('#tableau thead th').length,

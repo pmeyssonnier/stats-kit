@@ -1551,7 +1551,7 @@
       var tip = it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '');
       return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : '')) + '"' + style
         + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
-        + (vide ? '' : o.clic ? '<span' + attrClic(o, it) + '>' + esc(o.fmt(it.valeur)) + '</span>' : esc(o.fmt(it.valeur))) + '</td>';
+        + (vide ? '' : o.clic ? '<span class="sk-table-cle"' + attrClic(o, it) + '>' + esc(o.fmt(it.valeur)) + '</span>' : esc(o.fmt(it.valeur))) + '</td>';
     };
     var T = esc(o.T('totalTable'));
     var tete = '<thead><tr><th scope="col" class="sk-coin">' + esc([o.libDim, o.libCol].filter(Boolean).join(' × ')) + '</th>'
@@ -1578,7 +1578,12 @@
       .filter(function (s) { return s.valeur != null && s.couleur; }).sort(function (a, b) { return a.valeur - b.valeur; });
     var it = { cle: 'jauge', libelle: cf.titre || nomMesure(m, C), valeur: v, lignes: x.lignes };
     if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
-    return { items: [it], html: htmlJauge(it, { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), info: cf.info }, x.o) };
+    return { items: [it], html: htmlJauge(it, { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), txtB: texteBorne(cf, C), info: cf.info }, x.o) };
+  }
+  // Bornes et objectif d'une jauge : un entier s'écrit sans décimales (« 50 ans » et non « 50,0 ans »), la valeur garde les siennes.
+  function texteBorne(cf, C) {
+    var txt = texteMesure(cf, C), entier = cf.decimales > 0 ? texteMesure(Object.assign({}, cf, { decimales: 0 }), C) : txt;
+    return function (v) { return Math.round(v) === v ? entier(v) : txt(v); };
   }
   function htmlJauge(it, j, o) {
     var W = 220, H = 132, cx = 110, cy = 108, R = 84, ep = 20;
@@ -1601,11 +1606,11 @@
     }
     var t = String(j.txt(v)), fs = Math.min(30, 150 / Math.max(1, t.length * 0.58));
     s += '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" class="sk-jauge-val">' + esc(t) + '</text>'
-      + txtX(cx - R, cy + 16, j.txt(j.min), 'middle') + txtX(cx + R, cy + 16, j.txt(j.max), 'middle');
-    var tip = [it.libelle + ' : ' + t + ' (' + j.txt(j.min) + ' – ' + j.txt(j.max) + ')', zone && zone.libelle ? zone.libelle : '',
-      j.cible != null ? o.T('cible', { v: j.txt(j.cible) }) : '', j.info, it.info].filter(Boolean).join('\n');
+      + txtX(cx - R, cy + 16, j.txtB(j.min), 'middle') + txtX(cx + R, cy + 16, j.txtB(j.max), 'middle');
+    var tip = [it.libelle + ' : ' + t + ' (' + j.txtB(j.min) + ' – ' + j.txtB(j.max) + ')', zone && zone.libelle ? zone.libelle : '',
+      j.cible != null ? o.T('cible', { v: j.txtB(j.cible) }) : '', j.info, it.info].filter(Boolean).join('\n');
     var corps = '<g' + (o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip(tip) + '><rect x="0" y="0" width="' + W + '" height="' + H + '" class="sk-bande"/>' + s + '</g>';
-    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txt(j.min), max: j.txt(j.max) })) + corps + '</svg></div>';
+    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txtB(j.min), max: j.txtB(j.max) })) + corps + '</svg></div>';
   }
 
 
