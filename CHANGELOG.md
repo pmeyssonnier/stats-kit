@@ -3,6 +3,10 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
+
 ## [0.5.0] — 2026-12-09
 
 Bulles par série (couleur, légende cliquable, une bulle par catégorie et par série) ; démonstration : colonnes dérivées
