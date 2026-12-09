@@ -10,23 +10,26 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const { p, fin } = await ouvrirDemo();
   for (const j of ['A', 'B', 'C', 'D', 'E']) {
     await choisirJeu(p, j);
-    for (const [genre, liste, bouton] of [['tuile', 'tuiles', 'data-modifier'], ['KPI', 'kpis', 'data-modifier-kpi']]) {
+    for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-modifier', '#grille .carte'], ['KPI', 'kpis', 'data-modifier-kpi', '#kpis .sk-kpi']]) {
       const n = await p.evaluate(l => window.Demo.courant()[l].length, liste), ecarts = [];
       const avant = await p.evaluate(l => JSON.stringify(window.Demo.courant()[l]), liste);
       for (let k = 0; k < n; k++) {
         const o = await p.evaluate(([l, k]) => JSON.stringify(window.Demo.courant()[l][k]), [liste, k]);
-        await p.click('[' + bouton + '="' + k + '"]', { force: true });
-        // Enregistrer ; refusé (fenêtre restée ouverte) : l'écart est noté avec le message, puis la fenêtre est fermée
-        const refus = await p.evaluate(() => {
-          document.getElementById('fValider').click(); const d = document.getElementById('dlgTuile');
-          if (!d.open) return null; const m = document.getElementById('dlgErreur').textContent; document.getElementById('fAnnuler').click(); return m || 'refusé';
-        });
+        // ✏️ par un clic sur l'élément lui-même (pas aux coordonnées : la page défile en douceur après chaque enregistrement) ;
+        // Enregistrer seulement si la fenêtre s'est ouverte sur CET élément ; refusé (fenêtre restée ouverte) : écart noté, fenêtre fermée
+        const refus = await p.evaluate(([sel, els, k]) => {
+          const d = document.getElementById('dlgTuile'), b = document.querySelector(sel); if (!b) return 'bouton ✏️ ' + k + ' introuvable';
+          b.click(); const el = document.querySelectorAll(els)[k]; if (!d.open || !el || !el.classList.contains('en-edition')) return 'fenêtre non ouverte pour ' + k;
+          document.getElementById('fValider').click();
+          if (!d.open) return null; const m = document.getElementById('dlgErreur').textContent; document.getElementById('fAnnuler').click(); return 'refusé (' + (m || '?') + ')';
+        }, ['[' + bouton + '="' + k + '"]', elements, k]);
         const r = await p.evaluate(([l, k]) => JSON.stringify(window.Demo.courant()[l][k]), [liste, k]);
-        if (refus) ecarts.push(k + ' : refusé (' + refus + ')');
+        if (refus) ecarts.push(k + ' : ' + refus);
         else if (r !== o) ecarts.push(k + ' : ' + o.slice(0, 80) + ' ≠ ' + r.slice(0, 80));
       }
       const apres = await p.evaluate(l => JSON.stringify(window.Demo.courant()[l]), liste);
-      A(n > 0 && !ecarts.length && apres === avant, 'jeu ' + j + ' : ' + n + ' ' + genre + (n > 1 && genre === 'tuile' ? 's' : '') + ' ✏️ → Enregistrer sans retouche = JSON identique' + (ecarts.length ? ' → ' + ecarts.join(' | ') : ''));
+      if (apres !== avant) ecarts.push('liste modifiée : ' + JSON.parse(avant).length + ' → ' + JSON.parse(apres).length + ' élément(s)');
+      A(n > 0 && !ecarts.length, 'jeu ' + j + ' : ' + n + ' ' + genre + (n > 1 && genre === 'tuile' ? 's' : '') + ' ✏️ → Enregistrer sans retouche = JSON identique' + (ecarts.length ? ' → ' + ecarts.join(' | ') : ''));
     }
   }
   await fin();
