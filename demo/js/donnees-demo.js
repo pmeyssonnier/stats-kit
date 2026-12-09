@@ -81,6 +81,19 @@
       { type: 'carte', titre: 'Nationalités dans le monde', sousTitre: 'Pays colorés selon le nombre de personnes ; cliquer un pays : état civil', large: true,
         fond: 'monde', cleFond: 'iso3', dimension: NATIONALITE, mesure: { type: 'compte', unite: 'personnes' }, infobulle: MESURES_POP,
         detail: { type: 'barres', titre: 'par état civil', dimension: { champ: 'etat_civil', libelles: ETAT } } },
+      { type: 'table', titre: 'Profil par nationalité', sousTitre: 'Cliquer un en-tête : trier ; une ligne : pyramide des âges', dimension: { champ: 'nationalite', libelles: PAYS, nom: 'Nationalité' },
+        mesures: [{ libelle: 'Personnes', mesure: { type: 'compte' } }, { libelle: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
+          { libelle: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
+          { libelle: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
+          { libelle: '% femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#c2185b' }],
+        detail: { type: 'pyramide', titre: 'pyramide des âges', dimension: { champ: 'age', classes: TRANCHES }, series: SEXE } },
+      { type: 'croise', titre: "Tranche d'âge × état civil", sousTitre: 'Personnes ; totaux de ligne et de colonne ; cliquer une case : sexe', large: true,
+        dimension: { champ: 'age', classes: TRANCHES, nom: 'Âge' }, colonnes: { champ: 'etat_civil', libelles: ETAT, nom: 'État civil' }, mesure: { type: 'compte', unite: 'personnes' },
+        detail: { type: 'donut', titre: 'par sexe', dimension: { champ: 'sexe', libelles: { M: 'Hommes', F: 'Femmes' }, couleurs: { M: '#1a237e', F: '#c2185b' } } } },
+      { type: 'jauge', titre: 'Part des personnes de nationalité belge', sousTitre: 'Cliquer : toutes les nationalités',
+        mesure: { type: 'part', champ: 'nationalite', valeur: 'BEL' }, decimales: 0, suffixe: ' %', seuils: [
+          { valeur: 0, couleur: '#90caf9', libelle: 'Minorité' }, { valeur: 50, couleur: '#1565c0', libelle: 'Majorité' }],
+        detail: DETAIL_NAT },
     ],
   };
 
@@ -500,6 +513,23 @@
         x: { champ: 'pib_hab', libelle: 'PIB par habitant (€)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
         mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, libelleTaille: 'population (millions)', format: 'entier',
         detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
+      { type: 'table', titre: 'Continents en 2025', sousTitre: 'Cliquer un en-tête : trier ; une ligne : ses 15 pays les plus peuplés', filtre: EN_2025,
+        dimension: { champ: 'continent', ordre: ['Europe', 'Amériques', 'Océanie', 'Asie', 'Afrique'], nom: 'Continent' },
+        mesures: [{ libelle: 'Pays', mesure: { type: 'distinct', champ: 'iso3' } },
+          { libelle: 'Population', mesure: { type: 'somme', champ: 'population_m' }, decimales: 0, suffixe: ' M' },
+          { libelle: 'PIB / hab. moyen', mesure: { type: 'moyenne', champ: 'pib_hab' }, format: 'euros' },
+          { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans', couleur: '#2e7d32' },
+          { libelle: 'Internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %' }],
+        detail: { type: 'barres', titre: '15 pays les plus peuplés (millions)', dimension: { champ: 'pays', top: 15, autres: 'Autres pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
+      { type: 'croise', titre: 'Population en 2025 : continent × niveau de revenu', sousTitre: 'Millions d’habitants ; totaux de ligne et de colonne ; cliquer une case : les pays',
+        filtre: EN_2025, chaleur: true, palette: 'verts',
+        dimension: { champ: 'continent', ordre: ['Europe', 'Amériques', 'Océanie', 'Asie', 'Afrique'], nom: 'Continent' }, colonnes: Object.assign({ nom: 'Niveau de revenu' }, NIVEAUX),
+        mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, format: 'entier',
+        detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
+      { type: 'jauge', titre: 'Espérance de vie moyenne en 2025', sousTitre: 'Moyenne des pays ; objectif : 75 ans ; cliquer : par continent', filtre: EN_2025,
+        mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans', min: 50, max: 90, cible: 75, seuils: [
+          { valeur: 50, couleur: '#c62828', libelle: 'Faible' }, { valeur: 65, couleur: '#f9a825', libelle: 'Moyenne' }, { valeur: 75, couleur: '#2e7d32', libelle: 'Élevée' }],
+        detail: { type: 'barres', titre: 'par continent', dimension: { champ: 'continent' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
     ],
   };
   // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.
