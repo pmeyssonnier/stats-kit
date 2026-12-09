@@ -2,6 +2,7 @@
  * tests/demo-acces.test.js — démonstration de StatsKit : accessibilité, tactile (44 px), performances (10 000 à 200 000 lignes), écrans 360 à 1280 px.
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-acces.test.js   (toutes les suites : npm test)
  */
+const fs = require('fs');
 const { A } = require('./_harness');
 const path = require('path');
 const { ouvrirDemo, choisirJeu } = require('./_demo');
@@ -60,7 +61,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
   // Tactile : cibles d'au moins 44 px (lignes de barres : 32 px)
   {
-    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const pt = await ct.newPage();
+    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true }); const pt = await ct.newPage();
     await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte:not(.carte-kpi)');
     const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
       // Zones d'une carte et bulles : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8), la liste reste au clavier.
@@ -71,6 +72,30 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     const mt = await pt.evaluate(() => [...document.querySelectorAll('#menuAjout [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
       return { h: Math.round(r.height), dedans: r.left >= 0 && r.right <= innerWidth }; }));
     A(mt.length === 2 && mt.every(x => x.h >= 44 && x.dedans), 'tactile (390 px) : entrées du menu « + Ajouter » ≥ 44 px, dans l’écran → ' + JSON.stringify(mt));
+    await pt.keyboard.press('Escape');
+    // Tuiles KPI : un seul « ⋯ » (au lieu de ⬇ ⧉ ✏️ ✕) → en-tête sur une ligne, tuile compacte ; menu Modifier / Dupliquer / Image / Supprimer
+    const kp = await pt.evaluate(() => { const k = document.querySelector('.bande-kpi .carte-kpi'), vis = e => e.getBoundingClientRect().width > 0;
+      return { h: k.offsetHeight, tete: k.querySelector('.sk-entete').offsetHeight, boutons: [...k.querySelectorAll('button')].filter(vis).map(b => b.textContent.trim()) }; });
+    A(kp.boutons.join() === '⠿,⋯' && kp.tete <= 48 && kp.h <= 110, 'tactile : tuile KPI compacte (⠿ et ⋯ seulement, en-tête sur une ligne) → ' + JSON.stringify(kp));
+    await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
+    const mk = await pt.evaluate(() => ({ items: [...document.querySelectorAll('#menuTuile [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
+      return e.textContent.trim() + ':' + (r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); }), focus: document.activeElement.dataset.modifier,
+      exp: document.querySelector('.bande-kpi .carte-kpi [data-menu-tuile]').getAttribute('aria-expanded') }));
+    A(mk.items.join() === '✏️ Modifier:true,⧉ Dupliquer:true,⬇ Image (PNG):true,✕ Supprimer:true' && mk.focus === '0' && mk.exp === 'true',
+      'tactile : « ⋯ » d’un KPI → menu (4 actions ≥ 44 px, dans l’écran), focus sur « Modifier » → ' + JSON.stringify(mk));
+    await pt.keyboard.press('ArrowDown');
+    const fk = await pt.evaluate(() => document.activeElement.dataset.dupliquer);
+    await pt.keyboard.press('Escape');
+    A(fk === '0' && await pt.evaluate(() => document.getElementById('menuTuile').hidden && document.activeElement.matches('[data-menu-tuile]')), 'menu « ⋯ » : ↓ suivant, Échap ferme et rend le focus');
+    await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]'); await pt.tap('#menuTuile [data-modifier]');
+    A(await pt.evaluate(() => document.getElementById('dlgTuile').open && document.getElementById('menuTuile').hidden), 'menu « ⋯ » › Modifier : formulaire de la tuile ouvert');
+    await pt.keyboard.press('Escape');
+    // Image PNG d'un KPI : hauteur de la tuile SANS ses boutons (pas de vide entre le titre et le chiffre)
+    await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
+    const [dk] = await Promise.all([pt.waitForEvent('download'), pt.tap('#menuTuile [data-png]')]);
+    const png = fs.readFileSync(await dk.path()), hImg = png.readUInt32BE(20) / 2;
+    const hKpi = await pt.evaluate(() => document.querySelector('.bande-kpi .carte-kpi .bloc').offsetHeight);
+    A(hImg < hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (bloc à l’écran ' + hKpi + ' px, boutons compris) : pas de vide à la place des boutons');
     await ct.close();
   }
 

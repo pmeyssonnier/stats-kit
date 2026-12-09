@@ -243,7 +243,9 @@
       var poi = document.createElement('span'); poi.className = 'tuile-poignee-zone'; poi.setAttribute('data-sk-hors-image', '');
       poi.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>';
       tete.insertBefore(poi, tete.firstChild);   // poignée à gauche, devant le titre
-      act.innerHTML = '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
+      // KPI sur écran tactile : un seul « ⋯ » (menu Modifier, Dupliquer, Image, Supprimer) au lieu de quatre icônes de 44 px (CSS)
+      act.innerHTML = (t.type === 'kpi' ? '<button type="button" class="tuile-ico tuile-menu-btn" data-menu-tuile="' + k + '" aria-haspopup="menu" aria-expanded="false" title="Actions" aria-label="Actions de la tuile « ' + nom + ' »">⋯</button>' : '')
+        + '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
         + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
@@ -422,12 +424,52 @@
   });
   form.voirJson(prefs.json === true);
   $('btnJson').addEventListener('click', function () { var oui = $('pJson').hidden; form.voirJson(oui); retenir('json', oui); if (oui) $('fJson').focus(); });
-  $('grille').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
+  function actionTuile(b) {
     if (b.dataset.modifier != null) form.ouvrir(form.genreDe(courant.tuiles[+b.dataset.modifier]), +b.dataset.modifier);   // formulaire de son objet
     else if (b.dataset.supprimer != null) demanderSuppression(+b.dataset.supprimer);
     else if (b.dataset.dupliquer != null) dupliquer(+b.dataset.dupliquer);
+    else if (b.dataset.png != null) { var p = document.querySelector('#grille .carte[data-k="' + b.dataset.png + '"] .sk-png'); if (p) p.click(); }
+    else if (b.dataset.menuTuile != null) ouvrirMenuTuile(b);
+  }
+  $('grille').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) actionTuile(b); });
+  // Menu « ⋯ » d'une tuile KPI (écran tactile) : sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Échap.
+  var menuDe = null;
+  function fermerMenuTuile(rendre) {
+    if (!menuDe) return;
+    var b = menuDe; menuDe = null; $('menuTuile').hidden = true; b.setAttribute('aria-expanded', 'false');
+    if (rendre && b.isConnected) b.focus();
+  }
+  function ouvrirMenuTuile(b) {
+    if (menuDe === b) { fermerMenuTuile(true); return; }
+    fermerMenuTuile(false);
+    var k = b.dataset.menuTuile, m = $('menuTuile'), nom = courant.tuiles[+k] ? courant.tuiles[+k].titre || courant.tuiles[+k].type : '';
+    m.setAttribute('aria-label', 'Actions de la tuile « ' + nom + ' »');
+    m.innerHTML = '<button type="button" role="menuitem" data-modifier="' + k + '"><span aria-hidden="true">✏️</span> Modifier</button>'
+      + '<button type="button" role="menuitem" data-dupliquer="' + k + '"><span aria-hidden="true">⧉</span> Dupliquer</button>'
+      + '<button type="button" role="menuitem" data-png="' + k + '"><span aria-hidden="true">⬇</span> Image (PNG)</button>'
+      + '<button type="button" role="menuitem" data-supprimer="' + k + '" class="menu-suppr"><span aria-hidden="true">✕</span> Supprimer</button>';
+    m.hidden = false; menuDe = b; b.setAttribute('aria-expanded', 'true');
+    var r = b.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + 'px';
+    m.style.top = (r.bottom + mh + 8 <= window.innerHeight ? r.bottom + 4 : Math.max(8, r.top - mh - 4)) + 'px';
+    m.querySelector('button').focus();
+  }
+  $('menuTuile').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var d = menuDe; fermerMenuTuile(false);
+    actionTuile(b);
+    if (d && d.isConnected && !document.querySelector('dialog[open]') && b.dataset.png != null) d.focus();
   });
+  $('menuTuile').addEventListener('keydown', function (e) {
+    var l = Array.from($('menuTuile').querySelectorAll('button')), i = l.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); fermerMenuTuile(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
+    else if (e.key === 'Tab') fermerMenuTuile(false);
+  });
+  document.addEventListener('pointerdown', function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });
+  window.addEventListener('resize', function () { fermerMenuTuile(false); });
+  window.addEventListener('scroll', function () { fermerMenuTuile(false); }, { passive: true });
   $('ongletsPage').addEventListener('click', function (e) {
     var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); rendu(); b.focus();
   });

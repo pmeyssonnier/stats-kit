@@ -458,7 +458,7 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   avec environ 0,5 Mo au lieu de 1,4 Mo. En cas d'échec (hors ligne), un message le dit et un nouveau clic réessaie.
 - **Tuiles** : un indicateur (KPI) ou un graphique. Bouton « + Ajouter une tuile » : **Indicateur (KPI)** ou **Graphique**,
   chacun son formulaire ; ✏️ ouvre celui de la tuile. Un KPI est une tuile comme les autres (⠿ déplacer, ⧉ dupliquer, ⬇ PNG,
-  ✏️, ✕) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
+  ✏️, ✕ ; sur écran tactile, ⠿ et un menu « ⋯ » pour garder la tuile compacte) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
   (« + Ajouter un indicateur »). Les KPI d'un chiffre qui se suivent forment une **bande** sur toute la largeur, autant par
   ligne que la place le permet (2 sur téléphone) ; les autres prennent la place d'un graphique. **Table**, **tableau croisé** et **jauge** sont des types de graphique : 2ᵉ dimension et « + Ajouter une mesure » pour la table,
   lignes × colonnes pour le tableau croisé, minimum, maximum, objectif et seuils (« 30 ; 45 », sens des couleurs) pour la jauge.

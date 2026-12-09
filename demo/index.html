@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=5552187922">
+<link rel="stylesheet" href="app.css?v=a0c33579fd">
 </head>
 <body>
 <header class="bandeau">
@@ -122,6 +122,7 @@
 </main>
 
 <!-- Fenêtre « Ajouter / Modifier une tuile » (graphique ou indicateur KPI) : formulaire (réglages courants) ou JSON (tous les réglages : libellés, couleurs, tranches, infobulle…) -->
+<div id="menuTuile" class="menu-tuile" role="menu" hidden></div>
 <dialog id="dlgTuile" aria-labelledby="dlgTitre">
   <form id="formTuile" method="dialog">
     <div class="dlg-tete"><h2 id="dlgTitre">➕ Ajouter une tuile</h2>
@@ -326,7 +327,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=15c8ae860d"></script>
+<script src="lib/stats-kit.js?v=b5875576ba"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -344,6 +345,6 @@
 <script src="js/qualite.js?v=9cb1145370"></script>
 <script src="js/derivees.js?v=fa725d9564"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=08b27a3f0c"></script>
+<script src="js/app.js?v=583a91862f"></script>
 </body>
 </html>
