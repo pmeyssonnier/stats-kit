@@ -11,13 +11,33 @@
  *                              « annee = année de « mois » ») + feuille « hierarchies »
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
  *                              suit la colonne json de « configuration »).
- * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.XLSX (SheetJS) et window.DemoSpec.
+ *   chargerXlsx()            → Promise<XLSX> : SheetJS chargé à la demande (adresse lue dans <template id="srcXlsx"> de la page,
+ *                              empreinte de version comprise) ; un seul chargement ; après un échec, un nouvel essai est possible.
+ * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.DemoSpec, et de window.XLSX (SheetJS) une fois chargé.
  */
 /* global XLSX, DemoSpec, StatsKit */
 (function (root) {
   'use strict';
 
   var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration', FEUILLE_HIER = 'hierarchies';
+
+  // SheetJS n'est chargé qu'au premier besoin : 930 Ko de moins à l'ouverture de la page. Un <script> ajouté fonctionne aussi en
+  // file:// et respecte la CSP (script-src 'self').
+  var enCours = null;
+  function chargerXlsx() {
+    if (root.XLSX) return Promise.resolve(root.XLSX);
+    if (enCours) return enCours;
+    enCours = new Promise(function (ok, ko) {
+      var g = document.getElementById('srcXlsx'), modele = g && g.content.querySelector('script');
+      if (!modele) { ko(new Error('module Excel introuvable dans la page.')); return; }
+      var s = document.createElement('script'); s.src = modele.getAttribute('src');
+      s.onload = function () { if (root.XLSX) ok(root.XLSX); else ko(new Error('module Excel illisible.')); };
+      s.onerror = function () { s.remove(); ko(new Error('module Excel non chargé (connexion ?). Réessayer.')); };
+      document.head.appendChild(s);
+    });
+    enCours.catch(function () { enCours = null; });   // un nouvel essai recharge
+    return enCours;
+  }
 
   function nomSans(nom) { return String(nom || 'jeu').replace(/\.[^.]+$/, ''); }
   function nomFichier(jeu, ext) { return 'statskit_' + String(jeu.nom || 'jeu').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) + '.' + ext; }
@@ -117,8 +137,8 @@
   function lire(fichier) {
     var nom = nomSans(fichier.name);
     if (/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) {
-      return fichier.arrayBuffer().then(function (buf) {
-        var wb = XLSX.read(buf, { type: 'array' });
+      return Promise.all([fichier.arrayBuffer(), chargerXlsx()]).then(function (r) {
+        var buf = r[0], wb = XLSX.read(buf, { type: 'array' });
         var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER; });
         if (!fd) throw new Error('Aucune feuille de données dans ce classeur.');
         var brut = XLSX.utils.sheet_to_json(wb.Sheets[fd], { header: 1, defval: '', raw: true });
@@ -196,7 +216,8 @@
     });
     return aoa;
   }
-  function exporterXlsx(jeu) {
+  function exporterXlsx(jeu) { return chargerXlsx().then(function () { ecrireXlsx(jeu); }); }
+  function ecrireXlsx(jeu) {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
@@ -216,5 +237,5 @@
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, cellule: cellule };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterCsv: exporterCsv, exporterXlsx: exporterXlsx, chargerXlsx: chargerXlsx, cellule: cellule };
 })(typeof window !== 'undefined' ? window : globalThis);

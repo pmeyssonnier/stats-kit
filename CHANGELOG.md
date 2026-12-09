@@ -18,6 +18,11 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
 - **`StatsKit.lireDate(v, fin?)`** : lecture des dates (`Date`, `AAAA-MM-JJ`, `JJ/MM/AAAA`, `AAAA-MM`, `AAAA`, série Excel).
 
 ### Démonstration
+- **SheetJS chargé à la demande** (premier import ou export Excel) : 930 Ko de moins à l'ouverture (0,5 Mo au lieu de
+  1,4 Mo). Adresse et empreinte gardées dans `<template id="srcXlsx">` ; échec de chargement signalé, nouvel essai possible ;
+  `DemoIO.exporterXlsx` renvoie une promesse, nouvelle fonction `DemoIO.chargerXlsx`.
+- **Thème du système** à la première visite (clair ou sombre), suivi en direct tant qu'aucun choix n'est gardé ; le bouton
+  de thème garde la priorité.
 - Formulaire : champ « Série » pour le nuage ; série = dimension refusée ; avec une série, la dimension s'appelle
   « Catégorie (infobulle) ».
 - Formulaire : type « Diagramme de Gantt » (colonnes de début, de fin et d'avancement devinées, case « Trait

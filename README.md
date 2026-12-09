@@ -354,7 +354,9 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
   ensuite comme les autres (tuiles, KPI, sélecteurs) ; elle est gardée avec la configuration et exportée dans la feuille
   `configuration` (ligne `colonne`), puis recalculée au réimport. ✕ la retire, sauf si un KPI, une tuile ou un sélecteur s'en sert.
 - **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
-  toute la page (🎨) ou par tuile, thème clair / sombre.
+  toute la page (🎨) ou par tuile, thème clair / sombre (au départ celui du système, suivi tant qu'on n'a pas choisi).
+- **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel ; la page s'ouvre
+  avec environ 0,5 Mo au lieu de 1,4 Mo. En cas d'échec (hors ligne), un message le dit et un nouveau clic réessaie.
 - **Tuiles et KPI** ajoutés ou modifiés au formulaire (onglets Données, Apparence, Détail au clic) ; le JSON généré s'affiche à
   côté sur demande (« { } JSON »), synchronisé en direct et validé (colonnes existantes, tranches, couleurs, formats, couple
   graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.

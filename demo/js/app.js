@@ -1397,7 +1397,13 @@
   $('fFond').addEventListener('change', function () { majCles(); selonType(); });
   $('fichier').addEventListener('change', function () { var f = this.files[0]; if (f) importer(f); this.value = ''; });
   $('btnCsv').addEventListener('click', function () { DemoIO.exporterCsv(courant); message('Export CSV : les données seulement (la configuration des tuiles est dans l’export Excel).', 'ok'); });
-  $('btnXlsx').addEventListener('click', function () { DemoIO.exporterXlsx(courant); message('Export Excel : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs).', 'ok'); });
+  $('btnXlsx').addEventListener('click', function () {
+    var b = this; if (!window.XLSX) message('Préparation du module Excel…');
+    b.disabled = true;
+    DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs).', 'ok'); })
+      .catch(function (err) { message('Export Excel impossible : ' + (err && err.message ? err.message : err), 'alerte'); })
+      .then(function () { b.disabled = false; });
+  });
   $('btnAuto').addEventListener('click', function () {
     var p = DemoAuto.proposer(courant.lignes); courant.kpis = p.kpis; courant.tuiles = p.tuiles; garderConfig(courant); message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
   });
@@ -1448,6 +1454,8 @@
     e.preventDefault();
     onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
   });
+  // Thème : celui choisi (bouton, gardé) ; sinon celui du système, suivi en direct tant qu'aucun choix n'est gardé.
+  var themeSysteme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function theme(t) {
     var sombre = t === 'dark';
     document.documentElement.setAttribute('data-theme', sombre ? 'dark' : 'light');
@@ -1476,6 +1484,8 @@
 
   // Reprise des préférences (valeurs inconnues ignorées)
   if (prefs.theme === 'dark' || prefs.theme === 'light') theme(prefs.theme);
+  else if (themeSysteme) theme(themeSysteme.matches ? 'dark' : 'light');
+  if (themeSysteme && themeSysteme.addEventListener) themeSysteme.addEventListener('change', function (e) { if (prefs.theme !== 'dark' && prefs.theme !== 'light') theme(e.matches ? 'dark' : 'light'); });
   if (['1', '2', '3'].indexOf(String(prefs.cols)) >= 0) colonnes(prefs.cols);
   if (typeof prefs.palette === 'string') palette(prefs.palette);
   if (prefs.onglet === 'graphes' || prefs.onglet === 'tableau') onglet = prefs.onglet;
