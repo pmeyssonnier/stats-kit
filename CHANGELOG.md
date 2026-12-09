@@ -11,6 +11,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   dimension (top N, ordre, classes) ; ou `mesures: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }]`
   (1 à 12) pour plusieurs chiffres côte à côte. Détail au clic, `info` / `infobulle`, ⬇ PNG comme tout bloc.
   `StatsKit.indicateurs` reste disponible pour compatibilité.
+- **Type `table`** : table agrégée, une ligne par valeur de la dimension (ou par combinaison de `niveaux`, jusqu'à 4), une
+  colonne par mesure (`mesure` ou `mesures`, comme un KPI), ligne de total, tri au clic sur un en-tête, en-tête / 1ʳᵉ colonne /
+  total figés au défilement, `maxLignes` (500), détail au clic sur une ligne.
+- **Type `croise`** (tableau croisé) : lignes × `colonnes`, toute mesure, totaux de ligne, de colonne et général (chacun
+  calculé sur ses lignes), `chaleur: true` pour colorer les cases, détail au clic sur une case ou un total.
+- **Type `jauge`** (demi-cercle) : une mesure entre `min` et `max` (100 pour une part, sinon arrondi au-dessus), zones
+  colorées par `seuils`, trait de la `cible`, format comme un KPI ; message si `max` ≤ `min`.
 
 ### Démonstration
 - **Un KPI est une tuile** de la grille (⠿ déplacer, ⧉ dupliquer, ⬇ PNG, ✏️, ✕, portée des sélecteurs « tuiles choisies »).
@@ -22,12 +29,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **KPI à plusieurs indicateurs** (« + Ajouter un indicateur » dans le formulaire) : chacun son libellé, sa mesure, ses
   décimales et son suffixe ; exemple « Paniers » dans le jeu B, avec « Chiffre d'affaires par canal » (un chiffre par canal,
   les N plus grands, sans « Autres »).
+- **Table, tableau croisé et jauge** dans le formulaire du graphique : 2ᵉ dimension et « + Ajouter une mesure » (table),
+  lignes × colonnes (tableau croisé), minimum, maximum, objectif, seuils « 30 ; 45 » et sens des couleurs (jauge) ; mesures
+  « part », « minimum », « maximum » proposées. Validation du JSON pour les trois types. Exemples dans le jeu B : « Ventes par
+  catégorie », « Chiffre d'affaires : région × canal », « Part des commandes Web ».
 - **Reprise de l'ancien format** : configurations gardées dans le navigateur, classeurs Excel aux lignes `kpi` et jeux
   livrés passent en tuiles KPI placées en tête ; l'export n'écrit plus de lignes `kpi`.
 
 ### Tests
 - KPI en tuile : rendu et validation du type `kpi`, formulaire (un chiffre, un chiffre par, plusieurs indicateurs),
-  migration, aller-retour, sélecteurs. 368 vérifications, 14 suites.
+  migration, aller-retour, sélecteurs ; table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif,
+  bornes). 374 vérifications, 14 suites.
 
 ## [0.6.0] — 2026-12-09
 

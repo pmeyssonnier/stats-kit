@@ -8,7 +8,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
-  await choisirJeu(p, 'B');   // jeu B : 8 tuiles KPI en tête (6 chiffres, 1 par canal, 1 à plusieurs mesures), puis 5 graphiques
+  await choisirJeu(p, 'B');   // jeu B : 8 tuiles KPI en tête (6 chiffres, 1 par canal, 1 à plusieurs mesures), puis 8 graphiques (dont table, tableau croisé, jauge)
   // Graphiques d'abord, seuls : les tuiles KPI sont mises de côté (rétablies plus bas)
   await p.evaluate(() => { const c = window.Demo.courant(); window.__kpi = c.tuiles.filter(t => t.type === 'kpi'); c.tuiles = c.tuiles.filter(t => t.type !== 'kpi'); window.Demo.choisir(c); });
   // Icônes en haut à droite de chaque tuile : ⬇ PNG, ⠿ déplacer, ⧉ dupliquer, ✏️ modifier, ✕ supprimer — dans l'en-tête, hors de l'image exportée ; plus de pied de carte
@@ -27,8 +27,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.click('#tDonnees'); await p.fill('#fTitre', 'Canaux (barres)'); await p.selectOption('#fType', 'barres'); await p.click('#fValider');
   const mod = await p.evaluate(() => ({ t: window.Demo.courant().tuiles[1], n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent,
     ouvert: document.getElementById('dlgTuile').open, surligne: document.querySelectorAll('#grille .carte.en-edition').length }));
-  A(!mod.ouvert && mod.surligne === 0 && mod.n === 5 && mod.t.titre === 'Canaux (barres)' && mod.t.type === 'barres' && mod.t.dimension.couleurs && mod.t.dimension.couleurs.Web && mod.t.infobulle && /modifiée/.test(mod.msg),
-    'Enregistrer : fenêtre fermée, tuile REMPLACÉE (toujours 5), couleurs et infobulle conservées');
+  A(!mod.ouvert && mod.surligne === 0 && mod.n === 8 && mod.t.titre === 'Canaux (barres)' && mod.t.type === 'barres' && mod.t.dimension.couleurs && mod.t.dimension.couleurs.Web && mod.t.infobulle && /modifiée/.test(mod.msg),
+    'Enregistrer : fenêtre fermée, tuile REMPLACÉE (toujours 8), couleurs et infobulle conservées');
 
   // ✏️ → JSON à côté du formulaire : la configuration complète, modifiable ; JSON invalide refusé dans la fenêtre
   await p.click('#grille .carte:nth-child(3) [data-modifier]');
@@ -57,21 +57,21 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const conf = await p.evaluate(() => ({ ouvert: document.getElementById('dlgConfirmer').open, focus: document.activeElement.id, txt: document.getElementById('dlgConfirmer').textContent }));
   A(conf.ouvert && conf.focus === 'confNon' && /Supprimer la tuile \?/.test(conf.txt) && /Chiffre d'affaires par catégorie/.test(conf.txt), '✕ : confirmation demandée, nom de la tuile cité, focus sur « Annuler »');
   await p.click('#confNon');
-  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 5 && document.activeElement.dataset.supprimer === '0'), 'confirmation : « Annuler » ne supprime rien, focus rendu au ✕');
+  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 8 && document.activeElement.dataset.supprimer === '0'), 'confirmation : « Annuler » ne supprime rien, focus rendu au ✕');
   await p.click('#grille .carte:nth-child(1) [data-supprimer]'); await p.keyboard.press('Escape');
-  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 5), 'confirmation : Échap ne supprime rien');
+  A(await p.evaluate(() => !document.getElementById('dlgConfirmer').open && window.Demo.courant().tuiles.length === 8), 'confirmation : Échap ne supprime rien');
   await p.click('#grille .carte:nth-child(1) [data-supprimer]'); await p.click('#confOk');
   const sup = await p.evaluate(() => ({ n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent }));
-  A(sup.n === 4 && /supprimée/.test(sup.msg) && /Annuler/.test(sup.msg), '✕ : tuile supprimée, message avec « Annuler »');
+  A(sup.n === 7 && /supprimée/.test(sup.msg) && /Annuler/.test(sup.msg), '✕ : tuile supprimée, message avec « Annuler »');
   await p.click('#message button');
-  A(await p.evaluate(() => window.Demo.courant().tuiles.length === 5 && window.Demo.courant().tuiles[0].titre === "Chiffre d'affaires par catégorie"), 'Annuler : tuile rétablie à sa place');
+  A(await p.evaluate(() => window.Demo.courant().tuiles.length === 8 && window.Demo.courant().tuiles[0].titre === "Chiffre d'affaires par catégorie"), 'Annuler : tuile rétablie à sa place');
 
   // ⧉ dupliquer, ⠿ déplacer (clavier et glisser-déposer), chacun avec « Annuler »
   const titres = () => p.evaluate(() => window.Demo.courant().tuiles.map(t => t.titre));
   const ord0 = await titres();
   await p.click('#grille .carte:nth-child(2) [data-dupliquer]');
   let tt = await titres();
-  A(tt.length === 6 && tt[2] === ord0[1] + ' (copie)' && await p.evaluate(() => document.activeElement.dataset.dupliquer === '2') && await p.$$eval('#grille .carte', c => c.length) === 6,
+  A(tt.length === 9 && tt[2] === ord0[1] + ' (copie)' && await p.evaluate(() => document.activeElement.dataset.dupliquer === '2') && await p.$$eval('#grille .carte', c => c.length) === 9,
     '⧉ : copie insérée juste après l’original, titre « (copie) », dessinée → ' + tt[2]);
   await p.click('#message button');
   A(JSON.stringify(await titres()) === JSON.stringify(ord0), 'Annuler : copie retirée');
@@ -79,7 +79,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   tt = await titres();
   A(tt[1] === ord0[0] && tt[0] === ord0[1] && await p.evaluate(() => document.activeElement.dataset.deplacer === '1'), '⠿ + → : tuile avancée d’une place, poignée toujours sous le focus');
   await p.keyboard.press('End'); tt = await titres();
-  A(tt[4] === ord0[0], '⠿ + Fin : tuile en dernière place');
+  A(tt[7] === ord0[0], '⠿ + Fin : tuile en dernière place');
   await p.keyboard.press('Home'); A((await titres())[0] === ord0[0], '⠿ + Début : tuile en première place');
   const glisser = async (de, vers, apres) => {
     await p.evaluate(() => document.getElementById('grille').scrollIntoView());   // tuiles visées dans la fenêtre (souris réelle)
@@ -116,7 +116,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.fill('#kTitre', 'Montant maximum'); await p.selectOption('#kMesure', 'max'); await p.selectOption('#kChamp', 'montant'); await p.selectOption('#kFormat', 'euros'); await p.click('#fValider');
   const ajKpi = await p.evaluate(() => { const l = window.Demo.courant().tuiles, c = document.querySelector('#grille .carte[data-k="' + (l.length - 1) + '"]');
     return { n: l.length, val: c.querySelector('.sk-kpi-val').textContent, titre: c.querySelector('.sk-titre').textContent, bande: !!c.closest('.bande-kpi'), def: l[l.length - 1] }; });
-  A(ajKpi.n === 14 && ajKpi.titre === 'Montant maximum' && /€$/.test(ajKpi.val) && ajKpi.bande && ajKpi.def.type === 'kpi' && ajKpi.def.mesure.type === 'max' && ajKpi.def.format === 'euros',
+  A(ajKpi.n === 17 && ajKpi.titre === 'Montant maximum' && /€$/.test(ajKpi.val) && ajKpi.bande && ajKpi.def.type === 'kpi' && ajKpi.def.mesure.type === 'max' && ajKpi.def.format === 'euros',
     'KPI ajouté en fin de grille (maximum du montant, en euros), dans sa propre bande → ' + ajKpi.val);
   await p.click('#grille [data-modifier="5"]');
   const preK = await p.evaluate(() => ({ lib: document.getElementById('kTitre').value, mes: document.getElementById('kMesure').value, champ: document.getElementById('kChamp').value, val: document.getElementById('kValeur').value,
@@ -143,9 +143,9 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(await p.evaluate(() => /Supprimer la tuile/.test(document.getElementById('confTitre').textContent) && /Chiffre d'affaires/.test(document.getElementById('confTexte').textContent)), '✕ KPI : confirmation demandée');
   await p.click('#confOk');
   const supK = await p.evaluate(() => ({ n: window.Demo.courant().tuiles.length, msg: document.getElementById('message').textContent, bande: document.querySelector('#grille > .bande-kpi').children.length }));
-  A(supK.n === 13 && supK.bande === 5 && /Tuile « Chiffre d'affaires » supprimée/.test(supK.msg), '✕ KPI : supprimé (5 chiffres dans la bande), message avec « Annuler »');
+  A(supK.n === 16 && supK.bande === 5 && /Tuile « Chiffre d'affaires » supprimée/.test(supK.msg), '✕ KPI : supprimé (5 chiffres dans la bande), message avec « Annuler »');
   await p.click('#message button');
-  A(await p.evaluate(() => window.Demo.courant().tuiles.length === 14 && window.Demo.courant().tuiles[1].titre === "Chiffre d'affaires" && /rétablie/.test(document.getElementById('message').textContent)), 'Annuler : KPI rétabli à sa place');
+  A(await p.evaluate(() => window.Demo.courant().tuiles.length === 17 && window.Demo.courant().tuiles[1].titre === "Chiffre d'affaires" && /rétablie/.test(document.getElementById('message').textContent)), 'Annuler : KPI rétabli à sa place');
   const tk = () => p.evaluate(() => window.Demo.courant().tuiles.slice(0, 3).map(t => t.titre));
   const k0 = await tk();
   await p.focus('#grille [data-deplacer="0"]'); await p.keyboard.press('ArrowRight');

@@ -136,6 +136,17 @@
       { type: 'sankey', titre: 'Région → Canal → Tranche de montant', large: true, niveaux: [
         { champ: 'region' }, { champ: 'canal' },
         { champ: 'montant', classes: [[0, 49, '< 50 €'], [50, 199, '50 – 199 €'], [200, 999, '200 – 999 €'], [1000, null, '1 000 € et +']], couleur: '#90a4ae' }] },
+      // table : une colonne par mesure, total, tri au clic sur un en-tête
+      { type: 'table', titre: 'Ventes par catégorie', sousTitre: 'Cliquer un en-tête : trier ; une ligne : répartition par région', dimension: { champ: 'categorie' },
+        mesures: [{ libelle: 'Commandes', mesure: { type: 'compte' } }, { libelle: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
+          { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros', couleur: '#6a1b9a' }, { libelle: 'Articles', mesure: { type: 'somme', champ: 'quantite' } }],
+        detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
+      { type: 'croise', titre: "Chiffre d'affaires : région × canal", sousTitre: 'Totaux de ligne et de colonne ; cliquer une case : ses catégories', chaleur: true,
+        dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] }, colonnes: { champ: 'canal' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros',
+        detail: { type: 'treemap', titre: 'par catégorie', dimension: { champ: 'categorie' }, ratio: 34 } },
+      { type: 'jauge', titre: 'Part des commandes Web', sousTitre: 'Objectif : 50 %', mesure: { type: 'part', champ: 'canal', valeur: 'Web' }, decimales: 0, suffixe: ' %',
+        seuils: [{ valeur: 0, couleur: '#c62828', libelle: 'Sous 30 % : à relancer' }, { valeur: 30, couleur: '#f9a825' }, { valeur: 45, couleur: '#2e7d32', libelle: 'Proche de l’objectif' }], cible: 50,
+        detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
     ],
   };
 

@@ -9,7 +9,7 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=b3fd30ae9a">
+<link rel="stylesheet" href="lib/stats-kit.css?v=2002fe3f62">
 <link rel="stylesheet" href="app.css?v=8611b4b031">
 </head>
 <body>
@@ -124,9 +124,22 @@
         <label data-champ="serie"><span id="lblSerie">Série</span> <select id="fSerie"></select></label>
         <label data-champ="mesure" class="si-mesure">Mesure <select id="fMesure">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
-          <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
+          <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option><option value="part">Part d’une valeur (%)</option>
+          <option value="min">Minimum</option><option value="max">Maximum</option></select></label>
         <label data-champ="mesure" class="si-mesure">… sur la colonne <select id="fChamp"></select></label>
+        <label data-champ="mesure" class="si-mesure si-part">Valeur comptée (part) <input id="fValeur" type="text" placeholder="(ex. Web)"></label>
         <label data-champ="top" class="si-top">Premières valeurs (top N) <input id="fTop" type="number" min="1" max="200" step="1" placeholder="auto"></label>
+        <label data-champ="table" hidden>2ᵉ dimension (facultative) <select id="fDim2"></select></label>
+        <label data-champ="format" hidden>Décimales <input id="fDecimales" type="number" min="0" max="6" step="1" placeholder="auto"></label>
+        <label data-champ="format" hidden>Suffixe <input id="fSuffixe" type="text" placeholder="(ex. « % », « ans »)"></label>
+        <label data-champ="jauge" hidden>Minimum <input id="fJMin" type="number" step="any" placeholder="0"></label>
+        <label data-champ="jauge" hidden>Maximum <input id="fJMax" type="number" step="any" placeholder="auto (100 pour une part)"></label>
+        <label data-champ="jauge" hidden>Objectif (trait) <input id="fJCible" type="number" step="any" placeholder="(aucun)"></label>
+        <label data-champ="jauge" hidden>Seuils des couleurs <input id="fJSeuils" type="text" placeholder="(ex. 30 ; 45)"></label>
+        <label data-champ="jauge" hidden>Couleurs des zones <select id="fJSens"><option value="">Rouge → vert (plus haut = mieux)</option><option value="bas">Vert → rouge (plus bas = mieux)</option></select></label>
+        <fieldset class="infobulle indicateurs" id="fAutres" data-champ="table" hidden><legend>Autres mesures de la table (une colonne chacune)</legend>
+          <div class="info-lignes"></div>
+          <button type="button" class="bouton" data-indic-ajout>＋ Ajouter une mesure</button></fieldset>
         <label>Filtre : ne garder que <select id="fFiltreChamp"></select></label>
         <label class="si-filtre">… égale à <select id="fFiltreVal"></select></label>
         <label data-champ="xy" hidden>Axe x (nombre) <select id="fX"></select></label>
@@ -145,7 +158,7 @@
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
         <label data-champ="ligne" hidden>… sur la colonne <select id="fChampL"></select></label>
-        <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Heatmap : un tableau croisé coloré (dimension en lignes, « Colonnes » en colonnes, couleur = mesure). Bulles : un nuage dont la surface suit une 3ᵉ colonne, ou une bulle par catégorie de la dimension (moyennes de x et y, taille = mesure). Carte : zones colorées selon la mesure (la dimension contient les codes des zones : pays ISO3, province, région) ou bulles placées par latitude / longitude.</p>
+        <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Heatmap : un tableau croisé coloré (dimension en lignes, « Colonnes » en colonnes, couleur = mesure). Bulles : un nuage dont la surface suit une 3ᵉ colonne, ou une bulle par catégorie de la dimension (moyennes de x et y, taille = mesure). Carte : zones colorées selon la mesure (la dimension contient les codes des zones : pays ISO3, province, région) ou bulles placées par latitude / longitude. Table : une ligne par valeur de la dimension (et de la 2ᵉ dimension), une colonne par mesure, une ligne de total ; un clic sur un en-tête trie. Tableau croisé : la dimension en lignes, « Colonnes » en colonnes, la mesure dans chaque case, totaux de ligne et de colonne. Jauge : une valeur (la mesure sur toutes les lignes) entre un minimum et un maximum ; seuils : à partir de ces valeurs, la couleur change.</p>
       </div>
       <div id="sApparence" role="tabpanel" aria-labelledby="tApparence" class="champs" hidden>
         <label data-champ="orientation">Orientation <select id="fOrient">
@@ -256,20 +269,20 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=ac810aa8e1"></script>
+<script src="lib/stats-kit.js?v=dcd262ee05"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
-<script src="js/spec.js?v=4f960be560"></script>
+<script src="js/spec.js?v=0dc2631b2d"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
 <script src="js/io.js?v=c83a50b0ff"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
-<script src="js/formulaire.js?v=f5914b2e18"></script>
+<script src="js/formulaire.js?v=8cabded855"></script>
 <script src="js/selecteurs.js?v=f16e8c8fc4"></script>
 <script src="js/derivees.js?v=6d2b6180a6"></script>
-<script src="js/donnees-demo.js?v=127ed4dffb"></script>
+<script src="js/donnees-demo.js?v=673e9b439a"></script>
 <script src="js/app.js?v=28e8b5d64f"></script>
 </body>
 </html>

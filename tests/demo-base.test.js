@@ -33,7 +33,7 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
 
   await p.click('#tGraphes'); await p.selectOption('#selJeu', 'B');
   const bb = await etat();
-  A(bb.jeu === 'B' && bb.cartes === 5 && bb.kpis === 8 && /460 lignes · 7 colonnes · 13 tuiles/.test(bb.resume), 'jeu B : 5 graphiques, 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
+  A(bb.jeu === 'B' && bb.cartes === 8 && bb.kpis === 8 && /460 lignes · 7 colonnes · 16 tuiles/.test(bb.resume), 'jeu B : 8 graphiques (dont table, tableau croisé, jauge), 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
 
   await fin();
 })();

@@ -99,7 +99,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*) |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*) |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -309,6 +309,37 @@ StatsKit.bloc('plan', lignes, { type: 'gantt', dimension: { champ: 'tache' }, de
   avancement, puis les mesures de `infobulle`. Clic sur une rangée → détail sur ses lignes.
 - Lignes sans dates lisibles, ou finissant avant de commencer : ignorées et signalées sous le graphique.
 
+## Table, tableau croisé, jauge
+
+```js
+// Table agrégée : une ligne par valeur de la dimension (ou par combinaison des dimensions de « niveaux »), une colonne par mesure,
+// ligne de total (chaque total est la mesure calculée sur toutes les lignes retenues : une moyenne reste une moyenne).
+StatsKit.bloc('ventes', lignes, { type: 'table', titre: 'Ventes par catégorie', dimension: { champ: 'categorie' }, mesures: [
+  { libelle: 'Commandes', mesure: { type: 'compte' } },
+  { libelle: 'CA', mesure: { type: 'somme', champ: 'montant' }, decimales: 0, suffixe: ' €' },
+  { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, decimales: 2, suffixe: ' €', couleur: '#6a1b9a' },
+], detail: { type: 'barres', dimension: { champ: 'region' } } });
+// Tableau croisé : lignes = dimension, colonnes = « colonnes » ; totaux de ligne, de colonne et général ; chaleur: true colore les cases
+StatsKit.bloc('croise', lignes, { type: 'croise', dimension: { champ: 'region' }, colonnes: { champ: 'canal' },
+  mesure: { type: 'somme', champ: 'montant' }, chaleur: true });
+// Jauge (demi-cercle) : la mesure entre min et max ; zones colorées à partir de chaque seuil, trait de l'objectif
+StatsKit.bloc('web', lignes, { type: 'jauge', titre: 'Part des commandes Web', mesure: { type: 'part', champ: 'canal', valeur: 'Web' },
+  decimales: 0, suffixe: ' %', cible: 50, seuils: [
+    { valeur: 0, couleur: '#c62828', libelle: 'Faible' }, { valeur: 30, couleur: '#f9a825' }, { valeur: 45, couleur: '#2e7d32', libelle: 'Bon' } ] });
+```
+
+- **Table** : `dimension`, ou `niveaux: [dimension, …]` (jusqu'à 4 colonnes de dimension, valeurs répétées grisées) ;
+  `mesure` ou `mesures` (comme un KPI : `libelle`, `decimales`, `suffixe`, `format`, `couleur`) ; `top`, `ordre`, `classes`
+  comme des barres. Clic sur un en-tête : tri (une mesure d'abord décroissante, une dimension croissante ; un 2ᵉ clic
+  inverse). En-tête, 1ʳᵉ colonne et total restent visibles au défilement ; `maxLignes` (500 par défaut), au-delà une note le
+  signale ; `totaux: false` retire le total. Clic sur une ligne → détail.
+- **Tableau croisé** : toute mesure (moyenne comprise) ; totaux de ligne, de colonne et général calculés chacun sur ses
+  lignes (`totaux: false` pour les retirer) ; case sans ligne grisée ; `chaleur: true` colore les cases (légende de couleur,
+  `palette`). Clic sur une case ou un total → détail sur ses lignes.
+- **Jauge** : `min` (0 par défaut), `max` (100 pour une part, sinon la valeur arrondie au-dessus : 734 → 1 000) ;
+  `seuils: [{ valeur, couleur, libelle? }]` (la valeur prend la couleur de sa zone) ; `cible` ; `decimales`, `suffixe`,
+  `format` comme un KPI ; infobulle et détail au clic. `max` ≤ `min` : message à la place de la jauge.
+
 ## Indicateurs (KPI)
 
 Un indicateur est un **bloc de type `kpi`**, bâti comme un graphique sur une mesure et, au besoin, une dimension :
@@ -379,7 +410,7 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 
 `demo/index.html` (en ligne ou en double-clic, sans serveur) :
 
-- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes), C (indicateurs
+- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
   barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie /
   population, heatmaps continent × année) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
@@ -399,7 +430,9 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   chacun son formulaire ; ✏️ ouvre celui de la tuile. Un KPI est une tuile comme les autres (⠿ déplacer, ⧉ dupliquer, ⬇ PNG,
   ✏️, ✕) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
   (« + Ajouter un indicateur »). Les KPI d'un chiffre qui se suivent forment une **bande** sur toute la largeur, autant par
-  ligne que la place le permet (2 sur téléphone) ; les autres prennent la place d'un graphique. Formulaire du graphique : onglets Données,
+  ligne que la place le permet (2 sur téléphone) ; les autres prennent la place d'un graphique. **Table**, **tableau croisé** et **jauge** sont des types de graphique : 2ᵉ dimension et « + Ajouter une mesure » pour la table,
+  lignes × colonnes pour le tableau croisé, minimum, maximum, objectif et seuils (« 30 ; 45 », sens des couleurs) pour la jauge.
+  Formulaire du graphique : onglets Données,
   Apparence, Détail au clic ; le JSON généré s'affiche à côté sur demande (« { } JSON »), synchronisé en direct et validé
   (colonnes existantes, tranches, couleurs, formats, couple graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
 - **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
@@ -435,12 +468,12 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 
 | Suite (`tests/`) | Contenu |
 |---|---|
-| `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types, `compatible`, échappement |
+| `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types (table, tableau croisé, jauge compris), `compatible`, échappement |
 | `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées), conversion, dates, tuiles proposées |
 | `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, validation, export CSV, tableau paginé |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, export CSV, tableau paginé |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |

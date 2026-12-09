@@ -60,9 +60,11 @@
       if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
       var points = type === 'carte' && $('fCleFond').value === '';
       document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
-      $('lblDim').textContent = type === 'gantt' ? 'Une rangée par (tâche)' : type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
-        : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : surAxe(type) ? 'Axe horizontal' : 'Dimension';
-      $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
+      $('fValeur').closest('label').hidden = $('fValeur').closest('label').hidden || $('fMesure').value !== 'part';
+      $('fDim').closest('label').hidden = type === 'jauge';   // une seule valeur : la mesure sur toutes les lignes
+      $('lblDim').textContent = type === 'table' ? 'Une ligne par' : type === 'gantt' ? 'Une rangée par (tâche)' : type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
+        : type === 'heatmap' || type === 'croise' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : surAxe(type) ? 'Axe horizontal' : 'Dimension';
+      $('lblSerie').textContent = type === 'heatmap' || type === 'croise' ? 'Colonnes' : 'Série';
     }
     // Propriétés du fond choisi (codes pays, province, région…) ; « Points » : bulles placées par latitude / longitude.
     function majCles() {
@@ -113,6 +115,35 @@
         lire: function (t) { if ($(id).value) t[cle] = $(id).value; },
         ecrire: function (t) { choisirValeur(id, t[cle] || ''); } };
     }
+    function nombre(id, cle, groupe) {   // nombre (virgule ou point) ; vide = absent du JSON
+      return { id: id, cle: cle, groupe: groupe, fusion: 'valeur', vide: '',
+        lire: function (t) { var v = String($(id).value).trim().replace(',', '.'); if (v !== '' && isFinite(Number(v))) t[cle] = Number(v); },
+        ecrire: function (t) { $(id).value = t[cle] != null ? t[cle] : ''; } };
+    }
+    // Seuils d'une jauge : « 30 ; 45 » + sens des couleurs → [{ valeur: min, couleur }, { valeur: 30, … }, { valeur: 45, … }] (à partir de
+    // chaque valeur, sa couleur). Texte et sens inchangés depuis l'ouverture : les seuils d'origine (couleurs, libellés) sont gardés.
+    var ZONES = ['#c62828', '#ef6c00', '#f9a825', '#7cb342', '#2e7d32'];
+    function couleursZones(n, inverse) {
+      var l = []; for (var i = 0; i < n; i++) l.push(ZONES[n === 1 ? 4 : Math.round(i * 4 / (n - 1))]);
+      return inverse ? l.reverse() : l;
+    }
+    var SEUILS = { id: 'fJSeuils', cle: 'seuils', groupe: 'jauge', fusion: 'valeur',
+      vide: function () { var el = $('fJSeuils'); el.value = ''; $('fJSens').value = ''; el.dataset.orig = ''; el.dataset.txt = ''; el.dataset.sens = ''; },
+      lire: function (t) {
+        var el = $('fJSeuils'), txt = el.value.trim(); if (!txt) return;
+        if (el.dataset.orig && txt === el.dataset.txt && $('fJSens').value === el.dataset.sens) { t.seuils = JSON.parse(el.dataset.orig); return; }
+        var min = t.min != null ? t.min : 0;
+        var v = txt.split(/[;\s]+/).map(function (x) { return Number(x.replace(',', '.')); })
+          .filter(function (x, k, a) { return x !== '' && isFinite(x) && x > min && a.indexOf(x) === k; }).sort(function (a, b) { return a - b; });
+        var c = couleursZones(v.length + 1, $('fJSens').value === 'bas');
+        t.seuils = [{ valeur: min, couleur: c[0] }].concat(v.map(function (x, k) { return { valeur: x, couleur: c[k + 1] }; }));
+      },
+      ecrire: function (t) {
+        var el = $('fJSeuils'), l = Array.isArray(t.seuils) ? t.seuils : [], min = t.min != null ? t.min : 0;
+        el.value = l.filter(function (x) { return x && x.valeur !== min; }).map(function (x) { return String(x.valeur).replace('.', ','); }).join(' ; ');
+        $('fJSens').value = l.length > 1 && l[0].couleur === ZONES[4] ? 'bas' : '';
+        el.dataset.orig = l.length ? JSON.stringify(l) : ''; el.dataset.txt = el.value; el.dataset.sens = $('fJSens').value;
+      } };
     function colonne(id, cle, vider) {   // colonne { champ } (x, y, latitude…), lue dans la branche de son type ; vider : '' si la tuile n'en a pas
       return { id: id, cle: cle, ecrire: function (t) { if (vider) $(id).value = ''; if (t[cle]) choisirValeur(id, t[cle].champ); } };
     }
@@ -158,6 +189,15 @@
         ecrire: function (t) { $('fAuj').checked = !!t.aujourdhui; } },
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
+      // jauge : minimum, maximum, objectif, seuils des couleurs ; jauge et table : décimales, suffixe des chiffres
+      nombre('fJMin', 'min', 'jauge'), nombre('fJMax', 'max', 'jauge'), nombre('fJCible', 'cible', 'jauge'), SEUILS,
+      { id: 'fDecimales', cle: 'decimales', groupe: 'format', fusion: 'valeur', vide: '',
+        lire: function (t) { var d = $('fDecimales').value; if (d !== '') t.decimales = Math.max(0, Math.min(6, parseInt(d, 10) || 0)); },
+        ecrire: function (t) { $('fDecimales').value = t.decimales != null ? t.decimales : ''; } },
+      { id: 'fSuffixe', cle: 'suffixe', groupe: 'format', fusion: 'valeur', vide: '',   // espace devant (« 51 % »)
+        lire: function (t) { var x = $('fSuffixe').value.trim(); if (x) t.suffixe = ' ' + x; },
+        ecrire: function (t) { $('fSuffixe').value = t.suffixe ? t.suffixe.replace(/^ /, '') : ''; } },
+      { id: 'fDim2', vide: '' }, { id: 'fValeur', vide: '' },   // écrits et lus avec la dimension et la mesure (remplir, construire)
       // Détail au clic : remis à zéro ici ; écrit et lu avec le détail (remplir, construire)
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
@@ -209,6 +249,7 @@
       $('fFond').innerHTML = Object.keys(fonds).map(function (k) { return '<option value="' + esc(k) + '">' + esc(fonds[k].libelle) + '</option>'; }).join('');
       majCles(); $('fCleFond').selectedIndex = 0;   // par défaut : zones reliées par la 1ʳᵉ propriété du fond (ex. iso3)
       $('fDetail').innerHTML = options(utiles, '(aucun)');
+      $('fDim2').innerHTML = options(utiles, '(aucune)');
       $('kChamp').innerHTML = options(utiles, '—');
       $('kDim').innerHTML = options(utiles, '(aucune : un seul chiffre)');
       $('kFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal(null, 'k');
@@ -276,9 +317,19 @@
           t.lat = { champ: $('fLat').value }; t.lon = { champ: $('fLon').value }; t.dimension = { champ: dim };
         }
         lireGroupe(t, type, 'carte');   // cadrage
-      } else if (type === 'heatmap') {   // tableau croisé : dimension en lignes, « Colonnes » en colonnes
-        if (!serie) return refus('Heatmap : choisissez la colonne des colonnes (champ « Colonnes »).');
-        if (serie === dim) return refus('Heatmap : les lignes et les colonnes doivent être deux colonnes différentes.');
+      } else if (type === 'jauge') {   // une valeur : la mesure sur toutes les lignes, entre un minimum et un maximum
+        lireGroupe(t, type, 'jauge');   // min, max, objectif, seuils
+        if (t.max != null && t.max <= (t.min != null ? t.min : 0)) return refus('Jauge : le maximum doit être plus grand que le minimum (0 par défaut).');
+        delete t.titre;   // titre par défaut : la mesure (plus bas)
+      } else if (type === 'table') {   // une ligne par valeur de la dimension (et de la 2ᵉ), une colonne par mesure
+        var d2 = $('fDim2').value;
+        if (d2 && d2 === dim) return refus('Table : la 2ᵉ dimension doit être une autre colonne que la 1ʳᵉ (« ' + dim + ' »).');
+        if (d2) t.niveaux = [dimPour(dim, 200), dimPour(d2, 200)]; else t.dimension = dimPour(dim, 200);
+        if (d2 && !$('fTitre').value.trim()) t.titre = dim + ' × ' + d2;
+      } else if (type === 'heatmap' || type === 'croise') {   // tableau croisé (coloré ou non) : dimension en lignes, « Colonnes » en colonnes
+        var nomT = type === 'heatmap' ? 'Heatmap' : 'Tableau croisé';
+        if (!serie) return refus(nomT + ' : choisissez la colonne des colonnes (champ « Colonnes »).');
+        if (serie === dim) return refus(nomT + ' : les lignes et les colonnes doivent être deux colonnes différentes.');
         t.dimension = dimPour(dim, 20); t.colonnes = dimPour(serie, 24); t.large = true;
         if (!$('fTitre').value.trim()) t.titre = dim + ' × ' + serie;
       } else if (surAxe(type)) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
@@ -311,6 +362,7 @@
         }
       }
       communs(t, type);
+      if (type === 'jauge' || type === 'table') lireGroupe(t, type, 'format');   // décimales, suffixe
       lireGroupe(t, type, 'apparence');   // orientation, palette
       var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
       if (mes !== 'compte') {
@@ -321,6 +373,20 @@
             + ' ; une moyenne ou une médiane ne s’additionne pas.');
         }
         t.mesure = { type: mes, champ: champ };
+        if (mes === 'part') { var vp = $('fValeur').value.trim(); if (!vp) return refus('Une part (%) demande la valeur comptée (ex. Web).'); t.mesure.valeur = vp; }
+      }
+      if (type === 'jauge') {
+        var mj = t.mesure || { type: 'compte' };
+        t.titre = $('fTitre').value.trim() || libelleAuto(mj);
+        var tt = {}; Object.keys(t).forEach(function (k) { if (k !== 'titre') tt[k] = t[k]; }); t = Object.assign({ type: t.type, titre: t.titre }, tt);   // titre en 2ᵉ position du JSON
+      }
+      if (type === 'table') {   // autres mesures : une colonne chacune ; la 1ʳᵉ est celle des champs principaux (avec décimales, suffixe, format)
+        var autres = lireIndics('fAutres'); if (autres.erreur) return refus(autres.erreur);
+        if (autres.length) {
+          var m0 = t.mesure || { type: 'compte' }, premier = { libelle: libelleAuto(m0), mesure: m0 };
+          ['decimales', 'suffixe', 'format'].forEach(function (c) { if (t[c] != null) { premier[c] = t[c]; delete t[c]; } });
+          delete t.mesure; t.mesures = [premier].concat(autres);
+        }
       }
       if (det && type !== 'sankey') {
         // Mesure du détail : « Celle de la tuile » (défaut, elle la suit) ou une autre (ex. tuile en somme, détail en moyenne)
@@ -421,7 +487,10 @@
       if (t.series) r.series = meme(orig.series, t.series) ? orig.series : t.series; else delete r.series;
       // Détail : même colonne → ses réglages d'origine (titre, couleurs, ratio…) avec le graphique du formulaire ; s'il suivait la mesure
       // de la tuile (même mesure, ou aucune), il suit la nouvelle.
-      var memeM = function (a, b) { return ((a || {}).type || 'compte') === ((b || {}).type || 'compte') && ((a || {}).champ || '') === ((b || {}).champ || ''); };
+      var memeM = function (a, b) {
+        a = a || {}; b = b || {};
+        return (a.type || 'compte') === (b.type || 'compte') && (a.champ || '') === (b.champ || '') && String(a.valeur == null ? '' : a.valeur) === String(b.valeur == null ? '' : b.valeur);
+      };
       if (!t.detail) delete r.detail;
       else if (orig.detail && meme(orig.detail.dimension, t.detail.dimension)) {
         var suit = memeM(orig.detail.mesure || orig.mesure, orig.mesure) && !memeM(t.mesure, orig.mesure);
@@ -440,9 +509,19 @@
       // Mesure : type et colonne du formulaire, le reste de l'origine (unite, distinct, valeur…) ; « Nombre de lignes » sans mesure
       // écrite garde une mesure d'origine de type compte (ex. { type: 'compte', distinct: 'nr_hh', unite: 'ménages' }).
       var om = orig.mesure || {}, tm = t.mesure || { type: 'compte' };
-      if ((om.type || 'compte') === tm.type && (om.champ || '') === (tm.champ || '')) { if (orig.mesure) r.mesure = orig.mesure; else delete r.mesure; }
+      if (memeM(om, tm)) { if (orig.mesure) r.mesure = orig.mesure; else delete r.mesure; }
       else if (tm.type === 'compte' && !t.mesure && !Object.keys(om).some(function (k) { return k !== 'type' && k !== 'champ'; })) delete r.mesure;
-      else { r.mesure = Object.assign({}, om, tm); if (tm.type === 'compte') delete r.mesure.champ; }
+      else { r.mesure = Object.assign({}, om, tm); if (tm.type === 'compte') delete r.mesure.champ; if (tm.type !== 'part') delete r.mesure.valeur; }
+      // table à plusieurs mesures : la 1ʳᵉ garde ses réglages d'origine (libellé, couleur…) si elle est la même ; les suivantes, ceux de leur ligne
+      if (t.mesures) {
+        var o0 = Array.isArray(orig.mesures) && orig.mesures[0], p0 = t.mesures[0];
+        if (o0 && memeM(o0.mesure, p0.mesure)) {
+          var x0 = Object.assign({}, o0);
+          ['decimales', 'suffixe', 'format'].forEach(function (c) { if (p0[c] !== undefined) x0[c] = p0[c]; else delete x0[c]; });
+          t.mesures[0] = x0;
+        }
+        r.mesures = t.mesures; delete r.mesure;
+      } else delete r.mesures;
       if (t.large) r.large = true; else delete r.large;
       return r;
     }
@@ -504,7 +583,8 @@
 
     // ── KPI à plusieurs mesures : « Autres indicateurs de la tuile », une ligne par indicateur { libelle, mesure, decimales?, suffixe? }
     // (le 1ᵉʳ indicateur est celui des champs principaux). Couleur, format et réglages d'une ligne qu'elle n'affiche pas : gardés.
-    function ligneIndic(d) {
+    function ligneIndic(d, boite) {
+      boite = boite || 'kAutres';
       d = d || { libelle: '', mesure: { type: 'compte' } };
       var m = d.mesure || {}, cols = ctx.analyse().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
       l.className = 'info-ligne indic-ligne'; l._orig = d;
@@ -514,44 +594,49 @@
         + '<label data-i-valeur>Valeur comptée <input data-i="valeur" type="text" placeholder="(ex. M)"></label>'
         + '<label>Décimales <input data-i="decimales" type="number" min="0" max="6" step="1" placeholder="auto"></label>'
         + '<label>Suffixe <input data-i="suffixe" type="text" placeholder="(ex. %)"></label>'
-        + '<button type="button" class="tuile-ico" data-indic-suppr title="Retirer" aria-label="Retirer cet indicateur de la tuile">✕</button>';
+        + '<button type="button" class="tuile-ico" data-indic-suppr title="Retirer" aria-label="' + (boite === 'kAutres' ? 'Retirer cet indicateur de la tuile' : 'Retirer cette mesure de la table') + '">✕</button>';
       var q = function (k) { return l.querySelector('[data-i="' + k + '"]'); };
       q('type').value = TYPES_INFO[m.type] ? m.type : 'compte';
       if ([].some.call(q('champ').options, function (o) { return o.value === m.champ; })) q('champ').value = m.champ;
       q('valeur').value = m.valeur != null ? m.valeur : ''; q('libelle').value = d.libelle || '';
       q('decimales').value = d.decimales != null ? d.decimales : ''; q('suffixe').value = d.suffixe ? d.suffixe.replace(/^ /, '') : '';
-      $('kAutres').querySelector('.info-lignes').appendChild(l); champsInfo(l);
+      $(boite).querySelector('.info-lignes').appendChild(l); champsInfo(l);
       return l;
     }
-    function remplirIndics(liste) {
-      $('kAutres').querySelector('.info-lignes').innerHTML = '';
-      (liste || []).forEach(function (d) { ligneIndic(d); });
+    function remplirIndics(liste, boite) {
+      boite = boite || 'kAutres';
+      $(boite).querySelector('.info-lignes').innerHTML = '';
+      (liste || []).forEach(function (d) { ligneIndic(d, boite); });
     }
-    function lireIndics() {
+    function libelleAuto(m) { var t = m.type || 'compte'; return t === 'compte' ? 'Lignes' : t === 'part' ? '% ' + m.valeur : m.champ + ' (' + TYPES_INFO[t].toLowerCase() + ')'; }
+    function lireIndics(boite) {
+      boite = boite || 'kAutres';
       var l = [], erreur = '';
-      [].forEach.call($('kAutres').querySelectorAll('.indic-ligne'), function (ligne, k) {
+      [].forEach.call($(boite).querySelectorAll('.indic-ligne'), function (ligne, k) {
         var q = function (c) { return ligne.querySelector('[data-i="' + c + '"]').value.trim(); }, t = q('type'), champ = q('champ'), o = ligne._orig || {}, om = o.mesure || {};
-        var ou = 'Indicateur ' + (k + 2);
+        var ou = (boite === 'kAutres' ? 'Indicateur ' : 'Mesure ') + (k + 2);
         if (t !== 'compte' && !champ) { erreur = erreur || ou + ' : choisissez la colonne.'; return; }
         if (t === 'part' && !q('valeur')) { erreur = erreur || ou + ' : une part (%) demande la valeur comptée (ex. M).'; return; }
         var d = copie(o), m = om.type === t && (om.champ || '') === (t === 'compte' ? '' : champ) ? copie(om) : {};
         m.type = t; if (t !== 'compte') m.champ = champ; else delete m.champ;
         if (t === 'part') m.valeur = q('valeur'); else delete m.valeur;
         d.mesure = m;
-        d.libelle = q('libelle') || (t === 'compte' ? 'Lignes' : t === 'part' ? '% ' + m.valeur : champ + ' (' + TYPES_INFO[t].toLowerCase() + ')');
+        d.libelle = q('libelle') || libelleAuto(m);
         var dec = q('decimales'); if (dec !== '') d.decimales = Math.max(0, Math.min(6, parseInt(dec, 10) || 0)); else delete d.decimales;
         if (q('suffixe')) d.suffixe = ' ' + q('suffixe'); else delete d.suffixe;
         l.push(d);
       });
       return erreur ? { erreur: erreur } : l;
     }
-    $('kAutres').addEventListener('click', function (e) {
-      var maj = function () { selonType(); if ($('dlgTuile').open) jsonDepuisFormulaire(); };
-      if (e.target.closest('[data-indic-ajout]')) { var l = ligneIndic(); l.querySelector('[data-i="libelle"]').focus(); maj(); }
-      var x = e.target.closest('[data-indic-suppr]');
-      if (x) { x.closest('.indic-ligne').remove(); $('kAutres').querySelector('[data-indic-ajout]').focus(); maj(); }
+    ['kAutres', 'fAutres'].forEach(function (id) {   // indicateurs d'un KPI, autres mesures d'une table
+      $(id).addEventListener('click', function (e) {
+        var maj = function () { selonType(); if ($('dlgTuile').open) jsonDepuisFormulaire(); };
+        if (e.target.closest('[data-indic-ajout]')) { var l = ligneIndic(null, id); l.querySelector('[data-i="libelle"]').focus(); maj(); }
+        var x = e.target.closest('[data-indic-suppr]');
+        if (x) { x.closest('.indic-ligne').remove(); $(id).querySelector('[data-indic-ajout]').focus(); maj(); }
+      });
+      $(id).addEventListener('change', function (e) { var l = e.target.closest('.indic-ligne'); if (l) champsInfo(l); });
     });
-    $('kAutres').addEventListener('change', function (e) { var l = e.target.closest('.indic-ligne'); if (l) champsInfo(l); });
 
     // ── KPI : formulaire ↔ JSON ──────────────────────────────────────────────────
     function construireKpi(silencieux) {
@@ -716,7 +801,7 @@
       genreDlg = genre; edition = k === undefined ? null : k;
       var o = edition !== null ? liste()[edition] : null;
       majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
-      if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { viderChamps(); remplirInfos($('fInfo'), []); if (o) remplir(o); }
+      if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { viderChamps(); remplirInfos($('fInfo'), []); remplirIndics([], 'fAutres'); if (o) remplir(o); }
       selonType();
       base = o ? copie(o) : null; depart = instantane();
       if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
@@ -752,8 +837,9 @@
       if (typeof t.fond === 'string') val('fFond', t.fond); majCles();
       if (t.type === 'carte') $('fCleFond').value = t.cleFond || ''; else $('fCleFond').selectedIndex = 0;
       if (t.mesureLigne) { val('fMesureL', t.mesureLigne.type || 'compte'); val('fChampL', t.mesureLigne.champ || ''); }
-      val('fDim', t.type === 'sankey' ? (niv[0] || {}).champ : (t.dimension || {}).champ);
-      val('fSerie', t.type === 'sankey' ? ((niv[1] || {}).champ || '') : t.type === 'heatmap' ? (t.colonnes || {}).champ : (t.series ? t.series.champ : ''));
+      val('fDim', t.type === 'sankey' || (t.type === 'table' && niv.length) ? (niv[0] || {}).champ : (t.dimension || {}).champ);
+      $('fDim2').value = ''; if (t.type === 'table' && niv[1]) val('fDim2', niv[1].champ);
+      val('fSerie', t.type === 'sankey' ? ((niv[1] || {}).champ || '') : t.type === 'heatmap' || t.type === 'croise' ? (t.colonnes || {}).champ : (t.series ? t.series.champ : ''));
       val('fDetail', t.type === 'sankey' ? ((niv[2] || {}).champ || '') : (t.detail && t.detail.dimension ? t.detail.dimension.champ : ''));
       // Graphique du détail : « Automatique » s'il est celui que l'automatique choisirait (il suivra alors un changement de mesure).
       // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
@@ -765,8 +851,13 @@
       $('fDetMesure').value = egale ? '' : mD.type || 'compte'; val('fDetChamp', egale ? '' : mD.champ || '');
       $('fDetailType').value = dType && dansListe && dType !== typeAutoDetail(t.detail.dimension && t.detail.dimension.champ, t.detail.mesure || t.mesure) ? dType : 'auto';
       remplirInfos($('fInfo'), t.infobulle);
-      val('fMesure', t.mesure ? t.mesure.type : 'compte');
-      val('fChamp', t.mesure && t.mesure.champ ? t.mesure.champ : '');
+      // table à plusieurs mesures : les champs principaux montrent la 1ʳᵉ (décimales, suffixe, format compris), les lignes la suite
+      var multi = t.type === 'table' && Array.isArray(t.mesures) && t.mesures.length, m = multi ? t.mesures[0].mesure || {} : t.mesure || {};
+      if (multi) { var p0 = t.mesures[0]; $('fDecimales').value = p0.decimales != null ? p0.decimales : ''; $('fSuffixe').value = p0.suffixe ? p0.suffixe.replace(/^ /, '') : ''; $('fFormat').value = ''; val('fFormat', p0.format || ''); }
+      remplirIndics(multi ? t.mesures.slice(1) : [], 'fAutres');
+      $('fMesure').value = 'compte'; val('fMesure', m.type || 'compte');
+      $('fChamp').value = ''; val('fChamp', m.champ || '');
+      $('fValeur').value = m.valeur != null ? m.valeur : '';
       selonType();
     }
 
@@ -778,6 +869,7 @@
     $('fSerie').addEventListener('change', selonType);
     $('fDetMesure').addEventListener('change', selonType);
     $('fDim').addEventListener('change', selonType);
+    $('fMesure').addEventListener('change', selonType);
     $('fFiltreChamp').addEventListener('change', function () { majFiltreVal(); selonType(); });
     $('fCouleurMode').addEventListener('change', selonType);
     ['kCouleurMode', 'kMesure', 'kDim'].forEach(function (id) { $(id).addEventListener('change', selonType); });

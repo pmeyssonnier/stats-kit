@@ -32,7 +32,14 @@
  * Configuration d'un bloc :
  *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
  *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
- *                | 'heatmap' | 'bulles' | 'carte' | 'gantt' | 'kpi' (indicateur)
+ *                | 'heatmap' | 'bulles' | 'carte' | 'gantt' | 'kpi' (indicateur) | 'jauge' | 'table' | 'croise' (tableau croisé)
+ *   table      : dimension (ou niveaux: [dimension, …] : une ligne par combinaison) + mesure, ou mesures: [{ libelle, mesure, decimales?,
+ *                suffixe?, format?, couleur? }] (une colonne par mesure) ; ligne de total (totaux: false pour la retirer), tri au clic sur
+ *                un en-tête, maxLignes (500) ; clic sur une ligne → détail
+ *   croise     : tableau croisé — dimension = lignes, colonnes: { champ, … } ; mesure dans chaque case, totaux de ligne, de colonne et
+ *                général (chacun calculé sur ses lignes) ; chaleur: true colore les cases ; clic sur une case ou un total → détail
+ *   jauge      : mesure entre min (0) et max (100 pour une part, sinon la valeur arrondie au-dessus) ; seuils: [{ valeur, couleur,
+ *                libelle? }] (à partir de cette valeur, cette couleur), cible (objectif) ; decimales, suffixe, format comme un KPI
  *   kpi        : mesure → un chiffre ; + dimension → un chiffre par valeur (top N) ; ou mesures: [{ libelle, mesure, decimales?,
  *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
@@ -130,6 +137,9 @@
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
     ariaGantt: 'Diagramme de Gantt', ganttIgnorees: '{n} ligne ignorée : dates de début ou de fin illisibles, ou fin avant le début.', ganttIgnoreesN: '{n} lignes ignorées : dates de début ou de fin illisibles, ou fin avant le début.',
     jours: '{n} j', avancement: 'Avancement : {n} %', aujourdhui: 'aujourd’hui',
+    lignesMesure: 'Lignes', totalTable: 'Total', ariaTable: 'Tableau', ariaCroise: 'Tableau croisé', trier: 'Trier par « {c} »',
+    tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
+    ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
 
@@ -180,14 +190,16 @@
   // et champs (StatsKit.types, lecture seule).
   //   libelle : nom à proposer à l'utilisateur
   //   famille : 'categories' (une valeur par catégorie) | 'axes' (axe x de catégories ordonnées, préparé par preparerAxes) |
-  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap) | 'carte' | 'temps' (Gantt) | 'chiffres' (KPI)
+  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap, tableau croisé) | 'carte' | 'temps' (Gantt) |
+  //             'chiffres' (KPI, jauge) | 'tableau' (table)
   //   parts   : segments ou surfaces d'un total → mesure additive exigée (cf. compatible)
   //   negatif : valeurs négatives dessinées (sous l'axe zéro, de part et d'autre) ; 'sans-serie' : seulement sans série ; sinon refusées
   //   large   : pleine largeur conseillée
   //   champs  : réglages que le type lit, en plus de type, titre, dimension et des options communes : serie, mesure, top (premières
   //             valeurs), orientation, detail (au clic), xy, taille, etiquette, ligne (2ᵉ mesure), dates (debut, fin, avancement,
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
-  //             par », décimales, suffixe)
+  //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
+  //             autres mesures), format (décimales, suffixe des chiffres)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -208,6 +220,9 @@
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
     gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates'] },
     kpi: { libelle: 'Indicateur (KPI) : un chiffre, ou un par valeur', famille: 'chiffres', negatif: true, champs: ['mesure', 'top', 'detail', 'kpi'] },
+    jauge: { libelle: 'Jauge (une valeur entre un minimum et un maximum)', famille: 'chiffres', negatif: true, champs: ['mesure', 'detail', 'jauge', 'format'] },
+    table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },
+    croise: { libelle: 'Tableau croisé (lignes × colonnes, totaux)', famille: 'grille', negatif: true, large: true, champs: PARTS_CH },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }
@@ -217,8 +232,10 @@
   // ménage » n'aurait pas de sens dans des flux ligne à ligne : la mesure serait ignorée).
   function compatible(type, m, series) {
     var T = typeDe(type);
-    return T && T.famille === 'flux' ? additive(m) : !(PARTS[type] || (type === 'barres' && series)) || additive(m) || cleUnique(m) != null;
+    return T && T.famille === 'flux' ? additive(m) : !partsDe(type, series) || additive(m) || cleUnique(m) != null;
   }
+  // Le type dessine-t-il des parts d'un total (segments, surfaces) ? Barres : seulement empilées par série.
+  function partsDe(type, series) { return !!(PARTS[type] || (series && type === 'barres')); }
   function lecteur(champ) { return typeof champ === 'function' ? champ : function (r) { return r == null ? undefined : r[champ]; }; }
   function estVide(v) { return v == null || v === ''; }
   // Part d'un total en texte (« 12 % » arrondi, « <1 % » pour une part non nulle minuscule).
@@ -1419,6 +1436,179 @@
       + svgRacine('sk-svg sk-axes sk-gantt', W, H + (auj != null ? 8 : 0), o.clic, o.T('ariaGantt')) + s + '</svg>' + note;
   }
 
+  // ── Tableaux : table agrégée, tableau croisé ─────────────────────────────────────────────────────────────────────────
+  // Texte d'une mesure : format(n), sinon décimales (1 pour une moyenne ou une médiane, 0 sinon) + suffixe ; absente → « — ».
+  function texteMesure(d, C) {
+    var m = d.mesure || { type: 'compte' }, dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
+    return function (n) { return n == null ? C.T('vide') : typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''); };
+  }
+  function nomMesure(m, C) { return !m.type || m.type === 'compte' ? C.T('lignesMesure') : libMesure(m); }
+  function nomDim(dim, i) { return (dim && dim.nom) || (dim && typeof dim.champ === 'string' ? dim.champ : '') || '#' + (i + 1); }
+  // Colonnes de mesures d'une table : mesures: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }], ou la mesure du bloc
+  // (avec ses decimales, suffixe, format et libelleMesure).
+  function colonnesMesures(cf, C) {
+    var l = Array.isArray(cf.mesures) && cf.mesures.length ? cf.mesures
+      : [{ libelle: cf.libelleMesure, mesure: cf.mesure, decimales: cf.decimales, suffixe: cf.suffixe, format: cf.format }];
+    return l.map(function (d) {
+      var m = d.mesure || { type: 'compte' };
+      return { libelle: d.libelle || nomMesure(m, C), mesure: m, txt: texteMesure(Object.assign({}, d, { mesure: m }), C), couleur: d.couleur };
+    });
+  }
+  var MAX_LIGNES_TABLE = 500;
+  // Table : une ligne par valeur de la dimension (ou par combinaison des dimensions de `niveaux`), une colonne par mesure. Chaque
+  // niveau garde ses réglages (classes, top N + « Autres », ordre) ; ordre des lignes : celui des dimensions, niveau par niveau, ou
+  // tri choisi (clic sur un en-tête : { col, desc }). Total : chaque mesure calculée sur toutes les lignes retenues (une moyenne
+  // reste une moyenne, pas une somme de moyennes).
+  function preparerTable(lignes, cf, C, tri) {
+    var dims = Array.isArray(cf.niveaux) && cf.niveaux.length ? cf.niveaux : [cf.dimension || {}], M = colonnesMesures(cf, C);
+    var niv = dims.map(function (dim) {
+      var idx = new Map();
+      agreger(lignes, { dimension: dim, mesure: M[0].mesure }, C).forEach(function (it, i) { it.rang = i; it.lignes.forEach(function (r) { idx.set(r, it); }); });
+      return idx;
+    });
+    var map = new Map(), rangs = [], toutes = [];
+    (lignes || []).forEach(function (r) {
+      var parts = [];
+      for (var i = 0; i < niv.length; i++) { var p = niv[i].get(r); if (!p) return; parts.push(p); }
+      var k = parts.map(function (q) { return q.cle; }).join(SEP), g = map.get(k);
+      if (!g) {
+        var libs = parts.map(function (q) { return q.libelle; });
+        g = { cle: k, cellules: libs, rangs: parts.map(function (q) { return q.rang; }), libelle: libs.join(' · '), lignes: [] };
+        map.set(k, g); rangs.push(g);
+      }
+      g.lignes.push(r); toutes.push(r);
+    });
+    rangs.forEach(function (g) {
+      g.valeurs = M.map(function (m) { return calculer(g.lignes, m.mesure); }); g.valeur = g.valeurs[0];
+      if (cf.infobulle) g.info = lignesInfo(g.lignes, cf.infobulle, C);
+    });
+    var nd = dims.length;
+    rangs.sort(function (a, b) { for (var i = 0; i < nd; i++) if (a.rangs[i] !== b.rangs[i]) return a.rangs[i] - b.rangs[i]; return 0; });
+    if (tri && tri.col != null && tri.col < nd + M.length) {   // tri stable : à égalité, l'ordre des dimensions reste
+      var c = tri.col, s = tri.desc ? -1 : 1;
+      rangs.sort(function (a, b) {
+        if (c < nd) return s * String(a.cellules[c]).localeCompare(String(b.cellules[c]), undefined, { numeric: true });
+        var x = a.valeurs[c - nd], y = b.valeurs[c - nd];
+        return (x == null) - (y == null) || s * ((x || 0) - (y || 0));
+      });
+    }
+    return { rangs: rangs, mesures: M, dims: dims, total: M.map(function (m) { return calculer(toutes, m.mesure); }) };
+  }
+  // En-tête triable : un bouton (clic, Entrée) ; aria-sort dit le tri en cours.
+  function enteteTri(lib, i, tri, o, num) {
+    var actif = !!tri && tri.col === i;
+    return '<th scope="col" aria-sort="' + (actif ? (tri.desc ? 'descending' : 'ascending') : 'none') + '"' + (num ? ' class="sk-num"' : '') + '>'
+      + '<button type="button" class="sk-tri" data-sk-tri="' + i + '" title="' + esc(o.T('trier', { c: lib })) + '">' + esc(lib)
+      + '<span aria-hidden="true">' + (actif ? (tri.desc ? ' ▾' : ' ▴') : '') + '</span></button></th>';
+  }
+  function zoneTable(o, aria, html) { return '<div class="sk-table-zone" tabindex="0" role="region" aria-label="' + esc(aria) + '"><table class="sk-table">' + html + '</table></div>'; }
+  function htmlTable(d, o, tri) {
+    if (!d.rangs.length) return htmlVide(o);
+    var nd = d.dims.length, max = o.maxLignes || MAX_LIGNES_TABLE, parDefaut = !tri || tri.col == null, prec = null;
+    var tete = '<thead><tr>' + d.dims.map(function (dim, i) { return enteteTri(nomDim(dim, i), i, tri, o); }).join('')
+      + d.mesures.map(function (m, j) { return enteteTri(m.libelle, nd + j, tri, o, true); }).join('') + '</tr></thead>';
+    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + esc(m.couleur) + '"' : '') + '>' + esc(m.txt(v)) + '</td>'; };
+    var corps = d.rangs.slice(0, max).map(function (g) {
+      var cel = g.cellules.map(function (c, i) {
+        // dans l'ordre des dimensions, une valeur qui répète celle de la ligne du dessus (même groupe) est estompée
+        var rep = parDefaut && prec && i < nd - 1 && g.cellules.slice(0, i + 1).every(function (x, k) { return x === prec.cellules[k]; });
+        var txt = i === 0 && o.clic ? '<span class="sk-table-cle"' + attrClic(o, g) + '>' + esc(c) + '</span>' : esc(c);
+        return (i === 0 ? '<th scope="row"' : '<td') + (rep ? ' class="sk-repete"' : '') + '>' + txt + (i === 0 ? '</th>' : '</td>');
+      }).join('');
+      prec = g;
+      return '<tr' + (o.clic ? ' class="sk-clic"' + attrClicSouris(o, g) : '') + (g.info ? attrTip(g.libelle + '\n' + g.info) : '') + '>' + cel + g.valeurs.map(nombre).join('') + '</tr>';
+    }).join('');
+    var pied = o.totaux === false ? '' : '<tfoot><tr><th scope="row"' + (nd > 1 ? ' colspan="' + nd + '"' : '') + '>' + esc(o.T('totalTable')) + '</th>'
+      + d.total.map(nombre).join('') + '</tr></tfoot>';
+    return zoneTable(o, o.T('ariaTable'), tete + '<tbody>' + corps + '</tbody>' + pied)
+      + (d.rangs.length > max ? '<p class="sk-note">' + esc(o.T('tableTronquee', { n: o.fmtNum(max), total: o.fmtNum(d.rangs.length) })) + '</p>' : '');
+  }
+  // Tableau croisé : lignes = dimension, colonnes = config.colonnes (comme la heatmap), mesure dans chaque case ; totaux de ligne,
+  // de colonne et général, chacun calculé sur ses lignes (toute mesure). Cases et totaux cliquables (détail sur leurs lignes).
+  var SEP_TOT = '\u0002';
+  function preparerCroise(lignes, cf, C) {
+    var cases = preparerHeatmap(lignes, cf, C), L = cases.rangs, K = cases.cols, m = cf.mesure || { type: 'compte' };
+    var parL = L.map(function () { return []; }), parK = K.map(function () { return []; }), toutes = [];
+    cases.forEach(function (c) { for (var q = 0; q < c.lignes.length; q++) { var r = c.lignes[q]; parL[c.i].push(r); parK[c.j].push(r); toutes.push(r); } });
+    var tot = function (cle, lib, ls) {
+      var it = { cle: SEP_TOT + cle, libelle: lib, lignes: ls, valeur: calculer(ls, m) };
+      if (cf.infobulle && ls.length) it.info = lignesInfo(ls, cf.infobulle, C);
+      return it;
+    };
+    var T = C.T('totalTable');
+    cases.totL = L.map(function (l, i) { return tot('L' + l.cle, l.libelle + ' — ' + T, parL[i]); });
+    cases.totK = K.map(function (k, j) { return tot('K' + k.cle, k.libelle + ' — ' + T, parK[j]); });
+    cases.total = tot('T', T, toutes);
+    return cases;
+  }
+  function htmlCroise(cases, o) {
+    var L = cases.rangs, K = cases.cols, tot = o.totaux !== false;
+    if (!L.length || !K.length) return htmlVide(o);
+    var ech = o.chaleur ? echelleCouleur(cases.map(function (c) { return c.valeur; }), o) : null;
+    var cellule = function (it, cls) {
+      var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
+      var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
+      var tip = it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '');
+      return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : '')) + '"' + style
+        + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
+        + (vide ? '' : o.clic ? '<span' + attrClic(o, it) + '>' + esc(o.fmt(it.valeur)) + '</span>' : esc(o.fmt(it.valeur))) + '</td>';
+    };
+    var T = esc(o.T('totalTable'));
+    var tete = '<thead><tr><th scope="col" class="sk-coin">' + esc([o.libDim, o.libCol].filter(Boolean).join(' × ')) + '</th>'
+      + K.map(function (k) { return '<th scope="col" class="sk-num">' + esc(k.libelle) + '</th>'; }).join('') + (tot ? '<th scope="col" class="sk-num sk-total">' + T + '</th>' : '') + '</tr></thead>';
+    var n = K.length, corps = L.map(function (l, i) {
+      return '<tr><th scope="row">' + esc(l.libelle) + '</th>' + cases.slice(i * n, i * n + n).map(function (c) { return cellule(c); }).join('')
+        + (tot ? cellule(cases.totL[i], 'sk-total') : '') + '</tr>';
+    }).join('');
+    var pied = tot ? '<tfoot><tr><th scope="row">' + T + '</th>' + cases.totK.map(function (c) { return cellule(c, 'sk-total'); }).join('') + cellule(cases.total, 'sk-total') + '</tr></tfoot>' : '';
+    return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '');
+  }
+
+  // ── Jauge : une valeur entre un minimum et un maximum (demi-cercle) ──────────────────────────────────────────────────
+  // min (0 par défaut), max (100 pour une part ; sinon, s'il manque, la valeur arrondie au-dessus : 734 → 1 000), seuils :
+  // [{ valeur, couleur, libelle? }] — à partir de cette valeur, cette couleur (zones dessinées en bordure ; l'arc de la valeur prend
+  // la couleur de sa zone), cible (trait de l'objectif) ; decimales, suffixe, format comme un KPI.
+  function dessinJauge(x) {
+    var cf = x.cf, C = x.C, m = cf.mesure || { type: 'compte' }, v = calculer(x.lignes, m);
+    var min = num(cf.min), max = num(cf.max);
+    if (min == null) min = 0;
+    if (max == null) max = m.type === 'part' && min < 100 ? 100 : v != null && v > min ? min + pasRond(v - min) : min + 1;
+    if (!(max > min)) return { refus: C.T('jaugeBornes') };
+    var seuils = (Array.isArray(cf.seuils) ? cf.seuils : []).map(function (s) { return { valeur: num(s && s.valeur), couleur: s && s.couleur, libelle: s && s.libelle }; })
+      .filter(function (s) { return s.valeur != null && s.couleur; }).sort(function (a, b) { return a.valeur - b.valeur; });
+    var it = { cle: 'jauge', libelle: cf.titre || nomMesure(m, C), valeur: v, lignes: x.lignes };
+    if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
+    return { items: [it], html: htmlJauge(it, { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), info: cf.info }, x.o) };
+  }
+  function htmlJauge(it, j, o) {
+    var W = 220, H = 132, cx = 110, cy = 108, R = 84, ep = 20;
+    var u = function (v) { return Math.max(0, Math.min(1, (v - j.min) / (j.max - j.min))); };
+    var xy = function (t, r) { var a = Math.PI * (1 - t); return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+    var pt = function (t, r) { var p = xy(t, r); return p[0].toFixed(2) + ' ' + p[1].toFixed(2); };
+    var arc = function (t0, t1, r) { return 'M' + pt(t0, r) + ' A' + r + ' ' + r + ' 0 0 1 ' + pt(t1, r); };
+    var v = it.valeur, zone = null;
+    j.seuils.forEach(function (s) { if (v != null && v >= s.valeur) zone = s; });
+    var coul = (zone && zone.couleur) || o.couleur || o.palette[0], tv = v == null ? 0 : u(v);
+    var s = '<path d="' + arc(0, 1, R) + '" class="sk-jauge-piste" stroke-width="' + ep + '" fill="none"/>';
+    j.seuils.forEach(function (z, k) {
+      var fin = k + 1 < j.seuils.length ? j.seuils[k + 1].valeur : j.max, t0 = u(z.valeur), t1 = u(fin);
+      if (t1 > t0) s += '<path d="' + arc(t0, t1, R + ep / 2 + 5) + '" stroke="' + esc(z.couleur) + '" stroke-width="5" fill="none"/>';
+    });
+    if (tv > 0) s += '<path d="' + arc(0, tv, R) + '" stroke="' + esc(coul) + '" stroke-width="' + ep + '" fill="none"/>';
+    if (j.cible != null) {
+      var a = xy(u(j.cible), R - ep / 2 - 4), b = xy(u(j.cible), R + ep / 2 + 4);
+      s += '<line x1="' + a[0].toFixed(2) + '" y1="' + a[1].toFixed(2) + '" x2="' + b[0].toFixed(2) + '" y2="' + b[1].toFixed(2) + '" class="sk-jauge-cible"/>';
+    }
+    var t = String(j.txt(v)), fs = Math.min(30, 150 / Math.max(1, t.length * 0.58));
+    s += '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" class="sk-jauge-val">' + esc(t) + '</text>'
+      + txtX(cx - R, cy + 16, j.txt(j.min), 'middle') + txtX(cx + R, cy + 16, j.txt(j.max), 'middle');
+    var tip = [it.libelle + ' : ' + t + ' (' + j.txt(j.min) + ' – ' + j.txt(j.max) + ')', zone && zone.libelle ? zone.libelle : '',
+      j.cible != null ? o.T('cible', { v: j.txt(j.cible) }) : '', j.info, it.info].filter(Boolean).join('\n');
+    var corps = '<g' + (o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip(tip) + '><rect x="0" y="0" width="' + W + '" height="' + H + '" class="sk-bande"/>' + s + '</g>';
+    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txt(j.min), max: j.txt(j.max) })) + corps + '</svg></div>';
+  }
+
+
   var RENDUS = {
     histogramme: function (items, o) {
       var m = o.series ? 'empilees' : 'simple';
@@ -1453,7 +1643,8 @@
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
-      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '',
+      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
+      totaux: cfg.totaux, chaleur: !!cfg.chaleur, maxLignes: positif(cfg.maxLignes),   // table, tableau croisé
       libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
@@ -1600,7 +1791,9 @@
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
     sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
-    kpi: dessinKpi,
+    kpi: dessinKpi, jauge: dessinJauge,
+    table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
+    croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },
   };
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
   // valeur (top N, ordre, classes : comme des barres) ; ou PLUSIEURS mesures (mesures: [{ libelle, mesure, decimales?, suffixe?,
@@ -1609,10 +1802,7 @@
   // infobulle (mesures). Avec un détail, le chiffre (ou chaque chiffre) est cliquable.
   function dessinKpi(x) {
     var cf = x.cf, C = x.C, o = x.o;
-    var texteDe = function (d) {
-      var m = d.mesure || { type: 'compte' }, dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
-      return function (n) { return n == null ? C.T('vide') : typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''); };
-    };
+    var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
     var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
     var chiffre = function (it, lib, t) {
@@ -1645,7 +1835,7 @@
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
     var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
-    var selection = new Set(), seriesLegende = [];
+    var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
     var api = { el: el, items: [], config: cfg };
 
     function monter() {
@@ -1668,6 +1858,14 @@
           tracer();
           var bouton = corps.querySelector('[data-sk-serie="' + i + '"]');
           if (bouton) bouton.focus({ preventScroll: true });
+          return;
+        }
+        var bt = e.type === 'click' && e.target.closest && e.target.closest('[data-sk-tri]');
+        if (bt && corps.contains(bt)) {   // table : 1er clic → décroissant pour une mesure, croissant pour une dimension ; 2ᵉ → inverse
+          var col = Number(bt.getAttribute('data-sk-tri')), mesureCol = col >= (Array.isArray(cfg.niveaux) && cfg.niveaux.length ? cfg.niveaux.length : 1);
+          tri = tri && tri.col === col ? { col: col, desc: !tri.desc } : { col: col, desc: mesureCol };
+          api.fermerDetail(); tracer();
+          var b2 = corps.querySelector('[data-sk-tri="' + col + '"]'); if (b2) b2.focus({ preventScroll: true });
           return;
         }
         var p = e.target.closest && e.target.closest('[data-sk-cle]');
@@ -1710,7 +1908,7 @@
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
       // agreger / preparerAxes puis rendre().
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
-        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null });
+        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
         if (d.refus) { api.items = []; refus(d.refus); return; }
         api.items = d.items; corps.innerHTML = legende + d.html; return;
       }
@@ -1736,7 +1934,7 @@
         : agreger(ls, cf, C);
       // Mesure dédoublonnée : additive seulement sans clé partagée entre catégories ; sinon parts refusées, barres sans pourcentage.
       if (api.items.doublons === 0) o.additif = true;
-      if (api.items.doublons > 0 && (PARTS[cf.type] || (cf.type === 'barres' && o.series))) {
+      if (api.items.doublons > 0 && partsDe(cf.type, o.series)) {
         var cu = cleUnique(cf.mesure);
         refus(C.T('doublons').replace('{n}', api.items.doublons).replace('{cle}', typeof cu === 'string' ? cu : C.T('cleUnique'))); return;
       }
@@ -1772,7 +1970,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { selection.clear(); cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
+      if (retouche) { selection.clear(); tri = null; cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;

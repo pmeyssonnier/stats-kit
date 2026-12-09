@@ -16,7 +16,13 @@
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
- *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
+ *     colonnes?: dimension,                                        (heatmap, croise : lignes = dimension, colonnes = cette dimension ;
+ *                                                                  croise : totaux?: false, chaleur?: true (cases colorées))
+ *     mesures?: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }],   (table : une colonne par mesure, à la place de mesure ;
+ *                                                                  dimension, ou niveaux: [dimension, …] (1 à 4) : une ligne par
+ *                                                                  combinaison ; totaux?: false, maxLignes?)
+ *     min?, max?, cible?, seuils?: [{ valeur, couleur, libelle? }],  (jauge : une mesure, sans dimension ; seuils : à partir de cette
+ *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
@@ -139,6 +145,12 @@
     if (d.format != null && !format(d.format)) e.push(ou + ' : format inconnu « ' + d.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
     if (d.couleur != null && !couleur(d.couleur)) e.push(ou + ' : couleur illisible « ' + d.couleur + ' ».');
   }
+  // Liste « mesures » d'une tuile (KPI : indicateurs côte à côte ; table : une colonne par mesure), à la place de « mesure ».
+  function erreursMesures(t, nom, quoi, e, cols) {
+    if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push(nom + ' : « mesures » est une liste de 1 à ' + MAX_MESURES + ' ' + quoi + ' { libelle, mesure }.');
+    else t.mesures.forEach(function (d, i) { erreursIndicateur(d, (quoi === 'indicateurs' ? 'Indicateur ' : 'Mesure ') + (i + 1), e, cols); });
+    if (t.mesure != null) e.push(nom + ' : « mesure » ou « mesures », pas les deux.');
+  }
   function erreursDimension(d, ou, e, cols) {
     if (!objet(d) || !texte(d.champ)) { e.push(ou + ' : la colonne (champ) manque.'); return; }
     colonne(d.champ, ou, e, cols);
@@ -233,19 +245,41 @@
       }
     } else if (t.type === 'kpi') {   // un chiffre (sans dimension), un chiffre par valeur de la dimension, ou plusieurs mesures
       if (t.mesures != null) {
-        if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push('KPI : « mesures » est une liste de 1 à ' + MAX_MESURES + ' indicateurs { libelle, mesure }.');
-        else t.mesures.forEach(function (d, i) { erreursIndicateur(d, 'Indicateur ' + (i + 1), e, cols); });
+        erreursMesures(t, 'KPI', 'indicateurs', e, cols);
         if (t.dimension != null) e.push('KPI à plusieurs mesures : sans dimension (retirez « dimension » ou gardez une seule mesure).');
-        if (t.mesure != null) e.push('KPI : « mesure » ou « mesures », pas les deux.');
       } else if (t.mesure == null) e.push('KPI : la mesure manque (mesure: { type, champ }, ou mesures: [{ libelle, mesure }]).');
       if (t.dimension != null && t.mesures == null) erreursDimension(t.dimension, 'Dimension (un chiffre par valeur)', e, cols);
+    } else if (t.type === 'table') {   // une ligne par valeur de la dimension (ou par combinaison des niveaux), une colonne par mesure
+      if (t.niveaux != null) {
+        if (!Array.isArray(t.niveaux) || !t.niveaux.length || t.niveaux.length > 4) e.push('Table : « niveaux » est une liste de 1 à 4 dimensions.');
+        else t.niveaux.forEach(function (n, i) { erreursDimension(n, 'Dimension ' + (i + 1), e, cols); });
+        if (t.dimension != null) e.push('Table : « dimension » ou « niveaux », pas les deux.');
+      } else erreursDimension(t.dimension, 'Dimension', e, cols);
+      if (t.mesures != null) erreursMesures(t, 'Table', 'mesures', e, cols);
+      if (t.maxLignes != null && !(Number.isInteger(t.maxLignes) && t.maxLignes > 0 && t.maxLignes <= 5000)) e.push('Table : « maxLignes », un entier de 1 à 5 000.');
+    } else if (t.type === 'jauge') {   // une valeur entre min et max, zones de couleur (seuils), objectif (cible)
+      if (t.mesure == null) e.push('Jauge : la mesure manque (mesure: { type, champ }).');
+      if (t.dimension != null) e.push('Jauge : une seule valeur, sans dimension.');
+      ['min', 'max', 'cible'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Jauge : « ' + k + ' », un nombre.'); });
+      if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Jauge : « max » doit être plus grand que « min » (0 par défaut).');
+      if (t.seuils != null) {
+        if (!Array.isArray(t.seuils) || !t.seuils.length || t.seuils.length > 8) e.push('Jauge : « seuils » est une liste de 1 à 8 { valeur, couleur }.');
+        else t.seuils.forEach(function (x, i) {
+          if (!objet(x) || typeof x.valeur !== 'number' || !isFinite(x.valeur)) e.push('Jauge : seuil ' + (i + 1) + ', { valeur: nombre, couleur }.');
+          else if (!couleur(x.couleur)) e.push('Jauge : seuil ' + (i + 1) + ', couleur illisible « ' + x.couleur + ' ».');
+        });
+      }
+    } else erreursDimension(t.dimension, 'Dimension', e, cols);
+    if (t.type === 'kpi' || t.type === 'jauge' || t.type === 'table') {   // format des chiffres (comme un KPI)
       if (t.decimales != null && !(Number.isInteger(t.decimales) && t.decimales >= 0 && t.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
       ['suffixe', 'info'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'string') e.push('« ' + k + ' » : un texte.'); });
-    } else erreursDimension(t.dimension, 'Dimension', e, cols);
-    if (t.type === 'heatmap') {
-      if (t.colonnes == null) e.push('Heatmap : la dimension des colonnes manque (colonnes: { champ }).');
+    }
+    if (t.type === 'heatmap' || t.type === 'croise') {
+      var nomT = t.type === 'heatmap' ? 'Heatmap' : 'Tableau croisé';
+      if (t.colonnes == null) e.push(nomT + ' : la dimension des colonnes manque (colonnes: { champ }).');
       else erreursDimension(t.colonnes, 'Colonnes', e, cols);
     }
+    ['totaux', 'chaleur'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'boolean') e.push('« ' + k + ' » : true ou false.'); });
     if (t.type === 'combine') {
       if (t.mesureLigne == null) e.push('Barres + ligne : la mesure de la ligne manque (mesureLigne: { type, champ }).');
       else erreursMesure(t.mesureLigne, 'Mesure de la ligne', e, cols);

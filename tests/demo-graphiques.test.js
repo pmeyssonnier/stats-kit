@@ -308,6 +308,44 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(kp.multi.items.join(' | ') === '1Min | 60 %% F | 30 pts<b>x</b>' && /rgb\(0, 137, 123\)/.test(kp.multi.couleur) && kp.multi.html && kp.vide.join() === '—',
     'StatsKit kpi à plusieurs mesures : chacune son libellé, son format (décimales, suffixe, fonction) et sa couleur ; libellés échappés ; sans ligne → « — » → ' + JSON.stringify(kp.multi));
 
+  // ── StatsKit : table, tableau croisé, jauge ──
+  const nt = await p.evaluate(() => {
+    const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' }, { r: 'E', c: 'mag', v: 1, s: 'M' }, { r: 'O', c: 'web', v: 7, s: 'F' }];
+    const mk = () => { const d = document.createElement('div'); d.style.width = '520px'; document.body.appendChild(d); return d; }, r = {};
+    const lignes = d => [...d.querySelectorAll('tbody tr')].map(t => [...t.children].map(c => c.textContent).join('/'));
+    // table : 2 mesures, tri au clic sur l'en-tête, total (une moyenne reste une moyenne), clic sur une ligne → détail
+    let d = mk(), b = StatsKit.bloc(d, L, { type: 'table', titre: 'T', dimension: { champ: 'r' }, mesures: [{ libelle: 'Somme', mesure: { type: 'somme', champ: 'v' }, suffixe: ' €' }, { libelle: '<i>Moy</i>', mesure: { type: 'moyenne', champ: 'v' } }], detail: { type: 'barres', dimension: { champ: 's' } } });
+    r.t = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent), l: lignes(d), pied: d.querySelector('tfoot tr').textContent, html: !d.querySelector('thead i'), n: b.items.length };
+    d.querySelector('[data-sk-tri="0"]').click(); r.t.alpha = lignes(d).map(x => x[0]).join('');
+    r.t.sort = d.querySelector('th[aria-sort="ascending"]') ? 'asc' : '';
+    d.querySelector('[data-sk-tri="0"]').click(); r.t.inverse = lignes(d).map(x => x[0]).join('');
+    d.querySelector('tbody tr[data-sk-cle="S"]').click(); r.t.detail = d.querySelectorAll('.sk-detail .sk-ligne').length; r.t.actif = !!d.querySelector('tr.sk-actif'); d.remove();
+    // table à deux niveaux : une ligne par combinaison, ligne de total sur 2 colonnes ; totaux: false
+    d = mk(); StatsKit.bloc(d, L, { type: 'table', niveaux: [{ champ: 'c' }, { champ: 's' }], mesure: { type: 'compte' }, totaux: false });
+    r.t2 = { l: lignes(d), pied: !d.querySelector('tfoot'), repete: d.querySelectorAll('.sk-repete').length }; d.remove();
+    // tableau croisé : cases, totaux de ligne / colonne / général ; case vide ; clic → détail
+    d = mk(); StatsKit.bloc(d, L, { type: 'croise', titre: 'X', dimension: { champ: 'r' }, colonnes: { champ: 'c' }, mesure: { type: 'somme', champ: 'v' }, detail: { type: 'barres', dimension: { champ: 's' } }, chaleur: true });
+    r.x = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent).join('|'), l: lignes(d), pied: d.querySelector('tfoot tr').textContent, vides: d.querySelectorAll('.sk-case-vide').length, teinte: !!d.querySelector('td[style*="color-mix"]') };
+    d.querySelector('tfoot td:last-child').click(); r.x.detail = (d.querySelector('.sk-detail-tete') || {}).textContent; d.remove();
+    // jauge : part en %, max 100 par défaut, couleur de la zone, cible ; somme sans max → arrondi au-dessus ; bornes impossibles → message
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', titre: 'J', mesure: { type: 'part', champ: 's', valeur: 'F' }, decimales: 0, suffixe: ' %', cible: 50, seuils: [{ valeur: 0, couleur: '#c62828' }, { valeur: 50, couleur: '#2e7d32' }] });
+    const arcs = [...d.querySelectorAll('.sk-jauge path[stroke]')].map(x => x.getAttribute('stroke'));
+    r.j = { txt: [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).join('|'), arc: arcs[arcs.length - 1], zones: arcs.length - 1, cible: !!d.querySelector('.sk-jauge-cible'), tip: d.querySelector('[data-sk-tip]').getAttribute('data-sk-tip') }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'somme', champ: 'v' } }); r.j.max = [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).pop(); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'compte' }, min: 10, max: 5 }); r.j.err = (d.querySelector('.sk-erreur') || {}).textContent; d.remove();
+    return r;
+  });
+  A(nt.t.tete.join('|') === 'r|Somme|<i>Moy</i>' && nt.t.html && nt.t.l.join(' ; ') === 'N/40 €/20,0 ; O/7 €/7,0 ; S/5 €/5,0 ; E/1 €/1,0' && nt.t.pied === 'Total53 €10,6' && nt.t.n === 4,
+    'StatsKit table : une ligne par valeur, une colonne par mesure (libellés échappés), triée par la 1ʳᵉ mesure ; total = mesure sur toutes les lignes (moyenne 10,6) → ' + JSON.stringify(nt.t));
+  A(nt.t.alpha === 'ENOS' && nt.t.sort === 'asc' && nt.t.inverse === 'SONE' && nt.t.detail === 1 && nt.t.actif,
+    'StatsKit table : clic sur un en-tête → tri (aria-sort), 2ᵉ clic → inverse ; clic sur une ligne → détail, ligne marquée → ' + JSON.stringify(nt.t));
+  A(nt.t2.l.join(' ; ') === 'web/F/2 ; web/M/1 ; mag/F/1 ; mag/M/1' && nt.t2.pied && nt.t2.repete === 2,
+    'StatsKit table à deux niveaux : une ligne par combinaison (niveau par niveau), valeur répétée estompée, totaux: false → ' + JSON.stringify(nt.t2));
+  A(nt.x.tete === 'r × c|mag|web|Total' && nt.x.l.join(' ; ') === 'E/1//1 ; N/30/10/40 ; O//7/7 ; S//5/5' && nt.x.pied === 'Total312253' && nt.x.vides === 3 && nt.x.teinte && /^Total — 53/.test(nt.x.detail),
+    'StatsKit tableau croisé : cases, totaux de ligne, de colonne et général ; case sans ligne vide ; chaleur ; clic sur le total → détail → ' + JSON.stringify(nt.x));
+  A(nt.j.txt === '60 %|0 %|100 %' && nt.j.arc === '#2e7d32' && nt.j.zones === 2 && nt.j.cible && /Objectif : 50 %/.test(nt.j.tip) && nt.j.max === '100' && /maximum/.test(nt.j.err),
+    'StatsKit jauge : part (0 – 100 %), arc de la couleur de sa zone, cible ; sans max : arrondi au-dessus (53 → 100) ; min ≥ max → message → ' + JSON.stringify(nt.j));
+
   await p.click('#tTableau');
   const pg = async () => p.evaluate(() => ({ n: document.querySelectorAll('#tableau tbody tr').length, info: document.querySelector('#tableau .tab-info').textContent,
     prec: document.querySelector('#tableau [data-page="-1"]').disabled, suiv: document.querySelector('#tableau [data-page="1"]').disabled }));
