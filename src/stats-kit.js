@@ -24,6 +24,8 @@
  *   infoLignes(lignes, defs)                → texte (les lignes de mesures d'une infobulle, une par ligne)
  *   infobulle.attacher(conteneur)           → active l'infobulle (souris / toucher / focus) sur tout [data-sk-tip] du conteneur
  *   exporterPng(el, nomFichier?)            → image PNG de l'élément (repli SVG si le navigateur refuse le canvas)
+ *   types                                   → registre des types de graphique (lecture seule) : { barres: { libelle, famille, parts?,
+ *                                             negatif?, large?, champs: [...] }, … } — cf. « Registre des types »
  *   PALETTE, TEXTES, encreSur(hex), pctTxt(n, total), version
  *
  * Configuration d'un bloc :
@@ -170,11 +172,47 @@
   // total, des segments mis bout à bout ou des surfaces → mesure additive (une moyenne de 10 et une de 20 ne font pas 30), ou mesure
   // dédoublonnée dont l'additivité est vérifiée au dessin. Barres simples, Sankey : toute mesure.
   // Histogramme : la hauteur d'une barre est l'effectif (ou la somme) de l'intervalle ; une moyenne par tranche, ce sont des barres.
-  var PARTS = { donut: 1, barres100: 1, 'barres-empilees': 1, 'barres-empilees100': 1, pyramide: 1, treemap: 1, histogramme: 1 };
+  // ── Registre des types : UNE déclaration par type de graphique ──
+  // La bibliothèque en dérive ses règles, et les outils qui la pilotent (formulaire, validation de la démo) leur liste, libellés
+  // et champs (StatsKit.types, lecture seule).
+  //   libelle : nom à proposer à l'utilisateur
+  //   famille : 'categories' (une valeur par catégorie) | 'axes' (axe x de catégories ordonnées, préparé par preparerAxes) |
+  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap) | 'carte' | 'temps' (Gantt)
+  //   parts   : segments ou surfaces d'un total → mesure additive exigée (cf. compatible)
+  //   negatif : valeurs négatives dessinées (sous l'axe zéro, de part et d'autre) ; 'sans-serie' : seulement sans série ; sinon refusées
+  //   large   : pleine largeur conseillée
+  //   champs  : réglages que le type lit, en plus de type, titre, dimension et des options communes : serie, mesure, top (premières
+  //             valeurs), orientation, detail (au clic), xy, taille, etiquette, ligne (2ᵉ mesure), dates (debut, fin, avancement,
+  //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage)
+  var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'];
+  var TYPES = gele({
+    barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
+    'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES },
+    'barres-empilees100': { libelle: 'Barres empilées 100 % (répartition de la série)', famille: 'categories', parts: true, champs: BARRES },
+    barres100: { libelle: 'Barres en % (part du total)', famille: 'categories', parts: true, champs: BARRES },
+    histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true, champs: ['serie', 'mesure', 'orientation', 'detail'] },
+    donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: PARTS_CH },
+    treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: PARTS_CH },
+    pyramide: { libelle: 'Pyramide (série à 2 valeurs)', famille: 'categories', parts: true, champs: PARTS_CH },
+    sankey: { libelle: 'Sankey (dimension → série → détail)', famille: 'flux', large: true, champs: ['serie', 'mesure', 'detail'] },
+    lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail'] },
+    aires: { libelle: 'Aires (empilées par série)', famille: 'axes', negatif: 'sans-serie', large: true, champs: ['serie', 'mesure', 'detail'] },
+    combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne'] },
+    nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette'] },
+    bulles: { libelle: 'Bulles (x, y, taille)', famille: 'points', champs: ['serie', 'mesure', 'detail', 'xy', 'taille', 'etiquette'] },
+    heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
+    carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
+    gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates'] },
+  });
+  function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
+  function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }
+  var PARTS = {}, AXES = {};
+  Object.keys(TYPES).forEach(function (k) { if (TYPES[k].parts) PARTS[k] = 1; if (TYPES[k].famille === 'axes') AXES[k] = 1; });
   // Sankey : flux pondérés par 1 ou par la valeur d'une colonne → nombre de lignes ou somme SANS dédoublonnage (un « une fois par
   // ménage » n'aurait pas de sens dans des flux ligne à ligne : la mesure serait ignorée).
   function compatible(type, m, series) {
-    return type === 'sankey' ? additive(m) : !(PARTS[type] || (type === 'barres' && series)) || additive(m) || cleUnique(m) != null;
+    var T = typeDe(type);
+    return T && T.famille === 'flux' ? additive(m) : !(PARTS[type] || (type === 'barres' && series)) || additive(m) || cleUnique(m) != null;
   }
   function lecteur(champ) { return typeof champ === 'function' ? champ : function (r) { return r == null ? undefined : r[champ]; }; }
   function estVide(v) { return v == null || v === ''; }
@@ -705,7 +743,6 @@
   // ── Graphiques à AXES : lignes, aires, barres + ligne (« combine »), nuage de points ───────────────────────────────────
   // Repère en pixels (viewBox = largeur réelle du bloc) : texte net et lisible quelle que soit la taille. Axe des y « arrondi »
   // (pas de 1, 2 ou 5 × 10ⁿ) qui contient toujours 0 pour des barres ou des aires ; valeurs négatives sous l'axe zéro.
-  var AXES = { lignes: 1, aires: 1, combine: 1, nuage: 1 };
   function pasRond(brut) {
     var p = Math.pow(10, Math.floor(Math.log10(brut || 1)));
     return [1, 2, 2.5, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; }) || 10 * p;
@@ -1655,7 +1692,7 @@
         refus(C.T('doublons').replace('{n}', api.items.doublons).replace('{cle}', typeof cu === 'string' ? cu : C.T('cleUnique'))); return;
       }
       // Les barres simples ou empilées, les lignes, le combiné et l'aire seule acceptent les négatifs.
-      var negOk = cf.type === 'barres' || cf.type === 'barres-empilees' || cf.type === 'lignes' || cf.type === 'combine' || (cf.type === 'aires' && !cf.series);
+      var neg = (typeDe(cf.type) || {}).negatif, negOk = neg === true || (neg === 'sans-serie' && !cf.series);
       if (!negOk && api.items.some(function (i) { return i.valeur < 0 || (i.series && Object.keys(i.series).some(function (k) { return i.series[k] < 0; })); })) {
         refus(C.T('negatif')); return;
       }
@@ -1717,7 +1754,7 @@
   }
 
   root.StatsKit = {
-    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES,
+    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },

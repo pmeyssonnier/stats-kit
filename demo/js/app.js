@@ -93,13 +93,10 @@
   var sousOnglet = 'donnees';   // onglet du formulaire de tuile : 'donnees' | 'apparence' | 'detail'
   var dernierJson = '', dernierRefus = '';   // JSON écrit par le formulaire (ou dernier JSON valide appliqué) ; raison d'un formulaire incomplet
   var genreDlg = 'tuile'; // objet édité dans la fenêtre : 'tuile' | 'kpi' (edition = son indice dans courant.tuiles ou courant.kpis)
-  var TYPES_LIB = { barres: 'Barres', 'barres-empilees': 'Barres empilées (par série)', 'barres-empilees100': 'Barres empilées 100 % (répartition de la série)',
-    barres100: 'Barres en % (part du total)',
-    histogramme: 'Histogramme (distribution d’une colonne numérique)', donut: 'Anneau', treemap: 'Treemap',
-    pyramide: 'Pyramide (série à 2 valeurs)', sankey: 'Sankey (dimension → série → détail)',
-    lignes: 'Lignes (une courbe par série)', aires: 'Aires (empilées par série)', combine: 'Barres + ligne (2 mesures)', nuage: 'Nuage de points (x, y)',
-    bulles: 'Bulles (x, y, taille)', heatmap: 'Heatmap (tableau croisé coloré)', carte: 'Carte (zones ou points)', gantt: 'Gantt (tâches de début à fin)' };
-  var AXES = { lignes: 1, aires: 1, combine: 1 };
+  // Types : registre de StatsKit (libellé, famille, champs du formulaire, pleine largeur conseillée).
+  function typeInfo(t) { return Object.prototype.hasOwnProperty.call(StatsKit.types, t) ? StatsKit.types[t] : null; }
+  function typeLib(t) { var T = typeInfo(t); return T ? T.libelle : t; }
+  function surAxe(t) { var T = typeInfo(t); return !!T && T.famille === 'axes'; }
   // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
   var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
     terre: 'Terre', bleus: 'Bleus (dégradé)', verts: 'Verts (dégradé)', chaude: 'Chaude (dégradé)', viridis: 'Viridis (dégradé)', gris: 'Gris (dégradé)' };
@@ -108,15 +105,15 @@
   }
   function apercu(el, nom) { el.innerHTML = nom && StatsKit.PALETTES[nom] ? StatsKit.PALETTES[nom].slice(0, 8).map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') : ''; }
   var palettePage = '';
-  // Champs du formulaire selon le type : data-pour="types" (seulement pour ces types), data-sauf="types" (sauf pour ceux-là).
-  // Nuage / bulles → axes x / y ; bulles → taille (ou regroupement) ; carte → fond, liaison aux zones ou lat / lon ; combine → mesure
-  // de la ligne. Les bulles par ligne n'ont ni mesure ni détail (une bulle = une ligne).
+  // Champs du formulaire selon le type, d'après ses « champs » dans le registre de StatsKit : data-champ="x" (affiché si le type
+  // lit x), data-sans-champ="x" (affiché s'il ne le lit pas). Nuage / bulles → axes x / y ; bulles → taille (ou regroupement) ;
+  // carte → fond, liaison aux zones ou lat / lon ; combine → mesure de la ligne. Les bulles par ligne n'ont ni mesure ni détail.
   function selonType() {
-    var type = $('fType').value, dans = function (e, att) { return (e.getAttribute(att) || '').split(' ').indexOf(type) >= 0; };
-    document.querySelectorAll('#pForm [data-pour]').forEach(function (e) { e.hidden = !dans(e, 'data-pour'); });
-    document.querySelectorAll('#pForm [data-sauf]').forEach(function (e) { e.hidden = dans(e, 'data-sauf'); });
+    var type = $('fType').value, champs = (typeInfo(type) || { champs: [] }).champs;
+    document.querySelectorAll('#pForm [data-champ]').forEach(function (e) { e.hidden = champs.indexOf(e.getAttribute('data-champ')) < 0; });
+    document.querySelectorAll('#pForm [data-sans-champ]').forEach(function (e) { e.hidden = champs.indexOf(e.getAttribute('data-sans-champ')) >= 0; });
     var parLigne = type === 'bulles' && $('fTaille').value !== '';
-    if (parLigne) document.querySelectorAll('#pForm .si-mesure, #sDetail [data-sauf]').forEach(function (e) { e.hidden = true; });
+    if (parLigne) document.querySelectorAll('#pForm .si-mesure, #sDetail [data-champ="detail"]').forEach(function (e) { e.hidden = true; });
     // Titre et mesure du détail : seulement avec une colonne de détail (pas pour le Sankey : 3ᵉ niveau) ; colonne si la mesure en a une
     if (!parLigne && type !== 'nuage') {
       var sansDet = !$('fDetail').value || type === 'sankey';
@@ -132,7 +129,7 @@
     var points = type === 'carte' && $('fCleFond').value === '';
     document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
     $('lblDim').textContent = type === 'gantt' ? 'Une rangée par (tâche)' : type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
-      : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : AXES[type] ? 'Axe horizontal' : 'Dimension';
+      : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : surAxe(type) ? 'Axe horizontal' : 'Dimension';
     $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
   }
   // Propriétés du fond choisi (codes pays, province, région…) ; « Points » : bulles placées par latitude / longitude.
@@ -727,7 +724,6 @@
     inp.value = h.toLowerCase(); inp.dataset.orig = c || ''; inp.dataset.hex = inp.value;
   }
   function couleurDe(inp) { return inp.dataset.orig && inp.value === inp.dataset.hex ? inp.dataset.orig : inp.value; }
-  var LARGES = ['carte', 'heatmap', 'lignes', 'aires', 'combine', 'sankey', 'gantt'];   // pleine largeur par défaut
   function colonneDates(col) {
     var v = []; courant.lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 300; });
     if (!v.length || (v.every(function (x) { return typeof x === 'number'; }) && new Set(v).size > 60 && !v.every(function (x) { return x > 20000 && x < 100000; }))) return false;
@@ -735,7 +731,7 @@
   }
   function majFormulaire() {
     var utiles = analyse.filter(function (c) { return c.genre !== 'vide'; }), nums = analyse.filter(function (c) { return c.genre === 'nombre' || c.genre === 'categorie'; });
-    $('fType').innerHTML = DemoSpec.TYPES.map(function (t) { return '<option value="' + t + '">' + esc(TYPES_LIB[t]) + '</option>'; }).join('');
+    $('fType').innerHTML = DemoSpec.TYPES.map(function (t) { return '<option value="' + t + '">' + esc(typeLib(t)) + '</option>'; }).join('');
     $('fDim').innerHTML = options(utiles);
     $('fSerie').innerHTML = options(analyse.filter(function (c) { return c.genre === 'categorie'; }), '(aucune)');
     $('fChamp').innerHTML = options(nums, '—'); $('fDetChamp').innerHTML = options(nums, '—');
@@ -841,7 +837,7 @@
       if (serie === dim) return refus('Heatmap : les lignes et les colonnes doivent être deux colonnes différentes.');
       t.dimension = dimPour(dim, 20); t.colonnes = dimPour(serie, 24); t.large = true;
       if (!$('fTitre').value.trim()) t.titre = dim + ' × ' + serie;
-    } else if (AXES[type]) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
+    } else if (surAxe(type)) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
       t.dimension = dimPour(dim, 1000); t.large = true;
       if (serie) t.series = type === 'combine' ? toutesSeries(serie) : { champ: serie, valeurs: valeursSerie(serie, 8) };
       if (type === 'combine') {
@@ -877,7 +873,7 @@
     if (mes !== 'compte') {
       if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
       if (!StatsKit.compatible(type, { type: mes, champ: champ }, t.series)) {
-        return refus((TYPES_LIB[type] || type) + (type === 'sankey' ? ' : les flux s’additionnent' : ' : les parts ou les segments s’additionnent')
+        return refus(typeLib(type) + (type === 'sankey' ? ' : les flux s’additionnent' : ' : les parts ou les segments s’additionnent')
           + ' — choisissez « Nombre de lignes » ou « Somme »' + (type === 'sankey' ? '' : ' (ou « Valeurs distinctes », vérifiées sur les données)')
           + ' ; une moyenne ou une médiane ne s’additionne pas.');
       }
@@ -943,8 +939,8 @@
       if (cd.genre !== 'nombre') return 'un histogramme montre la distribution d’une colonne numérique — choisissez « Barres » pour « ' + $('fDetail').value + ' ».';
       if (!StatsKit.compatible(type, m) || (m.type === 'somme' && col.min != null && col.min < 0)) return 'un histogramme additionne les lignes de chaque intervalle ; une ' + m.type + (m.type === 'somme' ? ' de valeurs négatives' : '') + ' ne s’y prête pas — choisissez « Barres ».';
     }
-    if (parts && !StatsKit.compatible(type, m)) return (TYPES_LIB[type] || type) + ' montre des parts d’un total ; une ' + m.type + ' ne s’additionne pas — choisissez « Barres » ou « Lignes ».';
-    if (parts && m.type === 'somme' && col.min != null && col.min < 0) return 'la colonne « ' + m.champ + ' » a des valeurs négatives, qu’un ' + (TYPES_LIB[type] || type).toLowerCase() + ' ne peut pas dessiner — choisissez « Barres » ou « Lignes ».';
+    if (parts && !StatsKit.compatible(type, m)) return typeLib(type) + ' montre des parts d’un total ; une ' + m.type + ' ne s’additionne pas — choisissez « Barres » ou « Lignes ».';
+    if (parts && m.type === 'somme' && col.min != null && col.min < 0) return 'la colonne « ' + m.champ + ' » a des valeurs négatives, qu’un ' + typeLib(type).toLowerCase() + ' ne peut pas dessiner — choisissez « Barres » ou « Lignes ».';
     return null;
   }
   // Modification par le formulaire : les réglages qu'il n'affiche pas (libellés, tranches, couleurs, infobulle, filtre…) sont gardés
@@ -1220,7 +1216,7 @@
     val('fFiltreChamp', t.filtre ? t.filtre.champ : ''); majFiltreVal(t.filtre ? t.filtre.valeur : null);
     $('fCouleurMode').value = t.couleur ? 'unique' : ''; couleurVers($('fCouleur'), t.couleur);
     val('fFormat', t.format || '');
-    $('fLarge').value = t.large ? 'pleine' : LARGES.indexOf(t.type) >= 0 ? 'demi' : '';
+    $('fLarge').value = t.large ? 'pleine' : (typeInfo(t.type) || {}).large ? 'demi' : '';
     if (t.x) val('fX', t.x.champ); if (t.y) val('fY', t.y.champ);
     if (t.debut) val('fDebut', t.debut.champ); if (t.fin) val('fFin', t.fin.champ);
     if (t.avancement) val('fAvance', t.avancement.champ); else if (t.type === 'gantt') $('fAvance').value = '';   // nouvelle tuile : colonne devinée conservée
