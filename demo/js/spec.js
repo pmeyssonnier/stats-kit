@@ -12,11 +12,14 @@
  *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
- *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
+ *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur, ou series)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
  *     colonnes?: dimension,                                        (heatmap : lignes = dimension, colonnes = cette dimension)
+ *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
+ *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
+ *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
  *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
  *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
@@ -42,7 +45,7 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage', 'bulles', 'heatmap', 'carte'];
+  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage', 'bulles', 'heatmap', 'carte', 'gantt'];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.
@@ -206,6 +209,19 @@
         else if (f && !propre(f.cles, t.cleFond)) e.push('Carte : « ' + t.cleFond + ' » n’est pas une propriété du fond (' + Object.keys(f.cles).join(', ') + ').');
       }
       if (t.cadrage != null && t.cadrage !== 'donnees' && t.cadrage !== 'fond') e.push('« cadrage » : « donnees » ou « fond ».');
+    } else if (t.type === 'gantt') {   // une rangée par valeur de la dimension, une barre par ligne de debut à fin
+      erreursDimension(t.dimension, 'Tâches (une rangée par valeur)', e, cols);
+      [['debut', 'début'], ['fin', 'fin']].forEach(function (a) {
+        if (!objet(t[a[0]]) || !texte(t[a[0]].champ)) e.push('Gantt : la colonne de ' + a[1] + ' manque (' + a[0] + ': { champ }).');
+        else colonne(t[a[0]].champ, 'Gantt (' + a[1] + ')', e, cols);
+      });
+      if (t.avancement != null) {
+        if (!objet(t.avancement) || !texte(t.avancement.champ)) e.push('Gantt : avancement: { champ } (part réalisée, 0–1 ou 0–100).');
+        else colonne(t.avancement.champ, 'Gantt (avancement)', e, cols);
+      }
+      if (t.aujourdhui != null && t.aujourdhui !== true && t.aujourdhui !== false && !(root.StatsKit && root.StatsKit.lireDate(t.aujourdhui) != null)) {
+        e.push('Gantt : « aujourdhui » : true, false ou une date (« 2026-12-09 »).');
+      }
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
     if (t.type === 'heatmap') {
       if (t.colonnes == null) e.push('Heatmap : la dimension des colonnes manque (colonnes: { champ }).');

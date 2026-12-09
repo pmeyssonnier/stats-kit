@@ -610,6 +610,20 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     d.remove(); return r; });
   A(bl.n === 6 && bl.coul.join() === '#1565c0,#9e9e9e,#ad1457' && bl.leg.join() === 'Femmes,Hommes,Autres' && /^AF\nc : A\ns : Femmes\n/.test(bl.tip),
     'bulles par ligne avec série : couleur et légende par série (« Autres » compris), infobulle nom › dimension › série → ' + JSON.stringify(bl));
+  // Nuage avec série : couleur = série (« Autres » compris), légende cliquable (filtre avant échantillonnage), dimension dans l'infobulle
+  const nu = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+    const L = []; ['A', 'B'].forEach((c, i) => ['F', 'M', 'X'].forEach((sx, j) => { for (let k = 0; k < 4; k++) L.push({ c, s: sx, x: i + k, y: j + k, n: c + sx + k }); }));
+    StatsKit.bloc(d, L, { type: 'nuage', x: { champ: 'x' }, y: { champ: 'y' }, dimension: { champ: 'c' }, etiquette: { champ: 'n' }, maxPoints: 6,
+      series: { champ: 's', valeurs: { F: { libelle: 'Femmes', couleur: '#ad1457' }, M: { libelle: 'Hommes', couleur: '#1565c0' } }, autres: { libelle: 'Autres', couleur: '#9e9e9e' } } });
+    const pts = () => [...d.querySelectorAll('.sk-axes circle')];
+    const r = { leg: [...d.querySelectorAll('.sk-serie')].map(b => b.textContent), coul: [...new Set(pts().map(e => e.getAttribute('fill')))].sort(), ech: !!d.querySelector('.sk-note') };
+    d.querySelector('.sk-serie').click();
+    r.filtre = pts().length; r.seule = [...new Set(pts().map(e => e.getAttribute('fill')))].join(); r.tip = pts()[0].getAttribute('data-sk-tip');
+    r.pressed = d.querySelector('.sk-serie').getAttribute('aria-pressed');
+    d.remove(); return r; });
+  A(nu.leg.join() === 'Femmes,Hommes,Autres' && nu.coul.join() === '#1565c0,#9e9e9e,#ad1457' && nu.ech && nu.filtre === 6 && nu.seule === '#ad1457' && nu.pressed === 'true'
+    && /^AF\d\nc : A\ns : Femmes\nx : /.test(nu.tip),
+    'nuage avec série : couleur et légende par série (« Autres » compris), clic = Femmes seules (8 points filtrés avant l’échantillon de 6), infobulle nom › dimension › série → ' + JSON.stringify(nu));
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
@@ -1204,6 +1218,89 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
       'export Excel : colonnes dérivées dans « configuration » (résumé en clair) ; réimport → recalculées une seule fois, tuile reprise → ' + JSON.stringify(xr));
     await cd.close();
   }
+
+  // ── Diagramme de Gantt (jeu E) ──
+  await p.selectOption('#selJeu', 'E'); await p.waitForFunction(() => /24 lignes/.test(document.getElementById('resume').textContent));
+  if (await p.isVisible('#tGraphes')) await p.click('#tGraphes');
+  const ge = await p.evaluate(() => {
+    const L = DemoDonnees.jeux.find(j => j.id === 'E'), g = [...document.querySelectorAll('#grille svg.sk-gantt')];
+    const d = StatsKit.lireDate, iso = x => x && x.toISOString().slice(0, 10);
+    const libs = [...g[0].querySelectorAll('.sk-gantt-lib')].map(t => t.textContent);
+    return { cartes: document.querySelectorAll('#grille .carte').length, n: g.length, rangs: g.map(s => s.querySelectorAll('rect.sk-bande').length),
+      barres: g.map(s => s.querySelectorAll('g.sk-clic').length), lignes: L.lignes.length, taches: new Set(L.lignes.map(r => r.tache)).size,
+      resp: new Set(L.lignes.map(r => r.responsable)).size, auj: g.map(s => !!s.querySelector('.sk-gantt-auj')), premier: libs[0], ordre: libs.length,
+      invalides: L.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(L.lignes[0]))).map(t => t.titre),
+      dates: [iso(d('2026-03-15')), iso(d('15/03/2026')), iso(d('2026-02', true)), iso(d('2026', true)), iso(d(46096)), d('n’importe'), d('2026-13-01')],
+      tip: (g[0].querySelector('g.sk-clic[data-sk-tip]') || {}).getAttribute && g[0].querySelector('g.sk-clic').getAttribute('data-sk-tip') };
+  });
+  A(ge.cartes === 5 && ge.n === 2 && ge.invalides.length === 0, 'jeu E : 5 tuiles dont 2 diagrammes de Gantt, toutes valides → ' + JSON.stringify(ge));
+  A(ge.rangs[0] === ge.taches && ge.rangs[1] === ge.resp && ge.barres[0] === ge.lignes && ge.barres[1] === ge.lignes,
+    'Gantt : une rangée par tâche (ou par responsable), une barre par ligne (comité mensuel = plusieurs barres sur une rangée)');
+  A(ge.auj[0] && !ge.auj[1] && ge.premier === 'Ateliers de besoins' && /phase : Cadrage/.test(ge.tip) && /Avancement : 100 %/.test(ge.tip) && /\(\d+ j\)/.test(ge.tip),
+    'Gantt : trait « aujourd’hui » si demandé, rangées triées par date de début, infobulle (série, dates, durée, avancement)');
+  A(ge.dates.join() === '2026-03-15,2026-03-15,2026-02-28,2026-12-31,2026-03-15,,', 'lireDate : AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM et AAAA (fin de période), série Excel ; texte ou mois invalide → null → ' + ge.dates.join());
+  // Légende cliquable : n'afficher qu'une phase
+  const carteG = p.locator('#grille .carte').first();
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gf = await carteG.evaluate(c => ({ barres: c.querySelectorAll('svg.sk-gantt g.sk-clic').length, rangs: c.querySelectorAll('svg.sk-gantt rect.sk-bande').length }));
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gr = await carteG.evaluate(c => c.querySelectorAll('svg.sk-gantt g.sk-clic').length);
+  A(gf.barres === 7 && gf.rangs === 1 && gr === ge.lignes, 'Gantt : légende → seule la phase Pilotage (7 comités sur 1 rangée), puis retour à toutes les barres → ' + JSON.stringify(gf) + ' / ' + gr);
+  // Clic sur une barre → détail de la rangée
+  await carteG.locator('svg.sk-gantt g.sk-clic').first().click(); await p.waitForTimeout(300);
+  const gd = await carteG.evaluate(c => { const d = c.querySelector('.sk-detail'); return d ? d.textContent : ''; });
+  A(/Ateliers de besoins/.test(gd) && / j/.test(gd), 'Gantt : clic sur une tâche → détail (charge par responsable) → ' + gd.slice(0, 80));
+  // Lignes illisibles ignorées et signalées ; date de fin avant le début
+  const gi = await p.evaluate(() => { const el = document.createElement('div'); document.body.appendChild(el);   // sans détail : rangées non cliquables
+    StatsKit.bloc(el, [{ t: 'A', d: '2026-01-05', f: '2026-01-20' }, { t: 'B', d: 'demain', f: '2026-02-01' }, { t: 'C', d: '2026-03-01', f: '2026-02-01' }, { t: 'D', d: '2026-02', f: '2026-03' }],
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' } });
+    const r = { rangs: el.querySelectorAll('.sk-gantt-lib').length, txt: el.textContent, tip: [...el.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')).join(' / ') }; el.remove(); return r; });
+  A(gi.rangs === 2 && /2 lignes ignorées/.test(gi.txt) && /\(59 j\)/.test(gi.tip), 'Gantt : dates illisibles ou fin < début → lignes ignorées et signalées ; AAAA-MM en fin = dernier jour du mois → ' + JSON.stringify(gi));
+  // Formulaire : créer un Gantt
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
+  const fg = await p.evaluate(() => ({ deb: document.getElementById('fDebut').value, fin: document.getElementById('fFin').value, av: document.getElementById('fAvance').value,
+    vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
+    cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));
+  await p.selectOption('#fDim', 'responsable'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, rangs: c.querySelectorAll('.sk-gantt-lib').length }; });
+  A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache, 'formulaire Gantt : champs début / fin / avancement devinés et affichés, mesure masquée → ' + JSON.stringify(fg));
+  A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
+    'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
+
+  // ── Renommer un jeu importé ──
+  await p.selectOption('#selJeu', 'A'); await p.waitForTimeout(200);
+  const nmA = await p.evaluate(() => document.getElementById('btnRenommer').hidden);
+  await p.evaluate(async csv => { await window.Demo.importer(new File([csv], 'loyers.csv', { type: 'text/csv' })); }, CSV);
+  await p.waitForFunction(() => /importé/.test(window.Demo.courant().nom));
+  const nmI = await p.evaluate(() => ({ nom: window.Demo.courant().nom, bouton: !document.getElementById('btnRenommer').hidden }));
+  await p.click('#btnRenommer');
+  const nmO = await p.evaluate(() => ({ form: !document.getElementById('formNom').hidden, sel: document.getElementById('selJeu').offsetParent === null, val: document.getElementById('nomJeu').value, focus: document.activeElement.id }));
+  await p.fill('#nomJeu', '   '); await p.press('#nomJeu', 'Enter');
+  const nmV = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.fill('#nomJeu', 'b — VENTES fictives'); await p.press('#nomJeu', 'Enter');
+  const nmD = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.press('#nomJeu', 'Escape');
+  const nmE = await p.evaluate(() => ({ ferme: document.getElementById('formNom').hidden, nom: window.Demo.courant().nom }));
+  await p.click('#btnRenommer'); await p.fill('#nomJeu', '  Loyers   2026 '); await p.click('#formNom button[type=submit]');
+  const nmN = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { nom: window.Demo.courant().nom, option: s.options[s.selectedIndex].textContent,
+    liste: [...s.options].map(o => o.textContent), ferme: document.getElementById('formNom').hidden, msg: document.getElementById('message').textContent }; });
+  A(nmA && nmI.bouton && /^loyers \(importé\)$/.test(nmI.nom), 'renommer : bouton absent pour un jeu d’origine, présent pour un jeu importé → ' + JSON.stringify(nmI));
+  A(nmO.form && nmO.sel && nmO.val === nmI.nom && nmO.focus === 'nomJeu', 'renommer : champ ouvert à la place de la liste, prérempli, focus → ' + JSON.stringify(nmO));
+  A(nmV.ouvert && /vide/.test(nmV.msg) && nmD.ouvert && /déjà/.test(nmD.msg) && nmE.ferme && nmE.nom === nmI.nom, 'renommer : nom vide ou déjà pris (casse ignorée) refusé, Échap annule → ' + JSON.stringify([nmV, nmD, nmE]));
+  A(nmN.nom === 'Loyers 2026' && nmN.option === 'Loyers 2026' && nmN.liste.includes('Loyers 2026') && nmN.ferme && /renommé/.test(nmN.msg), 'renommer : nouveau nom (espaces réduits) dans la liste des jeux → ' + JSON.stringify(nmN));
+  // Export Excel → réimport : le nom est repris (rendu unique : le jeu renommé est encore là)
+  const [dn] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fn2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sknom-')), 'nom.xlsx'); await dn.saveAs(fn2);
+  const nmX = await p.evaluate(async b64 => {
+    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+    const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'jeu');
+    await window.Demo.importer(new File([u], 'nom.xlsx')); await new Promise(r => setTimeout(r, 300));
+    const s = document.getElementById('selJeu');
+    return { conf: conf.map(r => r.resume), nom: window.Demo.courant().nom, liste: [...s.options].map(o => o.textContent).filter(t => /Loyers/.test(t)), msg: document.getElementById('message').textContent };
+  }, fs.readFileSync(fn2).toString('base64'));
+  A(/statskit_Loyers_2026\.xlsx$/.test(dn.suggestedFilename()) && nmX.conf.join() === 'nom du jeu : Loyers 2026' && nmX.nom === 'Loyers 2026 (2)' && nmX.liste.join() === 'Loyers 2026,Loyers 2026 (2)' && !/ignorée/.test(nmX.msg),
+    'renommer : nom dans le fichier et la feuille « configuration » ; réimport → nom repris (« (2) » s’il est déjà pris) → ' + dn.suggestedFilename() + ' ' + JSON.stringify(nmX));
 
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();

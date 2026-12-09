@@ -7,6 +7,27 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
 
+### Graphiques
+- **Nuage par série** (`nuage` + `series`) : la couleur et la légende cliquable suivent la série (« Autres » compris), comme
+  pour les bulles par ligne ; la légende filtre avant l'échantillonnage (au-delà de `maxPoints`). La dimension, si elle est
+  donnée, reste rappelée dans l'infobulle (nom › dimension › série).
+- **Diagramme de Gantt** (`gantt`) : une barre par ligne entre `debut` et `fin`, une rangée par valeur de la dimension
+  (plusieurs barres possibles sur une rangée), triée par date de début ou `dimension.ordre` ; couleur et légende cliquable
+  par série ; avancement (partie foncée, 0–1 ou 0–100 %) ; trait « aujourd'hui » ; axe du temps adaptatif ; infobulle
+  (dates, durée, avancement) ; clic sur une rangée → détail. Lignes aux dates illisibles ou inversées : ignorées et signalées.
+- **`StatsKit.lireDate(v, fin?)`** : lecture des dates (`Date`, `AAAA-MM-JJ`, `JJ/MM/AAAA`, `AAAA-MM`, `AAAA`, série Excel).
+
+### Démonstration
+- Formulaire : champ « Série » pour le nuage ; série = dimension refusée ; avec une série, la dimension s'appelle
+  « Catégorie (infobulle) ».
+- Formulaire : type « Diagramme de Gantt » (colonnes de début, de fin et d'avancement devinées, case « Trait
+  aujourd'hui », série facultative) ; validation de la configuration (`debut`, `fin`, `avancement`, `aujourdhui`).
+- Nouveau jeu fictif **E — planning de projet** : 17 tâches et un comité de pilotage mensuel, deux Gantt (par tâche et par
+  responsable), charge par responsable et par phase, avancement moyen.
+- **Renommer un jeu importé** (bouton « ✎ Renommer » près de la liste des jeux ; Entrée valide, Échap annule) : nom non
+  vide et unique (casse ignorée), aussitôt dans la liste. Il nomme le fichier exporté et, écrit dans la feuille
+  « configuration » (ligne `jeu`), est repris au réimport. Deux imports du même nom sont distingués (« (2) »).
+
 ## [0.5.0] — 2026-12-09
 
 Bulles par série (couleur, légende cliquable, une bulle par catégorie et par série) ; démonstration : colonnes dérivées

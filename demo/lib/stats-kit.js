@@ -18,6 +18,8 @@
  *                                             items.doublons = clés comptées dans plusieurs catégories (mesure dédoublonnée)
  *   calculer(lignes, mesure)                → nombre (compte | somme | moyenne | mediane | distinct | part | min | max), null si aucune donnée
  *   preparerSankey(lignes, config)          → { colonnes, flux, total, negatif }
+ *   lireDate(v, fin?)                       → Date à minuit UTC (Date, AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM, AAAA, numéro de série Excel) ou null ;
+ *                                             fin: true → AAAA-MM et AAAA lus comme le DERNIER jour de la période
  *   nombre(v), additive(mesure), compatible(type, mesure) → lecture stricte d'un nombre ; mesure toujours additive ; couple possible
  *   infoLignes(lignes, defs)                → texte (les lignes de mesures d'une infobulle, une par ligne)
  *   infobulle.attacher(conteneur)           → active l'infobulle (souris / toucher / focus) sur tout [data-sk-tip] du conteneur
@@ -27,12 +29,15 @@
  * Configuration d'un bloc :
  *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
  *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
- *                | 'heatmap' | 'bulles' | 'carte'
+ *                | 'heatmap' | 'bulles' | 'carte' | 'gantt'
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
  *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
  *                par catégorie ET par série)
+ *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), series
+ *                facultative (couleur, légende cliquable), avancement: { champ } (0–1 ou 0–100), aujourdhui: true | date ;
+ *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
  *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
@@ -55,7 +60,8 @@
  *   niveaux    : [dimension, dimension, …]   (Sankey : une colonne par dimension)
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
- *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà)
+ *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
+ *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
  *   (documentation complète, additivité et accessibilité : README.md du dépôt)
@@ -117,6 +123,8 @@
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
+    ariaGantt: 'Diagramme de Gantt', ganttIgnorees: '{n} ligne ignorée : dates de début ou de fin illisibles, ou fin avant le début.', ganttIgnoreesN: '{n} lignes ignorées : dates de début ou de fin illisibles, ou fin avant le début.',
+    jours: '{n} j', avancement: 'Avancement : {n} %', aujourdhui: 'aujourd’hui',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
 
@@ -735,7 +743,7 @@
     });
     return items;
   }
-  // S (facultatif, bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
+  // S (facultatif, nuage et bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
   function preparerNuage(lignes, cfg, C, filtrer, S) {
     var lx = lecteur((cfg.x || {}).champ), ly = lecteur((cfg.y || {}).champ), dim = cfg.dimension, lg = dim ? lecteur(dim.champ) : null;
     var serieDe = S ? affecteurSeries(cfg.series, S) : null;
@@ -958,9 +966,15 @@
     var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
     var rp = pts.length > 1500 ? 1.8 : 3;
+    // infobulle : nom du point, puis sa catégorie (couleur) ; avec une série, la couleur suit la série et la dimension reste rappelée
+    var entete = function (p) {
+      if (p.d === undefined) return (p.nom ? p.nom + '\n' : '') + (p.g !== '' ? (p.nom ? o.libDim + ' : ' : '') + lib[p.g] + '\n' : '');
+      var dl = p.d !== '' ? d.libDim(p.d) : '';
+      return (p.nom || dl ? (p.nom || dl) + '\n' : '') + (p.nom && dl ? o.libDim + ' : ' + dl + '\n' : '') + o.libSerie + ' : ' + lib[p.g] + '\n';
+    };
     pts.forEach(function (p) {
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
-        + (pts.length <= 1500 ? attrTip((p.nom ? p.nom + '\n' : '') + (p.g !== '' ? (p.nom ? o.libDim + ' : ' : '') + lib[p.g] + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
+        + (pts.length <= 1500 ? attrTip(entete(p) + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
     });
     s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');   // titres hors de la zone des points
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
@@ -1242,6 +1256,122 @@
   }
 
   var MODES_BARRES = { 'barres': 'simple', 'barres-empilees': 'empilees', 'barres-empilees100': 'empilees100', 'barres100': 'cent' };
+  // ── Diagramme de Gantt ─────────────────────────────────────────────────────────────────────────────────────────────
+  // Une barre par ligne (tâche) de debut à fin, sur un axe du temps ; une rangée par valeur de la dimension (une tâche peut avoir
+  // plusieurs périodes). series : couleur et légende cliquable ; avancement : part réalisée (0–1 ou 0–100), plus foncée ;
+  // aujourdhui : true ou une date → trait vertical. Lignes sans dates lisibles (ou fin avant début) : ignorées et signalées.
+  var JOUR = 86400000;
+  // Date d'une cellule → millisecondes UTC à minuit, ou null. fin = true : une période (« 2025-03 », « 2025 ») va jusqu'à son
+  // dernier jour. Lu : « 2025-03-15 » (heure ignorée), « 15/03/2025 » (ou - .), « 2025-03 », une année seule, un objet Date,
+  // un numéro de série Excel (20 000 à 100 000 : 1954 à 2173).
+  function lireDate(v, fin) {
+    var jour = function (a, m, d) { var t = Date.UTC(a, m - 1, d), x = new Date(t); return x.getUTCFullYear() === a && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? t : null; };
+    if (v instanceof Date) return isNaN(v) ? null : Date.UTC(v.getFullYear(), v.getMonth(), v.getDate());
+    if (typeof v === 'number') {
+      if (!isFinite(v)) return null;
+      if (Number.isInteger(v) && v >= 1000 && v <= 9999) return fin ? Date.UTC(v, 11, 31) : Date.UTC(v, 0, 1);
+      if (v > 20000 && v < 100000) return Date.UTC(1899, 11, 30) + Math.floor(v) * JOUR;
+      return null;
+    }
+    var t = String(v == null ? '' : v).trim(), x;
+    if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(t))) return jour(+x[1], +x[2], +x[3]);
+    if ((x = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t))) return jour(+x[3], +x[2], +x[1]);
+    if ((x = /^(\d{4})-(\d{1,2})$/.exec(t))) return +x[2] >= 1 && +x[2] <= 12 ? (fin ? Date.UTC(+x[1], +x[2], 0) : Date.UTC(+x[1], +x[2] - 1, 1)) : null;
+    if (/^\d{4}$/.test(t)) return lireDate(+t, fin);
+    return null;
+  }
+  function preparerGantt(lignes, cfg, C, filtrer, S) {
+    var dim = cfg.dimension || {}, lg = lecteur(dim.champ), ld = lecteur((cfg.debut || {}).champ), lf = lecteur((cfg.fin || {}).champ);
+    var la = cfg.avancement && cfg.avancement.champ ? lecteur(cfg.avancement.champ) : null, serieDe = S ? affecteurSeries(cfg.series, S) : null;
+    var barres = [], ignorees = 0;
+    (lignes || []).forEach(function (r) {
+      var a = lireDate(ld(r)), b = lireDate(lf(r), true);
+      if (a == null || b == null || b < a) { ignorees++; return; }
+      var k = serieDe ? serieDe(r) : ''; if (k == null) return;   // hors des séries : règle commune (« Autres » si prévu)
+      var g = lg(r), av = la ? num(la(r)) : null;
+      if (av != null) av = Math.max(0, Math.min(1, av > 1 ? av / 100 : av));
+      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av });
+    });
+    var groupes = [];
+    if (S) {
+      var vues = new Set(barres.map(function (x) { return x.s; }));
+      groupes = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; }).filter(function (g) { return vues.has(g.cle); });
+      if (filtrer) barres = filtrer(groupes, barres, function (x) { return x.s; });
+    }
+    var lib = function (g) { var l = typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+    var rangs = new Map();
+    barres.forEach(function (x) { var g = rangs.get(x.cle); if (!g) rangs.set(x.cle, g = []); g.push(x); });
+    var items = Array.from(rangs.keys()).map(function (cle) {
+      var bs = rangs.get(cle), a = minListe(bs.map(function (x) { return x.a; })), b = maxListe(bs.map(function (x) { return x.b; }));
+      return { cle: cle, libelle: lib(cle), lignes: bs.map(function (x) { return x.r; }), barres: bs, debut: a, fin: b, valeur: Math.round((b - a) / JOUR) + 1 };
+    });
+    var o = dim.ordre;
+    items.sort(Array.isArray(o) ? function (x, y) { var i = o.indexOf(x.cle), j = o.indexOf(y.cle); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); }
+      : o === 'libelle' || o === 'cle' ? function (x, y) { return String(x[o]).localeCompare(String(y[o]), undefined, { numeric: true }); }
+      : typeof o === 'function' ? o
+      : function (x, y) { return x.debut - y.debut || x.fin - y.fin || x.libelle.localeCompare(y.libelle); });   // défaut : par date de début
+    return { items: items, groupes: groupes, ignorees: ignorees };
+  }
+  // Graduations de l'axe du temps : jours, semaines (lundis), mois, trimestres, semestres ou années, la plus fine qui tient
+  // dans la largeur (≈ 64 px par libellé).
+  function ticksTemps(t0, t1, px, langue) {
+    var jours = (t1 - t0) / JOUR, place = Math.max(2, Math.floor(px / 64));
+    var d = function (t, opt) { try { return new Date(t).toLocaleDateString(langue, Object.assign({ timeZone: 'UTC' }, opt)); } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
+    var pas = [{ j: 1 }, { j: 7 }, { m: 1 }, { m: 3 }, { m: 6 }, { m: 12 }, { m: 24 }, { m: 60 }].find(function (p) { return jours / (p.j || p.m * 30.4) <= place; }) || { m: 120 };
+    var out = [], t;
+    if (pas.j) {
+      t = t0; if (pas.j === 7) while (new Date(t).getUTCDay() !== 1) t += JOUR;
+      for (; t <= t1; t += pas.j * JOUR) out.push({ t: t, lib: d(t, { day: 'numeric', month: 'short' }) });
+      return out;
+    }
+    var x = new Date(t0), a = x.getUTCFullYear(), m = x.getUTCMonth();
+    m = Math.ceil((m + (x.getUTCDate() > 1 ? 1 : 0)) / pas.m) * pas.m;   // premier début de période dans l'intervalle
+    for (var n = 0; n < 400; n++, m += pas.m) {
+      t = Date.UTC(a, m, 1); if (t > t1) break;
+      var mm = new Date(t).getUTCMonth(), aa = new Date(t).getUTCFullYear();
+      out.push({ t: t, lib: pas.m >= 12 ? String(aa) : pas.m === 3 ? 'T' + (mm / 3 + 1) + ' ' + aa : pas.m === 6 ? 'S' + (mm / 6 + 1) + ' ' + aa
+        : d(t, { month: 'short' }) + (mm === 0 || !out.length ? ' ' + aa : '') });
+    }
+    return out;
+  }
+  function htmlGantt(d, o) {
+    var its = d.items, note = d.ignorees ? '<p class="sk-note">' + esc(o.T(d.ignorees > 1 ? 'ganttIgnoreesN' : 'ganttIgnorees').replace('{n}', o.fmtNum(d.ignorees))) + '</p>' : '';
+    if (!its.length) return htmlVide(o) + note;
+    var W = Math.max(300, Math.round(o.largeur || 640)), lmax = Math.max.apply(null, its.map(function (i) { return String(i.libelle).length; }));
+    var lw = Math.round(Math.min(W * 0.35, 180, Math.max(56, lmax * 6.4 + 12))), x0 = lw + 8, x1 = W - 12, haut = 26, rang = 26, bh = 14;
+    var H = haut + its.length * rang + 6;
+    var t0 = minListe(its.map(function (i) { return i.debut; })), t1 = maxListe(its.map(function (i) { return i.fin; })) + JOUR;
+    var auj = o.aujourdhui === true ? (function () { var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); })() : o.aujourdhui ? lireDate(o.aujourdhui) : null;
+    var X = function (t) { return x0 + (t - t0) / (t1 - t0) * (x1 - x0); };
+    var fmtD = function (t) { try { return new Date(t).toLocaleDateString(o.langue, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
+    var coul = dico(); (d.groupes || []).forEach(function (g) { coul[g.cle] = g; });
+    var base = o.couleur || o.palette[0], s = '';
+    // graduations en haut, lignes verticales sur toute la hauteur
+    var ticks = ticksTemps(t0, t1, x1 - x0, o.langue);
+    ticks.forEach(function (k) { var x = X(k.t); s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-grille"/>' + txtX(x + 3, haut - 9, k.lib, 'start'); });
+    its.forEach(function (it, i) {
+      var y = haut + i * rang, cy = y + rang / 2;
+      if (i % 2) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-gantt-fond"/>';
+      if (o.clic) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it) + ' aria-label="' + esc(it.libelle + ' : ' + fmtD(it.debut) + ' – ' + fmtD(it.fin)) + '"/>';
+      s += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
+      it.barres.forEach(function (b) {
+        var g = coul[b.s], c = g ? g.couleur : base, xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
+        var tip = it.libelle + (g ? '\n' + o.libSerie + ' : ' + g.libelle : '') + '\n' + fmtD(b.a) + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
+          + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (it.info ? '\n' + it.info : '');
+        s += '<g' + attrTip(tip) + attrClicSouris(o, it) + (o.clic ? ' class="sk-clic"' : '') + '>'
+          + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"' + (b.av != null ? ' fill-opacity="0.35"' : '') + '/>'
+          + (b.av ? '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + (w * b.av).toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"/>' : '')
+          + '</g>';
+      });
+    });
+    if (auj != null && auj >= t0 && auj <= t1) {
+      var xa = X(auj);
+      s += '<line x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>' + txtX(xa + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
+    }
+    return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
+      + '<svg class="sk-svg sk-axes sk-gantt" viewBox="0 0 ' + W + ' ' + (H + (auj != null ? 8 : 0)) + '" role="' + (o.clic ? 'group' : 'img') + '" aria-label="' + esc(o.T('ariaGantt')) + '">' + s + '</svg>' + note;
+  }
+
   function rendre(type, items, o) {
     if (type === 'histogramme') {
       var mh = o.series ? 'empilees' : 'simple';
@@ -1479,12 +1609,17 @@
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
       if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
       if (cf.type === 'nuage') {
-        var nu = preparerNuage(lignes, cf, C, filtrer);
+        var nu = preparerNuage(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
         api.items = []; corps.innerHTML = legende + htmlNuage(nu, o); return;
       }
       if (cf.type === 'bulles') {
         var bu = preparerBulles(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
         api.items = bu.items; corps.innerHTML = legende + htmlBulles(bu, o); return;
+      }
+      if (cf.type === 'gantt') {
+        var ga = preparerGantt(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
+        if (cf.infobulle) ga.items.forEach(function (it) { it.info = lignesInfo(it.lignes, cf.infobulle, C); });
+        api.items = ga.items; corps.innerHTML = legende + htmlGantt(ga, Object.assign(o, { langue: C.langue, aujourdhui: cf.aujourdhui })); return;
       }
       if (cf.type === 'heatmap') { api.items = preparerHeatmap(lignes, cf, C); corps.innerHTML = htmlHeatmap(api.items, o); return; }
       if (cf.type === 'carte') { var ca = preparerCarte(lignes, cf, C); api.items = ca.items; corps.innerHTML = htmlCarte(ca, o); return; }
@@ -1534,7 +1669,7 @@
       if (actif === it.cle) { api.fermerDetail(); return null; }
       actif = it.cle; marquer();
       var d = cfg.detail, m = cfg.mesure || {};
-      var unite = typeof m.unite === 'function' ? m.unite(it.valeur) : (m.unite || '');
+      var unite = typeof m.unite === 'function' ? m.unite(it.valeur) : (m.unite || (cfg.type === 'gantt' ? C.T('jours').replace('{n} ', '') : ''));
       var titre = typeof d.titre === 'function' ? d.titre(it) : (d.titre || '');
       zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b> — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : '')
         + (titre ? ' · ' + esc(titre) : '') + '</span><button type="button" class="sk-x" title="' + esc(C.T('fermer')) + '" aria-label="' + esc(C.T('fermer')) + '">✕</button></div>'
@@ -1588,5 +1723,6 @@
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },
     infoLignes: function (lignes, defs, cfg) { return lignesInfo(lignes, defs, contexte(cfg)); },
     infobulle: infobulle, exporterPng: exporterPng, encreSur: encreSur, pctTxt: pctTxt,
+    lireDate: function (v, fin) { var t = lireDate(v, !!fin); return t == null ? null : new Date(t); },
   };
 })(typeof window !== 'undefined' ? window : this);
