@@ -3,6 +3,14 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+### Démonstration
+- **Bouton « + Ajouter »** à la place de « Ajouter une tuile » et « Ajouter un KPI » : un menu propose « Une tuile »
+  (graphique, carte, Gantt…) ou « Un KPI » (chiffre clé en tête de page), puis ouvre la même fenêtre qu'avant. Flèches,
+  Début / Fin, Entrée, Échap et clic à côté ; le focus revient au bouton à la fermeture de la fenêtre ; le menu reste dans
+  l'écran (recalé sur l'autre bord si besoin). Le menu ⋯ du jeu et celui-ci partagent le même code (`menuDeroulant`).
+
 ## [0.6.0] — 2026-12-09
 
 Registre des types (`StatsKit.types`), rendu factorisé et `StatsKit.esc` ; nuage par série et diagramme de Gantt ;

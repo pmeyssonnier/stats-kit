@@ -372,9 +372,9 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   toute la page (🎨) ou par tuile, thème clair / sombre (au départ celui du système, suivi tant qu'on n'a pas choisi).
 - **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel ; la page s'ouvre
   avec environ 0,5 Mo au lieu de 1,4 Mo. En cas d'échec (hors ligne), un message le dit et un nouveau clic réessaie.
-- **Tuiles et KPI** ajoutés ou modifiés au formulaire (onglets Données, Apparence, Détail au clic) ; le JSON généré s'affiche à
-  côté sur demande (« { } JSON »), synchronisé en direct et validé (colonnes existantes, tranches, couleurs, formats, couple
-  graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
+- **Tuiles et KPI** ajoutés (bouton « + Ajouter » : Une tuile ou Un KPI) ou modifiés (✏️) au formulaire (onglets Données,
+  Apparence, Détail au clic) ; le JSON généré s'affiche à côté sur demande (« { } JSON »), synchronisé en direct et validé
+  (colonnes existantes, tranches, couleurs, formats, couple graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
 - **Import** CSV ou Excel ; **export** CSV (anti-formule) ou Excel : feuille `donnees`, feuille `configuration` (une ligne JSON
   par KPI, tuile, sélecteur ou colonne dérivée, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
   hiérarchique et ce qui est retenu, en lecture seule).

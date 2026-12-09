@@ -90,6 +90,12 @@ main { max-width: var(--page-largeur); margin: 0 auto; padding: 24px var(--page-
 .menu-jeu button:hover, .menu-jeu button:focus-visible { background: var(--c-surface-2); outline: none; }
 .menu-jeu button.danger { color: var(--c-alerte); }
 .menu-jeu button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+/* Bouton « + Ajouter ▾ » : menu Une tuile / Un KPI, sous le bouton, aligné à gauche */
+.menu-ajout { position: relative; }
+.menu-ajout .menu-jeu { left: 0; right: auto; }
+.menu-ajout .menu-jeu b { display: block; font-weight: 600; }
+.menu-aide { display: block; font-size: 12px; color: var(--c-texte-2); }
+.chevron { font-size: 11px; opacity: .85; }
 .jeu-btn:focus-visible, .intro-jeu input:focus-visible { outline: 2px solid var(--intro-focus); outline-offset: 1px; }
 .intro .resume { font-size: 12px; font-variant-numeric: tabular-nums; }
 .message { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--rayon-m); font-size: 13px; background: var(--c-surface-2); }

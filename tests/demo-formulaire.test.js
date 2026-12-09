@@ -33,7 +33,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const pf = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();   // page neuve : aucune fenêtre héritée
   await pf.goto(p.url()); await pf.waitForSelector('#grille .carte');
   await pf.selectOption('#selJeu', 'C'); await pf.waitForFunction(() => /744 lignes/.test(document.getElementById('resume').textContent));
-  await pf.click('#btnAjout'); await pf.selectOption('#fType', 'combine');
+  await pf.click('#btnAjout'); await pf.click('#mAjoutTuile'); await pf.selectOption('#fType', 'combine');
   const serieCombine = await pf.isVisible('#fSerie');
   await pf.selectOption('#fDim', 'mois'); await pf.selectOption('#fSerie', 'region');
   const jC = JSON.parse(await pf.inputValue('#fJson'));
@@ -82,18 +82,18 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(ax.points === 4000 && /4\D?000 points sur 5\D?000/.test(ax.note), 'nuage de 5 000 lignes : échantillon régulier de 4 000 points, signalé → ' + ax.note);
   A(ax.barresNeg === 1, 'barres + ligne : barre négative sous l’axe zéro, dans la couleur des négatifs');
   // Formulaire : nuage (axes x / y) et barres + ligne (mesure de la ligne)
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'nuage');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'nuage');
   const vis = await p.evaluate(() => ({ x: !document.getElementById('fX').closest('label').hidden, mes: !document.getElementById('fMesure').closest('label').hidden, dim: document.getElementById('lblDim').textContent }));
   await p.click('#tDonnees'); await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.selectOption('#fDim', 'region'); await p.click('#fValider');
   const tn = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
   A(vis.x && !vis.mes && vis.dim === 'Couleur des points' && tn.type === 'nuage' && tn.x.champ === 'revenu_median' && tn.y.champ === 'chomage_pct' && tn.dimension.champ === 'region',
     'formulaire « Nuage » : axes x / y, couleur des points, sans mesure → ' + JSON.stringify({ x: tn.x, y: tn.y }));
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'combine'); await p.selectOption('#fDim', 'mois');
   await p.click('#tDonnees'); await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'deces'); await p.selectOption('#fMesureL', 'moyenne'); await p.selectOption('#fChampL', 'chomage_pct'); await p.click('#fValider');
   const tc = await p.evaluate(() => { const l = window.Demo.courant().tuiles; const c = document.querySelectorAll('#grille .carte'); return { t: l[l.length - 1], svg: !!c[c.length - 1].querySelector('.sk-axe-droit') }; });
   A(tc.t.type === 'combine' && tc.t.mesure.champ === 'deces' && tc.t.mesureLigne.type === 'moyenne' && tc.t.mesureLigne.champ === 'chomage_pct' && tc.t.large && tc.svg,
     'formulaire « Barres + ligne » : barres = somme des décès, ligne = chômage moyen (axe de droite)');
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'aires'); await p.selectOption('#fSerie', 'region'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'chomage_pct'); await p.click('#fValider');
   A(await p.evaluate(() => /Aires empilées/.test(document.getElementById('dlgErreur').textContent)), 'formulaire : aires empilées d’une moyenne refusées');
   await p.click('#fAnnuler');
   const vNu = await p.evaluate(() => [DemoSpec.erreurs({ type: 'nuage', x: { champ: 'a' } }), DemoSpec.erreurs({ type: 'combine', dimension: { champ: 'm' } })]);
@@ -125,7 +125,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   // « Automatique » d'après les données : mois → lignes ; 3 régions (comptage) → anneau ; 12 provinces → treemap ; colonne numérique (comptage) → histogramme
   const autoTypes = [];
   for (const [dim, det, mes, champ] of [['commune', 'mois', 'compte', ''], ['mois', 'region', 'compte', ''], ['region', 'province', 'somme', 'naissances'], ['region', 'revenu_median', 'compte', '']]) {
-    await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
+    await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', dim); await p.selectOption('#fMesure', mes);
     if (champ) await p.click('#tDonnees'); await p.selectOption('#fChamp', champ);
     await p.click('#tDetail'); await p.selectOption('#fDetail', det); await p.click('#fValider');
     autoTypes.push(det + '→' + await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].detail.type; }));
@@ -134,7 +134,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     'graphique du détail automatique d’après les données : dates → lignes, ≤ 5 valeurs → anneau, ≤ 25 → treemap, colonne numérique → histogramme → ' + autoTypes.join(' '));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.splice(c.tuiles.length - 4, 4); window.Demo.choisir(c); });
   // Sous-titre, top N, filtre (Données) ; couleur unique, format, largeur (Apparence)
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'commune');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'commune');
   await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
   await p.fill('#fTitre', 'Naissances flamandes'); await p.fill('#fSousTitre', 'Top 5 des communes'); await p.fill('#fTop', '5');
   const filtreCache = await p.evaluate(() => document.getElementById('fFiltreVal').closest('label').hidden);
@@ -163,7 +163,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.click('#kpis .sk-kpi:nth-child(1) [data-modifier-kpi]'); await p.selectOption('#kCouleurMode', ''); await p.click('#fValider');
   A(await p.evaluate(() => !('couleur' in window.Demo.courant().kpis[0])), 'KPI : « Par défaut » retire la couleur');
   // Titre et mesure du détail au formulaire (onglet Détail au clic) : écrits dans le JSON, relus, gardés quand on ne change que le titre
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
   await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'naissances');
   await p.click('#tDetail');
   const avantDet = await p.evaluate(() => ({ titre: document.getElementById('fDetTitre').closest('label').hidden, champ: document.getElementById('lblDetChamp').hidden }));
@@ -219,7 +219,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(sv.titre === 'CA (retitré)' && sv.legende === false && sv.couleurNegative === '#123456' && sv.hauteur === 180 && sv.mesure.unite === '€' && sv.reglageInconnu.a === 1 && sv.detail.ratio === 34,
     'titre changé au formulaire puis Enregistrer : tous les réglages avancés gardés → ' + JSON.stringify({ t: sv.titre, l: sv.legende, h: sv.hauteur, r: sv.detail && sv.detail.ratio }));
   // KPI « nombre de ménages » (compte, une fois par ménage) : le formulaire garde « une fois par »
-  await p.click('#btnAjoutKpi');
+  await p.click('#btnAjout'); await p.click('#mAjoutKpi');
   await p.fill('#fJson', JSON.stringify({ libelle: 'Clients', mesure: { type: 'compte', distinct: 'client' }, couleur: '#00897b', infobulle: [{ type: 'somme', champ: 'montant', libelle: 'CA : {n}' }] }));
   await p.waitForFunction(() => document.getElementById('kLibelle').value === 'Clients');
   await p.fill('#kLibelle', 'Clients (une fois)'); await p.click('#fValider');

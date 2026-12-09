@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=15c89a5ace">
-<link rel="stylesheet" href="app.css?v=70f42eabd4">
+<link rel="stylesheet" href="app.css?v=5d213c9964">
 </head>
 <body>
 <header class="bandeau">
@@ -77,8 +77,14 @@
         <label class="choix-palette" title="Palette de tous les graphiques (une tuile peut avoir la sienne)">Palette <select id="selPalette"></select><span class="apercu" id="apercuPalette" aria-hidden="true"></span></label>
       </div>
       <div class="outils-actions">
-        <button type="button" id="btnAjout" class="bouton plein"><span aria-hidden="true">+</span> Ajouter une tuile</button>
-        <button type="button" id="btnAjoutKpi" class="bouton clair">Ajouter un KPI</button>
+        <div class="menu-ajout">
+          <button type="button" id="btnAjout" class="bouton plein" aria-haspopup="menu" aria-expanded="false" aria-controls="menuAjout"
+            title="Ajouter une tuile (graphique) ou un KPI (chiffre clé)"><span aria-hidden="true">+</span> Ajouter <span aria-hidden="true" class="chevron">▾</span></button>
+          <div id="menuAjout" class="menu-jeu" role="menu" aria-label="Ajouter" hidden>
+            <button type="button" role="menuitem" id="mAjoutTuile" tabindex="-1"><b><span aria-hidden="true">📊</span> Une tuile</b><span class="menu-aide">graphique, carte, Gantt…</span></button>
+            <button type="button" role="menuitem" id="mAjoutKpi" tabindex="-1"><b><span aria-hidden="true">🔢</span> Un KPI</b><span class="menu-aide">un chiffre clé en tête de page</span></button>
+          </div>
+        </div>
         <button type="button" id="btnAuto" class="bouton discret" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">Tuiles automatiques</button>
         <button type="button" id="btnOrigine" class="bouton discret" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux KPI et tuiles d'origine du jeu">Tuiles d'origine</button>
       </div>
@@ -252,10 +258,10 @@
 <script src="js/auto.js?v=fa71d3762e"></script>
 <script src="js/io.js?v=a7aad385b7"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
-<script src="js/formulaire.js?v=778957358f"></script>
+<script src="js/formulaire.js?v=b00048e993"></script>
 <script src="js/selecteurs.js?v=54e9bf6c7d"></script>
 <script src="js/derivees.js?v=6e91216e03"></script>
 <script src="js/donnees-demo.js?v=ea7d0f0119"></script>
-<script src="js/app.js?v=e7f2bf2e7a"></script>
+<script src="js/app.js?v=af635ce799"></script>
 </body>
 </html>

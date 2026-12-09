@@ -669,8 +669,6 @@
     $('fAnnuler').addEventListener('click', fermerDlg);
     $('dlgFermer').addEventListener('click', fermerDlg);
     $('dlgTuile').addEventListener('close', function () { edition = null; surligner(); });
-    $('btnAjout').addEventListener('click', function () { ouvrirDlg('tuile'); });
-    $('btnAjoutKpi').addEventListener('click', function () { ouvrirDlg('kpi'); });
     $('ongletsForm').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) choisirSous(b.dataset.sous); });
     $('ongletsForm').addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

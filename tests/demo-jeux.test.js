@@ -48,7 +48,7 @@ const { ouvrirDemo, CSV } = require('./_demo');
     const r = { rangs: el.querySelectorAll('.sk-gantt-lib').length, txt: el.textContent, tip: [...el.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')).join(' / ') }; el.remove(); return r; });
   A(gi.rangs === 2 && /2 lignes ignorées/.test(gi.txt) && /\(59 j\)/.test(gi.tip), 'Gantt : dates illisibles ou fin < début → lignes ignorées et signalées ; AAAA-MM en fin = dernier jour du mois → ' + JSON.stringify(gi));
   // Formulaire : créer un Gantt
-  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
   const fg = await p.evaluate(() => ({ deb: document.getElementById('fDebut').value, fin: document.getElementById('fFin').value, av: document.getElementById('fAvance').value,
     vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
     cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));

@@ -99,7 +99,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   // KPI : ✏️ ✕ sur chaque indicateur ; ➕ Ajouter un KPI ; modification (formulaire, couleur gardée) ; JSON ; suppression + Annuler
   const kp = await p.evaluate(() => ({ n: document.querySelectorAll('#kpis .sk-kpi').length, ico: [...document.querySelectorAll('#kpis .sk-kpi')].every(k => k.querySelector('[data-modifier-kpi]') && k.querySelector('[data-supprimer-kpi]')) }));
   A(kp.n === 6 && kp.ico, 'chaque KPI porte ✏️ et ✕ (' + kp.n + ' KPI)');
-  await p.click('#btnAjoutKpi');
+  await p.click('#btnAjout'); await p.click('#mAjoutKpi');
   A(await p.evaluate(() => /Ajouter un KPI/.test(document.getElementById('dlgTitre').textContent) && !document.getElementById('pFormKpi').hidden && document.getElementById('pForm').hidden), '➕ Ajouter un KPI : fenêtre avec les champs du KPI (pas ceux des tuiles)');
   await p.fill('#kLibelle', 'Montant maximum'); await p.selectOption('#kMesure', 'max'); await p.selectOption('#kChamp', 'montant'); await p.selectOption('#kFormat', 'euros'); await p.click('#fValider');
   const ajKpi = await p.evaluate(() => { const els = document.querySelectorAll('#kpis .sk-kpi'), d = els[els.length - 1]; return { n: els.length, val: d.querySelector('.sk-kpi-val').textContent, lbl: d.querySelector('.sk-kpi-lbl').textContent, def: window.Demo.courant().kpis[6] }; });

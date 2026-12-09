@@ -86,19 +86,42 @@
     prefs.noms = noms; prefs.masques = masques.map(function (j) { return j.id; }); ecrireStockage(CLE_PREFS, prefs);
   }
   // ── Menu ⋯ du jeu : Renommer, Supprimer, Rétablir les jeux de démonstration (flèches, Échap, clic à côté) ──
-  function itemsMenu() { return Array.prototype.filter.call($('menuJeu').querySelectorAll('[role="menuitem"]'), function (b) { return !b.hidden; }); }
-  function ouvrirMenu() {
+  // Menu déroulant (bouton aria-haspopup + liste role="menu") : flèches, Début / Fin, Échap (focus rendu au bouton), Tab, clic à côté.
+  // avant() prépare les entrées à l'ouverture. Sert au menu ⋯ du jeu et au bouton « + Ajouter ».
+  function menuDeroulant(bouton, liste, avant) {
+    function items() { return Array.prototype.filter.call(liste.querySelectorAll('[role="menuitem"]'), function (b) { return !b.hidden; }); }
+    function ouvrir() {
+      if (avant) avant();
+      liste.style.left = liste.style.right = ''; liste.hidden = false; bouton.setAttribute('aria-expanded', 'true');
+      // Gardé dans l'écran : recalé sur l'autre bord du bouton s'il déborde
+      var r = liste.getBoundingClientRect(), w = document.documentElement.clientWidth;
+      if (r.right > w) { liste.style.left = 'auto'; liste.style.right = '0'; } else if (r.left < 0) { liste.style.left = '0'; liste.style.right = 'auto'; }
+      items()[0].focus();
+    }
+    function fermer(focus) {
+      if (liste.hidden) return;
+      liste.hidden = true; bouton.setAttribute('aria-expanded', 'false'); if (focus) bouton.focus();
+    }
+    bouton.addEventListener('click', function () { if (liste.hidden) ouvrir(); else fermer(true); });
+    bouton.addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && liste.hidden) { e.preventDefault(); ouvrir(); } });
+    liste.addEventListener('keydown', function (e) {
+      var l = items(), i = l.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); fermer(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
+      else if (e.key === 'Tab') fermer(false);
+    });
+    document.addEventListener('click', function (e) { if (!liste.hidden && !liste.contains(e.target) && !bouton.contains(e.target)) fermer(false); });
+    return { fermer: fermer };
+  }
+  function preparerMenuJeu() {
     var seul = jeux.length < 2;
     $('mSupprimer').setAttribute('aria-disabled', String(seul));
     $('mSupprimer').title = seul ? 'Il faut garder au moins un jeu de données.' : '';
     $('mRetablir').hidden = !masques.length;
     $('mRetablir').textContent = '↺ Rétablir les jeux de démonstration (' + masques.length + ')';
-    $('menuJeu').hidden = false; $('btnMenuJeu').setAttribute('aria-expanded', 'true'); itemsMenu()[0].focus();
   }
-  function fermerMenu(focus) {
-    if ($('menuJeu').hidden) return;
-    $('menuJeu').hidden = true; $('btnMenuJeu').setAttribute('aria-expanded', 'false'); if (focus) $('btnMenuJeu').focus();
-  }
+  function fermerMenu(focus) { if (menuJeu) menuJeu.fermer(focus); }
   // Suppression (après confirmation) : un jeu livré est seulement retiré de la liste (rétablissable) ; un jeu importé est oublié.
   function demanderSuppressionJeu() {
     if (jeux.length < 2) { message('Il faut garder au moins un jeu de données.', 'alerte'); return; }
@@ -348,16 +371,11 @@
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
   if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
-  $('btnMenuJeu').addEventListener('click', function () { if ($('menuJeu').hidden) ouvrirMenu(); else fermerMenu(true); });
-  $('btnMenuJeu').addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && $('menuJeu').hidden) { e.preventDefault(); ouvrirMenu(); } });
-  $('menuJeu').addEventListener('keydown', function (e) {
-    var l = itemsMenu(), i = l.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); fermerMenu(true); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
-    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
-    else if (e.key === 'Tab') fermerMenu(false);
-  });
-  document.addEventListener('click', function (e) { if (!$('menuJeu').hidden && !e.target.closest('#menuJeu, #btnMenuJeu')) fermerMenu(false); });
+  var menuJeu = menuDeroulant($('btnMenuJeu'), $('menuJeu'), preparerMenuJeu);
+  // « + Ajouter » : le menu se ferme en rendant le focus au bouton, que la fenêtre lui rendra à sa fermeture
+  var menuAjout = menuDeroulant($('btnAjout'), $('menuAjout'));
+  $('mAjoutTuile').addEventListener('click', function () { menuAjout.fermer(true); form.ouvrir('tuile'); });
+  $('mAjoutKpi').addEventListener('click', function () { menuAjout.fermer(true); form.ouvrir('kpi'); });
   $('mRenommer').addEventListener('click', function () { fermerMenu(false); ouvrirNom(); });
   $('mSupprimer').addEventListener('click', function () {
     if (this.getAttribute('aria-disabled') === 'true') { fermerMenu(true); message('Il faut garder au moins un jeu de données.', 'alerte'); return; }
