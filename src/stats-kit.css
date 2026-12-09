@@ -107,6 +107,16 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
   border-radius: var(--sk-rayon-l); padding: 10px 12px; min-width: 0; }
 .sk-kpi-val { font-size: 22px; font-weight: bold; color: var(--sk-encre); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-kpi-lbl { font-size: 11.5px; color: var(--sk-encre-2); margin-top: 2px; }
+/* Bloc de type « kpi » : un grand chiffre (liseré de couleur), ou un chiffre par valeur de la dimension */
+.sk-kpi-bloc { border-left: 4px solid var(--sk-kpi, var(--sk-accent)); padding: 2px 0 2px 12px; }
+.sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: 30px; line-height: 1.15; }
+.sk-kpi-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px 14px; }
+.sk-kpi-liste .sk-kpi-val { font-size: 20px; }
+.sk-kpi-item { min-width: 0; border-radius: var(--sk-rayon); }
+.sk-kpi-item.sk-clic { cursor: pointer; }
+.sk-kpi-item.sk-clic:hover, .sk-kpi-item.sk-actif { background: var(--sk-surface-2); }
+.sk-kpi-item.sk-actif { box-shadow: inset 2px 0 0 var(--sk-accent); }
+.sk-kpi-item:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 
 /* ── Infobulle (posée sur <html>) ── */
 #skTip { position: fixed; left: 0; top: 0; max-width: min(320px, 90vw); background: var(--c-entete, #1a237e); color: var(--c-sur-plein, #fff);
@@ -166,3 +176,35 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-gantt g.sk-clic:hover rect, .sk-gantt g.sk-actif rect { stroke: var(--sk-encre-2); stroke-width: 1; }
 .sk-gantt-auj { stroke: var(--sk-negatif); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .sk-gantt-auj-txt { fill: var(--sk-negatif); }
+
+/* ── Table et tableau croisé : en-tête et total collés au bord de la zone qui défile, 1ʳᵉ colonne collée à gauche ── */
+.sk-table-zone { max-height: 440px; overflow: auto; border: 1px solid var(--sk-bordure); border-radius: var(--sk-rayon-m); }
+.sk-table-zone:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; }
+.sk-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sk-table th, .sk-table td { padding: 5px 9px; text-align: left; border-bottom: 1px solid var(--sk-bordure); white-space: nowrap; background: var(--sk-surface); }
+.sk-table thead th { position: sticky; top: 0; z-index: 2; background: var(--sk-surface-2); color: var(--sk-encre-2); font-weight: 600; }
+.sk-table tbody th, .sk-table tfoot th { position: sticky; left: 0; z-index: 1; font-weight: normal; color: var(--sk-encre); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.sk-table thead th:first-child { left: 0; z-index: 3; }
+.sk-table tfoot th, .sk-table tfoot td { position: sticky; bottom: 0; font-weight: bold; border-top: 2px solid var(--sk-bordure); border-bottom: 0; }
+.sk-table tfoot th { z-index: 2; }
+.sk-table .sk-num { text-align: right; }
+.sk-table .sk-total { font-weight: bold; }
+.sk-table .sk-coin { color: var(--sk-encre-3); font-weight: normal; font-size: 11px; }
+.sk-table .sk-repete { color: var(--sk-encre-3); }
+.sk-table .sk-case-vide { color: var(--sk-encre-3); }
+.sk-table td.sk-fonce { color: #fff; }
+.sk-tri { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }
+.sk-tri:hover { color: var(--sk-accent); }
+.sk-tri:focus-visible, .sk-table [data-sk-cle]:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; border-radius: 2px; }
+.sk-table tr.sk-clic:hover > *, .sk-table td.sk-clic:hover { background: var(--sk-surface-2); }
+.sk-table tr.sk-actif > * { background: var(--sk-surface-2); }
+.sk-table tr.sk-actif > :first-child { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.sk-table td.sk-actif { box-shadow: inset 0 0 0 2px var(--sk-accent); }
+@media (pointer: coarse) { .sk-table th, .sk-table td { padding-block: 11px; } }
+
+/* ── Jauge (demi-cercle) ── */
+.sk-jauge { width: 100%; max-width: 320px; margin: 0 auto; }
+.sk-jauge-piste { stroke: var(--sk-piste); }
+.sk-jauge-val { font-weight: bold; fill: var(--sk-encre); font-variant-numeric: tabular-nums; }
+.sk-jauge-cible { stroke: var(--sk-encre); stroke-width: 2.5; }
+.sk-jauge g.sk-clic:hover > .sk-bande, .sk-jauge g.sk-actif > .sk-bande { fill: var(--sk-encre-3); fill-opacity: .06; }

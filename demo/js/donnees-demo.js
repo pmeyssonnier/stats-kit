@@ -4,7 +4,7 @@
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
  *   C. des indicateurs communaux mensuels (valeurs négatives, séries dans le temps) ;
  *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps).
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, kpis, tuiles }.
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, tuiles } (les KPI sont des tuiles de type « kpi »).
  */
 (function (root) {
   'use strict';
@@ -51,16 +51,16 @@
   var A = {
     id: 'A', nom: 'A — population fictive', description: 'Champs de type enquête : ménage, sexe, âge, nationalité, état civil.',
     lignes: personnes,
-    kpis: [
-      { libelle: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
-      { libelle: 'Personnes', mesure: { type: 'compte' } },
-      { libelle: 'Taille moyenne des ménages', mesure: { type: 'moyenne', champ: 'taille_menage', distinct: 'nr_hh' }, decimales: 1 },
-      { libelle: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
-      { libelle: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
-      { libelle: '% hommes', mesure: { type: 'part', champ: 'sexe', valeur: 'M' }, decimales: 0, suffixe: ' %', couleur: '#1a237e' },
-      { libelle: '% femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#c2185b' },
-    ],
     tuiles: [
+      // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
+      { type: 'kpi', titre: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
+      { type: 'kpi', titre: 'Personnes', mesure: { type: 'compte' } },
+      { type: 'kpi', titre: 'Taille moyenne des ménages', mesure: { type: 'moyenne', champ: 'taille_menage', distinct: 'nr_hh' }, decimales: 1 },
+      { type: 'kpi', titre: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
+      { type: 'kpi', titre: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
+      { type: 'kpi', titre: '% hommes', mesure: { type: 'part', champ: 'sexe', valeur: 'M' }, decimales: 0, suffixe: ' %', couleur: '#1a237e' },
+      { type: 'kpi', titre: '% femmes', mesure: { type: 'part', champ: 'sexe', valeur: 'F' }, decimales: 0, suffixe: ' %', couleur: '#c2185b' },
+      // Graphiques
       { type: 'treemap', titre: 'Nationalités', dimension: { champ: 'nationalite', libelles: PAYS, top: 9, autres: 'Autres nationalités' }, infobulle: MESURES_POP },
       { type: 'pyramide', titre: 'Pyramide des âges', sousTitre: 'Cliquer une tranche : nationalités de la tranche',
         dimension: { champ: 'age', classes: TRANCHES }, series: SEXE, mesure: { type: 'compte', unite: 'personnes' }, detail: DETAIL_NAT },
@@ -105,15 +105,22 @@
   var B = {
     id: 'B', nom: 'B — ventes fictives', description: "Champs sans rapport avec l'enquête : preuve que StatsKit n'est lié à aucun métier.",
     lignes: ventes,
-    kpis: [
-      { libelle: 'Commandes', mesure: { type: 'compte' } },
-      { libelle: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
-      { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros' },
-      { libelle: 'Panier médian', mesure: { type: 'mediane', champ: 'montant' }, format: 'euros' },
-      { libelle: 'Clients distincts', mesure: { type: 'distinct', champ: 'client' } },
-      { libelle: 'Part du Web', mesure: { type: 'part', champ: 'canal', valeur: 'Web' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
-    ],
     tuiles: [
+      // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
+      { type: 'kpi', titre: 'Commandes', mesure: { type: 'compte' } },
+      { type: 'kpi', titre: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
+      { type: 'kpi', titre: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros' },
+      { type: 'kpi', titre: 'Panier médian', mesure: { type: 'mediane', champ: 'montant' }, format: 'euros' },
+      { type: 'kpi', titre: 'Clients distincts', mesure: { type: 'distinct', champ: 'client' } },
+      { type: 'kpi', titre: 'Part du Web', mesure: { type: 'part', champ: 'canal', valeur: 'Web' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
+      { type: 'kpi', titre: "Chiffre d'affaires par canal", dimension: { champ: 'canal' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
+      { type: 'kpi', titre: 'Paniers', mesures: [   // plusieurs indicateurs dans une tuile
+        { libelle: 'Panier minimum', mesure: { type: 'min', champ: 'montant' }, format: 'euros' },
+        { libelle: 'Panier médian', mesure: { type: 'mediane', champ: 'montant' }, format: 'euros', couleur: '#00897b' },
+        { libelle: 'Panier maximum', mesure: { type: 'max', champ: 'montant' }, format: 'euros', couleur: '#c62828' },
+        { libelle: 'Articles par commande', mesure: { type: 'moyenne', champ: 'quantite' }, decimales: 1 },
+      ] },
+      // Graphiques
       { type: 'barres', titre: "Chiffre d'affaires par catégorie", sousTitre: 'Cliquer une catégorie : répartition par région', couleur: '#00897b',
         dimension: { champ: 'categorie', top: 6, autres: 'Autres catégories' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros', infobulle: MESURES_VENTES,
         detail: { type: 'treemap', titre: 'par région', dimension: { champ: 'region' }, mesure: { type: 'somme', champ: 'montant' }, ratio: 34 } },
@@ -129,6 +136,17 @@
       { type: 'sankey', titre: 'Région → Canal → Tranche de montant', large: true, niveaux: [
         { champ: 'region' }, { champ: 'canal' },
         { champ: 'montant', classes: [[0, 49, '< 50 €'], [50, 199, '50 – 199 €'], [200, 999, '200 – 999 €'], [1000, null, '1 000 € et +']], couleur: '#90a4ae' }] },
+      // table : une colonne par mesure, total, tri au clic sur un en-tête
+      { type: 'table', titre: 'Ventes par catégorie', sousTitre: 'Cliquer un en-tête : trier ; une ligne : répartition par région', dimension: { champ: 'categorie' },
+        mesures: [{ libelle: 'Commandes', mesure: { type: 'compte' } }, { libelle: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
+          { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros', couleur: '#6a1b9a' }, { libelle: 'Articles', mesure: { type: 'somme', champ: 'quantite' } }],
+        detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
+      { type: 'croise', titre: "Chiffre d'affaires : région × canal", sousTitre: 'Totaux de ligne et de colonne ; cliquer une case : ses catégories', chaleur: true,
+        dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] }, colonnes: { champ: 'canal' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros',
+        detail: { type: 'treemap', titre: 'par catégorie', dimension: { champ: 'categorie' }, ratio: 34 } },
+      { type: 'jauge', titre: 'Part des commandes Web', sousTitre: 'Objectif : 50 %', mesure: { type: 'part', champ: 'canal', valeur: 'Web' }, decimales: 0, suffixe: ' %',
+        seuils: [{ valeur: 0, couleur: '#c62828', libelle: 'Sous 30 % : à relancer' }, { valeur: 30, couleur: '#f9a825' }, { valeur: 45, couleur: '#2e7d32', libelle: 'Proche de l’objectif' }], cible: 50,
+        detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
     ],
   };
 
@@ -178,15 +196,15 @@
     id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 31 communes belges : les plus grandes villes de chaque province (11 provinces et Bruxelles-Capitale).',
     lignes: indic,
     selecteurs: [{ niveaux: ['region', 'province', 'commune'], chemins: [] }],   // région › province › commune (ville)
-    kpis: [
-      { libelle: 'Naissances', mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
-      { libelle: 'Décès', mesure: { type: 'somme', champ: 'deces' }, format: 'entier' },
-      { libelle: 'Solde naturel', mesure: { type: 'somme', champ: 'solde_naturel' }, format: 'entier', couleur: '#00897b' },
-      { libelle: 'Solde migratoire', mesure: { type: 'somme', champ: 'solde_migratoire' }, format: 'entier', couleur: '#c62828' },
-      { libelle: 'Chômage moyen', mesure: { type: 'moyenne', champ: 'chomage_pct' }, decimales: 1, suffixe: ' %' },
-      { libelle: 'Revenu médian', mesure: { type: 'mediane', champ: 'revenu_median' }, format: 'euros' },
-    ],
     tuiles: [
+      // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
+      { type: 'kpi', titre: 'Naissances', mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
+      { type: 'kpi', titre: 'Décès', mesure: { type: 'somme', champ: 'deces' }, format: 'entier' },
+      { type: 'kpi', titre: 'Solde naturel', mesure: { type: 'somme', champ: 'solde_naturel' }, format: 'entier', couleur: '#00897b' },
+      { type: 'kpi', titre: 'Solde migratoire', mesure: { type: 'somme', champ: 'solde_migratoire' }, format: 'entier', couleur: '#c62828' },
+      { type: 'kpi', titre: 'Chômage moyen', mesure: { type: 'moyenne', champ: 'chomage_pct' }, decimales: 1, suffixe: ' %' },
+      { type: 'kpi', titre: 'Revenu médian', mesure: { type: 'mediane', champ: 'revenu_median' }, format: 'euros' },
+      // Graphiques
       { type: 'barres', titre: 'Solde migratoire par commune', sousTitre: 'Arrivées − départs sur 24 mois : barres divergentes (axe zéro)',
         dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'solde_migratoire' }, format: 'entier',
         detail: { type: 'lignes', titre: 'mois par mois', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'solde_migratoire' } } },
@@ -438,14 +456,14 @@
     selecteurs: [{ niveaux: ['continent', 'pays'], chemins: [] }],   // sélecteur hiérarchique de la page (choix multiple)
     description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
     lignes: pays,
-    kpis: [
-      { libelle: 'Pays', mesure: { type: 'distinct', champ: 'iso3' } },
-      { libelle: 'Années', mesure: { type: 'distinct', champ: 'annee' } },
-      { libelle: 'Espérance de vie moyenne', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans' },
-      { libelle: 'PIB / hab. médian', mesure: { type: 'mediane', champ: 'pib_hab' }, format: 'euros' },
-      { libelle: 'Accès à internet (moyenne)', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
-    ],
     tuiles: [
+      // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
+      { type: 'kpi', titre: 'Pays', mesure: { type: 'distinct', champ: 'iso3' } },
+      { type: 'kpi', titre: 'Années', mesure: { type: 'distinct', champ: 'annee' } },
+      { type: 'kpi', titre: 'Espérance de vie moyenne', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans' },
+      { type: 'kpi', titre: 'PIB / hab. médian', mesure: { type: 'mediane', champ: 'pib_hab' }, format: 'euros' },
+      { type: 'kpi', titre: 'Accès à internet (moyenne)', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
+      // Graphiques
       { type: 'carte', titre: 'Espérance de vie', sousTitre: 'Moyenne 2016 – 2025 par pays ; cliquer un pays : année par année', large: true,
         fond: 'monde', cleFond: 'iso3', dimension: { champ: 'iso3', libelles: {} }, mesure: { type: 'moyenne', champ: 'esperance_vie', unite: 'ans' }, format: 'decimal',
         palette: 'verts', infobulle: [{ type: 'moyenne', champ: 'pib_hab', decimales: 0, libelle: 'PIB / hab. moyen : {n} €' }],
@@ -485,7 +503,7 @@
     ],
   };
   // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.
-  PAYS_D.forEach(function (c) { D.tuiles[0].dimension.libelles[c[0]] = c[1]; });
+  PAYS_D.forEach(function (c) { D.tuiles.find(function (t) { return t.type === 'carte'; }).dimension.libelles[c[0]] = c[1]; });
 
   // ── Jeu E : planning d'un projet fictif (diagramme de Gantt) ──
   // Une ligne par tâche (ou par séance : le comité de pilotage revient chaque mois, sur la même rangée), dates AAAA-MM-JJ,
@@ -523,13 +541,13 @@
       return { tache: t[0], phase: t[1], responsable: t[2], debut: t[3], fin: t[4], avancement: t[5], charge_j: t[6],
         duree_j: Math.round((Date.parse(t[4]) - Date.parse(t[3])) / 86400000) + 1 };
     }),
-    kpis: [
-      { libelle: 'Tâches', mesure: { type: 'distinct', champ: 'tache' } },
-      { libelle: 'Charge totale', mesure: { type: 'somme', champ: 'charge_j' }, suffixe: ' j' },
-      { libelle: 'Avancement moyen', mesure: { type: 'moyenne', champ: 'avancement' }, decimales: 0, suffixe: ' %', couleur: '#2e7d32' },
-      { libelle: 'Durée médiane d’une tâche', mesure: { type: 'mediane', champ: 'duree_j' }, suffixe: ' j' },
-    ],
     tuiles: [
+      // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
+      { type: 'kpi', titre: 'Tâches', mesure: { type: 'distinct', champ: 'tache' } },
+      { type: 'kpi', titre: 'Charge totale', mesure: { type: 'somme', champ: 'charge_j' }, suffixe: ' j' },
+      { type: 'kpi', titre: 'Avancement moyen', mesure: { type: 'moyenne', champ: 'avancement' }, decimales: 0, suffixe: ' %', couleur: '#2e7d32' },
+      { type: 'kpi', titre: 'Durée médiane d’une tâche', mesure: { type: 'mediane', champ: 'duree_j' }, suffixe: ' j' },
+      // Graphiques
       { type: 'gantt', titre: 'Planning du projet', sousTitre: 'Une barre par tâche, couleur = phase, partie foncée = avancement ; cliquer une tâche : sa charge par responsable', large: true,
         dimension: { champ: 'tache' }, debut: { champ: 'debut' }, fin: { champ: 'fin' }, avancement: { champ: 'avancement' }, aujourdhui: true,
         series: { champ: 'phase', valeurs: PHASES.valeurs },

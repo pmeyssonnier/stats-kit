@@ -1,5 +1,5 @@
 /*
- * tests/demo-aller-retour.test.js — démonstration de StatsKit : stabilité du formulaire. Pour CHAQUE tuile et CHAQUE KPI des
+ * tests/demo-aller-retour.test.js — démonstration de StatsKit : stabilité du formulaire. Pour CHAQUE tuile (graphique ou KPI) des
  * jeux A à E : ✏️ puis « Enregistrer » sans rien toucher → JSON strictement identique (réglages inconnus du formulaire compris).
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-aller-retour.test.js   (toutes les suites : npm test)
  */
@@ -10,7 +10,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const { p, fin } = await ouvrirDemo();
   for (const j of ['A', 'B', 'C', 'D', 'E']) {
     await choisirJeu(p, j);
-    for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-modifier', '#grille .carte'], ['KPI', 'kpis', 'data-modifier-kpi', '#kpis .sk-kpi']]) {
+    // chaque tuile s'ouvre dans le formulaire de son objet (graphique ou indicateur) ; tous deux doivent rendre le JSON intact
+    for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-modifier', '#grille .carte']]) {
       const n = await p.evaluate(l => window.Demo.courant()[l].length, liste), ecarts = [];
       const avant = await p.evaluate(l => JSON.stringify(window.Demo.courant()[l]), liste);
       for (let k = 0; k < n; k++) {
@@ -29,7 +30,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
       }
       const apres = await p.evaluate(l => JSON.stringify(window.Demo.courant()[l]), liste);
       if (apres !== avant) ecarts.push('liste modifiée : ' + JSON.parse(avant).length + ' → ' + JSON.parse(apres).length + ' élément(s)');
-      A(n > 0 && !ecarts.length, 'jeu ' + j + ' : ' + n + ' ' + genre + (n > 1 && genre === 'tuile' ? 's' : '') + ' ✏️ → Enregistrer sans retouche = JSON identique' + (ecarts.length ? ' → ' + ecarts.join(' | ') : ''));
+      const nk = await p.evaluate(() => window.Demo.courant().tuiles.filter(t => t.type === 'kpi').length);
+      A(n > 0 && nk > 0 && !ecarts.length, 'jeu ' + j + ' : ' + n + ' ' + genre + 's (' + nk + ' KPI, ' + (n - nk) + ' graphiques) ✏️ → Enregistrer sans retouche = JSON identique' + (ecarts.length ? ' → ' + ecarts.join(' | ') : ''));
     }
   }
   await fin();

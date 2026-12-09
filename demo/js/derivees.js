@@ -30,11 +30,10 @@
     });
     jeu.colonnes = cols; jeu.derivesAppliquees = (jeu.derivees || []).map(function (d) { return d.nom; });
   }
-  // Une colonne dérivée sert-elle à un KPI, une tuile ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
+  // Une colonne dérivée sert-elle à une tuile (KPI compris) ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
   function usagesColonne(jeu, nom, libSel) {
     var cite = function (o) { var trouve = false; JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre') trouve = true; return v; }); return trouve; };
-    return jeu.kpis.filter(cite).map(function (k) { return 'KPI « ' + k.libelle + ' »'; })
-      .concat(jeu.tuiles.filter(cite).map(function (t) { return 'tuile « ' + (t.titre || t.type) + ' »'; }))
+    return jeu.tuiles.filter(cite).map(function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; })
       .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }));
   }
 
@@ -90,7 +89,7 @@
       var d = derEnCours(), jeu = ctx.courant();
       if (DemoSpec.erreursDerivee(d, jeu.colonnes).length) return;
       jeu.derivees = (jeu.derivees || []).concat([d]); appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu();
-      ctx.message('Colonne « ' + d.nom + ' » créée (' + DemoSpec.resumeDerivee(d).replace(/^[^=]+= /, '') + ') : elle est proposée dans les tuiles, les KPI et les sélecteurs.', 'ok',
+      ctx.message('Colonne « ' + d.nom + ' » créée (' + DemoSpec.resumeDerivee(d).replace(/^[^=]+= /, '') + ') : elle est proposée dans les tuiles (graphiques et KPI) et les sélecteurs.', 'ok',
         { libelle: 'Annuler', fn: function () { retirerDerivee(jeu, d.nom, true); } });
       $('btnDerivee').focus();
     });

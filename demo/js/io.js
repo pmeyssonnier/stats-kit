@@ -1,12 +1,13 @@
 /* demo/js/io.js — IMPORT et EXPORT d'un jeu de données (CSV ou classeur Excel), 100 % local (aucun envoi).
- *   lire(fichier)            → Promise<{ nom, lignes, colonnes, config?, kpis?, tuiles?, nomJeu?, ignorees }>   (config : feuille « configuration » présente)
+ *   lire(fichier)            → Promise<{ nom, lignes, colonnes, config?, tuiles?, nomJeu?, ignorees }>   (config : feuille « configuration » présente)
  *       CSV / TSV / TXT : séparateur détecté (; , ou tabulation), guillemets gérés, BOM retiré, nombres reconnus (« 12,5 » compris ;
  *       un nombre commençant par 0 — téléphone, code — reste du texte).
  *       XLSX / XLS (SheetJS, lib/xlsx.full.min.js) : feuille « donnees » (sinon la 1re feuille), et feuille « configuration »
- *       facultative (colonnes genre | json : une ligne par indicateur « kpi » ou tuile « tuile », cf. js/spec.js) → mêmes graphiques.
+ *       facultative (colonnes genre | json : une ligne par tuile « tuile », KPI compris, cf. js/spec.js) → mêmes graphiques.
+ *       Ancien export (lignes « kpi » : { libelle, mesure, … }) : chaque KPI devient une tuile « kpi », en tête.
  *   exporterCsv(jeu)         → fichier .csv (séparateur « ; », BOM UTF-8 pour Excel, cellules =, +, -, @ précédées d'une apostrophe :
  *                              jamais exécutées comme formule). Le CSV ne porte que les DONNÉES.
- *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (indicateurs, tuiles et sélecteurs ;
+ *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
  *                              colonnes dérivées « colonne » ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
  *                              « annee = année de « mois » ») + feuille « hierarchies »
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
@@ -103,7 +104,7 @@
     });
   }
 
-  // Indicateurs et tuiles de la feuille « configuration » : ceux qui citent une colonne absente des données sont écartés (comptés).
+  // Tuiles de la feuille « configuration » : celles qui citent une colonne absente des données sont écartées (comptées).
   // Colonnes dérivées (genre « colonne ») lues en premier : les tuiles peuvent s'en servir. Leur valeur, si la feuille de données
   // l'a aussi (export précédent), est recalculée : la colonne de données du même nom est retirée par lire().
   function lireConfig(ws, colonnes) {
@@ -126,12 +127,12 @@
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
       if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80); else ignorees++; return; }
-      if (genre === 'kpi' && DemoSpec.valideKpi(obj, colonnes)) kpis.push(obj);
+      if (genre === 'kpi') { var t = DemoSpec.depuisKpi(obj); if (DemoSpec.valide(t, colonnes)) kpis.push(t); else ignorees++; }   // ancien format
       else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { kpis: kpis, tuiles: tuiles, selecteurs: selecteurs, derivees: derivees, ignorees: ignorees, nomJeu: nomJeu };
+    return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, ignorees: ignorees, nomJeu: nomJeu };
   }
 
   function lire(fichier) {
@@ -148,8 +149,8 @@
         var res = { nom: nom, colonnes: entetes, lignes: lignes, ignorees: 0 };
         if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
           var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
-          // Feuille présente = configuration voulue, même sans KPI ni tuile (on les avait tous supprimés) : pas de tuiles automatiques.
-          res.config = true; res.kpis = c.kpis; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.ignorees = c.ignorees;
+          // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
+          res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.ignorees = c.ignorees;
           if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
           // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
           var noms = c.derivees.map(function (d) { return d.nom; });
@@ -191,7 +192,7 @@
   function resumeSel(s) {
     var c = cheminsSel(s);
     return niveauxSel(s).join(' › ') + ' : ' + (c.length ? c.map(function (x) { return x.map(txt).join(' › '); }).join(', ') : 'toutes')
-      + (s.portee === 'choix' ? ' (tuiles et KPI choisis)' : '');
+      + (s.portee === 'choix' ? ' (tuiles choisies)' : '');
   }
   // Feuille « hierarchies » : pour chaque sélecteur hiérarchique, un bloc — titre, en-têtes (ses niveaux, lignes, retenu),
   // une ligne par chemin complet (continent, pays…) triée, avec le nombre de lignes de données et « oui » / « non » selon la sélection.
@@ -222,7 +223,6 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
       .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
-      .concat((jeu.kpis || []).map(function (k) { return ['kpi', JSON.stringify(k), k.libelle || '']; }))
       .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }));

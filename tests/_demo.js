@@ -32,7 +32,8 @@ async function ouvrirDemo() {
   const URL_DEMO = srv.url + '/demo/index.html', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skdemo-'));
   await p.goto(URL_DEMO, { waitUntil: 'load' });
   await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
-  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte').length, kpis: document.querySelectorAll('#kpis .sk-kpi').length,
+  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, kpis: document.querySelectorAll('#grille .carte-kpi').length,   // graphiques, tuiles KPI
+   
     resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
   const fin = async () => {
     A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));

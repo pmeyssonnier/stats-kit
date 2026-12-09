@@ -1,6 +1,6 @@
 /*
  * tests/demo-calculs.test.js — calculs PURS de la démonstration, sous Node (sans navigateur, quelques millisecondes) :
- *   js/spec.js (DemoSpec : validation des tuiles, KPI, sélecteurs et colonnes dérivées ; conversion vers StatsKit ; dates),
+ *   js/spec.js (DemoSpec : validation des tuiles (KPI compris), sélecteurs et colonnes dérivées ; conversion vers StatsKit ; dates),
  *   js/auto.js (DemoAuto : genre des colonnes, tranches, tuiles proposées) et StatsKit.lireDate.
  * Les scripts de la démo sont des scripts classiques : chargés ici sur globalThis, comme dans la page sur window.
  */
@@ -35,9 +35,30 @@ A(S.erreurs({ type: 'barres', titre: 't', dimension: { champ: 'region' }, mesure
 A(S.erreurs({ type: 'gantt', titre: 'g', dimension: { champ: 'region' }, debut: { champ: 'mois' } }, cols).length > 0, 'Gantt sans colonne de fin refusé');
 A(S.erreurs(tuile).length === 0 && S.erreurs({ type: 'barres', titre: 't', dimension: { champ: 'nimporte' } }).length === 0, 'sans liste de colonnes : pas de contrôle des colonnes');
 
-// ── DemoSpec : KPI et sélecteurs ──
-A(S.erreursKpi({ libelle: 'Lignes', mesure: { type: 'compte' } }, cols).length === 0 && S.valideKpi({ libelle: 'CA', mesure: { type: 'somme', champ: 'ca' } }, cols), 'KPI valides');
-A(/champ/.test(S.erreursKpi({ libelle: 'k', mesure: { type: 'moyenne' } }, cols)[0]), 'KPI : mesure sans colonne refusée');
+// ── DemoSpec : tuiles KPI (un chiffre, un par valeur, plusieurs mesures), ancien format, sélecteurs ──
+A(S.erreurs({ type: 'kpi', titre: 'Lignes', mesure: { type: 'compte' } }, cols).length === 0 && S.valide({ type: 'kpi', titre: 'CA', mesure: { type: 'somme', champ: 'ca' }, dimension: { champ: 'region', top: 3 } }, cols)
+  && S.valide({ type: 'kpi', titre: '% Nord', mesure: { type: 'part', champ: 'region', valeur: 'Nord' }, suffixe: ' %', decimales: 0 }, cols), 'KPI valides : un chiffre, un par valeur (dimension), une part');
+A(/champ/.test(S.erreurs({ type: 'kpi', titre: 'k', mesure: { type: 'moyenne' } }, cols)[0]) && /mesure manque/.test(S.erreurs({ type: 'kpi', titre: 'k' }, cols)[0])
+  && /absente/.test(S.erreurs({ type: 'kpi', titre: 'k', mesure: { type: 'compte' }, dimension: { champ: 'regoin' } }, cols)[0])
+  && S.erreurs({ type: 'kpi', titre: 'k', mesure: { type: 'compte' }, decimales: 9 }, cols).length === 1, 'KPI refusés : mesure sans colonne, sans mesure, dimension absente, décimales hors de 0–6');
+const multi = { type: 'kpi', titre: 'Paniers', mesures: [{ libelle: 'Min', mesure: { type: 'min', champ: 'ca' }, format: 'euros' }, { libelle: 'Max', mesure: { type: 'max', champ: 'ca' }, couleur: '#c62828', decimales: 0 }] };
+A(S.valide(multi, cols), 'KPI à plusieurs mesures valide');
+const errMulti = [
+  Object.assign({}, multi, { mesures: [] }), Object.assign({}, multi, { dimension: { champ: 'region' } }), Object.assign({}, multi, { mesure: { type: 'compte' } }),
+  Object.assign({}, multi, { mesures: [{ mesure: { type: 'compte' } }] }), Object.assign({}, multi, { mesures: [{ libelle: 'x', mesure: { type: 'somme' } }] }),
+  Object.assign({}, multi, { mesures: [{ libelle: 'x', mesure: { type: 'compte' }, format: 'dollars' }] }), Object.assign({}, multi, { mesures: [{ libelle: 'x', mesure: { type: 'compte' }, couleur: 'pas une couleur' }] }),
+].map(t => S.erreurs(t, cols).length);
+A(errMulti.every(n => n > 0), 'KPI à plusieurs mesures refusés : liste vide, avec dimension, avec « mesure », sans libellé, mesure sans colonne, format inconnu, couleur illisible → ' + errMulti);
+const conv = S.versConfig(multi);
+A(typeof conv.mesures[0].format === 'function' && conv.mesures[0].format(1234) !== '1234' && conv.mesures[1].format === undefined && multi.mesures[0].format === 'euros',
+  'versConfig : format de chaque indicateur converti (sans toucher la tuile JSON)');
+// Ancien format (liste « kpis » à part, jusqu'à la 0.6.0) : les KPI deviennent des tuiles « kpi » en tête, dans leur ordre
+const ancien = { kpis: [{ libelle: 'Lignes', mesure: { type: 'compte' } }, { libelle: 'CA', mesure: { type: 'somme', champ: 'ca' }, format: 'euros' }], tuiles: [tuile], selecteurs: [] };
+const mig = S.migrer(ancien);
+A(!('kpis' in mig) && mig.tuiles.length === 3 && mig.tuiles[0].type === 'kpi' && mig.tuiles[0].titre === 'Lignes' && !('libelle' in mig.tuiles[0]) && mig.tuiles[1].format === 'euros'
+  && mig.tuiles[2] === tuile && Array.isArray(mig.selecteurs) && mig.tuiles.every(t => S.valide(t, cols)) && ancien.kpis.length === 2,
+  'migrer : anciens KPI → tuiles « kpi » en tête (libelle → titre), tuiles et sélecteurs gardés, original intact');
+A(S.migrer({ tuiles: [tuile] }).tuiles[0] === tuile && S.migrer(undefined) === undefined, 'migrer : configuration sans « kpis » rendue telle quelle');
 A(S.erreursSelecteur({ champ: 'region', valeurs: ['Nord'] }, cols).length === 0 && S.erreursSelecteur({ niveaux: ['region', 'mois'], chemins: [['Nord'], ['Sud', '2025-01']] }, cols).length === 0,
   'sélecteurs valides : une colonne, ou une hiérarchie avec ses chemins');
 A(S.erreursSelecteur({ niveaux: ['region'] }, cols).length === 1 && S.erreursSelecteur({ champ: 'region', portee: 'tout' }, cols).length === 1
@@ -74,8 +95,9 @@ const cl = Au.classesNombre(0, 97);
 A(cl.length >= 4 && cl[0][0] === 0 && cl[cl.length - 1][1] === null && cl.every((c, k) => !k || c[0] === cl[k - 1][1] + 1), 'classesNombre : tranches arrondies, contiguës, la dernière « et + » → ' + JSON.stringify(cl));
 J.forEach(j => {
   const p = Au.proposer(j.lignes), c = Object.keys(j.lignes[0]);
-  const refus = p.kpis.flatMap(k => S.erreursKpi(k, c)).concat(p.tuiles.flatMap(t => S.erreurs(t, c)));
-  A(p.kpis.length > 0 && p.tuiles.length > 0 && !refus.length, 'proposer (jeu ' + j.id + ') : ' + p.kpis.length + ' KPI, ' + p.tuiles.length + ' tuiles, toutes valides' + (refus.length ? ' → ' + refus.join(' | ') : ''));
+  const refus = p.tuiles.flatMap(t => S.erreurs(t, c)), nk = p.tuiles.filter(t => t.type === 'kpi').length;
+  const enTete = p.tuiles.slice(0, nk).every(t => t.type === 'kpi');
+  A(!('kpis' in p) && nk > 0 && p.tuiles.length > nk && enTete && !refus.length, 'proposer (jeu ' + j.id + ') : ' + nk + ' KPI en tête, ' + (p.tuiles.length - nk) + ' graphiques, tous valides' + (refus.length ? ' → ' + refus.join(' | ') : ''));
 });
 A(Au.proposer([]).tuiles.length === 0, 'proposer sans ligne : aucune tuile');
 

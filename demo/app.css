@@ -90,6 +90,12 @@ main { max-width: var(--page-largeur); margin: 0 auto; padding: 24px var(--page-
 .menu-jeu button:hover, .menu-jeu button:focus-visible { background: var(--c-surface-2); outline: none; }
 .menu-jeu button.danger { color: var(--c-alerte); }
 .menu-jeu button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+/* Bouton « + Ajouter ▾ » : menu Une tuile / Un KPI, sous le bouton, aligné à gauche */
+.menu-ajout { position: relative; }
+.menu-ajout .menu-jeu { left: 0; right: auto; }
+.menu-ajout .menu-jeu b { display: block; font-weight: 600; }
+.menu-aide { display: block; font-size: 12px; color: var(--c-texte-2); }
+.chevron { font-size: 11px; opacity: .85; }
 .jeu-btn:focus-visible, .intro-jeu input:focus-visible { outline: 2px solid var(--intro-focus); outline-offset: 1px; }
 .intro .resume { font-size: 12px; font-variant-numeric: tabular-nums; }
 .message { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--rayon-m); font-size: 13px; background: var(--c-surface-2); }
@@ -138,15 +144,22 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 .carte.cible-apres { box-shadow: 4px 0 0 0 var(--c-accent); }
 .carte.cible-v.cible-avant { box-shadow: 0 -4px 0 0 var(--c-accent); }
 .carte.cible-v.cible-apres { box-shadow: 0 4px 0 0 var(--c-accent); }
-/* ✏️ ✕ sur chaque KPI : en haut à droite de la tuile d'indicateur */
-/* ✏️ ✕ sur une bande en haut de la carte : la valeur garde toute la largeur (elle n'est plus coupée « 188 56… » sur téléphone). */
-#kpis .sk-kpi { position: relative; padding-top: 27px; padding-bottom: 13px; border-left-width: 1px; border-top: 3px solid var(--sk-kpi, var(--c-accent));
-  box-shadow: var(--c-ombre); container-type: inline-size; }
-#kpis .sk-kpi-val { font-size: min(26px, 16cqw); letter-spacing: -.025em; line-height: 1.2; }
-#kpis .sk-kpi-lbl { margin-top: 5px; font-size: 12px; overflow-wrap: anywhere; }
-.kpi-actions { position: absolute; top: 2px; right: 4px; display: inline-flex; gap: 0; }
-.kpi-actions .tuile-ico { width: 26px; height: 26px; font-size: 12px; }
-#kpis .sk-kpi.en-edition { border-color: var(--c-accent); box-shadow: 0 0 0 2px var(--c-accent); }
+/* Tuiles KPI (un chiffre) : une BANDE sur toute la largeur de la grille, autant de tuiles par ligne que la place le permet
+   (indépendant du choix « Colonnes ») ; une tuile seule garde sa largeur. */
+.bande-kpi { grid-column: 1 / -1; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.carte-kpi { padding: 6px 12px 12px; border-top: 3px solid var(--sk-kpi, var(--c-accent)); container-type: inline-size; }
+.carte-kpi.kpi-liste { align-self: start; }
+/* En-tête d'un KPI : icônes sur une bande en haut (⠿ à gauche, ⬇ ⧉ ✏️ ✕ à droite), titre en dessous sur toute la largeur */
+.carte.carte-kpi > .bloc > .sk-entete { flex-wrap: wrap; margin-bottom: 4px; gap: 0; }
+.carte.carte-kpi > .bloc > .sk-entete > * { order: 1; }
+.carte.carte-kpi > .bloc > .sk-entete .tuile-poignee-zone { margin: 0 auto 0 -6px; }
+.carte.carte-kpi > .bloc > .sk-entete > :has(> .sk-titre), .carte.carte-kpi > .bloc > .sk-entete > .sk-titre { order: 2; flex: 1 0 100%; }
+.carte.carte-kpi > .bloc > .sk-entete .sk-titre { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--c-texte-2); overflow-wrap: normal; hyphens: auto; }
+.carte-kpi .tuile-ico, .carte-kpi .sk-png { width: 24px; height: 24px; font-size: 11.5px; margin: 0; }
+.carte-kpi .tuile-actions { margin: 0 -6px 0 0; gap: 0; }
+.carte-kpi .tuile-poignee { font-size: 13px; }
+.carte-kpi .sk-kpi-bloc { border-left: none; padding: 0; }
+.carte-kpi .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(26px, 15cqw); letter-spacing: -.025em; line-height: 1.2; }
 /* Choix de la palette (page et tuile) : liste + aperçu des premières couleurs */
 .choix-palette { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--esp-2); font-size: 12px; font-weight: 650; color: var(--c-texte-2); }
 .choix-palette select { font: inherit; font-size: 13px; padding: 5px 8px; min-height: 34px; border-radius: var(--rayon-s); border: 1px solid var(--c-bordure);
@@ -235,7 +248,7 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: 13px; }
   .sk-ligne, .sk-pyr-ligne { margin-bottom: 6px; }
   .sk-piste, .sk-pyr-barre { height: 18px; }
   .sk-pyr-lbl { width: 70px; }
-  .sk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-kpis, .bande-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sk-kpi-val { font-size: 19px; }
 }
 /* Écran tactile (doigt) : cibles d'au moins 44 px (boutons, listes, icônes ✏️ ✕ ⬇) et lignes de barres cliquables plus hautes.
@@ -245,8 +258,7 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: 13px; }
   .bouton, .icone { min-width: 44px; }
   .icone { min-height: 44px; }
   .jeu-btn, .intro-jeu input, .menu-jeu button { min-height: 44px; } .jeu-menu-btn { width: 44px; }
-  .tuile-ico, .kpi-actions .tuile-ico, .sk-png, .sk-x, .sk-detail-tete .sk-x { width: 44px; height: 44px; }
-  #kpis .sk-kpi { padding-top: 44px; }
+  .tuile-ico, .carte-kpi .tuile-ico, .sk-png, .carte-kpi .sk-png, .sk-x, .sk-detail-tete .sk-x { width: 44px; height: 44px; }
   .carte .sk-png { margin: -10px 0 0 0; }
   .sk-ligne.sk-clic, .sk-pyr-ligne.sk-clic, .sk-leg-ligne.sk-clic { min-height: 32px; }
   .tab-info .lien { min-height: 44px; padding: 0 8px; }

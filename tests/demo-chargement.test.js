@@ -50,23 +50,29 @@ const { ouvrirDemo } = require('./_demo');
   const rg = await p.evaluate(() => {
     const T = StatsKit.types, noms = Object.keys(T), champs = new Set(noms.flatMap(k => T[k].champs));
     const attr = [...document.querySelectorAll('[data-champ], [data-sans-champ]')].map(e => e.getAttribute('data-champ') || e.getAttribute('data-sans-champ'));
-    return { spec: DemoSpec.TYPES.join() === noms.join(), options: [...document.querySelectorAll('#fType option')].map(o => o.value + '=' + o.textContent).join('|') === noms.map(k => k + '=' + T[k].libelle).join('|'),
-      inconnus: attr.filter(a => !champs.has(a)), sansChamp: [...champs].filter(c => !attr.includes(c)), anciens: document.querySelectorAll('[data-pour], [data-sauf]').length };
+    // le KPI a son propre formulaire (#pFormKpi) : absent de la liste des graphiques, son champ « kpi » n'a pas de data-champ
+    const graphes = noms.filter(k => k !== 'kpi');
+    return { spec: DemoSpec.TYPES.join() === noms.join(), options: [...document.querySelectorAll('#fType option')].map(o => o.value + '=' + o.textContent).join('|') === graphes.map(k => k + '=' + T[k].libelle).join('|'),
+      inconnus: attr.filter(a => !champs.has(a)), sansChamp: [...champs].filter(c => c !== 'kpi' && !attr.includes(c)), anciens: document.querySelectorAll('[data-pour], [data-sauf]').length };
   });
   A(rg.spec && rg.options && !rg.inconnus.length && !rg.sansChamp.length && rg.anciens === 0,
-    'registre : DemoSpec.TYPES et la liste du formulaire viennent de StatsKit.types ; chaque data-champ existe dans le registre et chaque champ du registre a son contrôle → ' + JSON.stringify(rg));
+    'registre : DemoSpec.TYPES et la liste des graphiques (tous les types sauf « kpi », qui a son formulaire) viennent de StatsKit.types ; chaque data-champ existe dans le registre et chaque champ du registre a son contrôle → ' + JSON.stringify(rg));
 
   // ── Jetons de design : la démo déclare rayons et espacements ; StatsKit reprend les rayons de la page (repli si absents) ──
   const jt = await p.evaluate(() => {
     const css = (el, p) => getComputedStyle(el).getPropertyValue(p).trim(), racine = document.documentElement;
-    const kpi = document.querySelector('#kpis .sk-kpi'), avant = getComputedStyle(kpi).borderTopLeftRadius;
-    racine.style.setProperty('--rayon-l', '3px'); const suit = getComputedStyle(kpi).borderTopLeftRadius; racine.style.removeProperty('--rayon-l');
+    // StatsKit.indicateurs (rangée de KPI de la bibliothèque, gardée pour compatibilité) dans la page
+    const boite = document.createElement('div'); document.body.appendChild(boite); StatsKit.indicateurs(boite, [{ a: 1 }], [{ libelle: 'Lignes', mesure: { type: 'compte' } }]);
+    const kpi = boite.querySelector('.sk-kpi'), avant = getComputedStyle(kpi).borderTopLeftRadius;
+    racine.style.setProperty('--rayon-l', '3px'); const suit = getComputedStyle(kpi).borderTopLeftRadius; racine.style.removeProperty('--rayon-l'); boite.remove();
+    const rayonTuile = c => getComputedStyle(document.querySelector('#grille .carte' + c)).borderTopLeftRadius;
+    const memeRayon = rayonTuile('.carte-kpi') === rayonTuile(':not(.carte-kpi)');
     const nu = document.createElement('div'); nu.className = 'sk-bloc'; document.body.appendChild(nu);   // page sans jetons : valeurs de repli
     racine.style.setProperty('--rayon-s', 'initial'); const repli = css(nu, '--sk-rayon'); racine.style.removeProperty('--rayon-s'); nu.remove();
-    return { rayons: ['--rayon-xs', '--rayon-s', '--rayon-m', '--rayon-l'].map(v => css(racine, v)).join(' '), esp: css(racine, '--esp-3'), avant, suit, repli };
+    return { rayons: ['--rayon-xs', '--rayon-s', '--rayon-m', '--rayon-l'].map(v => css(racine, v)).join(' '), esp: css(racine, '--esp-3'), avant, suit, repli, memeRayon };
   });
-  A(jt.rayons === '4px 6px 8px 10px' && jt.esp === '8px' && jt.avant === '10px' && jt.suit === '3px' && jt.repli === '6px',
-    'jetons : rayons et espacements de la démo ; un indicateur StatsKit suit --rayon-l de la page, et retombe sur 6 px sans jeton → ' + JSON.stringify(jt));
+  A(jt.rayons === '4px 6px 8px 10px' && jt.esp === '8px' && jt.avant === '10px' && jt.suit === '3px' && jt.repli === '6px' && jt.memeRayon,
+    'jetons : rayons et espacements de la démo ; un indicateur StatsKit suit --rayon-l de la page, et retombe sur 6 px sans jeton ; tuile KPI et graphique : même rayon → ' + JSON.stringify(jt));
 
   await fin();
 })();

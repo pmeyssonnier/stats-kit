@@ -11,50 +11,52 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 (async () => {
   const { p, fin } = await ouvrirDemo();
   await choisirJeu(p, 'D');   // état de départ : jeu D (sélecteur continent › pays)
-  // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles / KPI choisis
+  // Sélecteur « continent » (jeu D) : choix multiple, filtre KPI, tuiles et tableau ; portée limitée à des tuiles choisies (KPI compris)
+  const g0 = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type !== 'kpi'));   // 1ᵉʳ graphique (après les tuiles KPI)
   const selD = p.locator('#selecteurs details.sel').first();
   A(await selD.locator('.sel-nom').textContent() === 'continent › pays' && /Toutes/.test(await selD.locator('.sel-val').textContent()), 'jeu D : sélecteur hiérarchique « continent › pays » présent, toutes les valeurs');
   await selD.locator('summary').click(); await selD.locator('.sel-v').first().waitFor();
   const valsD = await selD.locator('.sel-v span').allTextContents();
   await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();
   const fD = await p.evaluate(() => { const L = window.Demo.courant().lignes, eu = new Set(L.filter(r => r.continent === 'Europe' || r.continent === 'Asie').map(r => r.iso3));
-    return { ouvert: document.querySelector('#selecteurs details.sel').open, val: document.querySelector('#selecteurs .sel-val').textContent, kpi: document.querySelector('#kpis .sk-kpi-val').textContent, attendu: String(eu.size),
-      notes: document.querySelectorAll('#grille .tuile-filtre').length, n: document.querySelectorAll('#grille .carte').length, resume: document.getElementById('resume').textContent,
-      zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length }; });
+    return { ouvert: document.querySelector('#selecteurs details.sel').open, val: document.querySelector('#selecteurs .sel-val').textContent, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, attendu: String(eu.size),
+      notes: document.querySelectorAll('#grille .tuile-filtre').length, n: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, resume: document.getElementById('resume').textContent,
+      zones: document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok').length }; });
   A(valsD.length === 5 && fD.ouvert && /Asie, Europe|Europe, Asie/.test(fD.val) && fD.kpi === fD.attendu && fD.notes === fD.n && /lignes retenues sur/.test(fD.resume) && fD.zones === +fD.attendu,
     'sélecteur : Europe + Asie cochés (fenêtre restée ouverte) → KPI « pays » = ' + fD.kpi + ', carte réduite à ces pays, rappel 🔎 sur chaque tuile → ' + JSON.stringify(fD));
   // Carte cadrée sur la sélection : Amériques seules → les zones retenues occupent le dessin (Aléoutiennes, Groenland… n'étirent rien)
   await selD.locator('[data-v="Europe"]').uncheck(); await selD.locator('[data-v="Asie"]').uncheck(); await selD.locator('[data-v="Amériques"]').check();
-  const cadre = async n => p.evaluate(n => { const svg = document.querySelectorAll('#grille .carte')[n].querySelector('svg.sk-carte'), vb = svg.viewBox.baseVal;
+  const cadre = async n => p.evaluate(n => { const svg = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[n].querySelector('svg.sk-carte'), vb = svg.viewBox.baseVal;
     const bb = [...svg.querySelectorAll(n === 0 ? 'path.sk-zone-ok' : 'circle')].map(e => e.getBBox()).reduce((a, b) => ({ x0: Math.min(a.x0, b.x), y0: Math.min(a.y0, b.y), x1: Math.max(a.x1, b.x + b.width), y1: Math.max(a.y1, b.y + b.height) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 });
     return { l: +((Math.min(bb.x1, vb.width) - Math.max(bb.x0, 0)) / vb.width).toFixed(2), h: +((Math.min(bb.y1, vb.height) - Math.max(bb.y0, 0)) / vb.height).toFixed(2) }; }, n);
   const cAm = await cadre(0), pAm = await cadre(5);
-  const seules = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), L = window.Demo.courant().lignes.filter(r => r.continent === 'Amériques');
+  const seules = await p.evaluate(() => { const c = document.querySelector('#grille .carte:not(.carte-kpi)'), L = window.Demo.courant().lignes.filter(r => r.continent === 'Amériques');
     return { ok: c.querySelectorAll('path.sk-zone-ok').length, autres: c.querySelectorAll('path.sk-zone:not(.sk-zone-ok)').length, sans: !!c.querySelector('.sk-sans'), attendu: new Set(L.map(r => r.iso3)).size }; });
   A(seules.autres === 0 && !seules.sans && seules.ok >= seules.attendu, 'carte filtrée : seulement les pays du continent (aucun autre pays en gris, pas de « sans donnée ») → ' + JSON.stringify(seules));
   A(cAm.h >= 0.85 && pAm.h >= 0.85 && cAm.l >= 0.4 && pAm.l >= 0.4,   // Amériques : plus hautes que larges → toute la hauteur
     'cartes filtrées (Amériques) : cadrées sur la sélection, zones et capitales (cadrage « fond » remplacé) → ' + JSON.stringify({ zones: cAm, capitales: pAm }));
   await selD.locator('[data-v="Amériques"]').uncheck(); await selD.locator('[data-v="Europe"]').check(); await selD.locator('[data-v="Asie"]').check();
   await selD.locator('input[value="choix"]').check();
-  await selD.locator('[data-cible="kpi:0"]').uncheck(); await selD.locator('[data-cible="tuile:0"]').uncheck();
-  const pD = await p.evaluate(() => ({ kpi: document.querySelector('#kpis .sk-kpi-val').textContent, hors0: window.Demo.courant().tuiles[0].horsSelecteurs, horsK: window.Demo.courant().kpis[0].horsSelecteurs,
-    note0: !!document.querySelector('#grille .carte:first-child .tuile-filtre'), note1: !!document.querySelector('#grille .carte:nth-child(2) .tuile-filtre'),
-    zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length, total: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size }));
-  A(pD.kpi === String(pD.total) && JSON.stringify(pD.hors0) === '["continent › pays"]' && JSON.stringify(pD.horsK) === '["continent › pays"]' && !pD.note0 && pD.note1 && pD.zones === pD.total,
-    'portée « tuiles et KPI choisis » : 1ᵉʳ KPI et 1ʳᵉ tuile décochés → tous les pays, les autres restent filtrés → ' + JSON.stringify(pD));
+  const libK = await selD.locator('[data-cible="tuile:0"]').locator('xpath=..').textContent();
+  await selD.locator('[data-cible="tuile:0"]').uncheck(); await selD.locator('[data-cible="tuile:' + g0 + '"]').uncheck();
+  const pD = await p.evaluate(g0 => ({ kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, hors0: window.Demo.courant().tuiles[g0].horsSelecteurs, horsK: window.Demo.courant().tuiles[0].horsSelecteurs,
+    note0: !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .tuile-filtre'), note1: !!document.querySelector('#grille .carte:nth-child(2 of .carte:not(.carte-kpi)) .tuile-filtre'),
+    zones: document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok').length, total: new Set(window.Demo.courant().lignes.map(r => r.iso3)).size }), g0);
+  A(/^\s*KPI Pays$/.test(libK) && pD.kpi === String(pD.total) && JSON.stringify(pD.hors0) === '["continent › pays"]' && JSON.stringify(pD.horsK) === '["continent › pays"]' && !pD.note0 && pD.note1 && pD.zones === pD.total,
+    'portée « tuiles choisies » (KPI marqués « KPI ») : 1ᵉʳ KPI et 1ᵉʳ graphique décochés → tous les pays, les autres restent filtrés → ' + JSON.stringify(pD));
   await p.keyboard.press('Escape');
   A(await p.evaluate(() => !document.querySelector('#selecteurs details[open]') && document.activeElement.matches('#selecteurs summary')), 'Échap : sélecteur fermé, focus sur son titre');
   await p.click('#tTableau');
   A(/lignes retenues sur/.test(await p.textContent('#resume')) && await p.evaluate(() => /^[\d\s\u202f]+ lignes/.test(document.querySelector('#tableau .tab-info').textContent) && !document.querySelector('#tableau .tab-info').textContent.startsWith(String(window.Demo.courant().lignes.length))),
     'tableau : filtré par les sélecteurs');
   await p.click('#tGraphes');
-  await p.reload(); await p.waitForSelector('#grille .carte'); await p.selectOption('#selJeu', 'D');
-  const rD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs, hors: window.Demo.courant().tuiles[0].horsSelecteurs }));
+  await p.reload(); await p.waitForSelector('#grille .carte:not(.carte-kpi)'); await p.selectOption('#selJeu', 'D');
+  const rD = await p.evaluate(g0 => ({ s: window.Demo.courant().selecteurs, hors: window.Demo.courant().tuiles[g0].horsSelecteurs }), g0);
   A(rD.s[0].chemins.length === 2 && rD.s[0].portee === 'choix' && rD.hors[0] === 'continent › pays', 'sélecteur gardé après rechargement (valeurs, portée, tuiles choisies)');
   await p.locator('#selecteurs details.sel summary').first().click();
   await p.locator('#selecteurs input[value="page"]').check();
   await p.click('#selecteurs [data-sel-effacer]');
-  const eD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], hors: window.Demo.courant().tuiles.some(t => t.horsSelecteurs) || window.Demo.courant().kpis.some(k => k.horsSelecteurs), resume: document.getElementById('resume').textContent }));
+  const eD = await p.evaluate(() => ({ s: window.Demo.courant().selecteurs[0], hors: window.Demo.courant().tuiles.some(t => t.horsSelecteurs), resume: document.getElementById('resume').textContent }));
   A(!eD.s.chemins.length && !eD.s.portee && !eD.hors && !/retenues/.test(eD.resume), '« toute la page » puis « Tout effacer » : plus aucun filtre');
   // Arbre continent › pays : déplier l'Europe, la cocher (tous ses pays), décocher la France (→ les autres pays d'Europe), ajouter le Brésil
   const selH = p.locator('#selecteurs details.sel').first();
@@ -62,15 +64,15 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const fr = selH.locator('input[data-chemin=\'["Europe","France"]\']');
   const deplie = { aria: await selH.locator('[data-pli=\'Europe\']').getAttribute('aria-expanded'), fr: await fr.count() };
   await selH.locator('[data-v="Europe"]').first().check();
-  const h1 = await p.evaluate(() => ({ ch: window.Demo.courant().selecteurs[0].chemins, frCoche: document.querySelector('#selecteurs input[data-chemin=\'["Europe","France"]\']').checked, kpi: document.querySelector('#kpis .sk-kpi-val').textContent }));
+  const h1 = await p.evaluate(() => ({ ch: window.Demo.courant().selecteurs[0].chemins, frCoche: document.querySelector('#selecteurs input[data-chemin=\'["Europe","France"]\']').checked, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }));
   await selH.locator('input[data-chemin=\'["Europe","France"]\']').uncheck();
   await selH.locator('[data-pli=\'Amériques\']').click();
   await selH.locator('input[data-chemin=\'["Amériques","Brésil"]\']').check();
   const h2 = await p.evaluate(() => { const L = window.Demo.courant().lignes, eu = new Set(L.filter(r => r.continent === 'Europe').map(r => r.iso3)), s = window.Demo.courant().selecteurs[0];
     const eur = document.querySelector('#selecteurs input[data-chemin=\'["Europe"]\']');
     return { n: s.chemins.length, eu: eu.size, france: s.chemins.some(c => c[1] === 'France'), europe: s.chemins.some(c => c.length === 1), bresil: s.chemins.some(c => c[1] === 'Brésil'),
-      mixte: eur.indeterminate && !eur.checked, kpi: document.querySelector('#kpis .sk-kpi-val').textContent, val: document.querySelector('#selecteurs .sel-val').textContent,
-      zones: document.querySelectorAll('#grille .carte:first-child path.sk-zone-ok').length }; });
+      mixte: eur.indeterminate && !eur.checked, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, val: document.querySelector('#selecteurs .sel-val').textContent,
+      zones: document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok').length }; });
   A(deplie.aria === 'true' && deplie.fr === 1 && JSON.stringify(h1.ch) === '[["Europe"]]' && h1.frCoche,
     'arbre : Europe dépliée (ses pays en dessous), cochée → chemin [Europe], ses pays cochés avec elle → ' + JSON.stringify({ deplie, h1 }));
   A(h2.n === h2.eu && !h2.france && !h2.europe && h2.bresil && h2.mixte && h2.kpi === String(h2.eu) && h2.zones === h2.eu,
@@ -133,7 +135,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.keyboard.press('Escape');
   await p.click('#btnOrigine').catch(() => {});
   // Infobulle au formulaire : lignes reprises du JSON, ajout d'une mesure → JSON, infobulle de la carte, retrait → JSON sans elle
-  await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');
+  await p.click('#grille [data-modifier="' + g0 + '"]'); await p.click('#tApparence');
   const ib0 = await p.evaluate(() => [...document.querySelectorAll('#fInfo .info-ligne')].map(l => [l.querySelector('[data-i="type"]').value, l.querySelector('[data-i="champ"]').value, l.querySelector('[data-i="libelle"]').value]));
   await p.click('#fInfo [data-info-ajout]');
   const li = p.locator('#fInfo .info-ligne').last();
@@ -143,8 +145,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await li.locator('[data-i="champ"]').selectOption('continent'); await li.locator('[data-i="valeur"]').fill('Europe');
   const ib1 = JSON.parse(await p.inputValue('#fJson')).infobulle;
   await p.click('#fValider'); await p.waitForTimeout(150);
-  const tipBEL = await p.$eval('#grille .carte:first-child path.sk-zone-ok[data-sk-cle="BEL"]', e => e.getAttribute('data-sk-tip'));
-  await p.click('#grille [data-modifier="0"]'); await p.click('#tApparence');
+  const tipBEL = await p.$eval('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok[data-sk-cle="BEL"]', e => e.getAttribute('data-sk-tip'));
+  await p.click('#grille [data-modifier="' + g0 + '"]'); await p.click('#tApparence');
   await p.click('#fInfo .info-ligne:last-child [data-info-suppr]'); await p.click('#fInfo .info-ligne:last-child [data-info-suppr]');
   const ib2 = JSON.parse(await p.inputValue('#fJson'));
   await p.click('#fValider'); await p.waitForTimeout(150);
@@ -154,12 +156,12 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   'infobulle au formulaire : reprise du JSON, ajout d’une part (valeur exigée, libellé automatique), infobulle de la carte, retrait de toutes les lignes → '
     + JSON.stringify({ ib0, refusPart, ib1, tipBEL, ib2: ib2.infobulle }));
   // KPI : même éditeur
-  await p.click('#kpis [data-modifier-kpi="2"]'); await p.click('#kInfo [data-info-ajout]');
+  await p.click('#grille [data-modifier="2"]'); await p.click('#kInfo [data-info-ajout]');
   await p.locator('#kInfo .info-ligne').last().locator('[data-i="champ"]').selectOption('pib_hab');
   const kj = JSON.parse(await p.inputValue('#fJson'));
   await p.click('#fValider'); await p.waitForTimeout(150);
   A(kj.infobulle && kj.infobulle[0].type === 'moyenne' && kj.infobulle[0].champ === 'pib_hab' && kj.infobulle[0].libelle === 'Moyenne de pib_hab : {n}'
-    && /^Moyenne de pib_hab : [\d\s\u202f]+,\d$/.test(await p.$eval('#kpis .sk-kpi:nth-child(3)', e => e.getAttribute('data-sk-tip') || '')),
+    && /^Moyenne de pib_hab : [\d\s\u202f]+,\d$/.test(await p.$eval('#grille .carte[data-k="2"] .sk-kpi-item', e => e.getAttribute('data-sk-tip') || '')),
   'KPI : infobulle réglée au formulaire → ' + JSON.stringify(kj.infobulle));
   await p.click('#btnOrigine');
   await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /744 lignes/.test(document.getElementById('resume').textContent));
