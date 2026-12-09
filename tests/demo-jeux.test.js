@@ -115,14 +115,14 @@ const { ouvrirDemo, CSV } = require('./_demo');
   await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
   const sp4 = await p.evaluate(() => document.getElementById('confTexte').textContent);
   await p.click('#confOk'); await p.waitForTimeout(200);
-  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte:not(.carte-kpi)').length > 0);
+  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte:not(.carte-kpi)').length > 0); await p.evaluate(() => window.Demo.charges);
   const sp5 = await p.evaluate(() => ({ liste: [...document.getElementById('selJeu').options].map(o => o.textContent) }));
   await p.click('#btnMenuJeu');
   const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));
   await p.click('#mRetablir'); await p.waitForTimeout(200);
   const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
-  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 4
-    && sp6.visible && /\(1\)/.test(sp6.txt) && sp7 === 'A,B,C,D,E', 'jeu livré : renommé et retiré gardés après rechargement ; « Rétablir » le remet à sa place → ' + JSON.stringify([sp5, sp6, sp7]));
+  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 6
+    && sp6.visible && /\(1\)/.test(sp6.txt) && sp7 === 'A,B,C,D,E,imp1,imp2', 'jeu livré : renommé et retiré gardés après rechargement (jeux importés gardés aussi) ; « Rétablir » le remet à sa place → ' + JSON.stringify([sp5, sp6, sp7]));
   // Au moins un jeu : supprimer le dernier est refusé
   const sp8 = await p.evaluate(() => { const J = window.Demo.jeux; J.splice(1); window.Demo.choisir(J[0]); return J.length; });
   await p.click('#btnMenuJeu');

@@ -23,6 +23,9 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Jeux importés gardés** : un fichier CSV ou Excel importé est retrouvé après un rechargement de la page (données, tuiles,
+  sélecteurs, colonnes dérivées ou retirées, dictionnaire, nom ; jeu courant repris), dans IndexedDB (`demo/js/stockage.js`),
+  jusqu'à sa suppression par le menu ⋯. Stockage refusé : un message invite à réimporter après un rechargement.
 - **KPI sur téléphone** : sur écran tactile, une tuile KPI n'affiche plus que ⠿ et « ⋯ » ; « ⋯ » ouvre un menu (Modifier,
   Dupliquer, Image (PNG), Supprimer ; flèches, Échap). L'en-tête tient sur une ligne : tuile de 167 à 97 px de haut.
 - **Retirer des colonnes du jeu** (onglet Tableau, « ☰ Colonnes… ») : cases à cocher, recherche, « Décocher les colonnes
@@ -46,6 +49,7 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   ménage dérivées, dictionnaire) ; D déduit le sous-continent de l'ISO3 (sélecteur continent › sous-continent › pays).
 
 ### Tests
+- Nouvelle suite `demo-stockage` (jeux importés gardés).
 - `demo-calculs` : référentiel des pays, tranches, dictionnaire, propositions ; nouvelle suite `demo-dictionnaire`.
 - Suites `demo-qualite` et `demo-colonnes` ; non-régressions : histogramme de petites valeurs, dates Excel, axe droit du combiné, avancement du Gantt.
 

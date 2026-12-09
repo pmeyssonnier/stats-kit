@@ -474,8 +474,10 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   (après confirmation, « Annuler » ensuite ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
   Noms et retraits des jeux livrés sont gardés dans le navigateur (`statskit-demo.prefs`) ; un jeu importé supprimé est oublié.
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et tuiles modifiées des jeux livrés
-  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
-  configuration). Aucune donnée n'est envoyée.
+  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; **jeux importés** (CSV, Excel) gardés avec leurs données, tuiles,
+  sélecteurs, colonnes dérivées ou retirées et leur nom (IndexedDB `statskit-demo`, `demo/js/stockage.js`), jusqu'à leur
+  suppression (menu ⋯ › Supprimer). Si le navigateur refuse (navigation privée, place), un message le dit : il faudra
+  réimporter le fichier. Aucune donnée n'est envoyée.
 
 Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne dérivée et du dictionnaire : en tête de `demo/js/spec.js`.
 
@@ -514,6 +516,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
+| `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 

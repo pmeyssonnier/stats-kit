@@ -3,14 +3,16 @@
  * bouton « + Ajouter une tuile » (Indicateur (KPI) ou Graphique, chacun son formulaire ; JSON synchronisé, affiché à côté sur demande) ; sur chaque tuile : ⠿ déplacer (glisser ou flèches), ⧉ dupliquer, ⬇ PNG, ✏️ modifier, ✕ supprimer (après confirmation). Tout reste dans le navigateur (aucun envoi).
  *   Gardés d'une ouverture à l'autre, dans ce navigateur : les PRÉFÉRENCES D'AFFICHAGE (onglet, colonnes, thème, palette, JSON affiché, jeu A / B / C ;
  *   localStorage « statskit-demo.prefs ») et la CONFIGURATION des jeux A, B et C (tuiles modifiées : détail au clic, types,
- *   mesures… ; sélecteurs ; colonnes dérivées ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer) — jamais les données, ni un jeu importé.
+ *   mesures… ; sélecteurs ; colonnes dérivées ; « statskit-demo.config », bouton « ↺ Tuiles d'origine » pour l'effacer).
+ *   Les JEUX IMPORTÉS (données, tuiles, nom) sont gardés dans IndexedDB (js/stockage.js), jusqu'à leur suppression (menu ⋯).
  *   Onglet Tableau : « + Colonne dérivée » (année, trimestre, semestre ou numéro du mois d'une colonne de dates / mois) ; ✕ la retire
  *   (refusé tant qu'une tuile ou un sélecteur s'en sert).
  * Script CLASSIQUE ; dépend de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees (js/derivees.js), DemoSelecteurs (js/selecteurs.js),
  *   DemoFormulaire (js/formulaire.js), DemoDictionnaire (js/dictionnaire.js : dictionnaire du jeu, réglages proposés), DemoPays (js/pays.js),
- *   DemoQualite (js/qualite.js : contrôle de qualité des données), DemoColonnes (js/colonnes.js : colonnes retirées du jeu).
+ *   DemoQualite (js/qualite.js : contrôle de qualité des données), DemoColonnes (js/colonnes.js : colonnes retirées du jeu),
+ *   DemoStockage (js/stockage.js : jeux importés gardés dans le navigateur).
  */
-/* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite, DemoColonnes */
+/* global StatsKit, DemoSpec, DemoAuto, DemoIO, DemoTableau, DemoDonnees, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite, DemoColonnes, DemoStockage */
 (function () {
   'use strict';
 
@@ -20,7 +22,7 @@
   var CLE_PREFS = 'statskit-demo.prefs';
   function lireStockage(cle) { try { var p = JSON.parse(localStorage.getItem(cle) || '{}'); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (_e) { return {}; } }
   function ecrireStockage(cle, o) { try { if (Object.keys(o).length) localStorage.setItem(cle, JSON.stringify(o)); else localStorage.removeItem(cle); } catch (_e) { /* stockage refusé : rien n'est gardé */ } }
-  var prefs = lireStockage(CLE_PREFS);
+  var prefs = lireStockage(CLE_PREFS), jeuVoulu = prefs.jeu;   // jeu voulu : peut être un jeu importé, chargé après coup
   function retenir(cle, val) { prefs[cle] = val; ecrireStockage(CLE_PREFS, prefs); }
   // Configuration des jeux A / B / C (tuiles, KPI compris) : gardée telle que modifiée ; { id: { tuiles, … } }, seulement si elle diffère
   // de l'origine. Relue avec la même validation que l'onglet JSON : un jeu dont une tuile est refusée repart de l'origine.
@@ -51,7 +53,7 @@
   // À appeler après chaque changement de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
   // Propositions ignorées (« ignorees », js/dictionnaire.js) : gardées avec la configuration, sans compter comme une modification.
   function garderConfig(jeu) {
-    if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) return;   // jeu importé : ses données ne sont pas gardées, sa configuration non plus
+    if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) { garderImporte(jeu, false); return; }   // jeu importé : IndexedDB (js/stockage.js)
     var ign = (jeu.ignorees || []).length ? { ignorees: jeu.ignorees } : {};
     if (modifie(jeu)) configs[jeu.id] = Object.assign(etat(jeu), ign);
     else if (ign.ignorees) configs[jeu.id] = Object.assign(JSON.parse(ORIGINE[jeu.id]), ign);
@@ -142,12 +144,13 @@
   }
   function supprimerJeu(jeu) {
     var k = jeux.indexOf(jeu); if (k < 0 || jeux.length < 2) return;
-    jeux.splice(k, 1); if (!importe(jeu)) { masques.push(jeu); garderNomsMasques(); }
+    jeux.splice(k, 1); if (!importe(jeu)) { masques.push(jeu); garderNomsMasques(); } else DemoStockage.oublier(jeu.id);
     choisir(jeux[Math.max(0, k - 1)]); $('selJeu').focus();
     message('Jeu « ' + jeu.nom + ' » supprimé.', 'ok', { libelle: 'Annuler', fn: function () {
       var m = masques.indexOf(jeu); if (m >= 0) masques.splice(m, 1);
       if (nomPris(jeu.nom, jeu)) jeu.nom = nomUnique(jeu.nom);
-      jeux.splice(Math.min(k, jeux.length), 0, jeu); garderNomsMasques(); choisir(jeu); message('Jeu « ' + jeu.nom + ' » rétabli.', 'ok');
+      jeux.splice(Math.min(k, jeux.length), 0, jeu); garderNomsMasques(); if (importe(jeu)) garderImporte(jeu, true);
+      choisir(jeu); message('Jeu « ' + jeu.nom + ' » rétabli.', 'ok');
     } });
   }
   function retablirJeux() {
@@ -175,12 +178,12 @@
     if (!nom) { message('Le nom du jeu ne peut pas être vide.', 'alerte'); return false; }
     if (nomPris(nom, courant)) { message('Un autre jeu s’appelle déjà « ' + nom + ' ».', 'alerte'); return false; }
     var avant = courant.nom; courant.nom = nom; courant.renomme = importe(courant) || nom !== nomsOrigine[courant.id];
-    if (!importe(courant)) garderNomsMasques();
+    if (!importe(courant)) garderNomsMasques(); else garderImporte(courant, false);
     majSelecteur(); $('selJeu').focus();
     if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
-  function choisir(jeu) { courant = jeu; if (DemoDonnees.jeux.some(function (j) { return j.id === jeu.id; })) retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -358,13 +361,50 @@
     DemoIO.lire(fichier).then(function (r) {
       if (!r.lignes.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
       var prop = DemoAuto.proposer(r.lignes);
-      var jeu = { id: 'imp' + (++nImport), nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu, description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
+      var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu, description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
         tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
         derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
       appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
+      garderImporte(jeu, true, true);
       message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
         + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
     }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
+  }
+
+  // Jeu importé gardé dans le navigateur (IndexedDB) ; avecDonnees : données comprises (import, jeu rétabli). Échec à l'import
+  // (place refusée, navigation privée) : signalé, le jeu reste utilisable jusqu'au rechargement.
+  function garderImporte(jeu, avecDonnees, signaler) {
+    return DemoStockage.garder(jeu, avecDonnees).then(function (ok) {
+      if (!ok && signaler && jeux.indexOf(jeu) >= 0) {
+        var m = $('message'); m.textContent += ' Ce navigateur n’a pas pu garder le jeu : il faudra le réimporter après un rechargement.';
+      }
+      return ok;
+    });
+  }
+  // Jeux importés gardés : rechargés après le démarrage (lecture asynchrone), à la suite des jeux livrés. Configuration relue
+  // avec la même validation que les jeux livrés ; refusée : tuiles proposées automatiquement.
+  function rechargerImportes() {
+    return DemoStockage.lire().then(function (liste) {
+      liste.forEach(function (g) {
+        if (jeux.concat(masques).some(function (j) { return j.id === g.id; })) return;
+        var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, description: g.description,
+          lignes: g.lignes, colonnes: g.colonnes.slice(), selecteurs: [], derivees: [], champs: {}, ignorees: [], retirees: [] };
+        nImport = Math.max(nImport, g.n || 0);
+        var okDer = Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)
+          && Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !c.derivees.some(function (d) { return d.source === x; }); });
+        if (okDer) { jeu.derivees = c.derivees; jeu.retirees = c.retirees; }
+        appliquerDerivees(jeu);
+        var ok = okDer && Array.isArray(c.tuiles) && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; })
+          && Array.isArray(c.selecteurs) && c.selecteurs.every(function (x) { return !DemoSpec.erreursSelecteur(x, jeu.colonnes).length; })
+          && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;
+        if (!ok) { jeu.derivees = []; jeu.retirees = []; appliquerDerivees(jeu); jeu.tuiles = DemoAuto.proposer(jeu.lignes).tuiles; garderImporte(jeu, false); }
+        else { jeu.tuiles = c.tuiles; jeu.selecteurs = c.selecteurs; jeu.champs = c.champs || {}; jeu.ignorees = Array.isArray(c.ignorees) ? c.ignorees : []; }
+        jeux.push(jeu);
+        if (jeuVoulu === jeu.id) choisir(jeu);
+      });
+      if (liste.length) majSelecteur();
+      return liste.length;
+    });
   }
 
   // Modules de la page (js/formulaire.js, js/selecteurs.js, js/derivees.js) : ce qu'ils lisent et appellent d'app.js passe par ce contexte.
@@ -513,6 +553,9 @@
   if (prefs.onglet === 'graphes' || prefs.onglet === 'tableau') onglet = prefs.onglet;
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 
+  var voulu = jeuVoulu;
   window.Demo = { jeux: jeux, choisir: choisir, importer: importer, courant: function () { return courant; } };   // pour les tests
   choisir(courant);
+  jeuVoulu = voulu;   // un jeu importé voulu est choisi à son chargement, si l'on n'a pas choisi un autre jeu entre-temps
+  window.Demo.charges = rechargerImportes();   // promesse : nombre de jeux importés rechargés (tests)
 })();
