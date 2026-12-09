@@ -23,6 +23,10 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Import d'un classeur filtré** : la sélection des sélecteurs fait partie de l'export ; au réimport, elle filtrait la page sans
+  le dire (ex. jeu D exporté avec « Europe » : 400 lignes affichées sur 1 710, comme si des pays manquaient). Le message
+  d'import le signale maintenant (« Filtre repris du fichier (…) : 400 lignes affichées sur 1 710 ») avec un bouton
+  « Afficher toutes les lignes ».
 - **Un seul bouton d'export** : « ↓ Exporter » (classeur Excel : données, tuiles, sélecteurs, colonnes dérivées, libellés et
   couleurs ; réimportable). L'export CSV, qui ne gardait que les données, est retiré.
 - **Jeux importés gardés** : un fichier CSV ou Excel importé est retrouvé après un rechargement de la page (données, tuiles,

@@ -366,8 +366,14 @@
         derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
       appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
       garderImporte(jeu, true, true);
+      // Sélection reprise du fichier (sélecteurs avec des choix) : dite clairement, avec le nombre de lignes affichées, et annulable
+      var filtres = sel.actifs(), vues = filtres.length ? sel.lignesPour(null).length : jeu.lignes.length;
       message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
-        + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.', 'ok');
+        + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.'
+        + (filtres.length ? ' Filtre repris du fichier (' + filtres.map(function (s) { return sel.nom(s) + ' : ' + sel.resume(s, 3); }).join(' ; ') + ') : '
+          + vues.toLocaleString('fr-BE') + ' lignes affichées sur ' + jeu.lignes.length.toLocaleString('fr-BE') + '.' : ''),
+      filtres.length ? 'alerte' : 'ok',
+      filtres.length ? { libelle: 'Afficher toutes les lignes', fn: function () { if (courant !== jeu) choisir(jeu); sel.toutAfficher(); message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } : null);
     }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
   }
 

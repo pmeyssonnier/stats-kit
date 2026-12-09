@@ -68,6 +68,23 @@ const { ouvrirDemo, CSV } = require('./_demo');
   A(ancien.t.join() === 'kpi:Logements,kpi:Loyer moyen,barres:Par ville' && ancien.kpi.join() === '3,716,7 €' && /\(3 tuiles\)/.test(ancien.msg) && /1 ligne\(s\) de configuration ignorée/.test(ancien.msg),
     'import d’un ancien classeur (lignes « kpi ») : KPI convertis en tuiles en tête, KPI à colonne absente écarté (compté) → ' + JSON.stringify(ancien));
 
+  // Classeur exporté avec une sélection (sélecteur « ville » = Liège) : toutes les lignes importées, filtre repris et SIGNALÉ,
+  // « Afficher toutes les lignes » le retire (le sélecteur reste, sans choix)
+  const filtre = await p.evaluate(async () => {
+    const wb = XLSX.utils.book_new(), lignes = [{ ville: 'Liège', loyer: 700 }, { ville: 'Namur', loyer: 650 }, { ville: 'Liège', loyer: 800 }, { ville: 'Mons', loyer: 600 }];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lignes), 'donnees');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume'],
+      ['tuile', JSON.stringify({ type: 'kpi', titre: 'Logements', mesure: { type: 'compte' } }), ''],
+      ['selecteur', JSON.stringify({ champ: 'ville', valeurs: ['Liège'] }), '']]), 'configuration');
+    await window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'filtre.xlsx')); await new Promise(r => setTimeout(r, 300));
+    const m = document.getElementById('message'), avant = { msg: m.textContent, alerte: m.classList.contains('alerte'), kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, n: window.Demo.courant().lignes.length };
+    m.querySelector('button').click(); await new Promise(r => setTimeout(r, 200));
+    return { avant, apres: { msg: m.textContent, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, sel: JSON.stringify(window.Demo.courant().selecteurs) } };
+  });
+  A(filtre.avant.n === 4 && filtre.avant.kpi === '2' && filtre.avant.alerte && /Filtre repris du fichier \(ville : Liège\) : 2 lignes affichées sur 4/.test(filtre.avant.msg)
+    && filtre.apres.kpi === '4' && /4 lignes affichées/.test(filtre.apres.msg) && filtre.apres.sel === '[{"champ":"ville","valeurs":[]}]',
+    'import d’un classeur filtré : toutes les lignes importées, filtre signalé (lignes affichées / total), « Afficher toutes les lignes » le retire → ' + JSON.stringify(filtre));
+
   // Vraies cellules de date d'Excel (nombre au format date) → « AAAA-MM-JJ » : colonnes dérivées (mois) calculées
   const dx = await p.evaluate(async () => {
     await DemoIO.chargerXlsx();

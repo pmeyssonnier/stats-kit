@@ -468,7 +468,8 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 - **Import** CSV ou Excel ; **export** (bouton « ↓ Exporter ») en classeur Excel, réimportable : feuille `donnees`, feuille `configuration` (une ligne JSON
   par tuile — KPI compris —, sélecteur ou colonne dérivée ; un classeur d'une version précédente, aux lignes `kpi` à part, est
   repris : ses KPI deviennent des tuiles en tête, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
-  hiérarchique et ce qui est retenu, en lecture seule).
+  hiérarchique et ce qui est retenu, en lecture seule). La sélection des sélecteurs est exportée : au réimport, un message
+  dit combien de lignes elle affiche sur le total, avec « Afficher toutes les lignes ».
 - **Menu ⋯ du jeu** (à côté de la liste des jeux) : **Renommer** tout jeu (nom non vide et unique, aussitôt dans la liste ;
   il nomme le fichier exporté et, écrit dans la feuille `configuration`, ligne `jeu`, est repris au réimport) ; **Supprimer**
   (après confirmation, « Annuler » ensuite ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.

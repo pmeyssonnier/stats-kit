@@ -356,6 +356,8 @@
     return {
       lignesPour: lignesPour, actifs: actifs, cle: cleSel, nom: nomSel, resume: resumeSel, barre: barreSelecteurs,
       viderCache: function () { cacheFiltre = {}; }, replier: function () { deplies = {}; },
+      // Tous les sélecteurs vidés (ils restent, sans choix) : toutes les lignes (ex. « Afficher toutes les lignes » après un import filtré)
+      toutAfficher: function () { (ctx.courant().selecteurs || []).forEach(function (s) { fixerChemins(s, []); }); cacheFiltre = {}; apresSel(); },
     };
   }
 
