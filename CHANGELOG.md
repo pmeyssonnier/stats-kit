@@ -49,6 +49,12 @@ Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
   `js/selecteurs.js` (barre des sélecteurs, hiérarchies), `js/derivees.js` (colonnes dérivées) et `js/app.js` (jeux, menu ⋯,
   onglets, rendu, actions sur les tuiles, import / export) : 1 492 lignes avant, 453 après. Chaque module reçoit d'`app.js` un
   contexte commun (`courant()`, `analyse()`, `garderConfig`, `rendu`, `message`, `choisir`) et lui renvoie une petite API.
+- **Formulaire piloté par une table de champs** (`CHAMPS`, `CHAMPS_KPI` dans `js/formulaire.js`) : chaque réglage (sous-titre,
+  top N, filtre, couleur, format, largeur, orientation, palette, cadrage, avancement, colonnes x / y / taille…, et ceux du KPI)
+  déclare une fois comment il se vide, s'écrit et se lit ; la remise à zéro, le remplissage, la lecture et la fusion des
+  réglages simples en découlent. Ajouter un réglage = une ligne de table. La partie propre à chaque type (dimension, série,
+  niveaux, mesure, détail) reste écrite en code. Sans changement visible (champs et JSON comparés avant / après sur toutes
+  les tuiles et tous les KPI des jeux A à E, et pour chaque type en ajout).
 
 ## [0.5.0] — 2026-12-09
 
