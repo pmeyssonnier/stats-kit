@@ -96,8 +96,8 @@ const { ouvrirDemo } = require('./_demo');
     await pd.click('#btnDerivee');
     const dlg = await pd.evaluate(() => ({ sources: [...document.querySelectorAll('#derSource option')].map(o => o.value), calculs: [...document.querySelectorAll('#derCalcul option')].map(o => o.value),
       nom: document.getElementById('derNom').value, apercu: document.getElementById('derEtat').textContent, ok: !document.getElementById('derOk').disabled }));
-    A(dlg.sources.join() === 'mois' && dlg.calculs.join() === 'annee,trimestre,semestre,mois' && dlg.nom === 'annee' && /2025-\d\d → 2025/.test(dlg.apercu) && /2 valeur\(s\)/.test(dlg.apercu) && dlg.ok,
-      'colonne dérivée : source « mois » seule proposée (colonne de mois), 4 calculs, nom « annee », aperçu « 2025-03 → 2025 », 2 valeurs → ' + JSON.stringify(dlg));
+    A(dlg.sources[0] === 'mois' && !dlg.sources.includes('commune') && !dlg.sources.includes('province') && dlg.calculs.join() === 'annee,trimestre,semestre,mois' && dlg.nom === 'annee' && /2025-\d\d → 2025/.test(dlg.apercu) && /2 valeur\(s\)/.test(dlg.apercu) && dlg.ok,
+      'colonne dérivée : source « mois » proposée d’abord (puis les colonnes de nombres, pour les tranches), 4 calculs, nom « annee », aperçu « 2025-03 → 2025 », 2 valeurs → ' + JSON.stringify(dlg));
     await pd.fill('#derNom', 'mois'); const pris = await pd.evaluate(() => ({ e: document.getElementById('derEtat').textContent, off: document.getElementById('derOk').disabled }));
     A(/existe déjà/.test(pris.e) && pris.off, 'colonne dérivée : un nom déjà pris est refusé (« Créer » inactif)');
     await pd.fill('#derNom', 'annee'); await pd.click('#derOk');

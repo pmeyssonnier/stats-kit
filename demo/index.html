@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=8611b4b031">
+<link rel="stylesheet" href="app.css?v=b752709efd">
 </head>
 <body>
 <header class="bandeau">
@@ -58,6 +58,16 @@
     </div>
   </section>
   <p id="message" class="message" role="status" hidden></p>
+  <details id="propositions" class="propositions" hidden>
+    <summary><span aria-hidden="true">💡</span> <span id="propTitre"></span></summary>
+    <div class="prop-corps">
+      <p class="prop-aide">Détectés d’après les colonnes : à accepter tous ou au choix, modifiables ensuite (onglet Tableau : colonnes dérivées,
+        « Libellés et couleurs » ; sélecteurs).</p>
+      <ul id="propListe" class="prop-liste"></ul>
+      <div class="prop-pied"><button type="button" id="propOk" class="bouton plein">Appliquer</button>
+        <button type="button" id="propIgnorer" class="bouton clair">Ne plus proposer</button></div>
+    </div>
+  </details>
 
   <div class="filtres">
     <span id="titreFiltres" class="filtres-titre">Filtres</span>
@@ -97,7 +107,14 @@
     <div class="outils-tableau">
       <button type="button" id="btnDerivee" class="bouton clair"><span aria-hidden="true">+</span> Colonne dérivée</button>
       <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
+      <button type="button" id="btnChamps" class="bouton clair" title="Nom affiché, libellés, couleurs et ordre des valeurs d’une colonne, pour toutes les tuiles"><span aria-hidden="true">🏷</span> Libellés et couleurs</button>
+      <ul id="listeChamps" class="derivees" aria-label="Colonnes réglées (libellés et couleurs)" hidden></ul>
     </div>
+    <details id="qualite" class="qualite">
+      <summary><span aria-hidden="true">🩺</span> <span id="qualiteTitre">Qualité des données</span></summary>
+      <ul id="qualiteListe" class="qualite-liste"></ul>
+    </details>
+    <p id="qualiteFiltre" class="qualite-filtre" role="status" hidden></p>
     <div id="tableau"></div>
   </section>
 </main>
@@ -241,16 +258,41 @@
 <dialog id="dlgDerivee" class="dlg-confirmer dlg-derivee" aria-labelledby="derTitre" aria-describedby="derAide">
   <form method="dialog">
     <h2 id="derTitre">Créer une colonne dérivée</h2>
-    <p id="derAide">Une nouvelle colonne calculée sur chaque ligne à partir d’une colonne de dates ou de mois (ex. l’année de « 2025-03 »).
-      Elle sert ensuite dans les tuiles (graphiques et KPI) et les sélecteurs, et elle est gardée avec la configuration.</p>
+    <p id="derAide">Une nouvelle colonne calculée sur chaque ligne : l’année ou le trimestre d’une date (« 2025-03 »), des tranches d’une
+      colonne de nombres (âges : « 0 – 14 ans », « 15 – 24 ans »…), ou le nom, le sous-continent et le continent d’un code pays (« BEL »).
+      Elle sert ensuite dans les tuiles (graphiques et KPI), les sélecteurs et les hiérarchies, et elle est gardée avec la configuration.</p>
     <div class="champs der-champs">
       <label>À partir de <select id="derSource"></select></label>
       <label>Calcul <select id="derCalcul"></select></label>
+      <div id="derTranches" class="der-tranches" hidden>
+        <label>Bornes (début de chaque tranche, sauf la première) <input id="derBornes" type="text" autocomplete="off" spellcheck="false" placeholder="15 ; 25 ; 35 ; 45"></label>
+        <label>Unité (facultatif) <input id="derUnite" type="text" autocomplete="off" maxlength="20" placeholder="ans"></label>
+      </div>
       <label>Nom de la colonne <input id="derNom" type="text" autocomplete="off" spellcheck="false" maxlength="40"></label>
     </div>
     <div id="derEtat" class="hier-etat" role="status" aria-live="polite"></div>
     <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
       <button type="submit" value="oui" id="derOk" class="bouton plein">Créer</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgChamp" class="dlg-confirmer dlg-champ" aria-labelledby="chTitre" aria-describedby="chAide">
+  <form method="dialog">
+    <h2 id="chTitre">Libellés et couleurs d’une colonne</h2>
+    <p id="chAide">Réglés une fois pour tout le jeu : les tuiles, les sélecteurs et les infobulles les utilisent (une tuile peut encore
+      remplacer un libellé ou une couleur). Les données gardent leurs valeurs.</p>
+    <div class="champs der-champs">
+      <label>Colonne <select id="chColonne"></select></label>
+      <label>Nom affiché <input id="chNom" type="text" autocomplete="off" maxlength="60"></label>
+      <div class="ch-options"><label class="ch-case"><input type="checkbox" id="chOrdre"> Imposer l’ordre de la liste (↑ ↓)</label>
+        <button type="button" class="lien" id="chPays" hidden>Remplir avec les noms des pays</button></div>
+    </div>
+    <div class="ch-zone"><table class="ch-table"><thead><tr><th scope="col">Valeur</th><th scope="col">Libellé</th><th scope="col">Couleur</th><th scope="col">Ordre</th></tr></thead>
+      <tbody id="chValeurs"></tbody></table></div>
+    <div id="chEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="button" id="chEffacer" class="bouton clair">Effacer les réglages</button>
+      <button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="chOk" class="bouton plein">Enregistrer</button></div>
   </form>
 </dialog>
 
@@ -269,20 +311,23 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=d9e9c4234d"></script>
+<script src="lib/stats-kit.js?v=15c8ae860d"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
-<script src="js/spec.js?v=0dc2631b2d"></script>
+<script src="js/pays.js?v=fa0747ea48"></script>
+<script src="js/spec.js?v=690ee2c1fb"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=c83a50b0ff"></script>
+<script src="js/io.js?v=ff1faf0ee4"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=8cabded855"></script>
-<script src="js/selecteurs.js?v=f16e8c8fc4"></script>
-<script src="js/derivees.js?v=6d2b6180a6"></script>
-<script src="js/donnees-demo.js?v=2fcc8a9143"></script>
-<script src="js/app.js?v=28e8b5d64f"></script>
+<script src="js/selecteurs.js?v=09840fac19"></script>
+<script src="js/dictionnaire.js?v=65c2bfc7fc"></script>
+<script src="js/qualite.js?v=cff497c1ef"></script>
+<script src="js/derivees.js?v=025baba516"></script>
+<script src="js/donnees-demo.js?v=fbd2c60c79"></script>
+<script src="js/app.js?v=50e8e21a64"></script>
 </body>
 </html>

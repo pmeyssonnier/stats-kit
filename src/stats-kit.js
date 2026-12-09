@@ -48,7 +48,7 @@
  *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
  *                par catégorie ET par série)
  *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), series
- *                facultative (couleur, légende cliquable), avancement: { champ } (0–1 ou 0–100), aujourdhui: true | date ;
+ *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur de la colonne dépasse 1), aujourdhui: true | date ;
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
@@ -134,6 +134,7 @@
     horsCarte: '{n} valeur(s) sans zone sur la carte : {liste}.',
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
+    horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
     ariaGantt: 'Diagramme de Gantt', ganttIgnorees: '{n} ligne ignorée : dates de début ou de fin illisibles, ou fin avant le début.', ganttIgnoreesN: '{n} lignes ignorées : dates de début ou de fin illisibles, ou fin avant le début.',
     jours: '{n} j', avancement: 'Avancement : {n} %', aujourdhui: 'aujourd’hui',
@@ -341,7 +342,9 @@
     var min = minListe(v), max = maxListe(v);
     var k = opts.intervalles > 0 ? Math.round(opts.intervalles) : Math.max(5, Math.min(20, Math.ceil(Math.log2(v.length)) + 1));
     var pas = opts.pas > 0 ? opts.pas : pasRond((max - min) / k || 1);
-    var dec = (String(Number(pas.toFixed(10))).split('.')[1] || '').length, rond = function (x) { return Number(x.toFixed(dec + 2)); };
+    // Décimales du pas, sans passer par son écriture (1e-7 s'écrit « 1e-7 » : 0 décimale, bornes arrondies à 0 et observations perdues).
+    var dec = 0, xd; while (dec < 20 && ((xd = pas * Math.pow(10, dec)) < 0.5 || Math.abs(Math.round(xd) - xd) > xd * 1e-9)) dec++;
+    var rond = function (x) { return Number(x.toFixed(Math.min(20, dec + 2))); };
     var f = function (x) { try { return x.toLocaleString(langue || 'fr', { maximumFractionDigits: dec }); } catch (e) { return String(x); } };
     var debut = Math.floor(min / pas + 1e-9) * pas, out = [], fini = false;
     // Pas trop fin pour la plage (ex. pas 1 de 0 à 1 000) : aucun intervalle plutôt qu'un histogramme tronqué qui perdrait des
@@ -843,7 +846,9 @@
   function cadre(o, eG, eD, marges) {
     var W = Math.max(240, Math.round(o.largeur || 520)), H = o.hauteur || Math.round(Math.max(190, Math.min(320, W * 0.55)));
     var fmtA = function (v) { var s = o.fmt(v); return s.length > 9 ? String(Math.round(v)) : s; };
-    var lg = Math.max.apply(null, eG.ticks.map(function (t) { return fmtA(t).length; })), ld = eD ? Math.max.apply(null, eD.ticks.map(function (t) { return fmtA(t).length; })) : 0;
+    // Axe de droite (ligne d'un combine) : au format de la ligne (pourcentage…), pas à celui des barres (euros…).
+    var fmtD = o.fmtLigne ? function (v) { var s = o.fmtLigne(v); return s.length > 9 ? String(Math.round(v)) : s; } : fmtA;
+    var lg = Math.max.apply(null, eG.ticks.map(function (t) { return fmtA(t).length; })), ld = eD ? Math.max.apply(null, eD.ticks.map(function (t) { return fmtD(t).length; })) : 0;
     var m = { g: 10 + lg * 6.5, d: eD ? 10 + ld * 6.5 : 12, h: (marges || {}).h || 10, b: (marges || {}).b || 26 };
     var r = { W: W, H: H, x0: m.g, x1: W - m.d, y0: H - m.b, y1: m.h, fmtA: fmtA };
     r.y = function (v) { return r.y0 - (v - eG.min) / (eG.max - eG.min) * (r.y0 - r.y1); };
@@ -851,7 +856,7 @@
     var s = '';
     eG.ticks.forEach(function (t) { var y = r.y(t); s += '<line x1="' + r.x0 + '" x2="' + r.x1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(r.x0 - 5, y + 3.5, fmtA(t), 'end'); });
-    if (eD) eD.ticks.forEach(function (t) { s += txtX(r.x1 + 5, r.yD(t) + 3.5, fmtA(t), 'start', 'sk-axe-txt sk-axe-droit'); });
+    if (eD) eD.ticks.forEach(function (t) { s += txtX(r.x1 + 5, r.yD(t) + 3.5, fmtD(t), 'start', 'sk-axe-txt sk-axe-droit'); });
     r.svg = s;
     return r;
   }
@@ -1348,12 +1353,15 @@
     var dim = cfg.dimension || {}, lg = lecteur(dim.champ), ld = lecteur((cfg.debut || {}).champ), lf = lecteur((cfg.fin || {}).champ);
     var la = cfg.avancement && cfg.avancement.champ ? lecteur(cfg.avancement.champ) : null, serieDe = S ? affecteurSeries(cfg.series, S) : null;
     var barres = [], ignorees = 0;
+    // Échelle de l'avancement, pour TOUTE la colonne : avancement.sur (1 ou 100), sinon 100 dès qu'une valeur dépasse 1
+    // (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas 100 %).
+    var sur = la ? (cfg.avancement.sur === 100 || cfg.avancement.sur === 1 ? cfg.avancement.sur : (lignes || []).some(function (r) { var n = num(la(r)); return n != null && n > 1; }) ? 100 : 1) : 1;
     (lignes || []).forEach(function (r) {
       var a = lireDate(ld(r)), b = lireDate(lf(r), true);
       if (a == null || b == null || b < a) { ignorees++; return; }
       var k = serieDe ? serieDe(r) : ''; if (k == null) return;   // hors des séries : règle commune (« Autres » si prévu)
       var g = lg(r), av = la ? num(la(r)) : null;
-      if (av != null) av = Math.max(0, Math.min(1, av > 1 ? av / 100 : av));
+      if (av != null) av = Math.max(0, Math.min(1, av / sur));
       barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av });
     });
     var groupes = [];
@@ -1949,6 +1957,12 @@
         refus(C.T('negatif')); return;
       }
       corps.innerHTML = legende + rendre(cf.type, api.items, o);
+      // Histogramme : observations numériques hors de tous les intervalles (classes ou pas imposés) → dites, jamais perdues en silence
+      if (cf.type === 'histogramme' && cf.dimension && cf.dimension.classes) {
+        var clH = normClasses(cf.dimension.classes), lireH = lecteur(cf.dimension.champ), hors = 0;
+        (ls || []).forEach(function (r) { var n = num(lireH(r)); if (n != null && !clH.some(function (c) { return dansClasse(n, c); })) hors++; });
+        if (hors) corps.insertAdjacentHTML('beforeend', '<p class="sk-note sk-hors">' + esc(C.T('horsIntervalles').replace('{n}', C.fmt(hors))) + '</p>');
+      }
     }
 
     // Détail : bloc dessiné sous le graphique, sur les lignes de l'élément cliqué (un second clic sur le même élément le referme).

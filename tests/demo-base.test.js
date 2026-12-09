@@ -21,14 +21,15 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
 (async () => {
   const { p, etat, fin } = await ouvrirDemo();
   const a = await etat();
-  A(a.jeu === 'A' && a.cartes === 10 && a.kpis === 7 && /219 lignes · 7 colonnes · 17 tuiles/.test(a.resume), 'jeu A au démarrage : 10 graphiques (dont table, tableau croisé, jauge), 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
+  A(a.jeu === 'A' && a.cartes === 10 && a.kpis === 7 && /219 lignes · 9 colonnes · 17 tuiles/.test(a.resume), 'jeu A au démarrage : 10 graphiques (dont table, tableau croisé, jauge), 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
 
   await p.click('#tTableau');
   const t = await p.evaluate(() => ({ graphes: document.getElementById('pGraphes').hidden, lignes: document.querySelectorAll('#tableau tbody tr').length, cols: document.querySelectorAll('#tableau thead th').length,
     sel: document.getElementById('tTableau').getAttribute('aria-selected') }));
-  A(t.graphes && t.sel === 'true' && t.lignes === 219 && t.cols === 7, 'onglet Tableau : 219 lignes × 7 colonnes, Graphiques masqué → ' + JSON.stringify(t));
+  A(t.graphes && t.sel === 'true' && t.lignes === 219 && t.cols === 9, 'onglet Tableau : 219 lignes × 9 colonnes (dont 2 dérivées : tranches), Graphiques masqué → ' + JSON.stringify(t));
   await p.click('#tableau th button[data-col="age"]'); await p.click('#tableau th button[data-col="age"]');
-  const age = await p.evaluate(() => [...document.querySelectorAll('#tableau tbody tr')].slice(0, 2).map(r => +r.children[4].textContent));
+  const age = await p.evaluate(() => { const k = [...document.querySelectorAll('#tableau thead th')].findIndex(th => th.querySelector('[data-col="age"]'));
+    return [...document.querySelectorAll('#tableau tbody tr')].slice(0, 2).map(r => +r.children[k].textContent); });
   A(age[0] >= age[1] && age[0] >= 80, 'tri du tableau : 2ᵉ clic = décroissant → ' + age.join(', '));
 
   await p.click('#tGraphes'); await p.selectOption('#selJeu', 'B');

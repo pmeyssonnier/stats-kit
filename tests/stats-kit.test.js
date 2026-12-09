@@ -140,6 +140,11 @@ A(skP.colonnes[0].comptes.constructor === 2 && skP.flux[0]['constructor\u0001x']
 // ── Histogramme : intervalles contigus de même largeur, bornes « rondes » ──
 const iv = SK.intervalles([0, 5, 12, 37, 89, 90]).map(c => c.libelle).join(' ');
 A(iv === '[0 ; 20[ [20 ; 40[ [40 ; 60[ [60 ; 80[ [80 ; 100]', 'intervalles automatiques (Sturges, pas rond 20, dernier fermé) → ' + iv);
+// Bornes décimales à toutes les échelles : chaque observation tombe dans un intervalle (1e-7 s'écrivait « 1e-7 » : bornes à 0)
+[[1e-7, 1.5e-7, 2e-7], [0.0001, 0.00012, 0.00015], [0.1, 0.2, 0.3], [0.3, 0.6, 0.9, 1.2], [0.000123, 0.000456, 0.000789, 0.001], [12, 250, 1999]].forEach(v => {
+  const I = SK.intervalles(v), dedans = v.filter(x => I.some((c, j) => x >= c.min && (x < c.max || (j === I.length - 1 && x <= c.max)))).length;
+  A(I.length >= 2 && I.length <= 20 && dedans === v.length && I.every(c => c.max > c.min), 'intervalles de ' + v.join(', ') + ' : ' + dedans + ' / ' + v.length + ' observations comptées → ' + I.map(c => c.libelle).join(' '));
+});
 const ivP = SK.intervalles([-3, 14], { pas: 5 }).map(c => c.min + '…' + c.max).join(' ');
 A(ivP === '-5…0 0…5 5…10 10…15', 'intervalles au pas imposé (5), du multiple sous le minimum → ' + ivP);
 A(SK.intervalles([0, 100], { intervalles: 4 }).length === 4 && SK.intervalles([7, 7]).length === 1 && SK.intervalles(['', 'x']).length === 0,

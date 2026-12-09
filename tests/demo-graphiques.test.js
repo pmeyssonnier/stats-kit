@@ -356,5 +356,23 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(p3.n === 203 && /page 3 \/ 3/.test(p3.info) && !p3.prec && p3.suiv, 'tableau : dernière page, 203 lignes, « Suivantes » grisé → ' + p3.info);
   await p.click('#tGraphes');
 
+  // ── Non-régressions (bibliothèque) : histogramme de très petites valeurs, axe droit du combiné, avancement du Gantt sur 100 ──
+  const nr = await p.evaluate(() => {
+    const div = () => { const e = document.createElement('div'); e.style.width = '600px'; document.body.appendChild(e); return e; };
+    const e1 = div(); StatsKit.bloc(e1, [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } });
+    const total = StatsKit.bloc(div(), [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } }).items.reduce((s, i) => s + i.valeur, 0);
+    const e1b = div(); StatsKit.bloc(e1b, [{ v: 1 }, { v: 5 }, { v: 50 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v', classes: [[0, 9, '0 – 9']] }, mesure: { type: 'compte' } });
+    const e2 = div(); StatsKit.bloc(e2, [{ m: 'jan', ca: 12000, t: 0.42 }, { m: 'fév', ca: 15000, t: 0.55 }], { type: 'combine', titre: 'c', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'ca' },
+      format: n => Math.round(n).toLocaleString('fr-BE') + ' €', mesureLigne: { type: 'moyenne', champ: 't' }, formatLigne: n => Math.round(n * 100) + ' %' });
+    const g = sur => { const e = div(); StatsKit.bloc(e, [{ t: 'A', d: '2025-01-01', f: '2025-02-01', av: 1 }, { t: 'B', d: '2025-01-10', f: '2025-03-01', av: sur === 1 ? 0.25 : 25 }],
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' }, avancement: Object.assign({ champ: 'av' }, sur === 1 ? { sur: 1 } : {}) });
+      return [...e.querySelectorAll('[data-sk-tip]')].map(x => (x.dataset.skTip.match(/Avancement : (\d+) %/) || [])[1]).filter(Boolean).join(); };
+    return { total, hors: (e1b.querySelector('.sk-hors') || {}).textContent, droit: [...e2.querySelectorAll('.sk-axe-droit')].map(t => t.textContent), gantt100: g(100), gantt1: g(1) };
+  });
+  A(nr.total === 3, 'histogramme de valeurs très petites (1e-7 …) : les 3 observations comptées → ' + nr.total);
+  A(nr.hors === '1 observation(s) hors des intervalles : non comptée(s).', 'histogramme à classes imposées : observations hors des intervalles signalées → ' + nr.hors);
+  A(nr.droit.length && nr.droit.every(t => / %$/.test(t)), 'combiné : axe de droite au format de la ligne (%), pas des barres (€) → ' + nr.droit.join(' '));
+  A(nr.gantt100 === '1,25' && nr.gantt1 === '100,25', 'Gantt : avancement sur 100 (1 → 1 %, 25 → 25 %) ; « sur: 1 » imposé (1 → 100 %, 0,25 → 25 %) → ' + nr.gantt100 + ' | ' + nr.gantt1);
+
   await fin();
 })();

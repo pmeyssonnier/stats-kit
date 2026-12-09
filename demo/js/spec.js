@@ -7,7 +7,7 @@
  *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres empilées 100 %, barres en %, histogramme)
  *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
  *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
- *     series?: { champ, valeurs: { valeur: { libelle, couleur } } },
+ *     series?: { champ, valeurs?: { valeur: { libelle, couleur } } },   (sans valeurs : celles des données et du dictionnaire)
  *     mesure?: { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct', champ?, distinct?, unite? },
  *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
  *     detail?: { type, titre?, dimension, series?, mesure? },
@@ -42,10 +42,20 @@
  *   ou hiérarchie (arbre) : { niveaux: ['continent', 'pays'], chemins?: [['Europe'], ['Asie', 'Japon']], portee?: 'choix' }
  *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles choisies, les autres
  *   ont la clé du sélecteur — « continent » ou « continent › pays » — dans horsSelecteurs).
- * Colonne dérivée (calculée sur chaque ligne, gardée avec la configuration) : { nom, source, calcul }
+ * Colonne dérivée (calculée sur chaque ligne, gardée avec la configuration) : { nom, source, calcul, classes? }
  *   calcul : 'annee' (2025), 'trimestre' (« 2025 T1 »), 'semestre' (« 2025 S1 »), 'mois' (numéro 1 à 12), d'après une colonne de
  *   dates ou de mois : « 2025-03 », « 2025-03-15 », « 15/03/2025 », « 2025 T1 », « 2025 S2 », une année seule, ou une date Excel lue
- *   comme date. Valeur illisible → cellule vide.
+ *   comme date ;
+ *   'tranches' (groupes d'une colonne de nombres : classes: [[min, max|null, libellé], …], comme une dimension ; la colonne prend le
+ *   libellé de la tranche, et les tranches gardent leur ordre partout) ;
+ *   'pays', 'sous_continent', 'continent' (d'après un code pays ISO3 ou ISO2, ou un nom de pays : js/pays.js, DemoPays).
+ *   Valeur illisible → cellule vide.
+ * Dictionnaire du jeu (« champs », une entrée par colonne, réglée UNE fois pour toutes les tuiles, les sélecteurs et le tableau) :
+ *   { colonne: { nom?: 'Nationalité' (nom affiché au lieu de la colonne), libelles?: { valeur: libellé }, couleurs?: { valeur: couleur },
+ *                ordre?: [valeurs] } } ; « valeurs: { valeur: { libelle, couleur } } » est accepté aussi (comme une série).
+ *   Une tuile garde la main : ses propres libelles, couleurs, ordre, nom l'emportent. Une série peut alors s'écrire { champ } seul :
+ *   ses valeurs viennent des données (12 au plus, les plus fréquentes, le reste dans « Autres »), avec libellés et couleurs du
+ *   dictionnaire. Colonnes dérivées : les tranches gardent leur ordre, sous-continents et continents celui du référentiel.
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {
@@ -102,6 +112,106 @@
     else if (format(parent.format) && d.mesure) c.format = format(parent.format);
     if (d.detail) c.detail = versDetail(d.detail, d.format ? d : parent);
     return c;
+  }
+
+  // ── Dictionnaire du jeu ──────────────────────────────────────────────────────
+  // Entrée d'une colonne, « valeurs » ramenées à libelles / couleurs ; null si la colonne n'a pas de réglage.
+  function entreeChamp(champs, c) {
+    if (!objet(champs) || typeof c !== 'string' || !propre(champs, c) || !objet(champs[c])) return null;
+    var E = champs[c]; if (!objet(E.valeurs)) return E;
+    var r = Object.assign({}, E), lib = Object.assign({}, E.libelles), cou = Object.assign({}, E.couleurs);
+    Object.keys(E.valeurs).forEach(function (k) {
+      var v = objet(E.valeurs[k]) ? E.valeurs[k] : {};
+      if (v.libelle != null && !propre(lib, k)) lib[k] = v.libelle;
+      if (v.couleur && !propre(cou, k)) cou[k] = v.couleur;
+    });
+    delete r.valeurs; r.libelles = lib; r.couleurs = cou; return r;
+  }
+  // Dictionnaire effectif d'un jeu : ordre naturel des colonnes dérivées (tranches, sous-continents, continents), puis les réglages
+  // du jeu (« champs »), qui l'emportent.
+  function champsDuJeu(jeu) {
+    var r = {};
+    (jeu.derivees || []).forEach(function (d) { var o = ordreDerivee(d); if (o) r[d.nom] = { ordre: o }; });
+    if (objet(jeu.champs)) Object.keys(jeu.champs).forEach(function (c) { var E = entreeChamp(jeu.champs, c); if (E) r[c] = Object.assign({}, r[c], E); });
+    return r;
+  }
+  var MAX_SERIES_AUTO = 12;
+  // Tuile + dictionnaire (+ lignes, pour les valeurs d'une série sans « valeurs ») → tuile complète, prête pour versConfig.
+  // Ni la tuile ni le dictionnaire ne sont modifiés ; ce qui est écrit dans la tuile l'emporte.
+  function avecChamps(t, champs, lignes) {
+    if (!objet(t)) return t;
+    var c = Object.assign({}, t);
+    var dim = function (d) {
+      var E = objet(d) ? entreeChamp(champs, d.champ) : null; if (!E) return d;
+      var r = Object.assign({}, d);
+      if (r.nom == null && E.nom) r.nom = E.nom;
+      if (!d.classes) {   // tranches calculées dans la tuile : les valeurs du dictionnaire ne les concernent pas
+        if (objet(E.libelles)) r.libelles = Object.assign({}, E.libelles, d.libelles);
+        if (objet(E.couleurs)) r.couleurs = Object.assign({}, E.couleurs, d.couleurs);
+        if (r.ordre == null && Array.isArray(E.ordre)) r.ordre = E.ordre.slice();
+      }
+      return r;
+    };
+    ['dimension', 'colonnes'].forEach(function (k) { if (t[k]) c[k] = dim(t[k]); });
+    if (Array.isArray(t.niveaux)) c.niveaux = t.niveaux.map(dim);
+    ['x', 'y', 'taille'].forEach(function (k) {
+      var E = objet(t[k]) && t[k].libelle == null ? entreeChamp(champs, t[k].champ) : null;
+      if (E && E.nom) c[k] = Object.assign({}, t[k], { libelle: E.nom });
+    });
+    if (objet(t.series) && typeof t.series.champ === 'string') c.series = serieAvecChamps(t.series, entreeChamp(champs, t.series.champ) || {}, lignes);
+    if (objet(t.detail)) c.detail = avecChamps(t.detail, champs, lignes);
+    return c;
+  }
+  function serieAvecChamps(s, E, lignes) {
+    var r = Object.assign({}, s), lib = objet(E.libelles) ? E.libelles : {}, cou = objet(E.couleurs) ? E.couleurs : {};
+    if (r.nom == null && E.nom) r.nom = E.nom;
+    var val = function (k, v) {
+      var x = Object.assign({}, v);
+      if (x.libelle == null && propre(lib, k)) x.libelle = lib[k];
+      if (x.couleur == null && propre(cou, k)) x.couleur = cou[k];
+      return x;
+    };
+    r.valeurs = {};
+    if (objet(s.valeurs)) { Object.keys(s.valeurs).forEach(function (k) { r.valeurs[k] = val(k, objet(s.valeurs[k]) ? s.valeurs[k] : {}); }); return r; }
+    // valeurs des données : les plus fréquentes (MAX_SERIES_AUTO au plus, le reste dans « Autres »), rangées selon l'ordre du dictionnaire
+    var n = new Map();
+    (lignes || []).forEach(function (l) { var v = l[s.champ]; if (v == null || v === '') return; v = String(v); n.set(v, (n.get(v) || 0) + 1); });
+    var cles = Array.from(n.keys()).sort(function (a, b) { return n.get(b) - n.get(a); }), garde = cles.slice(0, MAX_SERIES_AUTO);
+    var ordre = Array.isArray(E.ordre) ? E.ordre.map(String) : Object.keys(lib).concat(Object.keys(cou));
+    var rang = function (k) { var i = ordre.indexOf(k); return i < 0 ? ordre.length + garde.indexOf(k) : i; };
+    garde.sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (k) { r.valeurs[k] = val(k, {}); });
+    if (cles.length > garde.length && r.autres == null) r.autres = { libelle: 'Autres' };
+    return r;
+  }
+  // Libellé d'une valeur et nom d'une colonne d'après le dictionnaire (sélecteurs, tableau).
+  function libelleValeur(champs, c, v) { var E = entreeChamp(champs, c); return E && objet(E.libelles) && propre(E.libelles, String(v)) && E.libelles[String(v)] != null ? String(E.libelles[String(v)]) : String(v); }
+  function nomColonne(champs, c) { var E = entreeChamp(champs, c); return E && texte(E.nom) ? E.nom : c; }
+  // Dictionnaire : liste des erreurs (vide = valide). `cols` (facultatif) : chaque entrée doit être une colonne du jeu.
+  function erreursChamps(champs, cols) {
+    if (champs == null) return [];
+    if (!objet(champs)) return ['Dictionnaire (champs) : un objet { colonne: { nom, libelles, couleurs, ordre } }.'];
+    var e = [];
+    Object.keys(champs).forEach(function (c) {
+      var E = champs[c], ou = 'Dictionnaire, « ' + c + ' »';
+      if (cols && cols.indexOf(c) < 0) e.push(ou + ' : colonne absente du jeu de données.');
+      if (!objet(E)) { e.push(ou + ' : un objet { nom, libelles, couleurs, ordre }.'); return; }
+      if (E.nom != null && typeof E.nom !== 'string') e.push(ou + ' : « nom », un texte.');
+      if (E.libelles != null && !objet(E.libelles)) e.push(ou + ' : « libelles », un objet { valeur: libellé }.');
+      if (E.couleurs != null) {
+        if (!objet(E.couleurs)) e.push(ou + ' : « couleurs », un objet { valeur: couleur }.');
+        else Object.keys(E.couleurs).forEach(function (k) { if (!couleur(E.couleurs[k])) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
+      }
+      if (E.valeurs != null) {
+        if (!objet(E.valeurs)) e.push(ou + ' : « valeurs », un objet { valeur: { libelle, couleur } }.');
+        else Object.keys(E.valeurs).forEach(function (k) { var v = E.valeurs[k]; if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
+      }
+      if (E.ordre != null && !Array.isArray(E.ordre)) e.push(ou + ' : « ordre », une liste de valeurs.');
+    });
+    return e;
+  }
+  function resumeChamp(c, E) {
+    var n = objet(E) ? Object.keys(Object.assign({}, E.libelles, E.couleurs, E.valeurs)).length : 0;
+    return c + (objet(E) && texte(E.nom) ? ' « ' + E.nom + ' »' : '') + (n ? ' : ' + n + ' valeur' + (n > 1 ? 's' : '') : '') + (objet(E) && Array.isArray(E.ordre) ? ', ordre imposé' : '');
   }
 
   // Lignes d'une tuile : toutes, ou seulement celles du filtre (ex. un référent par ménage).
@@ -161,20 +271,22 @@
       if (!objet(d.couleurs)) e.push(ou + ' : « couleurs » doit être un objet { valeur: couleur }.');
       else Object.keys(d.couleurs).forEach(function (k) { if (!couleur(d.couleurs[k])) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
     }
-    if (d.classes != null) {
-      if (!Array.isArray(d.classes) || !d.classes.length) { e.push(ou + ' : « classes » doit être une liste de [min, max, libellé].'); return; }
-      d.classes.forEach(function (c, i) {
-        var mn = Array.isArray(c) ? c[0] : objet(c) ? c.min : undefined, mx = Array.isArray(c) ? c[1] : objet(c) ? c.max : undefined;
-        if ((!Array.isArray(c) && !objet(c)) || !nombreOuNul(mn) || !nombreOuNul(mx)) e.push(ou + ' : tranche ' + (i + 1) + ' illisible (attendu [min, max, libellé], null = sans borne).');
-        else if (mn != null && mx != null && mn > mx) e.push(ou + ' : tranche ' + (i + 1) + ' : min (' + mn + ') plus grand que max (' + mx + ').');
-      });
-    }
+    if (d.classes != null) erreursClasses(d.classes, ou, e);
+  }
+  function erreursClasses(classes, ou, e) {
+    if (!Array.isArray(classes) || !classes.length) { e.push(ou + ' : « classes » doit être une liste de [min, max, libellé].'); return; }
+    classes.forEach(function (c, i) {
+      var mn = Array.isArray(c) ? c[0] : objet(c) ? c.min : undefined, mx = Array.isArray(c) ? c[1] : objet(c) ? c.max : undefined;
+      if ((!Array.isArray(c) && !objet(c)) || !nombreOuNul(mn) || !nombreOuNul(mx)) e.push(ou + ' : tranche ' + (i + 1) + ' illisible (attendu [min, max, libellé], null = sans borne).');
+      else if (mn != null && mx != null && mn > mx) e.push(ou + ' : tranche ' + (i + 1) + ' : min (' + mn + ') plus grand que max (' + mx + ').');
+    });
   }
   function erreursSeries(s, e, cols) {
     if (s == null) return;
     if (!objet(s) || !texte(s.champ)) { e.push('Série : la colonne (champ) manque.'); return; }
     colonne(s.champ, 'Série', e, cols);
-    if (!objet(s.valeurs) || !Object.keys(s.valeurs).length) e.push('Série : « valeurs » doit lister les valeurs { valeur: { libelle, couleur } }.');
+    if (s.valeurs == null) return;   // valeurs des données (et libellés, couleurs du dictionnaire du jeu)
+    if (!objet(s.valeurs) || !Object.keys(s.valeurs).length) e.push('Série : « valeurs » doit lister les valeurs { valeur: { libelle, couleur } } (ou être retiré).');
     else Object.keys(s.valeurs).forEach(function (k) { var v = s.valeurs[k]; if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push('Série : couleur illisible pour « ' + k + ' ».'); });
   }
   function erreursInfobulle(l, e, cols) {
@@ -365,12 +477,33 @@
   }
 
   // ── Colonnes dérivées ──────────────────────────────────────────────────────
+  // famille : 'date' (colonne de dates ou de mois), 'nombre' (tranches d'une colonne de nombres), 'pays' (code ou nom de pays)
   var DERIVATIONS = {
-    annee: { libelle: 'Année (2025)', nom: 'annee' },
-    trimestre: { libelle: 'Trimestre (2025 T1)', nom: 'trimestre' },
-    semestre: { libelle: 'Semestre (2025 S1)', nom: 'semestre' },
-    mois: { libelle: 'Mois de l’année (1 à 12)', nom: 'mois_num' },
+    annee: { libelle: 'Année (2025)', nom: 'annee', famille: 'date' },
+    trimestre: { libelle: 'Trimestre (2025 T1)', nom: 'trimestre', famille: 'date' },
+    semestre: { libelle: 'Semestre (2025 S1)', nom: 'semestre', famille: 'date' },
+    mois: { libelle: 'Mois de l’année (1 à 12)', nom: 'mois_num', famille: 'date' },
+    tranches: { libelle: 'Tranches (groupes de valeurs : 0 – 14, 15 – 24…)', nom: 'tranche', famille: 'nombre' },
+    pays: { libelle: 'Nom du pays (BEL → Belgique)', nom: 'pays_nom', famille: 'pays' },
+    sous_continent: { libelle: 'Sous-continent (Europe de l’Ouest, Proche-Orient…)', nom: 'sous_continent', famille: 'pays' },
+    continent: { libelle: 'Continent (Europe, Asie…)', nom: 'continent', famille: 'pays' },
   };
+  // Tranche d'un nombre (même règle que StatsKit : tranches contiguës ; une valeur entre la fin d'une tranche et le début de la
+  // suivante va dans la première ; égale au début de la suivante, dans la suivante) → son libellé, '' si hors tranches ou illisible.
+  function nombreDe(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    var t = String(v == null ? '' : v).trim().replace(/\s/g, '').replace(',', '.');
+    return t !== '' && isFinite(+t) ? +t : null;
+  }
+  function tranche(v, classes) {
+    var n = nombreDe(v); if (n == null || !Array.isArray(classes)) return '';
+    for (var i = 0; i < classes.length; i++) {
+      var c = classes[i], mn = Array.isArray(c) ? c[0] : c.min, mx = Array.isArray(c) ? c[1] : c.max, lib = Array.isArray(c) ? c[2] : c.libelle;
+      var suiv = classes[i + 1], mnS = suiv ? (Array.isArray(suiv) ? suiv[0] : suiv.min) : null;
+      if ((mn == null || n >= mn) && (mx == null || n <= mx || (mnS != null && n < mnS))) return lib != null ? String(lib) : (mn != null ? mn : '') + ' – ' + (mx != null ? mx : '');
+    }
+    return '';
+  }
   // Date ou période → { a: année, m?: mois, t?: trimestre, s?: semestre } ; null si illisible.
   function partiesDate(v) {
     if (v instanceof Date && !isNaN(v)) return { a: v.getFullYear(), m: v.getMonth() + 1 };
@@ -385,7 +518,12 @@
     return m >= 1 && m <= 12 ? { a: +x[1], m: m } : null;
   }
   // Valeur dérivée d'une cellule ('' si la cellule ne donne pas cette information : « 2025 » n'a pas de trimestre).
-  function deriver(calcul, v) {
+  function deriver(calcul, v, d) {
+    if (calcul === 'tranches') return tranche(v, d && d.classes);
+    if (calcul === 'pays' || calcul === 'sous_continent' || calcul === 'continent') {
+      var pa = root.DemoPays ? root.DemoPays.chercher(v) : null;
+      return !pa ? '' : calcul === 'pays' ? pa.nom : calcul === 'continent' ? pa.continent : pa.sousContinent;
+    }
     var p = partiesDate(v); if (!p) return '';
     var tr = p.t || (p.m ? Math.ceil(p.m / 3) : null), se = p.s || (tr ? Math.ceil(tr / 2) : null);
     if (calcul === 'annee') return p.a;
@@ -404,9 +542,35 @@
     if (!texte(d.source)) e.push('Colonne dérivée : la colonne source (source) manque.');
     else if (cols && cols.indexOf(d.source) < 0) e.push('Colonne dérivée : la colonne source « ' + d.source + ' » n’existe pas.');
     if (!propre(DERIVATIONS, d.calcul)) e.push('Colonne dérivée : calcul inconnu (' + Object.keys(DERIVATIONS).join(', ') + ').');
+    else if (d.calcul === 'tranches') erreursClasses(d.classes, 'Colonne dérivée (tranches)', e);
     return e;
   }
-  function resumeDerivee(d) { return d.nom + ' = ' + ((DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase() + ' de « ' + d.source + ' »'; }
+  function resumeDerivee(d) {
+    return d.nom + ' = ' + ((DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase() + ' de « ' + d.source + ' »'
+      + (d.calcul === 'tranches' && Array.isArray(d.classes) ? ' (' + d.classes.length + ' tranches)' : '');
+  }
+  // Ordre naturel des valeurs d'une colonne dérivée : tranches dans leur ordre, sous-continents et continents dans celui du
+  // référentiel ; null sinon (ordre des valeurs ou de la mesure, comme toute colonne).
+  function ordreDerivee(d) {
+    if (!d) return null;
+    if (d.calcul === 'tranches' && Array.isArray(d.classes)) return d.classes.map(function (c) { return tranche(Array.isArray(c) ? (c[0] != null ? c[0] : c[1]) : (c.min != null ? c.min : c.max), d.classes); });
+    if (d.calcul === 'sous_continent' && root.DemoPays) return root.DemoPays.SOUS_CONTINENTS.map(function (x) { return x.nom; });
+    if (d.calcul === 'continent' && root.DemoPays) return root.DemoPays.CONTINENTS.slice();
+    return null;
+  }
+  // Tranches d'après des bornes (« 15 ; 25 ; 35 ») : nombres entiers → [0, 14], [15, 24]… ; sinon [a, b] (b va à la suivante).
+  // debut : plus petite valeur (libellé de la 1re tranche) ; unite : ajoutée aux libellés (« ans » : « 0 – 14 ans », « 75 ans et + »).
+  function classesDepuisBornes(bornes, debut, entiers, unite) {
+    var b = bornes.slice().sort(function (x, y) { return x - y; }).filter(function (x, i, l) { return i === 0 || x !== l[i - 1]; });
+    var u = unite ? ' ' + String(unite).trim() : '', f = function (n) { return Number(n.toFixed(6)).toLocaleString('fr-BE'); }, out = [];
+    var bas = debut != null && (!b.length || debut < b[0]) ? debut : null;
+    if (bas != null || !b.length) out.push([null, b.length ? (entiers ? b[0] - 1 : b[0]) : null, b.length ? f(bas) + ' – ' + f(entiers ? b[0] - 1 : b[0]) + u : 'Toutes']);
+    b.forEach(function (x, i) {
+      var fin = b[i + 1];
+      out.push(fin == null ? [x, null, f(x) + u + ' et +'] : [x, entiers ? fin - 1 : fin, f(x) + ' – ' + f(entiers ? fin - 1 : fin) + u]);
+    });
+    return out;
+  }
 
-  root.DemoSpec = { DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
+  root.DemoSpec = { entreeChamp: entreeChamp, champsDuJeu: champsDuJeu, avecChamps: avecChamps, libelleValeur: libelleValeur, nomColonne: nomColonne, erreursChamps: erreursChamps, resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche, nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);

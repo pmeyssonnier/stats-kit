@@ -1,11 +1,14 @@
 /* demo/js/selecteurs.js — SÉLECTEURS de la démo (barre au-dessus des onglets) et fenêtre « Niveaux » des hiérarchies.
- *   installer(ctx) → { lignesPour(o), actifs(), cle(s), resume(s, n), barre(), viderCache(), replier() }
- *     lignesPour : lignes d'une tuile (null : la page) ; barre : redessine la barre ; viderCache : à chaque rendu ;
+ *   installer(ctx) → { lignesPour(o), actifs(), cle(s), nom(s), resume(s, n), barre(), viderCache(), replier() }
+ *     lignesPour : lignes d'une tuile (null : la page) ; cle : colonnes (« continent › pays », clé de horsSelecteurs) ; nom : la même,
+ *     avec les noms du dictionnaire du jeu ; barre : redessine la barre ; viderCache : à chaque rendu ;
  *     replier : nœuds de l'arbre refermés (changement de jeu).
  *     ctx (fourni par app.js) : courant(), analyse(), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
- * Script CLASSIQUE ; expose window.DemoSelecteurs ; dépend de StatsKit (esc).
+ *   Valeurs affichées avec les libellés du dictionnaire du jeu (« Belgique » pour « BEL ») ; recherche sur le libellé et sur la valeur ;
+ *   ordre du dictionnaire s'il en impose un, sinon ordre alphabétique des libellés.
+ * Script CLASSIQUE ; expose window.DemoSelecteurs ; dépend de StatsKit (esc), DemoSpec (dictionnaire).
  */
-/* global StatsKit */
+/* global StatsKit, DemoSpec */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
@@ -20,6 +23,9 @@
     var cacheFiltre = {}, MAX_VALEURS = 500, SEP = '\u0001', deplies = {}, aOuvrir = null;   // deplies[i] : nœuds ouverts de l'arbre du sélecteur i
     function niveaux(s) { return s.niveaux || [s.champ]; }
     function cleSel(s) { return niveaux(s).join(' › '); }
+    function champs() { return DemoSpec.champsDuJeu(ctx.courant()); }
+    function nomSel(s) { var ch = champs(); return niveaux(s).map(function (c) { return DemoSpec.nomColonne(ch, c); }).join(' › '); }
+    function libVal(ch, col, v) { return v === '' ? '(vide)' : DemoSpec.libelleValeur(ch, col, v); }
     function cleValeur(v) { return v == null ? '' : String(v); }
     function chemins(s) { return s.niveaux ? (s.chemins || []) : (s.valeurs || []).map(function (v) { return [cleValeur(v)]; }); }
     function fixerChemins(s, l) {
@@ -46,7 +52,7 @@
       return cacheFiltre[cle] || (cacheFiltre[cle] = filtrer(ctx.courant().lignes, a));
     }
     function resumeValeurs(v, n) { return !v || !v.length ? 'toutes' : v.length <= n ? v.join(', ') : v.slice(0, n - 1).join(', ') + ' + ' + (v.length - n + 1) + ' autres'; }
-    function resumeSel(s, n) { return resumeValeurs(chemins(s).map(function (c) { return c[c.length - 1] === '' ? '(vide)' : c[c.length - 1]; }), n); }
+    function resumeSel(s, n) { var ch = champs(), nv = niveaux(s); return resumeValeurs(chemins(s).map(function (c) { return libVal(ch, nv[c.length - 1], c[c.length - 1]); }), n); }
     // Arbre des valeurs (toutes les lignes) ; n = nombre de lignes une fois appliqués les AUTRES sélecteurs (0 : grisée).
     function trier(a, b) { return a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'fr', { numeric: true }); }
     function arbre(s) {
@@ -60,26 +66,36 @@
       ctx.courant().lignes.forEach(function (r) { compter(r, 0); }); base.forEach(function (r) { compter(r, 1); });
       return racine;
     }
-    function enfantsTries(nd) { return Array.from(nd.enfants.values()).sort(function (a, b) { return trier(a.v, b.v); }); }
+    // Enfants d'un nœud : ordre du dictionnaire (tranches, continents…) s'il y en a un pour ce niveau, sinon alphabétique des libellés.
+    function enfantsTries(nd, col) {
+      var ch = col ? champs() : null, E = col ? DemoSpec.entreeChamp(ch, col) : null, ordre = E && Array.isArray(E.ordre) ? E.ordre.map(String) : null;
+      var lib = function (v) { return col ? DemoSpec.libelleValeur(ch, col, v) : v; };
+      return Array.from(nd.enfants.values()).sort(function (a, b) {
+        if (ordre) { var ia = ordre.indexOf(a.v), ib = ordre.indexOf(b.v); if (ia !== ib && (ia >= 0 || ib >= 0)) return ia < 0 ? 1 : ib < 0 ? -1 : ia - ib; }
+        return a.v === '' ? 1 : b.v === '' ? -1 : trier(lib(a.v), lib(b.v));
+      });
+    }
     // Liste (arbre) d'un sélecteur : nœuds dépliés seulement ; avec une recherche, les nœuds qui y répondent et leurs parents.
     function htmlListe(s, i, q) {
-      var nv = niveaux(s), choisis = new Set(chemins(s).map(function (c) { return c.join(SEP); })), ouverts = deplies[i] || new Set(), html = [], nb = 0;
+      var nv = niveaux(s), choisis = new Set(chemins(s).map(function (c) { return c.join(SEP); })), ouverts = deplies[i] || new Set(), html = [], nb = 0, ch = champs();
       var sans = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
-      var repond = function (nd) { return sans(nd.v).indexOf(q) >= 0 || Array.from(nd.enfants.values()).some(repond); };
+      var repond = function (nd, prof) {
+        return sans(nd.v).indexOf(q) >= 0 || sans(libVal(ch, nv[prof], nd.v)).indexOf(q) >= 0 || Array.from(nd.enfants.values()).some(function (e) { return repond(e, prof + 1); });
+      };
       var noeud = function (nd, chemin, prof, couvert) {
-        if (nb >= MAX_VALEURS * 2 || (q && !repond(nd))) return;
+        if (nb >= MAX_VALEURS * 2 || (q && !repond(nd, prof))) return;
         nb++;
         var cle = chemin.join(SEP), sel = choisis.has(cle), coche = sel || couvert, feuille = prof === nv.length - 1;
         var mixte = !coche && Array.from(choisis).some(function (k) { return k.indexOf(cle + SEP) === 0; });
-        var ouvert = !feuille && (ouverts.has(cle) || (!!q && Array.from(nd.enfants.values()).some(repond)));
+        var ouvert = !feuille && (ouverts.has(cle) || (!!q && Array.from(nd.enfants.values()).some(function (e) { return repond(e, prof + 1); })));
         html.push('<div class="sel-noeud" style="--niv:' + prof + '">'
-          + (feuille ? '<span class="sel-pli"></span>' : '<button type="button" class="sel-pli" data-pli="' + esc(cle) + '" aria-expanded="' + ouvert + '" aria-label="' + (ouvert ? 'Replier' : 'Déplier') + ' ' + esc(nd.v || '(vide)') + '">' + (ouvert ? '▾' : '▸') + '</button>')
+          + (feuille ? '<span class="sel-pli"></span>' : '<button type="button" class="sel-pli" data-pli="' + esc(cle) + '" aria-expanded="' + ouvert + '" aria-label="' + (ouvert ? 'Replier' : 'Déplier') + ' ' + esc(libVal(ch, nv[prof], nd.v)) + '">' + (ouvert ? '▾' : '▸') + '</button>')
           + '<label class="sel-v' + (nd.n ? '' : ' sel-zero') + '"><input type="checkbox" data-v="' + esc(nd.v) + '" data-chemin="' + esc(JSON.stringify(chemin)) + '"' + (coche ? ' checked' : '') + (mixte ? ' data-mixte' : '') + '> <span>'
-          + esc(nd.v === '' ? '(vide)' : nd.v) + '</span> <small>' + nd.n.toLocaleString('fr-BE') + '</small></label></div>');
-        if (ouvert) enfantsTries(nd).forEach(function (e) { noeud(e, chemin.concat([e.v]), prof + 1, coche); });
+          + esc(libVal(ch, nv[prof], nd.v)) + '</span> <small>' + nd.n.toLocaleString('fr-BE') + '</small></label></div>');
+        if (ouvert) enfantsTries(nd, nv[prof + 1]).forEach(function (e) { noeud(e, chemin.concat([e.v]), prof + 1, coche); });
       };
       q = sans(q || '');
-      enfantsTries(arbre(s)).forEach(function (e) { noeud(e, [e.v], 0, false); });
+      enfantsTries(arbre(s), nv[0]).forEach(function (e) { noeud(e, [e.v], 0, false); });
       return html.join('') || '<p class="sel-rien">Aucune valeur.</p>';
     }
     // Cocher / décocher un nœud. Cocher retient le nœud (et remplace ses descendants retenus). Décocher un nœud couvert par un parent
@@ -153,10 +169,10 @@
         : ae.name ? '[name="' + ae.name + '"][value="' + ae.value + '"]' : ae.id ? '#' + ae.id : ae.matches('summary') ? 'summary' : ae.className ? '.' + ae.className.split(' ').join('.') : null;
       if (aOuvrir != null) { io = String(aOuvrir); rech = ''; defil = 0; foc = '.sel-cherche'; aOuvrir = null; }   // sélecteur qu'on vient d'ajouter
       var html = sels.map(function (s, i) {
-        var nom = cleSel(s), n = chemins(s).length, choix = s.portee === 'choix', ici = String(i) === io;
+        var nom = nomSel(s), n = chemins(s).length, choix = s.portee === 'choix', ici = String(i) === io;
         var cibles = function (genre, liste) {
           return liste.map(function (o, k) {
-            var dedans = !(o.horsSelecteurs || []).includes(nom);
+            var dedans = !(o.horsSelecteurs || []).includes(cleSel(s));
             return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> ' + (o.type === 'kpi' ? 'KPI ' : '') + esc(o.titre || o.type) + '</label>';
           }).join('');
         };
@@ -338,7 +354,7 @@
 
 
     return {
-      lignesPour: lignesPour, actifs: actifs, cle: cleSel, resume: resumeSel, barre: barreSelecteurs,
+      lignesPour: lignesPour, actifs: actifs, cle: cleSel, nom: nomSel, resume: resumeSel, barre: barreSelecteurs,
       viderCache: function () { cacheFiltre = {}; }, replier: function () { deplies = {}; },
     };
   }

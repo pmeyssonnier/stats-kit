@@ -111,7 +111,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
-| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ }` (0–1 ou 0–100 %), trait du jour (`true` ou une date) |
+| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100`), trait du jour (`true` ou une date) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
@@ -411,18 +411,42 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 
 `demo/index.html` (en ligne ou en double-clic, sans serveur) :
 
-- **Jeux fictifs** : A (population : heatmap âge × état civil, carte du monde des nationalités, table par nationalité, tableau croisé, jauge), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
+- **Jeux fictifs** : A (population : tranches d'âge et de taille du ménage dérivées, libellés dans le dictionnaire du jeu ; heatmap âge × état civil, carte du monde des nationalités, table par nationalité, tableau croisé, jauge), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
-  barres et cartes de Belgique) et D (171 pays × 10 années : carte du monde, capitales, bulles PIB / espérance de vie /
+  barres et cartes de Belgique) et D (171 pays × 10 années, sous-continent déduit du code ISO3, sélecteur continent › sous-continent › pays : carte du monde, capitales, bulles PIB / espérance de vie /
   population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
   responsable, charge par phase).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
 - **Colonnes dérivées** (onglet Tableau, « + Colonne dérivée ») : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
-  calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…), avec aperçu. La colonne sert
-  ensuite comme les autres (tuiles, sélecteurs) ; elle est gardée avec la configuration et exportée dans la feuille
+  calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…) ; **tranches** d'une colonne de
+  nombres (bornes « 15 ; 25 ; 35 », unité « ans » : « 0 – 14 ans » … « 75 ans et + », bornes d'âge proposées) ; **pays**,
+  **sous-continent** ou **continent** d'après un code ISO3 / ISO2 ou un nom de pays. Avec aperçu. La colonne sert
+  ensuite comme les autres (tuiles, sélecteurs), ses valeurs dans leur ordre naturel (tranches, sous-continents) ; elle est gardée avec la configuration et exportée dans la feuille
   `configuration` (ligne `colonne`), puis recalculée au réimport. ✕ la retire, sauf si une tuile ou un sélecteur s'en sert.
+- **Dictionnaire du jeu** (onglet Tableau, « 🏷 Libellés et couleurs ») : pour une colonne, un nom affiché (« Sexe »), un libellé
+  et une couleur par valeur (M → Hommes, BEL → Belgique) et un ordre (↑ ↓). Réglé une fois, il sert à toutes les tuiles
+  (dimension, séries, axes, infobulles), aux sélecteurs (noms, valeurs, recherche) ; une tuile peut encore remplacer un
+  libellé ou une couleur. Une série sans `valeurs` prend celles des données (12 plus fréquentes au plus), avec les libellés et
+  couleurs du dictionnaire. Gardé avec la configuration, exporté (ligne `champ` de la feuille `configuration`).
+  Format : `champs: { sexe: { nom: 'Sexe', valeurs: { M: { libelle: 'Hommes', couleur: '#1a237e' } }, ordre: ['M', 'F'] } }`
+  (ou `libelles` / `couleurs` à part) ; les tuiles ne citent plus que la colonne : `dimension: { champ: 'sexe' }`.
+- **Détection automatique** : un bandeau « 💡 N réglages proposés » liste ce qui manque au jeu, d'après ses colonnes : noms des
+  pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
+  libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge. À accepter tous ou au choix (« Appliquer », puis
+  « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
+- **Qualité des données** (onglet Tableau, panneau « 🩺 Qualité des données », liseré vert, orange ou rouge) : erreurs (texte
+  parmi des nombres, dates illisibles, âges impossibles), alertes (lignes en double, variantes d'écriture d'une même valeur
+  — « Liège » / « liege » —, espaces en trop, codes pays inconnus, valeurs extrêmes, colonnes dérivées non calculées, colonne
+  vide, valeurs manquantes nombreuses) et remarques (quelques valeurs manquantes, valeurs sans libellé dans le dictionnaire).
+  Exemples cités ; « Voir les lignes » réduit le tableau aux lignes concernées. L'export Excel ajoute une feuille `qualite`
+  (un problème par ligne, ignorée au réimport).
+- **Référentiel des pays** (`demo/js/pays.js`, `DemoPays`) : environ 250 pays et territoires, ISO3, ISO2, nom français (noms
+  anglais reconnus aussi) et 25 sous-continents de la classification de l'ONU, adaptée : Amérique du Nord, Amérique centrale,
+  Caraïbes, Amérique du Sud ; l'Asie de l'Ouest partagée en Proche-Orient, Moyen-Orient (Iran compris) et Caucase ; Afrique du
+  Nord, de l'Ouest, centrale, de l'Est, australe ; Europe du Nord, de l'Ouest, du Sud, de l'Est ; Asie centrale, de l'Est, du
+  Sud-Est, du Sud ; Australie et Nouvelle-Zélande, Mélanésie, Micronésie, Polynésie ; Antarctique.
 - **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
   toute la page (🎨) ou par tuile, thème clair / sombre (au départ celui du système, suivi tant qu'on n'a pas choisi).
 - **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel ; la page s'ouvre
@@ -448,11 +472,12 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; un jeu importé n'est pas gardé (l'export Excel conserve sa
   configuration). Aucune donnée n'est envoyée.
 
-Format JSON d'une tuile (graphique ou KPI), d'un sélecteur et d'une colonne dérivée : en tête de `demo/js/spec.js`.
+Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne dérivée et du dictionnaire : en tête de `demo/js/spec.js`.
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
-`derivees.js` (colonnes dérivées) et `app.js` (le reste de la page, qui installe les trois modules précédents).
+`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `pays.js` (référentiel des pays)
+et `app.js` (le reste de la page, qui installe les modules précédents).
 
 ## Tests
 
@@ -470,7 +495,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | Suite (`tests/`) | Contenu |
 |---|---|
 | `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types (table, tableau croisé, jauge compris), `compatible`, échappement |
-| `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées), conversion, dates, tuiles proposées |
+| `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées dont tranches et pays), conversion, dates, tuiles proposées, référentiel des pays, dictionnaire, propositions |
 | `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport |
@@ -480,6 +505,8 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran, tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
+| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs », tranches, export Excel du dictionnaire |
+| `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

@@ -109,8 +109,8 @@ const { ouvrirDemo } = require('./_demo');
     const det = !!c.querySelector('.sk-detail .sk-barres, .sk-detail .sk-barre, .sk-detail svg, .sk-detail [data-sk-cle]');
     c.querySelector('.sk-serie').click();
     return { n, coul: [...coul], tip, det, retour: c.querySelectorAll('.sk-axes circle').length }; });
-  A(bs.n >= 1 && bs.n < jd.parNiveau && bs.coul.length === 1 && bs.coul[0] === '#e65100' && /\nniveau_revenu : Revenu faible\n/.test(bs.tip) && bs.det && bs.retour === jd.parNiveau,
-    'bulles par série : légende cliquable (un niveau), infobulle « niveau_revenu : … », clic = détail, second clic = toutes → ' + JSON.stringify(bs));
+  A(bs.n >= 1 && bs.n < jd.parNiveau && bs.coul.length === 1 && bs.coul[0] === '#e65100' && /\nNiveau de revenu : Revenu faible\n/.test(bs.tip) && bs.det && bs.retour === jd.parNiveau,
+    'bulles par série : légende cliquable (un niveau), infobulle « Niveau de revenu : … » (nom du dictionnaire), clic = détail, second clic = toutes → ' + JSON.stringify(bs));
   // Bulles par ligne avec série : couleur = série (valeurs non listées → « Autres »), la dimension reste dans l'infobulle
   const bl = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
     const L = []; ['A', 'B'].forEach((c, i) => ['F', 'M', 'X'].forEach((sx, j) => L.push({ c, s: sx, x: i + 1, y: j + 1, t: 1 + j, n: c + sx })));
@@ -140,8 +140,8 @@ const { ouvrirDemo } = require('./_demo');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
   const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[1], l = window.Demo.courant().lignes.filter(r => String(r.annee) === '2025');
     const tips = [...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('data-sk-tip') || '');
-    return { premier: tips[0], pays: [...new Set(l.map(r => r.pays))], ok: tips.every(t => /\ncontinent : /.test(t)), etiq: c.querySelectorAll('.sk-bulle-txt').length }; });
-  A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0, 'bulles par pays : infobulle « pays » puis « continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));
+    return { premier: tips[0], pays: [...new Set(l.map(r => r.pays))], ok: tips.every(t => /\nContinent : /.test(t)), etiq: c.querySelectorAll('.sk-bulle-txt').length }; });
+  A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0, 'bulles par pays : infobulle « pays » puis « Continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));
 
   await fin();
 })();
