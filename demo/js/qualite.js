@@ -168,6 +168,7 @@
           + '<div><strong>' + (p.colonne ? '« ' + esc(DemoSpec.nomColonne(ctx.courant().champs, p.colonne)) + ' » — ' : '') + esc(p.titre) + '</strong>'
           + '<span class="sr-only"> (' + p.gravite + ')</span> <span class="q-detail">' + esc(p.detail) + '</span>'
           + (p.exemples.length ? '<span class="q-ex">Ex. : ' + p.exemples.map(function (e) { return '<code>' + esc(e) + '</code>'; }).join(' ') + '</span>' : '') + '</div>'
+          + (/^vide:/.test(p.id) && ctx.retirerColonnes ? '<button type="button" class="bouton clair q-voir" data-q-retirer="' + esc(p.colonne) + '">Retirer la colonne</button>' : '')
           + (p.lignes.length ? '<button type="button" class="bouton clair q-voir" data-q="' + esc(p.id) + '">' + (filtre && filtre.id === p.id ? 'Tout afficher' : 'Voir ' + (p.lignes.length > 1 ? 'les ' + p.lignes.length.toLocaleString('fr-BE') + ' lignes' : 'la ligne')) + '</button>' : '') + '</li>';
       }).join('') : '<li class="q-ok-msg">✓ Aucun problème détecté : valeurs manquantes, doublons, types, dates, valeurs extrêmes, écritures et codes pays contrôlés.</li>';
       $('qualiteFiltre').hidden = !filtre;
@@ -175,6 +176,8 @@
     }
     function filtrer(lignes) { return filtre ? lignes.filter(function (r) { return filtre.lignes.has(r); }) : lignes; }
     $('qualiteListe').addEventListener('click', function (e) {
+      var rt = e.target.closest('[data-q-retirer]');
+      if (rt) { if (ctx.retirerColonnes([rt.dataset.qRetirer])) $('qualite').querySelector('summary').focus(); return; }
       var b = e.target.closest('[data-q]'); if (!b) return;
       var p = qualite().problemes.find(function (x) { return x.id === b.dataset.q; }); if (!p) return;
       filtre = filtre && filtre.id === p.id ? null : { id: p.id, titre: (p.colonne ? p.colonne + ' : ' : '') + p.titre, lignes: new Set(p.lignes) };

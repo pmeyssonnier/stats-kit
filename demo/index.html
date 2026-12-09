@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=b752709efd">
+<link rel="stylesheet" href="app.css?v=5552187922">
 </head>
 <body>
 <header class="bandeau">
@@ -109,6 +109,8 @@
       <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
       <button type="button" id="btnChamps" class="bouton clair" title="Nom affiché, libellés, couleurs et ordre des valeurs d’une colonne, pour toutes les tuiles"><span aria-hidden="true">🏷</span> Libellés et couleurs</button>
       <ul id="listeChamps" class="derivees" aria-label="Colonnes réglées (libellés et couleurs)" hidden></ul>
+      <button type="button" id="btnColonnes" class="bouton clair" title="Retirer du jeu les colonnes inutiles (ou les remettre)"><span aria-hidden="true">☰</span> Colonnes…</button>
+      <ul id="listeRetirees" class="derivees retirees" aria-label="Colonnes retirées" hidden></ul>
     </div>
     <details id="qualite" class="qualite">
       <summary><span aria-hidden="true">🩺</span> <span id="qualiteTitre">Qualité des données</span></summary>
@@ -276,6 +278,19 @@
   </form>
 </dialog>
 
+<dialog id="dlgColonnes" class="dlg-confirmer dlg-colonnes" aria-labelledby="colTitre" aria-describedby="colAide">
+  <form method="dialog">
+    <h2 id="colTitre">Colonnes du jeu</h2>
+    <p id="colAide">Décochez les colonnes à retirer : elles quittent le tableau, les formulaires, les sélecteurs et l’export. Une colonne
+      utilisée par une tuile, un sélecteur ou une colonne dérivée ne peut pas être retirée. Les colonnes retirées se remettent ici.</p>
+    <div class="col-outils"><input id="colCherche" type="search" placeholder="Rechercher une colonne…" aria-label="Rechercher une colonne" autocomplete="off">
+      <button type="button" class="lien" id="colTout">Tout cocher</button> <button type="button" class="lien" id="colVides">Décocher les colonnes vides</button></div>
+    <ul id="colListe" class="col-liste"></ul>
+    <div id="colEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="colOk" class="bouton plein">Appliquer</button></div>
+  </form>
+</dialog>
 <dialog id="dlgChamp" class="dlg-confirmer dlg-champ" aria-labelledby="chTitre" aria-describedby="chAide">
   <form method="dialog">
     <h2 id="chTitre">Libellés et couleurs d’une colonne</h2>
@@ -318,16 +333,17 @@
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
 <script src="js/pays.js?v=fa0747ea48"></script>
-<script src="js/spec.js?v=690ee2c1fb"></script>
+<script src="js/spec.js?v=1bb0c9e38c"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=ff1faf0ee4"></script>
+<script src="js/io.js?v=a72d31e755"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=8cabded855"></script>
 <script src="js/selecteurs.js?v=09840fac19"></script>
-<script src="js/dictionnaire.js?v=65c2bfc7fc"></script>
-<script src="js/qualite.js?v=cff497c1ef"></script>
-<script src="js/derivees.js?v=025baba516"></script>
+<script src="js/dictionnaire.js?v=2ae4e4ec6e"></script>
+<script src="js/colonnes.js?v=9d89ff973c"></script>
+<script src="js/qualite.js?v=9cb1145370"></script>
+<script src="js/derivees.js?v=fa725d9564"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=50e8e21a64"></script>
+<script src="js/app.js?v=08b27a3f0c"></script>
 </body>
 </html>

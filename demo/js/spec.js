@@ -56,6 +56,8 @@
  *   Une tuile garde la main : ses propres libelles, couleurs, ordre, nom l'emportent. Une série peut alors s'écrire { champ } seul :
  *   ses valeurs viennent des données (12 au plus, les plus fréquentes, le reste dans « Autres »), avec libellés et couleurs du
  *   dictionnaire. Colonnes dérivées : les tranches gardent leur ordre, sous-continents et continents celui du référentiel.
+ * Colonnes retirées du jeu (« retirees », gardées avec la configuration) : [colonnes des données] — absentes du tableau, des
+ *   formulaires, des sélecteurs et de l'export ; une colonne utilisée (tuile, sélecteur, source d'une colonne dérivée) ne peut l'être.
  * Script CLASSIQUE (ouvrable en file://) ; expose window.DemoSpec.
  */
 (function (root) {

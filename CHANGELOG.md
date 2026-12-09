@@ -21,6 +21,10 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   100 %) ; `avancement.sur` (1 ou 100) l'impose.
 
 ### Démonstration
+- **Retirer des colonnes du jeu** (onglet Tableau, « ☰ Colonnes… ») : cases à cocher, recherche, « Décocher les colonnes
+  vides » ; colonnes utilisées (tuiles, sélecteurs, colonnes dérivées) protégées. Retrait gardé (`retirees`), « Annuler »,
+  « ↺ » pour remettre une colonne (valeurs et dictionnaire retrouvés) ; colonnes retirées absentes de l'export. Le contrôle de
+  qualité propose « Retirer la colonne » pour une colonne vide.
 - **Contrôle de qualité des données** (onglet Tableau, « 🩺 ») : erreurs, alertes et remarques par colonne, exemples, « Voir
   les lignes » ; feuille Excel `qualite` à l'export.
 - **Colonnes dérivées « tranches »** d'une colonne de nombres : bornes (« 15 ; 25 ; 35 »), unité (« ans »), libellés
@@ -39,7 +43,7 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
 
 ### Tests
 - `demo-calculs` : référentiel des pays, tranches, dictionnaire, propositions ; nouvelle suite `demo-dictionnaire`.
-- Suite `demo-qualite` ; non-régressions : histogramme de petites valeurs, dates Excel, axe droit du combiné, avancement du Gantt.
+- Suites `demo-qualite` et `demo-colonnes` ; non-régressions : histogramme de petites valeurs, dates Excel, axe droit du combiné, avancement du Gantt.
 
 ## [0.7.0] — 2026-12-09
 

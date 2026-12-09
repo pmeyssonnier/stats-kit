@@ -243,7 +243,7 @@
     $('btnChamps').addEventListener('click', function () { ouvrir(null); });
     // Liste des colonnes réglées (onglet Tableau) : un clic rouvre la fenêtre sur la colonne.
     function listeChamps() {
-      var ch = ctx.courant().champs || {}, l = Object.keys(ch);
+      var ch = ctx.courant().champs || {}, l = Object.keys(ch).filter(function (c) { return ctx.courant().colonnes.indexOf(c) >= 0; });
       $('listeChamps').innerHTML = l.map(function (c) {
         return '<li><button type="button" class="lien ch-ouvrir" data-champ="' + esc(c) + '" title="' + esc(DemoSpec.resumeChamp(c, ch[c])) + '">🏷 ' + esc(DemoSpec.nomColonne(ch, c)) + '</button></li>';
       }).join('');
