@@ -55,7 +55,8 @@
  *   niveaux    : [dimension, dimension, …]   (Sankey : une colonne par dimension)
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
- *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà)
+ *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
+ *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
  *   (documentation complète, additivité et accessibilité : README.md du dépôt)
@@ -735,7 +736,7 @@
     });
     return items;
   }
-  // S (facultatif, bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
+  // S (facultatif, nuage et bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
   function preparerNuage(lignes, cfg, C, filtrer, S) {
     var lx = lecteur((cfg.x || {}).champ), ly = lecteur((cfg.y || {}).champ), dim = cfg.dimension, lg = dim ? lecteur(dim.champ) : null;
     var serieDe = S ? affecteurSeries(cfg.series, S) : null;
@@ -958,9 +959,15 @@
     var s = ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
     var rp = pts.length > 1500 ? 1.8 : 3;
+    // infobulle : nom du point, puis sa catégorie (couleur) ; avec une série, la couleur suit la série et la dimension reste rappelée
+    var entete = function (p) {
+      if (p.d === undefined) return (p.nom ? p.nom + '\n' : '') + (p.g !== '' ? (p.nom ? o.libDim + ' : ' : '') + lib[p.g] + '\n' : '');
+      var dl = p.d !== '' ? d.libDim(p.d) : '';
+      return (p.nom || dl ? (p.nom || dl) + '\n' : '') + (p.nom && dl ? o.libDim + ' : ' + dl + '\n' : '') + o.libSerie + ' : ' + lib[p.g] + '\n';
+    };
     pts.forEach(function (p) {
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
-        + (pts.length <= 1500 ? attrTip((p.nom ? p.nom + '\n' : '') + (p.g !== '' ? (p.nom ? o.libDim + ' : ' : '') + lib[p.g] + '\n' : '') + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
+        + (pts.length <= 1500 ? attrTip(entete(p) + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
     });
     s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');   // titres hors de la zone des points
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
@@ -1479,7 +1486,7 @@
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
       if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
       if (cf.type === 'nuage') {
-        var nu = preparerNuage(lignes, cf, C, filtrer);
+        var nu = preparerNuage(lignes, cf, C, filtrer, o.series && o.series.length ? o.series : null);
         api.items = []; corps.innerHTML = legende + htmlNuage(nu, o); return;
       }
       if (cf.type === 'bulles') {

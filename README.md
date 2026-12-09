@@ -97,7 +97,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
-| `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine), couleur et légende des bulles (regroupées : une bulle par catégorie et par valeur) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
+| `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine), couleur et légende des points d'un nuage et des bulles (regroupées : une bulle par catégorie et par valeur) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
 | `detail` | configuration d'un bloc dessiné sous le graphique au clic, sur les lignes de l'élément cliqué ; sans `mesure` propre, il reprend celle du bloc (la valeur cliquée se répartit) ; il peut avoir son propre `detail` (hiérarchie, ex. région → province → commune) |
 | `infobulle` | `[{ type, champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' }]` : mesures ajoutées à l'infobulle |
@@ -232,6 +232,7 @@ StatsKit.bloc('naiss', lignes, { type: 'aires', dimension: { champ: 'mois' }, se
 StatsKit.bloc('combi', lignes, { type: 'combine', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' },
   mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleBarres: 'Naissances', libelleLigne: 'Chômage (%)', couleurLigne: '#c62828' });
 // Nuage : un point par ligne (x, y numériques), couleur par catégorie ; au-delà de maxPoints (4 000), échantillon régulier signalé.
+// Avec series, la couleur (et la légende cliquable) suit la série ; la dimension reste rappelée dans l'infobulle.
 StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: 'Revenu (€)' }, y: { champ: 'chomage_pct', libelle: 'Chômage (%)' },
   dimension: { champ: 'region' } });
 ```

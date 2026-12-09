@@ -7,6 +7,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
 
+### Graphiques
+- **Nuage par série** (`nuage` + `series`) : la couleur et la légende cliquable suivent la série (« Autres » compris), comme
+  pour les bulles par ligne ; la légende filtre avant l'échantillonnage (au-delà de `maxPoints`). La dimension, si elle est
+  donnée, reste rappelée dans l'infobulle (nom › dimension › série).
+
+### Démonstration
+- Formulaire : champ « Série » pour le nuage ; série = dimension refusée ; avec une série, la dimension s'appelle
+  « Catégorie (infobulle) ».
+
 ## [0.5.0] — 2026-12-09
 
 Bulles par série (couleur, légende cliquable, une bulle par catégorie et par série) ; démonstration : colonnes dérivées

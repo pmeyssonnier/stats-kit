@@ -119,7 +119,7 @@
     if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
     var points = type === 'carte' && $('fCleFond').value === '';
     document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
-    $('lblDim').textContent = type === 'nuage' ? 'Couleur des points' : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
+    $('lblDim').textContent = type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
       : type === 'heatmap' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : AXES[type] ? 'Axe horizontal' : 'Dimension';
     $('lblSerie').textContent = type === 'heatmap' ? 'Colonnes' : 'Série';
   }
@@ -709,6 +709,9 @@
       if (!x || !y) return refus('Nuage : choisissez deux colonnes numériques (axes x et y).');
       t.x = { champ: x }; t.y = { champ: y }; if (!$('fTitre').value.trim()) t.titre = y + ' selon ' + x;
       if (dim) t.dimension = { champ: dim };
+      // série : couleur et légende (cliquable) des points ; la dimension reste dans l'infobulle
+      if (serie && serie === dim) return refus('Nuage : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
+      if (serie) t.series = toutesSeries(serie);
       communs(t, type);
       return DemoSpec.valide(t, courant.colonnes) ? t : refus('Tuile incomplète.');
     }

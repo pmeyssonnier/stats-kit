@@ -12,7 +12,7 @@
  *     infobulle?: [{ type, champ, valeur?, distinct?, decimales?, libelle: 'texte {n}' }],
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
- *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur)
+ *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur, ou series)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)

@@ -610,6 +610,20 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     d.remove(); return r; });
   A(bl.n === 6 && bl.coul.join() === '#1565c0,#9e9e9e,#ad1457' && bl.leg.join() === 'Femmes,Hommes,Autres' && /^AF\nc : A\ns : Femmes\n/.test(bl.tip),
     'bulles par ligne avec série : couleur et légende par série (« Autres » compris), infobulle nom › dimension › série → ' + JSON.stringify(bl));
+  // Nuage avec série : couleur = série (« Autres » compris), légende cliquable (filtre avant échantillonnage), dimension dans l'infobulle
+  const nu = await p.evaluate(() => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+    const L = []; ['A', 'B'].forEach((c, i) => ['F', 'M', 'X'].forEach((sx, j) => { for (let k = 0; k < 4; k++) L.push({ c, s: sx, x: i + k, y: j + k, n: c + sx + k }); }));
+    StatsKit.bloc(d, L, { type: 'nuage', x: { champ: 'x' }, y: { champ: 'y' }, dimension: { champ: 'c' }, etiquette: { champ: 'n' }, maxPoints: 6,
+      series: { champ: 's', valeurs: { F: { libelle: 'Femmes', couleur: '#ad1457' }, M: { libelle: 'Hommes', couleur: '#1565c0' } }, autres: { libelle: 'Autres', couleur: '#9e9e9e' } } });
+    const pts = () => [...d.querySelectorAll('.sk-axes circle')];
+    const r = { leg: [...d.querySelectorAll('.sk-serie')].map(b => b.textContent), coul: [...new Set(pts().map(e => e.getAttribute('fill')))].sort(), ech: !!d.querySelector('.sk-note') };
+    d.querySelector('.sk-serie').click();
+    r.filtre = pts().length; r.seule = [...new Set(pts().map(e => e.getAttribute('fill')))].join(); r.tip = pts()[0].getAttribute('data-sk-tip');
+    r.pressed = d.querySelector('.sk-serie').getAttribute('aria-pressed');
+    d.remove(); return r; });
+  A(nu.leg.join() === 'Femmes,Hommes,Autres' && nu.coul.join() === '#1565c0,#9e9e9e,#ad1457' && nu.ech && nu.filtre === 6 && nu.seule === '#ad1457' && nu.pressed === 'true'
+    && /^AF\d\nc : A\ns : Femmes\nx : /.test(nu.tip),
+    'nuage avec série : couleur et légende par série (« Autres » compris), clic = Femmes seules (8 points filtrés avant l’échantillon de 6), infobulle nom › dimension › série → ' + JSON.stringify(nu));
   await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
