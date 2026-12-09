@@ -162,4 +162,23 @@ A(hi.map(i => i.valeur).join(' ') === '1 2 1 0 1', 'histogramme : [a ; b[ (20 da
 A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme', { type: 'somme', champ: 'x' }) && !SK.compatible('histogramme', { type: 'moyenne', champ: 'x' }),
   'histogramme : compte et somme acceptés, moyenne refusée (elle ne s’additionne pas)');
 
+// ── Registre des types (StatsKit.types) ──
+{
+  const T = SK.types, noms = Object.keys(T), CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte'];
+  const FAMILLES = ['categories', 'axes', 'points', 'flux', 'grille', 'carte', 'temps'];
+  A(noms.length === 17 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,bulles,heatmap,carte,gantt',
+    'registre : les 17 types, dans l’ordre de présentation → ' + noms.join());
+  A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs) && T[k].champs.every(c => CHAMPS.includes(c))),
+    'registre : chaque type a un libellé, une famille connue et des champs du vocabulaire');
+  let gele = Object.isFrozen(T) && noms.every(k => Object.isFrozen(T[k]) && Object.isFrozen(T[k].champs));
+  try { T.barres.libelle = 'x'; T.inconnu = {}; } catch (e) { /* mode strict : refus */ }
+  A(gele && T.barres.libelle === 'Barres' && !('inconnu' in T), 'registre : en lecture seule (gelé)');
+  // Règles dérivées : parts d'un total → mesure additive ; flux (Sankey) → additive seulement ; sinon toute mesure
+  const moy = { type: 'moyenne', champ: 'x' };
+  A(noms.every(k => SK.compatible(k, moy) === !(T[k].parts || T[k].famille === 'flux')), 'registre : compatible() suit « parts » et la famille « flux » (moyenne refusée là seulement)');
+  A(SK.compatible('barres', moy) && !SK.compatible('barres', moy, [{ cle: 'a' }]), 'registre : barres avec séries = parts (moyenne refusée)');
+  A(['lignes', 'aires', 'combine'].every(k => T[k].famille === 'axes') && noms.filter(k => T[k].famille === 'axes').length === 3, 'registre : famille « axes » = lignes, aires, combine');
+  A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine' && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
+}
+
 bilan();

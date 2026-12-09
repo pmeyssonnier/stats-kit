@@ -75,6 +75,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `compatible(type, mesure, series?)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration ; des barres avec `series` se lisent comme des parts) | booléen |
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
+| `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps` ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`). Sert à construire un formulaire ou valider une configuration | objet gelé |
 | `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
 | `encreSur(couleur)`, `pctTxt(n, total)` | encre lisible sur un fond, pourcentage arrondi (« <1 % ») | texte |
 

@@ -45,7 +45,8 @@
     entier: function (n) { return Math.round(n).toLocaleString('fr-BE'); },
     decimal: function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-BE'); },
   };
-  var TYPES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme', 'donut', 'treemap', 'pyramide', 'sankey', 'lignes', 'aires', 'combine', 'nuage', 'bulles', 'heatmap', 'carte', 'gantt'];
+  // Types : ceux du registre de StatsKit (une seule déclaration, dans la bibliothèque).
+  var TYPES = root.StatsKit ? Object.keys(root.StatsKit.types) : [];
 
   // Propriété PROPRE d'un objet : « toString », « constructor » ou « __proto__ » (format saisi, valeur de cellule) ne sont jamais
   // pris pour un format ou un libellé hérité d'Object.prototype.

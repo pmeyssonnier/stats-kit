@@ -8,6 +8,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 Version de développement : `0.6.0-dev` (`StatsKit.version`, `package.json`).
 
 ### Graphiques
+- **Registre des types** (`StatsKit.types`, lecture seule) : une seule déclaration par type de graphique (libellé, famille,
+  parts d'un total, valeurs négatives, pleine largeur conseillée, champs lus). La bibliothèque en dérive ses règles
+  (`compatible`, valeurs négatives, graphiques à axes) ; la démo, sa liste de types, ses libellés, la validation et les champs
+  affichés par le formulaire (`data-champ` au lieu de listes de types). Comportement inchangé.
 - **Nuage par série** (`nuage` + `series`) : la couleur et la légende cliquable suivent la série (« Autres » compris), comme
   pour les bulles par ligne ; la légende filtre avant l'échantillonnage (au-delà de `maxPoints`). La dimension, si elle est
   donnée, reste rappelée dans l'infobulle (nom › dimension › série).

@@ -1376,6 +1376,16 @@ const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60
     await cx.close();
   }
 
+  // ── Registre des types : la démo en dérive liste, libellés et champs du formulaire ──
+  const rg = await p.evaluate(() => {
+    const T = StatsKit.types, noms = Object.keys(T), champs = new Set(noms.flatMap(k => T[k].champs));
+    const attr = [...document.querySelectorAll('[data-champ], [data-sans-champ]')].map(e => e.getAttribute('data-champ') || e.getAttribute('data-sans-champ'));
+    return { spec: DemoSpec.TYPES.join() === noms.join(), options: [...document.querySelectorAll('#fType option')].map(o => o.value + '=' + o.textContent).join('|') === noms.map(k => k + '=' + T[k].libelle).join('|'),
+      inconnus: attr.filter(a => !champs.has(a)), sansChamp: [...champs].filter(c => !attr.includes(c)), anciens: document.querySelectorAll('[data-pour], [data-sauf]').length };
+  });
+  A(rg.spec && rg.options && !rg.inconnus.length && !rg.sansChamp.length && rg.anciens === 0,
+    'registre : DemoSpec.TYPES et la liste du formulaire viennent de StatsKit.types ; chaque data-champ existe dans le registre et chaque champ du registre a son contrôle → ' + JSON.stringify(rg));
+
   A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
   await b.close(); srv.close && srv.close();
   bilan();
