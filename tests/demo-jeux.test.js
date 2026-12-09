@@ -17,7 +17,7 @@ const { ouvrirDemo, CSV } = require('./_demo');
     const L = DemoDonnees.jeux.find(j => j.id === 'E'), g = [...document.querySelectorAll('#grille svg.sk-gantt')];
     const d = StatsKit.lireDate, iso = x => x && x.toISOString().slice(0, 10);
     const libs = [...g[0].querySelectorAll('.sk-gantt-lib')].map(t => t.textContent);
-    return { cartes: document.querySelectorAll('#grille .carte').length, n: g.length, rangs: g.map(s => s.querySelectorAll('rect.sk-bande').length),
+    return { cartes: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, n: g.length, rangs: g.map(s => s.querySelectorAll('rect.sk-bande').length),
       barres: g.map(s => s.querySelectorAll('g.sk-clic').length), lignes: L.lignes.length, taches: new Set(L.lignes.map(r => r.tache)).size,
       resp: new Set(L.lignes.map(r => r.responsable)).size, auj: g.map(s => !!s.querySelector('.sk-gantt-auj')), premier: libs[0], ordre: libs.length,
       invalides: L.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(L.lignes[0]))).map(t => t.titre),
@@ -31,7 +31,7 @@ const { ouvrirDemo, CSV } = require('./_demo');
     'Gantt : trait « aujourd’hui » si demandé, rangées triées par date de début, infobulle (série, dates, durée, avancement)');
   A(ge.dates.join() === '2026-03-15,2026-03-15,2026-02-28,2026-12-31,2026-03-15,,', 'lireDate : AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM et AAAA (fin de période), série Excel ; texte ou mois invalide → null → ' + ge.dates.join());
   // Légende cliquable : n'afficher qu'une phase
-  const carteG = p.locator('#grille .carte').first();
+  const carteG = p.locator('#grille .carte:not(.carte-kpi)').first();
   await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
   const gf = await carteG.evaluate(c => ({ barres: c.querySelectorAll('svg.sk-gantt g.sk-clic').length, rangs: c.querySelectorAll('svg.sk-gantt rect.sk-bande').length }));
   await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
@@ -53,10 +53,10 @@ const { ouvrirDemo, CSV } = require('./_demo');
     vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
     cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));
   await p.selectOption('#fDim', 'responsable'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
-  const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+  const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')].pop();
     return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, rangs: c.querySelectorAll('.sk-gantt-lib').length }; });
   A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache, 'formulaire Gantt : champs début / fin / avancement devinés et affichés, mesure masquée → ' + JSON.stringify(fg));
-  A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
+  A(fn.n === 10 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
     'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
 
   // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
@@ -115,7 +115,7 @@ const { ouvrirDemo, CSV } = require('./_demo');
   await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
   const sp4 = await p.evaluate(() => document.getElementById('confTexte').textContent);
   await p.click('#confOk'); await p.waitForTimeout(200);
-  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte:not(.carte-kpi)').length > 0);
   const sp5 = await p.evaluate(() => ({ liste: [...document.getElementById('selJeu').options].map(o => o.textContent) }));
   await p.click('#btnMenuJeu');
   const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));

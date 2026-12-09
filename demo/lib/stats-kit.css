@@ -107,6 +107,16 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
   border-radius: var(--sk-rayon-l); padding: 10px 12px; min-width: 0; }
 .sk-kpi-val { font-size: 22px; font-weight: bold; color: var(--sk-encre); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-kpi-lbl { font-size: 11.5px; color: var(--sk-encre-2); margin-top: 2px; }
+/* Bloc de type « kpi » : un grand chiffre (liseré de couleur), ou un chiffre par valeur de la dimension */
+.sk-kpi-bloc { border-left: 4px solid var(--sk-kpi, var(--sk-accent)); padding: 2px 0 2px 12px; }
+.sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: 30px; line-height: 1.15; }
+.sk-kpi-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px 14px; }
+.sk-kpi-liste .sk-kpi-val { font-size: 20px; }
+.sk-kpi-item { min-width: 0; border-radius: var(--sk-rayon); }
+.sk-kpi-item.sk-clic { cursor: pointer; }
+.sk-kpi-item.sk-clic:hover, .sk-kpi-item.sk-actif { background: var(--sk-surface-2); }
+.sk-kpi-item.sk-actif { box-shadow: inset 2px 0 0 var(--sk-accent); }
+.sk-kpi-item:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 
 /* ── Infobulle (posée sur <html>) ── */
 #skTip { position: fixed; left: 0; top: 0; max-width: min(320px, 90vw); background: var(--c-entete, #1a237e); color: var(--c-sur-plein, #fff);

@@ -32,7 +32,9 @@
  * Configuration d'un bloc :
  *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
  *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
- *                | 'heatmap' | 'bulles' | 'carte' | 'gantt'
+ *                | 'heatmap' | 'bulles' | 'carte' | 'gantt' | 'kpi' (indicateur)
+ *   kpi        : mesure → un chiffre ; + dimension → un chiffre par valeur (top N) ; ou mesures: [{ libelle, mesure, decimales?,
+ *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
@@ -178,13 +180,14 @@
   // et champs (StatsKit.types, lecture seule).
   //   libelle : nom à proposer à l'utilisateur
   //   famille : 'categories' (une valeur par catégorie) | 'axes' (axe x de catégories ordonnées, préparé par preparerAxes) |
-  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap) | 'carte' | 'temps' (Gantt)
+  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap) | 'carte' | 'temps' (Gantt) | 'chiffres' (KPI)
   //   parts   : segments ou surfaces d'un total → mesure additive exigée (cf. compatible)
   //   negatif : valeurs négatives dessinées (sous l'axe zéro, de part et d'autre) ; 'sans-serie' : seulement sans série ; sinon refusées
   //   large   : pleine largeur conseillée
   //   champs  : réglages que le type lit, en plus de type, titre, dimension et des options communes : serie, mesure, top (premières
   //             valeurs), orientation, detail (au clic), xy, taille, etiquette, ligne (2ᵉ mesure), dates (debut, fin, avancement,
-  //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage)
+  //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
+  //             par », décimales, suffixe)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -204,6 +207,7 @@
     heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
     gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates'] },
+    kpi: { libelle: 'Indicateur (KPI) : un chiffre, ou un par valeur', famille: 'chiffres', negatif: true, champs: ['mesure', 'top', 'detail', 'kpi'] },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }
@@ -1596,7 +1600,46 @@
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
     sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
+    kpi: dessinKpi,
   };
+  // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
+  // valeur (top N, ordre, classes : comme des barres) ; ou PLUSIEURS mesures (mesures: [{ libelle, mesure, decimales?, suffixe?,
+  // format?, couleur? }], sans dimension) rangées côte à côte, chacune avec son libellé, son format et la couleur de son chiffre.
+  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré), info (texte) et
+  // infobulle (mesures). Avec un détail, le chiffre (ou chaque chiffre) est cliquable.
+  function dessinKpi(x) {
+    var cf = x.cf, C = x.C, o = x.o;
+    var texteDe = function (d) {
+      var m = d.mesure || { type: 'compte' }, dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
+      return function (n) { return n == null ? C.T('vide') : typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''); };
+    };
+    var txt = texteDe(cf);
+    var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
+    var chiffre = function (it, lib, t) {
+      t = t || txt;
+      var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib ? '' : cf.info, it.info].filter(Boolean).join('\n');
+      return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
+        + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
+        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + '</div>';
+    };
+    if (Array.isArray(cf.mesures) && cf.mesures.length) {
+      var its = cf.mesures.map(function (d, i) {
+        var it = { cle: 'm' + i, libelle: d.libelle || '', valeur: calculer(x.lignes, d.mesure || { type: 'compte' }), lignes: x.lignes, couleur: d.couleur };
+        if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
+        return it;
+      });
+      return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>' + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i])); }).join('') + '</div>' };
+    }
+    if (!cf.dimension) {
+      var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
+      if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
+      return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>' + chiffre(it, false) + '</div>' };
+    }
+    var items = agreger(x.lignes, cf, C);
+    if (!items.length) return { items: [], html: htmlVide(o) };
+    return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>' + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
+  }
+
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
   var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, histogramme: 1 };
   function bloc(el, lignes, config) {

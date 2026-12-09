@@ -2,7 +2,7 @@
  *   colonnes(lignes)        → [{ nom, genre, distincts, renseignes, numerique, min?, max? }]
  *                              genre : 'categorie' (≤ 30 valeurs), 'nombre' (numérique, plus de 12 valeurs), 'identifiant' (presque une valeur
  *                              par ligne), 'texte' (beaucoup de valeurs répétées), 'vide' (0 ou 1 valeur)
- *   proposer(lignes)        → { kpis: [indicateur JSON], tuiles: [tuile JSON] }   (cf. js/spec.js)
+ *   proposer(lignes)        → { tuiles: [tuile JSON] } : indicateurs (tuiles « kpi ») d'abord, puis graphiques (cf. js/spec.js)
  *   classesNombre(min, max) → classes « arrondies » (6 tranches) d'une colonne numérique
  * Script CLASSIQUE ; expose window.DemoAuto.
  */
@@ -57,17 +57,18 @@
   function fmt(n) { return Number(n.toFixed(6)).toLocaleString('fr-BE'); }
 
   function proposer(lignes) {
+    if (!lignes.length) return { tuiles: [] };   // rien à compter : ni KPI ni graphique
     var cols = colonnes(lignes);
     var cats = cols.filter(function (c) { return c.genre === 'categorie' || c.genre === 'texte'; });
     var nums = cols.filter(function (c) { return c.genre === 'nombre'; });
     var ids = cols.filter(function (c) { return c.genre === 'identifiant'; });
     var serie = cats.find(function (c) { return c.distincts === 2; });
-    var kpis = [{ libelle: 'Lignes', mesure: { type: 'compte' } }];
-    ids.slice(0, 1).forEach(function (c) { kpis.push({ libelle: c.nom + ' distincts', mesure: { type: 'distinct', champ: c.nom } }); });
-    nums.slice(0, 3).forEach(function (c) { kpis.push({ libelle: c.nom + ' (moyenne)', mesure: { type: 'moyenne', champ: c.nom }, format: 'decimal' }); });
-    if (serie) kpis.push({ libelle: '% ' + firstVal(lignes, serie.nom), mesure: { type: 'part', champ: serie.nom, valeur: firstVal(lignes, serie.nom) }, suffixe: ' %', decimales: 0 });
+    var tuiles = [{ type: 'kpi', titre: 'Lignes', mesure: { type: 'compte' } }];
+    ids.slice(0, 1).forEach(function (c) { tuiles.push({ type: 'kpi', titre: c.nom + ' distincts', mesure: { type: 'distinct', champ: c.nom } }); });
+    nums.slice(0, 3).forEach(function (c) { tuiles.push({ type: 'kpi', titre: c.nom + ' (moyenne)', mesure: { type: 'moyenne', champ: c.nom }, format: 'decimal' }); });
+    if (serie) tuiles.push({ type: 'kpi', titre: '% ' + firstVal(lignes, serie.nom), mesure: { type: 'part', champ: serie.nom, valeur: firstVal(lignes, serie.nom) }, suffixe: ' %', decimales: 0 });
 
-    var tuiles = [], autresCats = cats.filter(function (c) { return c !== serie; });
+    var autresCats = cats.filter(function (c) { return c !== serie; });
     function detailPour(c) {
       var d = cats.find(function (x) { return x !== c && x !== serie && x.genre !== 'vide'; });
       return d ? { type: 'treemap', titre: 'par ' + d.nom, dimension: { champ: d.nom, top: 12, autres: 'Autres' } } : undefined;
@@ -92,7 +93,7 @@
       tuiles.push({ type: 'sankey', large: true, titre: petites.slice(0, 3).map(function (c) { return c.nom; }).join(' → '),
         niveaux: petites.slice(0, 3).map(function (c) { return { champ: c.nom }; }) });
     }
-    return { kpis: kpis, tuiles: tuiles };
+    return { tuiles: tuiles };
   }
 
   function firstVal(lignes, champ) {

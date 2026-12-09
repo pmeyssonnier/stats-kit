@@ -1,6 +1,6 @@
 /* demo/js/selecteurs.js — SÉLECTEURS de la démo (barre au-dessus des onglets) et fenêtre « Niveaux » des hiérarchies.
  *   installer(ctx) → { lignesPour(o), actifs(), cle(s), resume(s, n), barre(), viderCache(), replier() }
- *     lignesPour : lignes d'une tuile / d'un KPI (null : la page) ; barre : redessine la barre ; viderCache : à chaque rendu ;
+ *     lignesPour : lignes d'une tuile (null : la page) ; barre : redessine la barre ; viderCache : à chaque rendu ;
  *     replier : nœuds de l'arbre refermés (changement de jeu).
  *     ctx (fourni par app.js) : courant(), analyse(), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
  * Script CLASSIQUE ; expose window.DemoSelecteurs ; dépend de StatsKit (esc).
@@ -15,7 +15,7 @@
     // Un sélecteur = une colonne + les valeurs retenues (choix multiple ; aucune = toutes) : { champ, valeurs }, ou une HIÉRARCHIE de
     // colonnes (continent › pays, région › province › commune) : { niveaux: [colonnes], chemins: [[continent], [continent, pays]…] },
     // affichée en arbre. Un chemin retient toutes les lignes en dessous de lui (cocher « Europe » = tous ses pays) ; les chemins
-    // s'additionnent (Europe + Brésil). Il filtre toute la page (portée par défaut), ou seulement les tuiles et KPI choisis (portee
+    // s'additionnent (Europe + Brésil). Il filtre toute la page (portée par défaut), ou seulement les tuiles choisies (portee
     // 'choix' : les autres ont sa clé — « continent › pays » — dans horsSelecteurs). Le tableau suit toujours tous les sélecteurs.
     var cacheFiltre = {}, MAX_VALEURS = 500, SEP = '\u0001', deplies = {}, aOuvrir = null;   // deplies[i] : nœuds ouverts de l'arbre du sélecteur i
     function niveaux(s) { return s.niveaux || [s.champ]; }
@@ -38,7 +38,7 @@
         });
       });
     }
-    // Lignes d'une tuile / d'un KPI (null : la page, tous les sélecteurs) ; mémorisées par combinaison de sélecteurs.
+    // Lignes d'une tuile (null : la page, tous les sélecteurs) ; mémorisées par combinaison de sélecteurs.
     function lignesPour(o) {
       var hors = (o && o.horsSelecteurs) || [], a = actifs().filter(function (s) { return hors.indexOf(cleSel(s)) < 0; });
       if (!a.length) return ctx.courant().lignes;
@@ -157,20 +157,20 @@
         var cibles = function (genre, liste) {
           return liste.map(function (o, k) {
             var dedans = !(o.horsSelecteurs || []).includes(nom);
-            return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> ' + (genre === 'kpi' ? 'KPI ' : '') + esc(o.libelle || o.titre || o.type) + '</label>';
+            return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> ' + (o.type === 'kpi' ? 'KPI ' : '') + esc(o.titre || o.type) + '</label>';
           }).join('');
         };
         return '<details class="sel' + (n ? ' sel-actif' : '') + (s.niveaux ? ' sel-hier' : '') + '" data-i="' + i + '"' + (ici ? ' open' : '') + '>'
           + '<summary aria-label="Sélecteur ' + esc(nom) + ' : ' + esc(resumeSel(s, 3)) + (choix ? ' (tuiles choisies)' : '') + '"><span class="sel-nom">' + esc(nom) + '</span> <span class="sel-val">'
-          + esc(n ? resumeSel(s, 2) : 'Toutes') + '</span>' + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles et KPI choisis">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
+          + esc(n ? resumeSel(s, 2) : 'Toutes') + '</span>' + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles choisies">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
           + '<div class="sel-pop" role="group" aria-label="Valeurs de ' + esc(nom) + '">'
           + '<div class="sel-outils"><input type="search" class="sel-cherche" placeholder="Rechercher…" aria-label="Rechercher une valeur de ' + esc(nom) + '" value="' + (ici ? esc(rech) : '') + '">'
           + '<button type="button" class="lien sel-effacer" data-sel-effacer' + (n ? '' : ' disabled') + '>Tout effacer</button></div>'
           + '<div class="sel-liste">' + (ici ? htmlListe(s, i, rech) : '') + '</div>'
           + '<fieldset class="sel-portee-choix"><legend>S’applique à</legend>'
           + '<label><input type="radio" name="portee' + i + '" value="page"' + (choix ? '' : ' checked') + '> toute la page</label>'
-          + '<label><input type="radio" name="portee' + i + '" value="choix"' + (choix ? ' checked' : '') + '> des tuiles et KPI choisis</label>'
-          + (choix ? '<div class="sel-cibles">' + cibles('kpi', ctx.courant().kpis) + cibles('tuile', ctx.courant().tuiles) + '</div>' : '') + '</fieldset>'
+          + '<label><input type="radio" name="portee' + i + '" value="choix"' + (choix ? ' checked' : '') + '> des tuiles choisies</label>'
+          + (choix ? '<div class="sel-cibles">' + cibles('tuile', ctx.courant().tuiles) + '</div>' : '') + '</fieldset>'
           + '<div class="sel-pied"><button type="button" class="lien" data-sel-niveaux>' + (s.niveaux ? '🌳 Niveaux…' : '🌳 En faire une hiérarchie…') + '</button>'
           + '<button type="button" class="lien sel-retirer" data-sel-retirer>✕ Retirer le sélecteur</button></div></div></details>';
       }).join('');
@@ -208,10 +208,10 @@
       if (el.dataset.chemin != null) { basculer(s, JSON.parse(el.dataset.chemin), el.checked); apresSel(); }
       else if (el.name && el.name.indexOf('portee') === 0) {
         if (el.value === 'choix') s.portee = 'choix';
-        else { delete s.portee; ctx.courant().kpis.concat(ctx.courant().tuiles).forEach(function (o) { retirerHors(o, nom); }); }
+        else { delete s.portee; ctx.courant().tuiles.forEach(function (o) { retirerHors(o, nom); }); }
         apresSel();
       } else if (el.dataset.cible) {
-        var p = el.dataset.cible.split(':'), o = (p[0] === 'kpi' ? ctx.courant().kpis : ctx.courant().tuiles)[+p[1]];
+        var p = el.dataset.cible.split(':'), o = ctx.courant().tuiles[+p[1]];
         if (el.checked) retirerHors(o, nom); else o.horsSelecteurs = (o.horsSelecteurs || []).concat([nom]);
         apresSel();
       }
@@ -228,7 +228,7 @@
       else if (el.hasAttribute('data-sel-effacer')) { fixerChemins(s, []); apresSel(); }
       else if (el.hasAttribute('data-sel-retirer')) {
         var i2 = ctx.courant().selecteurs.indexOf(s), jeu = ctx.courant(), nom = cleSel(s);
-        ctx.courant().selecteurs.splice(i2, 1); deplies = {}; ctx.courant().kpis.concat(ctx.courant().tuiles).forEach(function (o2) { retirerHors(o2, nom); }); apresSel();
+        ctx.courant().selecteurs.splice(i2, 1); deplies = {}; ctx.courant().tuiles.forEach(function (o2) { retirerHors(o2, nom); }); apresSel();
         ctx.message('Sélecteur « ' + nom + ' » retiré.', 'ok', { libelle: 'Annuler', fn: function () {
           if (ctx.courant() !== jeu) ctx.choisir(jeu); jeu.selecteurs.splice(i2, 0, s); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Sélecteur rétabli.', 'ok');
         } });
@@ -322,7 +322,7 @@
         delete s.champ; delete s.valeurs; delete s.niveaux; delete s.chemins;
         if (nv.length === 1) { s.champ = nv[0]; fixerChemins(s, garde); } else { s.niveaux = nv; s.chemins = garde; }
         var cle = cleSel(s);
-        ctx.courant().kpis.concat(ctx.courant().tuiles).forEach(function (o) { if (o.horsSelecteurs) o.horsSelecteurs = o.horsSelecteurs.map(function (h) { return h === vieux ? cle : h; }); });
+        ctx.courant().tuiles.forEach(function (o) { if (o.horsSelecteurs) o.horsSelecteurs = o.horsSelecteurs.map(function (h) { return h === vieux ? cle : h; }); });
         i = ctx.courant().selecteurs.indexOf(s); deplies[i] = new Set(); aOuvrir = i;
       } else {
         ctx.courant().selecteurs = (ctx.courant().selecteurs || []).concat([{ niveaux: nv, chemins: [] }]); i = ctx.courant().selecteurs.length - 1; aOuvrir = i;

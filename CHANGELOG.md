@@ -5,11 +5,29 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Bibliothèque
+- **Type `kpi` dans le registre** (`StatsKit.types`, dessiné par `StatsKit.bloc`) : un indicateur est un bloc comme un
+  graphique, bâti sur une mesure et, au besoin, une dimension. Trois formes : un chiffre ; un chiffre par valeur d'une
+  dimension (top N, ordre, classes) ; ou `mesures: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }]`
+  (1 à 12) pour plusieurs chiffres côte à côte. Détail au clic, `info` / `infobulle`, ⬇ PNG comme tout bloc.
+  `StatsKit.indicateurs` reste disponible pour compatibilité.
+
 ### Démonstration
-- **Bouton « + Ajouter »** à la place de « Ajouter une tuile » et « Ajouter un KPI » : un menu propose « Une tuile »
-  (graphique, carte, Gantt…) ou « Un KPI » (chiffre clé en tête de page), puis ouvre la même fenêtre qu'avant. Flèches,
-  Début / Fin, Entrée, Échap et clic à côté ; le focus revient au bouton à la fermeture de la fenêtre ; le menu reste dans
-  l'écran (recalé sur l'autre bord si besoin). Le menu ⋯ du jeu et celui-ci partagent le même code (`menuDeroulant`).
+- **Un KPI est une tuile** de la grille (⠿ déplacer, ⧉ dupliquer, ⬇ PNG, ✏️, ✕, portée des sélecteurs « tuiles choisies »).
+- **Bouton « + Ajouter une tuile ▾ »** : un menu propose « Indicateur (KPI) » ou « Graphique », chacun son formulaire ;
+  ✏️ ouvre celui du type de la tuile. Flèches, Début / Fin, Entrée, Échap, clic à côté ; le focus revient au bouton ; le
+  menu reste dans l'écran. Le menu ⋯ du jeu et celui-ci partagent le même code (`menuDeroulant`).
+- **Bande de KPI** : les KPI d'un chiffre qui se suivent occupent toute la largeur, autant par ligne que la place le
+  permet (2 sur téléphone) ; les autres (un chiffre par valeur, plusieurs indicateurs) prennent la place d'un graphique.
+- **KPI à plusieurs indicateurs** (« + Ajouter un indicateur » dans le formulaire) : chacun son libellé, sa mesure, ses
+  décimales et son suffixe ; exemple « Paniers » dans le jeu B, avec « Chiffre d'affaires par canal » (un chiffre par canal,
+  les N plus grands, sans « Autres »).
+- **Reprise de l'ancien format** : configurations gardées dans le navigateur, classeurs Excel aux lignes `kpi` et jeux
+  livrés passent en tuiles KPI placées en tête ; l'export n'écrit plus de lignes `kpi`.
+
+### Tests
+- KPI en tuile : rendu et validation du type `kpi`, formulaire (un chiffre, un chiffre par, plusieurs indicateurs),
+  migration, aller-retour, sélecteurs. 368 vérifications, 14 suites.
 
 ## [0.6.0] — 2026-12-09
 

@@ -9,22 +9,22 @@ const { ouvrirDemo } = require('./_demo');
   const { p, fin } = await ouvrirDemo();
   // ── Jeu C : barres divergentes et graphiques à axes (lignes, aires, barres + ligne, nuage) ──
   await p.selectOption('#selJeu', 'C'); await p.waitForFunction(() => /744 lignes/.test(document.getElementById('resume').textContent));
-  const jc = await p.evaluate(() => { const cartes = [...document.querySelectorAll('#grille .carte')];
-    return { n: cartes.length, kpis: document.querySelectorAll('#kpis .sk-kpi').length, erreurs: document.querySelectorAll('#grille .sk-erreur').length,
+  const jc = await p.evaluate(() => { const cartes = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')];
+    return { n: cartes.length, kpis: document.querySelectorAll('#grille .carte-kpi').length, erreurs: document.querySelectorAll('#grille .sk-erreur').length,
       neg: cartes[0].querySelectorAll('.sk-ligne.sk-neg').length, axes: document.querySelectorAll('#grille .sk-axes').length,
       courbes: cartes[2].querySelectorAll('.sk-axes path[fill="none"]').length, leg: cartes[2].querySelectorAll('.sk-legende > span, .sk-legende > .sk-serie').length,
       couches: cartes[3].querySelectorAll('.sk-axes path[fill-opacity="0.85"]').length,
       barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
       zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
   });
-  A(jc.n === 13 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 6, 'jeu C : 13 tuiles (6 à axes, dont les bulles), 6 KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.n === 13 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 6, 'jeu C : 13 graphiques (6 à axes, dont les bulles), 6 tuiles KPI, aucun message d’erreur → ' + JSON.stringify(jc));
   A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 744,
     'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 744 points (31 communes × 24 mois)');
   // Clic sur une barre de commune → détail « mois par mois » en lignes
-  await p.click('#grille .carte:first-child .sk-ligne.sk-clic');
-  A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'clic sur une commune : détail en lignes (mois par mois)');
+  await p.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-ligne.sk-clic');
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')), 'clic sur une commune : détail en lignes (mois par mois)');
   // ── Heatmap, bulles et cartes (jeu C) ──
-  const nv = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')];
+  const nv = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')];
     const cases = [...c[7].querySelectorAll('rect.sk-case')], op = cases.map(r => +r.getAttribute('fill-opacity'));
     return { cases: cases.length, txt: c[7].querySelectorAll('.sk-case-txt').length, fonce: c[7].querySelectorAll('.sk-case-txt.sk-fonce').length,
       opMin: Math.min(...op), opMax: Math.max(...op), echelle: (c[7].querySelector('.sk-echelle') || {}).textContent || '',
@@ -39,7 +39,7 @@ const { ouvrirDemo } = require('./_demo');
   A(nv.bulles === 3 && nv.etiq >= 2 && nv.barres === 3 && /Surface des bulles : somme naissances/.test(nv.note), 'hiérarchie : bulles et barres par région (3), note de surface');
   A(nv.zones >= 11 && nv.points === 31 && nv.provinces === 11 && nv.regions >= 11, 'cartes de Belgique : 31 points placés par latitude / longitude ; les 11 provinces ont une donnée ; régions reliées');
   // Région → province → commune, au clic (bulles, barres, carte)
-  const carte = n => p.locator('#grille .carte:nth-child(' + n + ')');
+  const carte = n => p.locator('#grille .carte:nth-child(' + n + ' of .carte:not(.carte-kpi))');
   await carte(9).locator('circle[data-sk-cle="Flandre"]').dispatchEvent('click');
   await carte(9).locator('.sk-detail circle[data-sk-cle="Flandre-Occidentale"]').first().dispatchEvent('click');
   const hb = await carte(9).evaluate(e => [...e.querySelectorAll('.sk-detail')].filter(d => d.children.length).map(d => d.querySelectorAll(':scope > div > .sk-axes circle, :scope .sk-axes circle').length));
@@ -53,7 +53,7 @@ const { ouvrirDemo } = require('./_demo');
   const hc = await carte(12).evaluate(e => ({ prov: e.querySelectorAll('.sk-detail path.sk-zone-ok').length, pts: e.querySelectorAll('.sk-detail .sk-detail svg.sk-carte circle').length, txt: e.querySelector('.sk-detail .sk-detail').textContent }));
   A(hc.prov >= 4 && hc.pts >= 1 && /Liège/.test(hc.txt), 'carte : Wallonie → provinces → Liège : point de la commune → ' + JSON.stringify(hc));
   await carte(11).locator('circle.sk-clic').last().click();
-  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(11) .sk-detail .sk-axes path')), 'clic sur un point de la carte : détail mois par mois (lignes)');
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(11 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')), 'clic sur un point de la carte : détail mois par mois (lignes)');
   // Validation : 3 niveaux de détail au plus
   const prof = await p.evaluate(() => { const d = { type: 'barres', dimension: 'commune', mesure: { type: 'somme', champ: 'naissances' } };
     const t = { type: 'barres', titre: 't', dimension: 'region', mesure: d.mesure, detail: Object.assign({}, d, { detail: Object.assign({}, d, { detail: Object.assign({}, d, { detail: d }) }) }) };
@@ -76,12 +76,12 @@ const { ouvrirDemo } = require('./_demo');
   A(lim.videBulles, 'bulles sans données : message « rien à afficher »');
   // ── Jeu D : indicateurs par pays (cartes, bulles, heatmaps) ──
   await p.selectOption('#selJeu', 'D'); await p.waitForFunction(() => /1 ?710 lignes/.test(document.getElementById('resume').textContent.replace(/\s/g, ' ')));
-  const jd = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')];
+  const jd = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')];
     const lignesCO2 = [...c[4].querySelectorAll('.sk-heatmap > text[text-anchor="end"]')].map(t => t.textContent);
     const D = DemoDonnees.jeux[3].lignes, co2 = {};
     D.forEach(r => { (co2[r.pays] = co2[r.pays] || []).push(r.co2_hab); });
     const moy = l => l.reduce((a, b) => a + b, 0) / l.length, co2Max = Object.keys(co2).sort((a, b) => moy(co2[b]) - moy(co2[a]))[0];
-    return { nPays: new Set(D.map(r => r.iso3)).size, codes: [...new Set(D.map(r => r.iso3))], co2Max, n: c.length, kpis: [...document.querySelectorAll('#kpis .sk-kpi-val')].map(k => k.textContent), erreurs: document.querySelectorAll('#grille .sk-erreur, #grille .erreur').length,
+    return { nPays: new Set(D.map(r => r.iso3)).size, codes: [...new Set(D.map(r => r.iso3))], co2Max, n: c.length, kpis: [...document.querySelectorAll('#grille .carte-kpi .sk-kpi-val')].map(k => k.textContent), erreurs: document.querySelectorAll('#grille .sk-erreur, #grille .erreur').length,
       invalides: DemoDonnees.jeux.map(j => j.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(j.lignes[0]))).map(t => j.id + ' ' + t.titre)).flat(),
       pays: c[0].querySelectorAll('path.sk-zone-ok').length, hors: !!c[0].querySelector('.sk-note'),
       bulles: c[1].querySelectorAll('.sk-axes circle').length, x0: (c[1].querySelector('.sk-axes text.sk-axe-txt[text-anchor="middle"]') || {}).textContent,
@@ -101,7 +101,7 @@ const { ouvrirDemo } = require('./_demo');
   A(jd.parNiveau === jd.attendus && jd.parNiveau > 5 && jd.legNiveau.join('|') === 'Revenu faible|Revenu intermédiaire|Revenu élevé',
     'jeu D : bulles par continent ET par niveau de revenu (série), légende des 3 niveaux → ' + jd.parNiveau + ' / ' + jd.attendus);
   // Légende cliquable des bulles par série : un niveau ne garde que ses bulles ; clic sur une bulle = détail de ses pays
-  const bs = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[8];
+  const bs = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[8];
     c.querySelector('.sk-serie').click();
     const n = c.querySelectorAll('.sk-axes circle').length, coul = new Set([...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('fill')));
     const tip = c.querySelector('.sk-axes circle').getAttribute('data-sk-tip');
@@ -135,10 +135,10 @@ const { ouvrirDemo } = require('./_demo');
   A(nu.leg.join() === 'Femmes,Hommes,Autres' && nu.coul.join() === '#1565c0,#9e9e9e,#ad1457' && nu.ech && nu.filtre === 6 && nu.seule === '#ad1457' && nu.pressed === 'true'
     && /^AF\d\nc : A\ns : Femmes\nx : /.test(nu.tip),
     'nuage avec série : couleur et légende par série (« Autres » compris), clic = Femmes seules (8 points filtrés avant l’échantillon de 6), infobulle nom › dimension › série → ' + JSON.stringify(nu));
-  await p.locator('#grille .carte:first-child path.sk-zone-ok.sk-clic').first().click();
-  A(await p.evaluate(() => !!document.querySelector('#grille .carte:first-child .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
+  await p.locator('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok.sk-clic').first().click();
+  A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')), 'jeu D : clic sur un pays → espérance de vie année par année');
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
-  const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte')[1], l = window.Demo.courant().lignes.filter(r => String(r.annee) === '2025');
+  const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[1], l = window.Demo.courant().lignes.filter(r => String(r.annee) === '2025');
     const tips = [...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('data-sk-tip') || '');
     return { premier: tips[0], pays: [...new Set(l.map(r => r.pays))], ok: tips.every(t => /\ncontinent : /.test(t)), etiq: c.querySelectorAll('.sk-bulle-txt').length }; });
   A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0, 'bulles par pays : infobulle « pays » puis « continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));

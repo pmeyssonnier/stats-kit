@@ -19,7 +19,7 @@ const { ouvrirDemo, CSV } = require('./_demo');
 
   // Ajouter une tuile (moyenne d'une colonne)
   await p.click('#btnAjout'); await p.click('#mAjoutTuile');
-  A(await p.evaluate(() => document.getElementById('dlgTuile').open && /Ajouter une tuile/.test(document.getElementById('dlgTitre').textContent) && document.getElementById('fTitre').value === ''), '➕ Ajouter une tuile : fenêtre vide');
+  A(await p.evaluate(() => document.getElementById('dlgTuile').open && /Ajouter un graphique/.test(document.getElementById('dlgTitre').textContent) && document.getElementById('fTitre').value === ''), '+ Ajouter une tuile › Graphique : fenêtre vide');
   await p.click('#tDonnees'); await p.fill('#fTitre', 'Loyer moyen par ville'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'ville');
   await p.click('#tDonnees'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
   const apres = await etat();
@@ -51,6 +51,22 @@ const { ouvrirDemo, CSV } = require('./_demo');
     const r = { msg: (d.querySelector('.sk-erreur') || {}).textContent || '', barres: d.querySelectorAll('rect, .sk-barre').length }; d.remove(); return r;
   });
   A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
+
+  // Classeur exporté par une version précédente (lignes « kpi » { libelle, mesure, … } à part) : KPI repris comme tuiles « kpi », en tête
+  await p.addScriptTag({ url: '/demo/lib/xlsx.full.min.js' });
+  const ancien = await p.evaluate(async () => {
+    const wb = XLSX.utils.book_new(), lignes = [{ ville: 'Liège', loyer: 700 }, { ville: 'Namur', loyer: 650 }, { ville: 'Liège', loyer: 800 }];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lignes), 'donnees');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume'],
+      ['kpi', JSON.stringify({ libelle: 'Logements', mesure: { type: 'compte' } }), 'Logements'],
+      ['tuile', JSON.stringify({ type: 'barres', titre: 'Par ville', dimension: { champ: 'ville' } }), 'Par ville (barres)'],
+      ['kpi', JSON.stringify({ libelle: 'Loyer moyen', mesure: { type: 'moyenne', champ: 'loyer' }, suffixe: ' €' }), 'Loyer moyen'],
+      ['kpi', JSON.stringify({ libelle: 'Faux', mesure: { type: 'somme', champ: 'colonne_absente' } }), 'refusé']]), 'configuration');
+    await window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'ancien.xlsx')); await new Promise(r => setTimeout(r, 300));
+    return { t: window.Demo.courant().tuiles.map(t => t.type + ':' + t.titre), kpi: [...document.querySelectorAll('#grille .carte-kpi .sk-kpi-val')].map(v => v.textContent), msg: document.getElementById('message').textContent };
+  });
+  A(ancien.t.join() === 'kpi:Logements,kpi:Loyer moyen,barres:Par ville' && ancien.kpi.join() === '3,716,7 €' && /\(3 tuiles\)/.test(ancien.msg) && /1 ligne\(s\) de configuration ignorée/.test(ancien.msg),
+    'import d’un ancien classeur (lignes « kpi ») : KPI convertis en tuiles en tête, KPI à colonne absente écarté (compté) → ' + JSON.stringify(ancien));
 
   await fin();
 })();

@@ -27,7 +27,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }], { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
     const r = d.querySelector('svg').getAttribute('role') === 'group' && d.querySelectorAll('g[role="button"]').length === 2; d.remove(); return r; }),
     'treemap cliquable : svg role="group" (boutons exposés aux lecteurs d’écran)');
-  // Bouton « + Ajouter » : menu Une tuile / Un KPI (clavier, Échap, clic à côté ; la fenêtre rend le focus au bouton)
+  // Bouton « + Ajouter une tuile » : menu Indicateur (KPI) / Graphique (clavier, Échap, clic à côté ; la fenêtre rend le focus au bouton)
   {
     const m = () => p.evaluate(() => ({ ouvert: !document.getElementById('menuAjout').hidden, exp: document.getElementById('btnAjout').getAttribute('aria-expanded'),
       focus: document.activeElement.id, dlg: document.getElementById('dlgTuile').open, titre: document.getElementById('dlgTitre').textContent }));
@@ -36,32 +36,32 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await p.keyboard.press('ArrowDown'); const m3 = await m();
     await p.keyboard.press('End'); const m4 = await m();
     await p.keyboard.press('Escape'); const m5 = await m();
-    A(m1.ouvert && m1.exp === 'true' && m1.focus === 'mAjoutTuile' && m2.focus === 'mAjoutKpi' && m3.focus === 'mAjoutTuile' && m4.focus === 'mAjoutKpi'
+    A(m1.ouvert && m1.exp === 'true' && m1.focus === 'mAjoutKpi' && m2.focus === 'mAjoutTuile' && m3.focus === 'mAjoutKpi' && m4.focus === 'mAjoutTuile'
       && !m5.ouvert && m5.exp === 'false' && m5.focus === 'btnAjout',
-      '« + Ajouter » : menu ouvert sur « Une tuile », flèches en boucle, Fin, Échap → fermé, focus au bouton → ' + JSON.stringify([m1.focus, m2.focus, m3.focus, m4.focus, m5.focus]));
-    await p.focus('#btnAjout'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); const t1 = await m();
+      '« + Ajouter une tuile » : menu ouvert sur « Indicateur (KPI) », flèches en boucle, Fin, Échap → fermé, focus au bouton → ' + JSON.stringify([m1.focus, m2.focus, m3.focus, m4.focus, m5.focus]));
+    await p.focus('#btnAjout'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); const t1 = await m();
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.getElementById('dlgTuile').open); const t2 = await m();
-    A(t1.dlg && /Ajouter une tuile/.test(t1.titre) && t1.focus === 'fTitre' && !t1.ouvert && t2.focus === 'btnAjout',
-      '« + Ajouter » au clavier : ↓ puis Entrée → fenêtre « Ajouter une tuile » (focus au titre), menu fermé ; Échap → focus rendu au bouton → ' + JSON.stringify([t1.titre, t1.focus, t2.focus]));
+    A(t1.dlg && /Ajouter un graphique/.test(t1.titre) && t1.focus === 'fTitre' && !t1.ouvert && t2.focus === 'btnAjout',
+      '« + Ajouter une tuile » au clavier : ↓ ↓ puis Entrée → fenêtre « Ajouter un graphique » (focus au titre), menu fermé ; Échap → focus rendu au bouton → ' + JSON.stringify([t1.titre, t1.focus, t2.focus]));
     await p.click('#btnAjout'); await p.click('#mAjoutKpi'); const k1 = await m();
     await p.click('#dlgFermer'); const k2 = await m();
     await p.click('#btnAjout'); await p.click('h1'); const k3 = await m();
-    A(k1.dlg && /Ajouter un KPI/.test(k1.titre) && k1.focus === 'kLibelle' && !k2.dlg && !k3.ouvert && k3.exp === 'false',
-      '« + Ajouter » › « Un KPI » → fenêtre « Ajouter un KPI » (focus au libellé) ; clic à côté → menu fermé → ' + JSON.stringify([k1.titre, k1.focus, k3.ouvert]));
+    A(k1.dlg && /Ajouter un indicateur/.test(k1.titre) && k1.focus === 'kTitre' && !k2.dlg && !k3.ouvert && k3.exp === 'false',
+      '« + Ajouter une tuile » › « Indicateur (KPI) » → fenêtre « Ajouter un indicateur » (focus au titre) ; clic à côté → menu fermé → ' + JSON.stringify([k1.titre, k1.focus, k3.ouvert]));
   }
-  // Export sans KPI ni tuile puis réimport : rien ne réapparaît (pas de tuiles automatiques)
-  await p.evaluate(() => { const c = window.Demo.courant(); c.kpis.length = 0; c.tuiles.length = 0; window.Demo.choisir(c); });
+  // Export sans tuile (ni KPI) puis réimport : rien ne réapparaît (pas de tuiles automatiques)
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.length = 0; window.Demo.choisir(c); });
   const [dv] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
   const fv = path.join(dir, 'vide.xlsx'); await dv.saveAs(fv);
   await p.setInputFiles('#fichier', fv); await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
   const vide = await etat();
-  A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /0 KPI, 0 tuile\)/.test(vide.msg),
-    'export puis réimport sans KPI ni tuile : 0 KPI, 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
+  A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /\(0 tuile\)/.test(vide.msg),
+    'export puis réimport sans tuile : 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
 
   // Tactile : cibles d'au moins 44 px (lignes de barres : 32 px)
   {
     const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const pt = await ct.newPage();
-    await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte');
+    await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte:not(.carte-kpi)');
     const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
       // Zones d'une carte et bulles : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8), la liste reste au clavier.
       if (!r.width || e.matches('.sk-zone, circle')) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
@@ -87,7 +87,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
       const t3 = performance.now(); document.querySelectorAll('#tableau th button')[2].click();
       const t4 = performance.now(); const info = document.querySelector('#tableau .tab-info').textContent; document.getElementById('tGraphes').click();
       return { n, importer: Math.round(t1 - t0), tableau: Math.round(t2 - t1), page: Math.round(t3 - t2), tri: Math.round(t4 - t3),
-        lignes: window.Demo.courant().lignes.length, tuiles: document.querySelectorAll('#grille .carte').length, info };
+        lignes: window.Demo.courant().lignes.length, tuiles: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, info };
     }, n);
     // plafonds larges (CI à 2 cœurs) : mesuré en local ≈ 0,1 / 0,6 / 1,2 s pour l'import, < 50 ms pour le tableau
     A(r.lignes === n && r.tuiles >= 3 && r.importer < 20000 && r.tableau < 3000 && r.page < 3000 && r.tri < 5000 && /page 1 \//.test(r.info),
@@ -98,9 +98,9 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   for (const w of [360, 412, 768, 1280]) {
     const cv = await b.newContext({ viewport: { width: w, height: 800 } }); const pv = await cv.newPage();
     pv.on('pageerror', e => errs.push(w + ' px : ' + e.message));
-    await pv.goto(URL_DEMO); await pv.waitForSelector('#grille .carte');
+    await pv.goto(URL_DEMO); await pv.waitForSelector('#grille .carte:not(.carte-kpi)');
     const deborde = () => pv.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#kpis .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
+    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#grille .carte-kpi .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
     const r = { A: await deborde(), kA: await coupes() };
     await pv.selectOption('#selJeu', 'B'); r.B = await deborde(); r.kB = await coupes();
     await pv.selectOption('#selJeu', 'D'); r.D = await deborde(); r.kD = await coupes();

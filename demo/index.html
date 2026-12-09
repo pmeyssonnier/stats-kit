@@ -9,8 +9,8 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=15c89a5ace">
-<link rel="stylesheet" href="app.css?v=5d213c9964">
+<link rel="stylesheet" href="lib/stats-kit.css?v=b3fd30ae9a">
+<link rel="stylesheet" href="app.css?v=8611b4b031">
 </head>
 <body>
 <header class="bandeau">
@@ -79,17 +79,16 @@
       <div class="outils-actions">
         <div class="menu-ajout">
           <button type="button" id="btnAjout" class="bouton plein" aria-haspopup="menu" aria-expanded="false" aria-controls="menuAjout"
-            title="Ajouter une tuile (graphique) ou un KPI (chiffre clé)"><span aria-hidden="true">+</span> Ajouter <span aria-hidden="true" class="chevron">▾</span></button>
-          <div id="menuAjout" class="menu-jeu" role="menu" aria-label="Ajouter" hidden>
-            <button type="button" role="menuitem" id="mAjoutTuile" tabindex="-1"><b><span aria-hidden="true">📊</span> Une tuile</b><span class="menu-aide">graphique, carte, Gantt…</span></button>
-            <button type="button" role="menuitem" id="mAjoutKpi" tabindex="-1"><b><span aria-hidden="true">🔢</span> Un KPI</b><span class="menu-aide">un chiffre clé en tête de page</span></button>
+            title="Ajouter une tuile : un indicateur (KPI) ou un graphique"><span aria-hidden="true">+</span> Ajouter une tuile <span aria-hidden="true" class="chevron">▾</span></button>
+          <div id="menuAjout" class="menu-jeu" role="menu" aria-label="Ajouter une tuile" hidden>
+            <button type="button" role="menuitem" id="mAjoutKpi" tabindex="-1"><b><span aria-hidden="true">🔢</span> Indicateur (KPI)</b><span class="menu-aide">une valeur : sa mesure, son libellé, son format</span></button>
+            <button type="button" role="menuitem" id="mAjoutTuile" tabindex="-1"><b><span aria-hidden="true">📊</span> Graphique</b><span class="menu-aide">barres, courbes, carte, Gantt… : axes, séries, mesures</span></button>
           </div>
         </div>
         <button type="button" id="btnAuto" class="bouton discret" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">Tuiles automatiques</button>
-        <button type="button" id="btnOrigine" class="bouton discret" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux KPI et tuiles d'origine du jeu">Tuiles d'origine</button>
+        <button type="button" id="btnOrigine" class="bouton discret" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux tuiles d'origine du jeu">Tuiles d'origine</button>
       </div>
     </div>
-    <div id="kpis"></div>
     <div class="grille" id="grille" data-cols="2"></div>
 
   </section>
@@ -103,7 +102,7 @@
   </section>
 </main>
 
-<!-- Fenêtre « Ajouter / Modifier une tuile ou un KPI » : onglet Formulaire (réglages courants) ou JSON (tous les réglages : libellés, couleurs, tranches, infobulle…) -->
+<!-- Fenêtre « Ajouter / Modifier une tuile » (graphique ou indicateur KPI) : formulaire (réglages courants) ou JSON (tous les réglages : libellés, couleurs, tranches, infobulle…) -->
 <dialog id="dlgTuile" aria-labelledby="dlgTitre">
   <form id="formTuile" method="dialog">
     <div class="dlg-tete"><h2 id="dlgTitre">➕ Ajouter une tuile</h2>
@@ -177,7 +176,8 @@
       </div>
     </div>
     <div id="pFormKpi" class="champs" hidden>
-      <label>Libellé <input id="kLibelle" type="text" placeholder="(ex. Âge moyen)"></label>
+      <label>Titre <input id="kTitre" type="text" placeholder="(ex. Âge moyen)"></label>
+      <label hidden>Libellé du 1ᵉʳ indicateur <input id="kLibelle" type="text" placeholder="(le titre)"></label>
       <label>Mesure <select id="kMesure">
         <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
         <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option><option value="part">Part d'une valeur (%)</option>
@@ -185,15 +185,23 @@
       <label>… de la colonne <select id="kChamp"></select></label>
       <label>Valeur (pour une part) <input id="kValeur" type="text" placeholder="(ex. M)"></label>
       <label>Compter une fois par <select id="kDistinct"></select></label>
+      <label>Un chiffre par <select id="kDim"></select></label>
+      <label>… les N plus grands <input id="kTop" type="number" min="1" max="50" step="1" placeholder="tous"></label>
+      <label>Ne garder que les lignes où <select id="kFiltreChamp"></select></label>
+      <label>… est égal à <select id="kFiltreVal"></select></label>
       <label>Décimales <input id="kDecimales" type="number" min="0" max="4" step="1" placeholder="auto"></label>
       <label>Suffixe <input id="kSuffixe" type="text" placeholder="(ex. « ans », « % »)"></label>
       <label>Couleur <select id="kCouleurMode"><option value="">Par défaut</option><option value="unique">Choisie</option></select></label>
       <label class="si-kcouleur">… couleur <input id="kCouleur" type="color" value="#1a237e"></label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
+      <fieldset class="infobulle indicateurs" id="kAutres"><legend>Autres indicateurs de la tuile (côte à côte, chacun son libellé)</legend>
+          <div class="info-lignes"></div>
+          <button type="button" class="bouton" data-indic-ajout>＋ Ajouter un indicateur</button></fieldset>
       <fieldset class="infobulle" id="kInfo"><legend>Infobulle : mesures ajoutées (au survol du KPI)</legend>
           <div class="info-lignes"></div>
           <button type="button" class="bouton" data-info-ajout>＋ Ajouter une mesure à l’infobulle</button></fieldset>
-      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage). </p>
+      <p class="aide">« Compter une fois par » : une moyenne calculée une seule fois par valeur de cette colonne (ex. la taille moyenne des ménages, une fois par ménage).
+        « Un chiffre par » : sans colonne, un seul chiffre ; avec une colonne, un chiffre par valeur (ex. le chiffre d'affaires de chaque canal).</p>
     </div>
     </div>
     <div id="pJson" class="dlg-json" hidden>
@@ -207,7 +215,7 @@
       <button type="submit" id="fValider" class="bouton plein" value="ok">Ajouter</button></div>
   </form>
 </dialog>
-<!-- Confirmation d'une suppression (tuile ou KPI) -->
+<!-- Confirmation d’une suppression (tuile, jeu) -->
 <dialog id="dlgConfirmer" class="dlg-confirmer" aria-labelledby="confTitre" aria-describedby="confTexte">
   <form method="dialog">
     <h2 id="confTitre">Supprimer ?</h2>
@@ -221,7 +229,7 @@
   <form method="dialog">
     <h2 id="derTitre">Créer une colonne dérivée</h2>
     <p id="derAide">Une nouvelle colonne calculée sur chaque ligne à partir d’une colonne de dates ou de mois (ex. l’année de « 2025-03 »).
-      Elle sert ensuite dans les tuiles, les KPI et les sélecteurs, et elle est gardée avec la configuration.</p>
+      Elle sert ensuite dans les tuiles (graphiques et KPI) et les sélecteurs, et elle est gardée avec la configuration.</p>
     <div class="champs der-champs">
       <label>À partir de <select id="derSource"></select></label>
       <label>Calcul <select id="derCalcul"></select></label>
@@ -248,20 +256,20 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=c2bc8c6439"></script>
+<script src="lib/stats-kit.js?v=ac810aa8e1"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
-<script src="js/spec.js?v=4c95703b8e"></script>
-<script src="js/auto.js?v=fa71d3762e"></script>
-<script src="js/io.js?v=a7aad385b7"></script>
+<script src="js/spec.js?v=4f960be560"></script>
+<script src="js/auto.js?v=4eece701f7"></script>
+<script src="js/io.js?v=c83a50b0ff"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
-<script src="js/formulaire.js?v=b00048e993"></script>
-<script src="js/selecteurs.js?v=54e9bf6c7d"></script>
-<script src="js/derivees.js?v=6e91216e03"></script>
-<script src="js/donnees-demo.js?v=ea7d0f0119"></script>
-<script src="js/app.js?v=af635ce799"></script>
+<script src="js/formulaire.js?v=f5914b2e18"></script>
+<script src="js/selecteurs.js?v=f16e8c8fc4"></script>
+<script src="js/derivees.js?v=6d2b6180a6"></script>
+<script src="js/donnees-demo.js?v=127ed4dffb"></script>
+<script src="js/app.js?v=28e8b5d64f"></script>
 </body>
 </html>

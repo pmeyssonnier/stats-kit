@@ -25,11 +25,16 @@
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
- * Tuile et indicateur : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile / cet indicateur.
- * Indicateur : { libelle, mesure, suffixe?, decimales?, couleur?, format? }.
+ * KPI (indicateur) : une tuile de type 'kpi' { type: 'kpi', titre, mesure (toute mesure, dont part: { valeur }, min, max),
+ *   dimension? (sans : un chiffre ; avec : un chiffre par valeur, top N), filtre?, suffixe?, decimales?, couleur? (liseré), format?,
+ *   OU, à la place de mesure (sans dimension), mesures: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }] (1 à 12
+ *   indicateurs côte à côte dans la tuile, chacun son libellé, son format et la couleur de son chiffre),
+ *   info? (texte de l'infobulle), infobulle?, detail? }. L'ancien format (liste « kpis » de { libelle, mesure, … }) est converti
+ *   par migrer() : les KPI deviennent des tuiles « kpi » placées en tête.
+ * Tuile : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile.
  * Sélecteur (barre de la page, choix multiple) : { champ, valeurs?: [valeurs retenues ; vide = toutes], portee?: 'choix' }
  *   ou hiérarchie (arbre) : { niveaux: ['continent', 'pays'], chemins?: [['Europe'], ['Asie', 'Japon']], portee?: 'choix' }
- *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles et indicateurs choisis, les autres
+ *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles choisies, les autres
  *   ont la clé du sélecteur — « continent » ou « continent › pays » — dans horsSelecteurs).
  * Colonne dérivée (calculée sur chaque ligne, gardée avec la configuration) : { nom, source, calcul }
  *   calcul : 'annee' (2025), 'trimestre' (« 2025 T1 »), 'semestre' (« 2025 S1 »), 'mois' (numéro 1 à 12), d'après une colonne de
@@ -76,6 +81,7 @@
     if (typeof t.fond === 'string') c.fond = fond(t.fond) ? fond(t.fond).geo : null;
     if (format(t.format)) c.format = format(t.format);
     if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
+    if (Array.isArray(t.mesures)) c.mesures = t.mesures.map(function (d) { var r = Object.assign({}, d); if (format(d.format)) r.format = format(d.format); else delete r.format; return r; });
     if (t.detail) c.detail = versDetail(t.detail, t);
     return c;
   }
@@ -97,15 +103,6 @@
     return t.filtre && t.filtre.champ ? lignes.filter(function (r) { return String(r[t.filtre.champ]) === String(t.filtre.valeur); }) : lignes;
   }
 
-  // Indicateurs JSON → définitions de StatsKit.indicateurs.
-  function versIndicateurs(liste) {
-    return (liste || []).map(function (i) {
-      var o = {}, k;
-      for (k in i) if (k !== 'format' && k !== 'horsSelecteurs') o[k] = i[k];
-      if (format(i.format)) o.format = format(i.format);
-      return o;
-    });
-  }
 
   var MAX_NIVEAUX = 3;   // détails imbriqués : tuile → détail → détail → détail
   var ORIENTABLES = ['barres', 'barres-empilees', 'barres-empilees100', 'barres100', 'histogramme'];
@@ -130,6 +127,17 @@
     if (m.type !== 'compte' && !texte(m.champ)) e.push(ou + ' « ' + m.type + ' » : la colonne (champ) manque.');
     colonne(m.champ, ou, e, cols); colonne(m.distinct, ou + ' (une fois par)', e, cols);
     if (m.type === 'part' && m.valeur == null) e.push(ou + ' « part » : la valeur à compter (valeur) manque.');
+  }
+  // Un indicateur d'une tuile KPI à plusieurs mesures : { libelle, mesure, decimales?, suffixe?, format?, couleur? }.
+  var MAX_MESURES = 12;
+  function erreursIndicateur(d, ou, e, cols) {
+    if (!objet(d)) { e.push(ou + ' : un objet { libelle, mesure }.'); return; }
+    if (!texte(d.libelle)) e.push(ou + ' : le libellé manque (libelle).');
+    if (d.mesure == null) e.push(ou + ' : la mesure manque (mesure: { type, champ }).'); else erreursMesure(d.mesure, ou, e, cols);
+    if (d.decimales != null && !(Number.isInteger(d.decimales) && d.decimales >= 0 && d.decimales <= 6)) e.push(ou + ' : décimales, un entier de 0 à 6.');
+    if (d.suffixe != null && typeof d.suffixe !== 'string') e.push(ou + ' : « suffixe », un texte.');
+    if (d.format != null && !format(d.format)) e.push(ou + ' : format inconnu « ' + d.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
+    if (d.couleur != null && !couleur(d.couleur)) e.push(ou + ' : couleur illisible « ' + d.couleur + ' ».');
   }
   function erreursDimension(d, ou, e, cols) {
     if (!objet(d) || !texte(d.champ)) { e.push(ou + ' : la colonne (champ) manque.'); return; }
@@ -223,6 +231,16 @@
       if (t.aujourdhui != null && t.aujourdhui !== true && t.aujourdhui !== false && !(root.StatsKit && root.StatsKit.lireDate(t.aujourdhui) != null)) {
         e.push('Gantt : « aujourdhui » : true, false ou une date (« 2026-12-09 »).');
       }
+    } else if (t.type === 'kpi') {   // un chiffre (sans dimension), un chiffre par valeur de la dimension, ou plusieurs mesures
+      if (t.mesures != null) {
+        if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push('KPI : « mesures » est une liste de 1 à ' + MAX_MESURES + ' indicateurs { libelle, mesure }.');
+        else t.mesures.forEach(function (d, i) { erreursIndicateur(d, 'Indicateur ' + (i + 1), e, cols); });
+        if (t.dimension != null) e.push('KPI à plusieurs mesures : sans dimension (retirez « dimension » ou gardez une seule mesure).');
+        if (t.mesure != null) e.push('KPI : « mesure » ou « mesures », pas les deux.');
+      } else if (t.mesure == null) e.push('KPI : la mesure manque (mesure: { type, champ }, ou mesures: [{ libelle, mesure }]).');
+      if (t.dimension != null && t.mesures == null) erreursDimension(t.dimension, 'Dimension (un chiffre par valeur)', e, cols);
+      if (t.decimales != null && !(Number.isInteger(t.decimales) && t.decimales >= 0 && t.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
+      ['suffixe', 'info'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'string') e.push('« ' + k + ' » : un texte.'); });
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
     if (t.type === 'heatmap') {
       if (t.colonnes == null) e.push('Heatmap : la dimension des colonnes manque (colonnes: { champ }).');
@@ -275,21 +293,22 @@
   }
   function valide(t, cols) { return !erreurs(t, cols).length; }
 
-  // Indicateur : un libellé et une mesure connue (avec sa colonne, sauf « compte »).
-  function erreursKpi(k, cols) {
-    var e = [];
-    if (!objet(k)) return ['Le KPI doit être un objet JSON { libelle, mesure, … }.'];
-    if (!texte(k.libelle)) e.push('Le libellé (libelle) manque.');
-    if (k.mesure == null) e.push('La mesure manque (mesure: { type, champ }).');
-    else erreursMesure(k.mesure, 'Mesure', e, cols);
-    if (k.decimales != null && !(Number.isInteger(k.decimales) && k.decimales >= 0 && k.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
-    if (k.couleur != null && !couleur(k.couleur)) e.push('Couleur illisible « ' + k.couleur + ' ».');
-    if (k.format != null && !format(k.format)) e.push('Format inconnu « ' + k.format + ' ».');
-    erreursInfobulle(k.infobulle, e, cols);
-    erreursHors(k.horsSelecteurs, e);
-    return e;
+  // Ancien KPI { libelle, mesure, … } (liste « kpis » séparée, jusqu'à la 0.6.0) → tuile { type: 'kpi', titre, mesure, … }.
+  function depuisKpi(k) {
+    if (!objet(k)) return k;
+    var t = { type: 'kpi' };
+    Object.keys(k).forEach(function (c) { if (c === 'libelle') t.titre = k.libelle; else if (c !== 'type') t[c] = k[c]; });
+    return t;
   }
-  function valideKpi(k, cols) { return !erreursKpi(k, cols).length; }
+  // Configuration d'un jeu { kpis?, tuiles, … } → { tuiles, … } : les anciens KPI deviennent des tuiles « kpi », EN TÊTE et dans
+  // leur ordre (la page garde le même aspect : les chiffres clés d'abord). Une configuration sans « kpis » est rendue telle quelle.
+  function migrer(c) {
+    if (!objet(c) || !Array.isArray(c.kpis)) return c;
+    var r = {};
+    Object.keys(c).forEach(function (k) { if (k !== 'kpis') r[k] = c[k]; });
+    r.tuiles = c.kpis.map(depuisKpi).concat(Array.isArray(c.tuiles) ? c.tuiles : []);
+    return r;
+  }
   function erreursHors(h, e) { if (h != null && !(Array.isArray(h) && h.every(texte))) e.push('horsSelecteurs : une liste de noms de colonnes.'); }
   // Sélecteur de la page : une colonne du jeu, des valeurs retenues (liste ; vide = toutes), portée facultative.
   function erreursSelecteur(s, cols) {
@@ -355,5 +374,5 @@
   }
   function resumeDerivee(d) { return d.nom + ' = ' + ((DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase() + ' de « ' + d.source + ' »'; }
 
-  root.DemoSpec = { DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, versIndicateurs: versIndicateurs, valide: valide, valideKpi: valideKpi, erreurs: erreurs, erreursKpi: erreursKpi, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
+  root.DemoSpec = { DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);
