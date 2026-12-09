@@ -1,0 +1,135 @@
+/*
+ * tests/demo-jeux.test.js — démonstration de StatsKit : diagramme de Gantt (jeu E) et menu ⋯ du jeu (renommer, supprimer, rétablir).
+ * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-jeux.test.js   (toutes les suites : npm test)
+ */
+const { A } = require('./_harness');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { ouvrirDemo, CSV } = require('./_demo');
+
+(async () => {
+  const { p, fin } = await ouvrirDemo();
+  // ── Diagramme de Gantt (jeu E) ──
+  await p.selectOption('#selJeu', 'E'); await p.waitForFunction(() => /24 lignes/.test(document.getElementById('resume').textContent));
+  if (await p.isVisible('#tGraphes')) await p.click('#tGraphes');
+  const ge = await p.evaluate(() => {
+    const L = DemoDonnees.jeux.find(j => j.id === 'E'), g = [...document.querySelectorAll('#grille svg.sk-gantt')];
+    const d = StatsKit.lireDate, iso = x => x && x.toISOString().slice(0, 10);
+    const libs = [...g[0].querySelectorAll('.sk-gantt-lib')].map(t => t.textContent);
+    return { cartes: document.querySelectorAll('#grille .carte').length, n: g.length, rangs: g.map(s => s.querySelectorAll('rect.sk-bande').length),
+      barres: g.map(s => s.querySelectorAll('g.sk-clic').length), lignes: L.lignes.length, taches: new Set(L.lignes.map(r => r.tache)).size,
+      resp: new Set(L.lignes.map(r => r.responsable)).size, auj: g.map(s => !!s.querySelector('.sk-gantt-auj')), premier: libs[0], ordre: libs.length,
+      invalides: L.tuiles.filter(t => !DemoSpec.valide(t, Object.keys(L.lignes[0]))).map(t => t.titre),
+      dates: [iso(d('2026-03-15')), iso(d('15/03/2026')), iso(d('2026-02', true)), iso(d('2026', true)), iso(d(46096)), d('n’importe'), d('2026-13-01')],
+      tip: (g[0].querySelector('g.sk-clic[data-sk-tip]') || {}).getAttribute && g[0].querySelector('g.sk-clic').getAttribute('data-sk-tip') };
+  });
+  A(ge.cartes === 5 && ge.n === 2 && ge.invalides.length === 0, 'jeu E : 5 tuiles dont 2 diagrammes de Gantt, toutes valides → ' + JSON.stringify(ge));
+  A(ge.rangs[0] === ge.taches && ge.rangs[1] === ge.resp && ge.barres[0] === ge.lignes && ge.barres[1] === ge.lignes,
+    'Gantt : une rangée par tâche (ou par responsable), une barre par ligne (comité mensuel = plusieurs barres sur une rangée)');
+  A(ge.auj[0] && !ge.auj[1] && ge.premier === 'Ateliers de besoins' && /phase : Cadrage/.test(ge.tip) && /Avancement : 100 %/.test(ge.tip) && /\(\d+ j\)/.test(ge.tip),
+    'Gantt : trait « aujourd’hui » si demandé, rangées triées par date de début, infobulle (série, dates, durée, avancement)');
+  A(ge.dates.join() === '2026-03-15,2026-03-15,2026-02-28,2026-12-31,2026-03-15,,', 'lireDate : AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM et AAAA (fin de période), série Excel ; texte ou mois invalide → null → ' + ge.dates.join());
+  // Légende cliquable : n'afficher qu'une phase
+  const carteG = p.locator('#grille .carte').first();
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gf = await carteG.evaluate(c => ({ barres: c.querySelectorAll('svg.sk-gantt g.sk-clic').length, rangs: c.querySelectorAll('svg.sk-gantt rect.sk-bande').length }));
+  await carteG.locator('[data-sk-serie]').filter({ hasText: 'Pilotage' }).click();
+  const gr = await carteG.evaluate(c => c.querySelectorAll('svg.sk-gantt g.sk-clic').length);
+  A(gf.barres === 7 && gf.rangs === 1 && gr === ge.lignes, 'Gantt : légende → seule la phase Pilotage (7 comités sur 1 rangée), puis retour à toutes les barres → ' + JSON.stringify(gf) + ' / ' + gr);
+  // Clic sur une barre → détail de la rangée
+  await carteG.locator('svg.sk-gantt g.sk-clic').first().click(); await p.waitForTimeout(300);
+  const gd = await carteG.evaluate(c => { const d = c.querySelector('.sk-detail'); return d ? d.textContent : ''; });
+  A(/Ateliers de besoins/.test(gd) && / j/.test(gd), 'Gantt : clic sur une tâche → détail (charge par responsable) → ' + gd.slice(0, 80));
+  // Lignes illisibles ignorées et signalées ; date de fin avant le début
+  const gi = await p.evaluate(() => { const el = document.createElement('div'); document.body.appendChild(el);   // sans détail : rangées non cliquables
+    StatsKit.bloc(el, [{ t: 'A', d: '2026-01-05', f: '2026-01-20' }, { t: 'B', d: 'demain', f: '2026-02-01' }, { t: 'C', d: '2026-03-01', f: '2026-02-01' }, { t: 'D', d: '2026-02', f: '2026-03' }],
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' } });
+    const r = { rangs: el.querySelectorAll('.sk-gantt-lib').length, txt: el.textContent, tip: [...el.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')).join(' / ') }; el.remove(); return r; });
+  A(gi.rangs === 2 && /2 lignes ignorées/.test(gi.txt) && /\(59 j\)/.test(gi.tip), 'Gantt : dates illisibles ou fin < début → lignes ignorées et signalées ; AAAA-MM en fin = dernier jour du mois → ' + JSON.stringify(gi));
+  // Formulaire : créer un Gantt
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
+  const fg = await p.evaluate(() => ({ deb: document.getElementById('fDebut').value, fin: document.getElementById('fFin').value, av: document.getElementById('fAvance').value,
+    vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
+    cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));
+  await p.selectOption('#fDim', 'responsable'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, rangs: c.querySelectorAll('.sk-gantt-lib').length }; });
+  A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache, 'formulaire Gantt : champs début / fin / avancement devinés et affichés, mesure masquée → ' + JSON.stringify(fg));
+  A(fn.n === 6 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
+    'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
+
+  // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
+  const renommerPar = async () => { await p.click('#btnMenuJeu'); await p.click('#mRenommer'); };
+  await p.evaluate(async csv => { await window.Demo.importer(new File([csv], 'loyers.csv', { type: 'text/csv' })); }, CSV);
+  await p.waitForFunction(() => /importé/.test(window.Demo.courant().nom));
+  const nmI = await p.evaluate(() => ({ nom: window.Demo.courant().nom }));
+  await p.click('#btnMenuJeu');
+  const nmM = await p.evaluate(() => ({ ouvert: !document.getElementById('menuJeu').hidden, exp: document.getElementById('btnMenuJeu').getAttribute('aria-expanded'),
+    focus: document.activeElement.id, items: [...document.querySelectorAll('#menuJeu [role=menuitem]')].filter(b => !b.hidden).map(b => b.id) }));
+  await p.keyboard.press('ArrowDown'); const nmF = await p.evaluate(() => document.activeElement.id);
+  await p.keyboard.press('Escape'); const nmEsc = await p.evaluate(() => ({ ferme: document.getElementById('menuJeu').hidden, focus: document.activeElement.id }));
+  await p.click('#btnMenuJeu'); await p.click('#tGraphes'); const nmC = await p.evaluate(() => document.getElementById('menuJeu').hidden);
+  await renommerPar();
+  const nmO = await p.evaluate(() => ({ form: !document.getElementById('formNom').hidden, sel: document.getElementById('selJeu').offsetParent === null, val: document.getElementById('nomJeu').value, focus: document.activeElement.id }));
+  await p.fill('#nomJeu', '   '); await p.press('#nomJeu', 'Enter');
+  const nmV = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.fill('#nomJeu', 'b — VENTES fictives'); await p.press('#nomJeu', 'Enter');
+  const nmD = await p.evaluate(() => ({ msg: document.getElementById('message').textContent, ouvert: !document.getElementById('formNom').hidden }));
+  await p.press('#nomJeu', 'Escape');
+  const nmE = await p.evaluate(() => ({ ferme: document.getElementById('formNom').hidden, nom: window.Demo.courant().nom }));
+  await renommerPar(); await p.fill('#nomJeu', '  Loyers   2026 '); await p.click('#formNom button[type=submit]');
+  const nmN = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { nom: window.Demo.courant().nom, option: s.options[s.selectedIndex].textContent,
+    liste: [...s.options].map(o => o.textContent), ferme: document.getElementById('formNom').hidden, msg: document.getElementById('message').textContent }; });
+  A(/^loyers \(importé\)$/.test(nmI.nom) && nmM.ouvert && nmM.exp === 'true' && nmM.focus === 'mRenommer' && nmM.items.join() === 'mRenommer,mSupprimer' && nmF === 'mSupprimer'
+    && nmEsc.ferme && nmEsc.focus === 'btnMenuJeu' && nmC, 'menu ⋯ : Renommer / Supprimer, focus sur le 1ᵉʳ choix, flèches, Échap (focus rendu), clic à côté → ' + JSON.stringify([nmM, nmF, nmEsc, nmC]));
+  A(nmO.form && nmO.sel && nmO.val === nmI.nom && nmO.focus === 'nomJeu', 'renommer : champ ouvert à la place de la liste, prérempli, focus → ' + JSON.stringify(nmO));
+  A(nmV.ouvert && /vide/.test(nmV.msg) && nmD.ouvert && /déjà/.test(nmD.msg) && nmE.ferme && nmE.nom === nmI.nom, 'renommer : nom vide ou déjà pris (casse ignorée) refusé, Échap annule → ' + JSON.stringify([nmV, nmD, nmE]));
+  A(nmN.nom === 'Loyers 2026' && nmN.option === 'Loyers 2026' && nmN.liste.includes('Loyers 2026') && nmN.ferme && /renommé/.test(nmN.msg), 'renommer : nouveau nom (espaces réduits) dans la liste des jeux → ' + JSON.stringify(nmN));
+  // Export Excel → réimport : le nom est repris (rendu unique : le jeu renommé est encore là)
+  const [dn] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fn2 = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sknom-')), 'nom.xlsx'); await dn.saveAs(fn2);
+  const nmX = await p.evaluate(async b64 => {
+    const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), wb = XLSX.read(u, { type: 'array' });
+    const conf = XLSX.utils.sheet_to_json(wb.Sheets.configuration, { defval: '' }).filter(r => r.genre === 'jeu');
+    await window.Demo.importer(new File([u], 'nom.xlsx')); await new Promise(r => setTimeout(r, 300));
+    const s = document.getElementById('selJeu');
+    return { conf: conf.map(r => r.resume), nom: window.Demo.courant().nom, liste: [...s.options].map(o => o.textContent).filter(t => /Loyers/.test(t)), msg: document.getElementById('message').textContent };
+  }, fs.readFileSync(fn2).toString('base64'));
+  A(/statskit_Loyers_2026\.xlsx$/.test(dn.suggestedFilename()) && nmX.conf.join() === 'nom du jeu : Loyers 2026' && nmX.nom === 'Loyers 2026 (2)' && nmX.liste.join() === 'Loyers 2026,Loyers 2026 (2)' && !/ignorée/.test(nmX.msg),
+    'renommer : nom dans le fichier et la feuille « configuration » ; réimport → nom repris (« (2) » s’il est déjà pris) → ' + dn.suggestedFilename() + ' ' + JSON.stringify(nmX));
+
+  // Supprimer un jeu importé (confirmation, « Annuler » le rétablit)
+  await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
+  const sp1 = await p.evaluate(() => ({ dlg: document.getElementById('dlgConfirmer').open, txt: document.getElementById('confTexte').textContent, focus: document.activeElement.id }));
+  await p.click('#confOk'); await p.waitForTimeout(200);
+  const sp2 = await p.evaluate(() => { const s = document.getElementById('selJeu'); return { liste: [...s.options].map(o => o.textContent), courant: window.Demo.courant().nom, msg: document.getElementById('message').textContent }; });
+  await p.click('#message button.lien'); await p.waitForTimeout(200);
+  const sp3 = await p.evaluate(() => ({ courant: window.Demo.courant().nom, n: [...document.getElementById('selJeu').options].length }));
+  A(sp1.dlg && /réimporter/.test(sp1.txt) && sp1.focus === 'confNon' && !sp2.liste.includes('Loyers 2026 (2)') && sp2.courant === 'Loyers 2026' && /supprimé/.test(sp2.msg)
+    && sp3.courant === 'Loyers 2026 (2)' && sp3.n === sp2.liste.length + 1, 'supprimer un jeu importé : confirmation (focus sur Annuler), retiré de la liste, « Annuler » le rétablit → ' + JSON.stringify([sp1, sp2, sp3]));
+  // Renommer et supprimer un jeu livré : gardés après rechargement ; « Rétablir les jeux de démonstration »
+  await p.selectOption('#selJeu', 'A'); await p.waitForTimeout(200);
+  await renommerPar(); await p.fill('#nomJeu', 'Population (démo)'); await p.press('#nomJeu', 'Enter');
+  await p.selectOption('#selJeu', 'B'); await p.waitForTimeout(200);
+  await p.click('#btnMenuJeu'); await p.click('#mSupprimer');
+  const sp4 = await p.evaluate(() => document.getElementById('confTexte').textContent);
+  await p.click('#confOk'); await p.waitForTimeout(200);
+  await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+  const sp5 = await p.evaluate(() => ({ liste: [...document.getElementById('selJeu').options].map(o => o.textContent) }));
+  await p.click('#btnMenuJeu');
+  const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));
+  await p.click('#mRetablir'); await p.waitForTimeout(200);
+  const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
+  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 4
+    && sp6.visible && /\(1\)/.test(sp6.txt) && sp7 === 'A,B,C,D,E', 'jeu livré : renommé et retiré gardés après rechargement ; « Rétablir » le remet à sa place → ' + JSON.stringify([sp5, sp6, sp7]));
+  // Au moins un jeu : supprimer le dernier est refusé
+  const sp8 = await p.evaluate(() => { const J = window.Demo.jeux; J.splice(1); window.Demo.choisir(J[0]); return J.length; });
+  await p.click('#btnMenuJeu');
+  const sp9 = await p.evaluate(() => document.getElementById('mSupprimer').getAttribute('aria-disabled'));
+  await p.click('#mSupprimer', { force: true });   // aria-disabled : cliquable, mais sans effet
+  const sp10 = await p.evaluate(() => ({ dlg: document.getElementById('dlgConfirmer').open, msg: document.getElementById('message').textContent }));
+  A(sp8 === 1 && sp9 === 'true' && !sp10.dlg && /au moins un/.test(sp10.msg), 'dernier jeu : « Supprimer » désactivé, aucune suppression → ' + JSON.stringify([sp9, sp10]));
+
+  await fin();
+})();

@@ -16,8 +16,8 @@
   "scripts": {
     "lint": "eslint src demo/js tests scripts --max-warnings 0",
     "empreintes": "node scripts/empreintes.js",
-    "test": "node tests/stats-kit.test.js && node tests/stats-kit-demo.test.js",
-    "test:calculs": "node tests/stats-kit.test.js"
+    "test": "node tests/lancer.js",
+    "test:calculs": "node tests/lancer.js --calculs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

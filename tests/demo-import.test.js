@@ -1,0 +1,56 @@
+/*
+ * tests/demo-import.test.js — démonstration de StatsKit : import CSV → tuiles automatiques, ajout d’une tuile, export Excel → réimport, mesure refusée.
+ * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-import.test.js   (toutes les suites : npm test)
+ */
+const { A } = require('./_harness');
+const fs = require('fs');
+const path = require('path');
+const { ouvrirDemo, CSV } = require('./_demo');
+
+(async () => {
+  const { p, etat, dir, fin } = await ouvrirDemo();
+  // Import d'un CSV quelconque : nombres « 12,5 » reconnus, code « 0470… » gardé en texte, tuiles proposées automatiquement.
+  await p.setInputFiles('#fichier', { name: 'logements.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + CSV) });
+  await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+  const imp = await etat();
+  const typ = await p.evaluate(() => { const l = window.Demo.courant().lignes[0]; return [typeof l.loyer, typeof l.code, l.code]; });
+  A(imp.cartes >= 3 && /60 lignes et 6 colonnes/.test(imp.msg) && /automatiquement/.test(imp.msg), 'import CSV : 60 lignes × 6 colonnes, tuiles proposées automatiquement (' + imp.cartes + ')');
+  A(typ[0] === 'number' && typ[1] === 'string' && typ[2] === '0470100', 'import CSV : « 1234,5 » → nombre ; « 0470100 » reste du texte → ' + typ.join(', '));
+
+  // Ajouter une tuile (moyenne d'une colonne)
+  await p.click('#btnAjout');
+  A(await p.evaluate(() => document.getElementById('dlgTuile').open && /Ajouter une tuile/.test(document.getElementById('dlgTitre').textContent) && document.getElementById('fTitre').value === ''), '➕ Ajouter une tuile : fenêtre vide');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'Loyer moyen par ville'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'ville');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  const apres = await etat();
+  A(apres.cartes === imp.cartes + 1 && /ajoutée/.test(apres.msg), 'formulaire : tuile ajoutée');
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'pyramide'); await p.selectOption('#fSerie', ''); await p.click('#fValider');
+  A((await etat()).cartes === apres.cartes && await p.evaluate(() => /série/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
+    'formulaire : pyramide sans série refusée, message dans la fenêtre (qui reste ouverte)');
+  await p.click('#dlgFermer');
+
+  // Export Excel → réimport : mêmes tuiles (feuille « configuration »)
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  const fx = path.join(dir, 'export.xlsx'); await dl.saveAs(fx);
+  A(/^statskit_.+\.xlsx$/.test(dl.suggestedFilename()) && fs.readFileSync(fx).slice(0, 2).toString() === 'PK', 'export Excel : classeur .xlsx → ' + dl.suggestedFilename());
+  await p.setInputFiles('#fichier', fx);
+  await p.waitForFunction(() => /configuration/.test(document.getElementById('message').textContent));
+  const re = await etat();
+  A(re.cartes === apres.cartes && /60 lignes/.test(re.resume), 'réimport du classeur : mêmes ' + apres.cartes + ' tuiles reprises de la feuille « configuration »');
+
+  // Barres empilées + moyenne : refusé au formulaire ; en JSON (sans formulaire), le bloc affiche un message au lieu d'un total faux
+  await p.click('#btnAjout'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres-empilees'); await p.selectOption('#fDim', 'ville'); await p.selectOption('#fSerie', 'type');
+  await p.click('#tDonnees'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'loyer'); await p.click('#fValider');
+  A(await p.evaluate(() => /additionnent/.test(document.getElementById('dlgErreur').textContent) && document.getElementById('dlgTuile').open),
+    'formulaire : moyenne + barres empilées refusée (les segments s’additionnent)');
+  await p.click('#fAnnuler');
+  const nonAdd = await p.evaluate(() => {
+    const d = document.createElement('div'); document.body.appendChild(d);
+    StatsKit.bloc(d, [{ v: 'a', s: 'x', n: 10 }, { v: 'a', s: 'y', n: 20 }], { type: 'barres-empilees', titre: 't', dimension: { champ: 'v' },
+      series: { champ: 's', valeurs: { x: { libelle: 'x' }, y: { libelle: 'y' } } }, mesure: { type: 'moyenne', champ: 'n' } });
+    const r = { msg: (d.querySelector('.sk-erreur') || {}).textContent || '', barres: d.querySelectorAll('rect, .sk-barre').length }; d.remove(); return r;
+  });
+  A(/incompatible/.test(nonAdd.msg) && nonAdd.barres === 0, 'StatsKit : moyenne empilée → message, aucune barre dessinée → ' + nonAdd.msg);
+
+  await fin();
+})();

@@ -1,0 +1,45 @@
+/*
+ * tests/_demo.js — ouverture de la démonstration pour les suites tests/demo-*.test.js :
+ *     const { ouvrirDemo, choisirJeu, importerCsv, CSV } = require('./_demo');
+ *     const { b, ctx, p, srv, errs, etat, URL_DEMO, dir, fin } = await ouvrirDemo();
+ * Page neuve (1280 × 900, téléchargements acceptés) sur demo/index.html, tuiles du jeu A dessinées ; erreurs JS et console
+ * collectées dans errs ; choisirJeu(p, 'C') et importerCsv(p) : état de départ d'une suite (un jeu livré, ou le CSV importé) ; dir : dossier temporaire (fichiers exportés). fin() vérifie « aucune erreur JS », ferme le navigateur et le serveur, puis affiche le bilan.
+ */
+const { chromium, serve, EXEC, A, bilan } = require('./_harness');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+// CSV fictif (60 logements) pour l'import : nombres « 12,5 », codes « 0470… » à garder en texte
+const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60 }, (_, i) =>
+  [['Liège', 'Namur', 'Gand', 'Mons'][i % 4], ['Appartement', 'Maison'][i % 2], 30 + (i * 37) % 160, (450 + (i * 53) % 1400) + ',5', 1 + i % 4, '0470' + (100 + i)].join(';')).join('\n');
+
+async function choisirJeu(p, id) {
+  await p.selectOption('#selJeu', id);
+  await p.waitForFunction(id => window.Demo.courant().id === id, id);
+}
+async function importerCsv(p) {
+  await p.setInputFiles('#fichier', { name: 'logements.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + CSV) });
+  await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+}
+
+async function ouvrirDemo() {
+  const srv = await serve();
+  const b = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const p = await ctx.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const URL_DEMO = srv.url + '/demo/index.html', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skdemo-'));
+  await p.goto(URL_DEMO, { waitUntil: 'load' });
+  await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte').length, kpis: document.querySelectorAll('#kpis .sk-kpi').length,
+    resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
+  const fin = async () => {
+    A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
+    await b.close(); if (srv.close) srv.close();
+    bilan();
+  };
+  return { srv, b, ctx, p, errs, etat, URL_DEMO, dir, fin };
+}
+
+module.exports = { ouvrirDemo, choisirJeu, importerCsv, CSV };
