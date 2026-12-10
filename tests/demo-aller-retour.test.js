@@ -11,16 +11,16 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   for (const j of ['A', 'B', 'C', 'D', 'E']) {
     await choisirJeu(p, j);
     // chaque tuile s'ouvre dans le formulaire de son objet (graphique ou indicateur) ; tous deux doivent rendre le JSON intact
-    for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-modifier', '#grille .carte']]) {
+    for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-menu-tuile', '#grille .carte']]) {
       const n = await p.evaluate(l => window.Demo.courant()[l].length, liste), ecarts = [];
       const avant = await p.evaluate(l => JSON.stringify(window.Demo.courant()[l]), liste);
       for (let k = 0; k < n; k++) {
         const o = await p.evaluate(([l, k]) => JSON.stringify(window.Demo.courant()[l][k]), [liste, k]);
-        // ✏️ par un clic sur l'élément lui-même (pas aux coordonnées : la page défile en douceur après chaque enregistrement) ;
+        // ⋯ › Modifier par un clic sur l'élément lui-même (pas aux coordonnées : la page défile en douceur après chaque enregistrement) ;
         // Enregistrer seulement si la fenêtre s'est ouverte sur CET élément ; refusé (fenêtre restée ouverte) : écart noté, fenêtre fermée
         const refus = await p.evaluate(([sel, els, k]) => {
           const d = document.getElementById('dlgTuile'), b = document.querySelector(sel); if (!b) return 'bouton ✏️ ' + k + ' introuvable';
-          b.click(); const el = document.querySelectorAll(els)[k]; if (!d.open || !el || !el.classList.contains('en-edition')) return 'fenêtre non ouverte pour ' + k;
+          b.click(); const mod = document.querySelector('#menuTuile [data-modifier]'); if (!mod) return 'menu ⋯ ' + k + ' sans « Modifier »'; mod.click(); const el = document.querySelectorAll(els)[k]; if (!d.open || !el || !el.classList.contains('en-edition')) return 'fenêtre non ouverte pour ' + k;
           document.getElementById('fValider').click();
           if (!d.open) return null; const m = document.getElementById('dlgErreur').textContent; document.getElementById('fAnnuler').click(); return 'refusé (' + (m || '?') + ')';
         }, ['[' + bouton + '="' + k + '"]', elements, k]);

@@ -251,7 +251,7 @@
       DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return;
     }
     var grille = $('grille'), bande = null, champsJeu = DemoSpec.champsDuJeu(courant);
-    grille.innerHTML = '';
+    grille.innerHTML = ''; apis = [];
     courant.tuiles.forEach(function (t, k) {
       var carte = document.createElement('section');
       // KPI d'un seul chiffre (sans dimension ni mesures) : les tuiles qui se suivent forment une BANDE sur toute la largeur, où elles se rangent
@@ -285,10 +285,10 @@
         if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
         if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
         conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
-        try { StatsKit.bloc(bloc, lignesT, conf); }
+        try { apis[k] = { api: StatsKit.bloc(bloc, lignesT, conf), lignes: lignesT, conf: conf }; }
         catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
       }
-      // ✏️ et ✕ en haut à droite, à côté du ⬇ PNG de StatsKit (data-sk-hors-image : absents de l'image exportée)
+      // « ⋯ » en haut à droite : menu des actions (data-sk-hors-image : absent de l'image exportée) ; le ⬇ PNG de StatsKit est masqué (CSS), le menu le déclenche
       var tete = bloc.querySelector('.sk-entete');
       if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
       var act = document.createElement('span'); act.className = 'tuile-actions'; act.setAttribute('data-sk-hors-image', '');
@@ -297,11 +297,8 @@
       var poi = document.createElement('span'); poi.className = 'tuile-poignee-zone'; poi.setAttribute('data-sk-hors-image', '');
       poi.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>';
       tete.insertBefore(poi, tete.firstChild);   // poignée à gauche, devant le titre
-      // KPI sur écran tactile : un seul « ⋯ » (menu Modifier, Dupliquer, Image, Supprimer) au lieu de quatre icônes de 44 px (CSS)
-      act.innerHTML = (t.type === 'kpi' ? '<button type="button" class="tuile-ico tuile-menu-btn" data-menu-tuile="' + k + '" aria-haspopup="menu" aria-expanded="false" title="Actions" aria-label="Actions de la tuile « ' + nom + ' »">⋯</button>' : '')
-        + '<button type="button" class="tuile-ico" data-dupliquer="' + k + '" title="Dupliquer" aria-label="Dupliquer la tuile « ' + nom + ' »">⧉</button>'
-        + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
-        + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
+      // Un seul « ⋯ » pour toutes les tuiles (KPI et graphiques) : Modifier, Dupliquer, Image, Données (CSV), Largeur, Supprimer
+      act.innerHTML = '<button type="button" class="tuile-ico tuile-menu-btn" data-menu-tuile="' + k + '" aria-haspopup="menu" aria-expanded="false" title="Actions" aria-label="Actions de la tuile « ' + nom + ' »">⋯</button>';
       tete.appendChild(act);
       // Tuile d'un autre jeu : son nom sous le titre (aussi dans l'image exportée)
       if (autre && src) {
@@ -350,7 +347,7 @@
   function dupliquer(k) {
     var jeu = courant, t = jeu.tuiles[k]; if (!t) return;
     var copie = JSON.parse(JSON.stringify(t)); copie.titre = (t.titre || t.type) + ' (copie)';
-    jeu.tuiles.splice(k + 1, 0, copie); garderConfig(jeu); rendu(); focusTuile(k + 1, 'dupliquer');
+    jeu.tuiles.splice(k + 1, 0, copie); garderConfig(jeu); rendu(); focusTuile(k + 1, 'menu-tuile');
     message('Tuile « ' + (t.titre || t.type) + ' » dupliquée.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
       var i = jeu.tuiles.indexOf(copie); if (i >= 0) { jeu.tuiles.splice(i, 1); garderConfig(jeu); rendu(); } message('Copie retirée.', 'ok');
@@ -578,10 +575,42 @@
     else if (b.dataset.supprimer != null) demanderSuppression(+b.dataset.supprimer);
     else if (b.dataset.dupliquer != null) dupliquer(+b.dataset.dupliquer);
     else if (b.dataset.png != null) { var p = document.querySelector('#grille .carte[data-k="' + b.dataset.png + '"] .sk-png'); if (p) p.click(); }
+    else if (b.dataset.csv != null) csvTuile(+b.dataset.csv);
+    else if (b.dataset.largeur != null) largeurTuile(+b.dataset.largeur);
     else if (b.dataset.menuTuile != null) ouvrirMenuTuile(b);
   }
+  // Données d'une tuile en CSV (« ; », virgule décimale, BOM pour Excel) : ce que montre le graphique (une ligne par catégorie,
+  // une colonne par série), ou, pour les tuiles sans catégories (nuage, Gantt, table…), ses lignes filtrées.
+  var apis = [];
+  function csvTuile(k) {
+    var t = courant.tuiles[k], a = apis[k]; if (!t || !a) return;
+    var cel = function (v) { v = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var its = (a.api && a.api.items) || [], lignes, tete;
+    if (its.length && its.every(function (i) { return i && i.cle != null && typeof i.valeur === 'number'; })) {
+      var ser = a.conf.series && a.conf.series.valeurs, cles = [];
+      if (ser) its.forEach(function (i) { Object.keys(i.series || {}).forEach(function (c) { if (cles.indexOf(c) < 0) cles.push(c); }); });
+      var dch = (t.dimension || {}).champ, dn = dch && DemoSpec.entreeChamp(DemoSpec.champsDuJeu(courant), dch); tete = [(dn && dn.nom) || dch || 'catégorie'].concat(cles.length ? cles.map(function (c) { return (ser[c] && ser[c].libelle) || c; }) : []).concat(['total']);
+      lignes = its.map(function (i) { return [i.libelle != null ? i.libelle : i.cle].concat(cles.map(function (c) { return (i.series || {})[c] || 0; })).concat([i.valeur]); });
+    } else {
+      var cols = courant.colonnes.slice(); tete = cols;
+      lignes = a.lignes.map(function (r) { return cols.map(function (c) { return r[c]; }); });
+    }
+    var txt = '\ufeff' + [tete].concat(lignes).map(function (l) { return l.map(cel).join(';'); }).join('\r\n');
+    // nom de fichier sûr partout (comme l'image PNG de StatsKit) : sans accents ni ponctuation
+    var nomF = String(t.titre || t.type).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'tuile', u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+    var l = document.createElement('a'); l.href = u; l.download = nomF + '.csv'; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+    message('Données de « ' + (t.titre || t.type) + ' » enregistrées (« ' + nomF + '.csv », ' + lignes.length + ' lignes).', 'ok');
+  }
+  // Pleine largeur ↔ demi-largeur (comme le champ « Largeur » du formulaire)
+  function largeurTuile(k) {
+    var t = courant.tuiles[k]; if (!t) return;
+    if (t.large) delete t.large; else t.large = true;
+    garderConfig(courant); rendu();
+    var b = document.querySelector('#grille [data-menu-tuile="' + k + '"]'); if (b) b.focus();
+  }
   $('grille').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) actionTuile(b); });
-  // Menu « ⋯ » d'une tuile KPI (écran tactile) : sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Échap.
+  // Menu « ⋯ » d'une tuile : sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Échap.
   var menuDe = null;
   function fermerMenuTuile(rendre) {
     if (!menuDe) return;
@@ -591,11 +620,15 @@
   function ouvrirMenuTuile(b) {
     if (menuDe === b) { fermerMenuTuile(true); return; }
     fermerMenuTuile(false);
-    var k = b.dataset.menuTuile, m = $('menuTuile'), nom = courant.tuiles[+k] ? courant.tuiles[+k].titre || courant.tuiles[+k].type : '';
+    var k = b.dataset.menuTuile, m = $('menuTuile'), t = courant.tuiles[+k] || {}, nom = t.titre || t.type || '';
+    var chiffre = t.type === 'kpi' && !t.dimension && !t.mesures, png = !!document.querySelector('#grille .carte[data-k="' + k + '"] .sk-png');
     m.setAttribute('aria-label', 'Actions de la tuile « ' + nom + ' »');
     m.innerHTML = '<button type="button" role="menuitem" data-modifier="' + k + '"><span aria-hidden="true">✏️</span> Modifier</button>'
       + '<button type="button" role="menuitem" data-dupliquer="' + k + '"><span aria-hidden="true">⧉</span> Dupliquer</button>'
-      + '<button type="button" role="menuitem" data-png="' + k + '"><span aria-hidden="true">⬇</span> Image (PNG)</button>'
+      + (png ? '<button type="button" role="menuitem" data-png="' + k + '"><span aria-hidden="true">⬇</span> Image (PNG)</button>' : '')
+      + (chiffre || !apis[+k] ? '' : '<button type="button" role="menuitem" data-csv="' + k + '"><span aria-hidden="true">⬇</span> Données (CSV)</button>')
+      + (chiffre ? '' : '<button type="button" role="menuitem" data-largeur="' + k + '"><span aria-hidden="true">' + (t.large ? '⇥' : '⤢') + '</span> ' + (t.large ? 'Demi-largeur' : 'Pleine largeur') + '</button>')
+      + '<hr role="separator">'
       + '<button type="button" role="menuitem" data-supprimer="' + k + '" class="menu-suppr"><span aria-hidden="true">✕</span> Supprimer</button>';
     m.hidden = false; menuDe = b; b.setAttribute('aria-expanded', 'true');
     var r = b.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
@@ -606,8 +639,9 @@
   $('menuTuile').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var d = menuDe; fermerMenuTuile(false);
+    if (d && d.isConnected) d.focus();   // focus sur « ⋯ » : une fenêtre ouverte par l'action (formulaire, confirmation) l'y rendra
     actionTuile(b);
-    if (d && d.isConnected && !document.querySelector('dialog[open]') && b.dataset.png != null) d.focus();
+    if (d && d.isConnected && !document.querySelector('dialog[open]') && (b.dataset.png != null || b.dataset.csv != null)) d.focus();
   });
   $('menuTuile').addEventListener('keydown', function (e) {
     var l = Array.from($('menuTuile').querySelectorAll('button')), i = l.indexOf(document.activeElement);

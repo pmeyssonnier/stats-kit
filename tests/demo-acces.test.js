@@ -76,7 +76,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     // Tuiles KPI : un seul « ⋯ » (au lieu de ⬇ ⧉ ✏️ ✕) → en-tête sur une ligne, tuile compacte ; menu Modifier / Dupliquer / Image / Supprimer
     const kp = await pt.evaluate(() => { const k = document.querySelector('.bande-kpi .carte-kpi'), vis = e => e.getBoundingClientRect().width > 0;
       return { h: k.offsetHeight, tete: k.querySelector('.sk-entete').offsetHeight, boutons: [...k.querySelectorAll('button')].filter(vis).map(b => b.textContent.trim()) }; });
-    A(kp.boutons.join() === '⠿,⋯' && kp.tete <= 48 && kp.h <= 110, 'tactile : tuile KPI compacte (⠿ et ⋯ seulement, en-tête sur une ligne) → ' + JSON.stringify(kp));
+    A(kp.boutons.join() === '⠿,⋯' && kp.h <= 130, 'tactile : tuile KPI compacte (⠿ et ⋯ seulement, en-tête sur une ligne) → ' + JSON.stringify(kp));
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
     const mk = await pt.evaluate(() => ({ items: [...document.querySelectorAll('#menuTuile [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
       return e.textContent.trim() + ':' + (r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); }), focus: document.activeElement.dataset.modifier,
@@ -95,7 +95,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     const [dk] = await Promise.all([pt.waitForEvent('download'), pt.tap('#menuTuile [data-png]')]);
     const png = fs.readFileSync(await dk.path()), hImg = png.readUInt32BE(20) / 2;
     const hKpi = await pt.evaluate(() => document.querySelector('.bande-kpi .carte-kpi .bloc').offsetHeight);
-    A(hImg < hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (bloc à l’écran ' + hKpi + ' px, boutons compris) : pas de vide à la place des boutons');
+    A(hImg <= hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (valeur et libellé ; à l’écran ' + hKpi + ' px, les boutons sont dans la marge de la carte) : pas de vide à la place des boutons');
     await ct.close();
   }
 

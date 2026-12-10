@@ -145,19 +145,29 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 /* Tuiles KPI (un chiffre) : une BANDE sur toute la largeur de la grille, autant de tuiles par ligne que la place le permet
    (indépendant du choix « Colonnes ») ; une tuile seule garde sa largeur. */
 .bande-kpi { grid-column: 1 / -1; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.carte-kpi { padding: 6px 12px 12px; border-top: 3px solid var(--sk-kpi, var(--c-accent)); container-type: inline-size; }
+.carte-kpi { padding: 6px 10px 12px; border-top: 4px solid var(--sk-kpi, var(--c-accent)); container-type: inline-size; }
 .carte-kpi.kpi-liste { align-self: start; }
-/* En-tête d'un KPI : icônes sur une bande en haut (⠿ à gauche, ⬇ ⧉ ✏️ ✕ à droite), titre en dessous sur toute la largeur */
-.carte.carte-kpi > .bloc > .sk-entete { flex-wrap: wrap; margin-bottom: 4px; gap: 0; }
-.carte.carte-kpi > .bloc > .sk-entete > * { order: 1; }
-.carte.carte-kpi > .bloc > .sk-entete .tuile-poignee-zone { margin: 0 auto 0 -6px; }
-.carte.carte-kpi > .bloc > .sk-entete > :has(> .sk-titre), .carte.carte-kpi > .bloc > .sk-entete > .sk-titre { order: 2; flex: 1 0 100%; }
-.carte.carte-kpi > .bloc > .sk-entete .sk-titre { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--c-texte-2); overflow-wrap: normal; hyphens: auto; }
-.carte-kpi .tuile-ico, .carte-kpi .sk-png { width: 24px; height: 24px; font-size: 11.5px; margin: 0; }
-.carte-kpi .tuile-actions { margin: 0 -6px 0 0; gap: 0; }
+/* KPI d'un chiffre : ⠿ et ⋯ dans les coins du haut de la carte (dans sa marge), la VALEUR centrée, le libellé (titre) dessous, centré, en
+   petites capitales. Le bloc ne contient que la valeur et le libellé : l'image PNG n'a pas de vide à la place des boutons. */
+.carte-kpi:not(.kpi-liste) { position: relative; padding: 30px 10px 14px; }
+.carte-kpi:not(.kpi-liste) > .bloc { position: static; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.carte-kpi:not(.kpi-liste) > .bloc > .sk-entete { display: contents; }
+.carte-kpi:not(.kpi-liste) .tuile-poignee-zone { position: absolute; top: 2px; left: 4px; margin: 0; }
+.carte-kpi:not(.kpi-liste) .tuile-actions { position: absolute; top: 2px; right: 4px; margin: 0; }
+.carte-kpi:not(.kpi-liste) > .bloc > .sk-corps { order: 1; min-width: 0; }
+.carte-kpi:not(.kpi-liste) > .bloc > .sk-entete .sk-titre { order: 2; margin-top: 4px; font-size: 11.5px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; line-height: 1.3; color: var(--c-texte-2); overflow-wrap: normal; hyphens: auto; }
+.carte-kpi:not(.kpi-liste) > .bloc > :is(.sk-detail, .tuile-source, .tuile-filtre, .erreur) { order: 3; }
+.carte-kpi .tuile-ico { width: 28px; height: 28px; font-size: 13px; margin: 0; }
 .carte-kpi .tuile-poignee { font-size: 13px; }
 .carte-kpi .sk-kpi-bloc { border-left: none; padding: 0; }
-.carte-kpi .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(26px, 15cqw); letter-spacing: -.025em; line-height: 1.2; }
+.carte-kpi .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(30px, 16cqw); letter-spacing: -.025em; line-height: 1.2; }
+/* KPI en liste (plusieurs chiffres) : bande d'icônes en haut, titre dessous */
+.carte.carte-kpi.kpi-liste > .bloc > .sk-entete { flex-wrap: wrap; margin-bottom: 4px; gap: 0; }
+.carte.carte-kpi.kpi-liste > .bloc > .sk-entete > * { order: 1; }
+.carte.carte-kpi.kpi-liste > .bloc > .sk-entete .tuile-poignee-zone { margin: 0 auto 0 -6px; }
+.carte.carte-kpi.kpi-liste > .bloc > .sk-entete > :has(> .sk-titre), .carte.carte-kpi.kpi-liste > .bloc > .sk-entete > .sk-titre { order: 2; flex: 1 0 100%; }
+.carte.carte-kpi.kpi-liste > .bloc > .sk-entete .sk-titre { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--c-texte-2); }
 /* Choix de la palette (page et tuile) : liste + aperçu des premières couleurs */
 .choix-palette { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--esp-2); font-size: 12px; font-weight: 650; color: var(--c-texte-2); }
 .choix-dico { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: var(--c-texte-2); cursor: pointer; }
@@ -423,17 +433,11 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 @media (pointer: coarse) { .feu-mode label { min-height: 44px; } }
 @media (pointer: coarse) { .col-liste label { min-height: 44px; } .col-outils input[type="search"] { min-height: 44px; } .col-outils .lien { min-height: 44px; } }
 
-/* Tuiles KPI sur écran tactile : « ⋯ » ouvre un menu (Modifier, Dupliquer, Image, Supprimer) au lieu de quatre icônes de 44 px
-   qui passaient sur deux lignes et doublaient la hauteur de la tuile. */
-.tuile-menu-btn { display: none; }
-@media (pointer: coarse) {
-  .carte-kpi .tuile-actions > .tuile-ico:not(.tuile-menu-btn), .carte-kpi .sk-png { display: none; }
-  .carte-kpi .tuile-actions > .tuile-menu-btn { display: inline-flex; font-size: 20px; }
-  .carte.carte-kpi > .bloc > .sk-entete { flex-wrap: nowrap; align-items: flex-start; margin-bottom: 0; }
-  .carte.carte-kpi > .bloc > .sk-entete > :has(> .sk-titre), .carte.carte-kpi > .bloc > .sk-entete > .sk-titre { flex: 1 1 auto; min-width: 0; align-self: center; }
-  .carte.carte-kpi > .bloc > .sk-entete .tuile-poignee-zone { margin: -4px 0 0 -10px; }
-  .carte.carte-kpi > .bloc > .sk-entete .tuile-actions { order: 3; margin: -4px -10px 0 0; }
-}
+/* Toutes les tuiles : un seul « ⋯ » ouvre le menu (Modifier, Dupliquer, Image, Données CSV, Largeur, Supprimer) ; le ⬇ de StatsKit
+   reste dans la page (le menu le déclenche) mais n'est pas affiché. */
+.carte .sk-png { display: none; }
+.tuile-menu-btn { font-size: 20px; letter-spacing: 0; }
+.tuile-menu-btn[aria-expanded="true"] { background: var(--c-surface-2); color: var(--c-accent); }
 .menu-tuile { position: fixed; z-index: 60; min-width: 190px; padding: 4px; display: grid; background: var(--c-surface); border: 1px solid var(--c-bordure);
   border-radius: var(--rayon-m, 10px); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 .menu-tuile[hidden] { display: none; }
@@ -441,6 +445,7 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
   color: var(--c-texte); font: inherit; text-align: left; cursor: pointer; }
 .menu-tuile button:hover, .menu-tuile button:focus-visible { background: var(--c-surface-2); }
 .menu-tuile .menu-suppr { color: var(--c-alerte); }
+.menu-tuile hr { border: 0; border-top: 1px solid var(--c-bordure); margin: 4px 0; }
 /* Fenêtre de tuile : champ « Données » (jeu lu par la tuile : celui de la page ou un autre) */
 .f-jeu { display: flex; align-items: center; gap: var(--esp-2); margin: 0 0 10px; font-size: 12px; color: var(--c-texte-2); }
 .f-jeu select { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; min-height: 36px; border-radius: var(--rayon-s); border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }

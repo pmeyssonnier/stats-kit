@@ -6,7 +6,7 @@ const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ouvrirDemo, choisirJeu } = require('./_demo');
+const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
@@ -141,7 +141,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.keyboard.press('Escape');
   await p.click('#btnOrigine').catch(() => {});
   // Infobulle au formulaire : lignes reprises du JSON, ajout d'une mesure → JSON, infobulle de la carte, retrait → JSON sans elle
-  await p.click('#grille [data-modifier="' + g0 + '"]'); await p.click('#tApparence');
+  await tuile(p, g0, 'modifier'); await p.click('#tApparence');
   const ib0 = await p.evaluate(() => [...document.querySelectorAll('#fInfo .info-ligne')].map(l => [l.querySelector('[data-i="type"]').value, l.querySelector('[data-i="champ"]').value, l.querySelector('[data-i="libelle"]').value]));
   await p.click('#fInfo [data-info-ajout]');
   const li = p.locator('#fInfo .info-ligne').last();
@@ -152,7 +152,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const ib1 = JSON.parse(await p.inputValue('#fJson')).infobulle;
   await p.click('#fValider'); await p.waitForTimeout(150);
   const tipBEL = await p.$eval('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok[data-sk-cle="BEL"]', e => e.getAttribute('data-sk-tip'));
-  await p.click('#grille [data-modifier="' + g0 + '"]'); await p.click('#tApparence');
+  await tuile(p, g0, 'modifier'); await p.click('#tApparence');
   await p.click('#fInfo .info-ligne:last-child [data-info-suppr]'); await p.click('#fInfo .info-ligne:last-child [data-info-suppr]');
   const ib2 = JSON.parse(await p.inputValue('#fJson'));
   await p.click('#fValider'); await p.waitForTimeout(150);
@@ -162,7 +162,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   'infobulle au formulaire : reprise du JSON, ajout d’une part (valeur exigée, libellé automatique), infobulle de la carte, retrait de toutes les lignes → '
     + JSON.stringify({ ib0, refusPart, ib1, tipBEL, ib2: ib2.infobulle }));
   // KPI : même éditeur
-  await p.click('#grille [data-modifier="2"]'); await p.click('#kInfo [data-info-ajout]');
+  await tuile(p, 2, 'modifier'); await p.click('#kInfo [data-info-ajout]');
   await p.locator('#kInfo .info-ligne').last().locator('[data-i="champ"]').selectOption('pib_hab');
   const kj = JSON.parse(await p.inputValue('#fJson'));
   await p.click('#fValider'); await p.waitForTimeout(150);

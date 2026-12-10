@@ -6,7 +6,7 @@ const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ouvrirDemo } = require('./_demo');
+const { ouvrirDemo, tuile } = require('./_demo');
 
 (async () => {
   const { b, errs, URL_DEMO, fin } = await ouvrirDemo();
@@ -42,12 +42,12 @@ const { ouvrirDemo } = require('./_demo');
   A(await pp.inputValue('#selPalette') === 'bleus' && !(await pp.isChecked('#chkDico')) && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
     'palette « bleus », « Couleurs des libellés » décochée : toutes les tuiles en bleus, aperçu affiché, gardés après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
   await pp.check('#chkDico');
-  await pp.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
+  await tuile(pp, '#grille .carte:nth-child(1 of .carte:not(.carte-kpi))', 'modifier'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
   const t0 = await pp.evaluate(() => window.Demo.courant().tuiles.find(t => t.type !== 'kpi').palette);
   const c0 = await pp.evaluate(() => [...document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-barre, #grille .carte:nth-child(1 of .carte:not(.carte-kpi)) svg rect:not(.sk-bande), #grille .carte:nth-child(1 of .carte:not(.carte-kpi)) circle')]
     .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor));
   A(t0 === 'chaude' && c0.some(c => /#7f0000|#b30000|rgb\(127, 0, 0\)|rgb\(179, 0, 0\)/.test(c)), 'palette propre à une tuile (« chaude ») : prioritaire sur celle de la page → ' + c0.slice(0, 3).join(' '));
-  await pp.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
+  await tuile(pp, '#grille .carte:nth-child(1 of .carte:not(.carte-kpi))', 'modifier'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
   await pp.selectOption('#selPalette', '');
   A(await pp.evaluate(() => window.Demo.courant().tuiles.find(t => t.type !== 'kpi').palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette
     && document.getElementById('lblDico').hidden),
@@ -58,7 +58,7 @@ const { ouvrirDemo } = require('./_demo');
   const origine = await detail0(), cols = await pp.evaluate(() => window.Demo.courant().colonnes);
   const autre = cols.find(c => c !== origine);
   A(await pp.evaluate(() => document.getElementById('btnOrigine').hidden), 'configuration d’origine : bouton « ↺ Tuiles d’origine » caché');
-  await pp.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) [data-modifier]'); await pp.click('#tDetail'); await pp.selectOption('#fDetail', autre); await pp.click('#fValider');
+  await tuile(pp, '#grille .carte:nth-child(1 of .carte:not(.carte-kpi))', 'modifier'); await pp.click('#tDetail'); await pp.selectOption('#fDetail', autre); await pp.click('#fValider');
   await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
   const gard = { detail: await detail0(), bouton: await pp.evaluate(() => !document.getElementById('btnOrigine').hidden),
     cles: await pp.evaluate(() => Object.keys(localStorage).sort().join()) };
