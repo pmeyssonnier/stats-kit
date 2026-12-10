@@ -83,6 +83,16 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     d = mk(); StatsKit.bloc(d, L, { type: 'barres', titre: 'b', dimension: { champ: 'c' }, series: ser, mesure: { type: 'moyenne', champ: 'n' } });
     r.moyRefus = !!d.querySelector('.sk-erreur'); d.remove();
     r.compat = [StatsKit.compatible('barres', { type: 'moyenne', champ: 'n' }), StatsKit.compatible('barres', { type: 'moyenne', champ: 'n' }, [{}])];
+    // 2b. barres en % avec série : chaque barre découpée par série (part du total), légende ; idem en colonnes
+    const serC = { champ: 's', valeurs: { X: { couleur: '#123456' }, Y: { couleur: '#654321' }, Z: { couleur: '#abcdef' } } };
+    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, series: serC, mesure: mes });
+    const segs = [...d.querySelectorAll('.sk-ligne .sk-barre')];
+    r.cent = { legende: d.querySelectorAll('.sk-legende .sk-serie').length, n: segs.length,
+      larg: segs.slice(0, 3).map(x => Math.round(parseFloat(x.style.width))).join(), tip: segs[0] && segs[0].getAttribute('data-sk-tip') || '' }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', orientation: 'verticale', dimension: { champ: 'c' }, series: serC, mesure: mes });
+    r.centV = { legende: d.querySelectorAll('.sk-legende .sk-serie').length, rects: d.querySelectorAll('.sk-axes rect[fill="#123456"], .sk-axes rect[fill="#654321"], .sk-axes rect[fill="#abcdef"]').length }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
+    r.centSans = { legende: d.querySelectorAll('.sk-legende').length, n: d.querySelectorAll('.sk-ligne .sk-barre').length }; d.remove();
     // 3. empilées avec négatifs : piles de part et d'autre de zéro (horizontal et vertical), sans message
     const N = [{ c: 'a', s: 'X', n: 5 }, { c: 'a', s: 'Y', n: -3 }, { c: 'b', s: 'X', n: -2 }, { c: 'b', s: 'Y', n: 4 }];
     const ser2 = { champ: 's', valeurs: { X: { couleur: '#111111' }, Y: { couleur: '#222222' } } };
@@ -109,6 +119,9 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'légende cliquable : X seul (barre a = 1, focus gardé), X + Z (5), rien de choisi = tout (7) ; nouvelle configuration → sélection effacée → ' + JSON.stringify(proto));
   A(proto.barresSeries.legende === 3 && proto.barresSeries.a === 4 && proto.moyRefus && proto.compat[0] === true && proto.compat[1] === false,
     'barres simples par série : empilées avec légende ; moyenne refusée avec des séries (compatible) → ' + JSON.stringify({ b: proto.barresSeries, c: proto.compat }));
+  A(proto.cent.legende === 3 && proto.cent.n === 5 && proto.cent.larg === '9,18,36' && /X/.test(proto.cent.tip) && proto.centV.legende === 3 && proto.centV.rects === 5
+    && proto.centSans.legende === 0 && proto.centSans.n === 2,
+    'barres en % avec série : segments par série (part du total), légende, en barres et en colonnes ; sans série inchangé → ' + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
   A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2 && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)
     && !proto.negV.erreur && proto.negV.rects === 4,
     'empilées avec négatifs : chaque série de son côté de zéro, dans sa couleur (horizontal et vertical), sans message → ' + JSON.stringify({ h: proto.neg, v: proto.negV }));

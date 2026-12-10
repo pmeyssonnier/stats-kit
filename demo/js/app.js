@@ -82,7 +82,9 @@
     if (retires.length < jeux.length) retires.forEach(function (j) { masques.push(j); jeux.splice(jeux.indexOf(j), 1); });
   }
   var courant = jeux[0], tableauVu = null, onglet = 'graphes', analyse = [], nImport = 0;
-  var palettePage = '';
+  var palettePage = '', garderDico = true;   // palette de la page ; garder les couleurs du dictionnaire du jeu
+  // Tuile sans ses propres couleurs (détail compris) : la palette de la page les remplace, le dictionnaire du jeu les remet ensuite
+  function sansCouleursTuile(t) { var r = StatsKit.sansCouleurs(t); if (t.detail && typeof t.detail === 'object') r.detail = StatsKit.sansCouleurs(t.detail); return r; }
 
   var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
   // Message sous le bandeau ; action facultative = bouton (ex. « Annuler » après une suppression).
@@ -273,8 +275,11 @@
       else {
         var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
         // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
-        var conf = DemoSpec.versConfig(DemoSpec.avecChamps(t, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
-        if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
+        // Palette de la page (tuile sans palette propre) : elle remplace les couleurs écrites dans la tuile ; celles du dictionnaire du jeu
+        // (« Libellés et couleurs ») sont gardées, sauf si « Couleurs des libellés » est décoché (la palette remplace alors tout).
+        var pal = t.palette == null && palettePage, dico = pal && garderDico, base = dico ? sansCouleursTuile(t) : t;
+        var conf = DemoSpec.versConfig(DemoSpec.avecChamps(base, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
+        if (pal) { conf.palette = palettePage; conf.imposerPalette = !dico; }
         // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
         f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
         if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
@@ -455,7 +460,7 @@
         var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
         choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
         message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
-          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
         return;
       }
       var r = pleins[0], jeu = nouveauJeu(r, fichier);
@@ -648,8 +653,9 @@
     });
   }
   $('selPalette').innerHTML = form.optionsPalette('Couleurs des tuiles');
-  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage; form.apercu($('apercuPalette'), palettePage); }
+  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage; form.apercu($('apercuPalette'), palettePage); $('lblDico').hidden = !palettePage; }
   $('selPalette').addEventListener('change', function () { palette(this.value); retenir('palette', palettePage); rendu(); });
+  $('chkDico').addEventListener('change', function () { garderDico = this.checked; retenir('couleursDico', garderDico); rendu(); });
   $('choixCols').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-cols]'); if (!b) return;
     colonnes(b.getAttribute('data-cols')); retenir('cols', b.getAttribute('data-cols'));
@@ -661,6 +667,7 @@
   if (themeSysteme && themeSysteme.addEventListener) themeSysteme.addEventListener('change', function (e) { if (prefs.theme !== 'dark' && prefs.theme !== 'light') theme(e.matches ? 'dark' : 'light'); });
   if (['1', '2', '3'].indexOf(String(prefs.cols)) >= 0) colonnes(prefs.cols);
   if (typeof prefs.palette === 'string') palette(prefs.palette);
+  if (prefs.couleursDico === false) { garderDico = false; $('chkDico').checked = false; }
   if (prefs.onglet === 'graphes' || prefs.onglet === 'tableau') onglet = prefs.onglet;
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 

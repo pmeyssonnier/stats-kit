@@ -55,6 +55,7 @@
  *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
+ *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
@@ -201,15 +202,15 @@
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
   //             autres mesures), format (décimales, suffixe des chiffres)
-  var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'];
+  var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
     'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES },
     'barres-empilees100': { libelle: 'Barres empilées 100 % (répartition de la série)', famille: 'categories', parts: true, champs: BARRES },
     barres100: { libelle: 'Barres en % (part du total)', famille: 'categories', parts: true, champs: BARRES },
     histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true, champs: ['serie', 'mesure', 'orientation', 'detail'] },
-    donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: PARTS_CH },
-    treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: PARTS_CH },
+    donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: SANS_SERIE },   // une part par catégorie : pas de série
+    treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: SANS_SERIE },
     pyramide: { libelle: 'Pyramide (série à 2 valeurs)', famille: 'categories', parts: true, champs: PARTS_CH },
     sankey: { libelle: 'Sankey (dimension → série → détail)', famille: 'flux', large: true, champs: ['serie', 'mesure', 'detail'] },
     lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail'] },
@@ -575,7 +576,12 @@
         val = o.fmt(it.valeur);
       } else if (mode === 'cent') {
         var pct = tot ? it.valeur / tot * 100 : 0;
-        segs = '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
+        // avec une série : la barre (part de la catégorie dans le total) se partage entre ses valeurs, chacune en % du total
+        segs = o.series && it.series ? o.series.map(function (S, j) {
+          var w = tot ? (it.series[S.cle] || 0) / tot * 100 : 0; if (!w) return '';
+          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + esc(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"'
+            + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S)) + ' de « ' + it.libelle + ' »)') + '></div>';
+        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
         val = pct.toFixed(0) + '%';
         tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
@@ -587,7 +593,7 @@
         + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste">' + segs + '</div>'
         + '<div class="sk-val">' + esc(val) + '</div></div>';
     }).join('');
-    return ((mode === 'empilees' || mode === 'empilees100') && o.legende !== false ? htmlLegende(o.series, o) : '') + rows;
+    return ((mode === 'empilees' || mode === 'empilees100' || (mode === 'cent' && o.series)) && o.legende !== false ? htmlLegende(o.series, o) : '') + rows;
   }
 
   // Les séries gardent leur couleur et s'empilent séparément de chaque côté de zéro.
@@ -926,10 +932,10 @@
   // histogramme (barres jointives ; axe x gradué aux BORNES des intervalles quand elles sont finies).
   function htmlColonnes(items, o, mode, contigu) {
     if (!items.length) return htmlVide(o);
-    var tot = sommeItems(items), cent = mode === 'cent', c100 = mode === 'empilees100', S = mode === 'empilees' || c100 ? o.series : null;
+    var tot = sommeItems(items), cent = mode === 'cent', c100 = mode === 'empilees100', S = mode === 'empilees' || c100 || (cent && !contigu) ? o.series : null;
     var haut = function (it) { return c100 ? (it.valeur ? 100 : 0) : cent ? (tot ? it.valeur / tot * 100 : 0) : it.valeur; };
-    var part = function (it, s) { return c100 ? partSerie(it, s) : (it.series[s.cle] || 0); };
-    var piles = S && !c100 && empilementNegatif(items, S) ? items.map(function (it) { return pileSignee(it, S); }) : null;
+    var part = function (it, s) { return c100 ? partSerie(it, s) : cent ? (tot ? (it.series[s.cle] || 0) / tot * 100 : 0) : (it.series[s.cle] || 0); };
+    var piles = S && !c100 && !cent && empilementNegatif(items, S) ? items.map(function (it) { return pileSignee(it, S); }) : null;
     var vals = piles ? piles.flatMap(function (p) { return [p.min, p.max]; }) : items.map(haut).filter(function (v) { return v != null; }).concat([0]);
     var neg = !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
     var oA = cent || c100 ? Object.assign({}, o, { fmt: function (v) { return Math.round(v) + ' %'; } }) : o;
@@ -1858,7 +1864,7 @@
   }
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
-  var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, histogramme: 1 };
+  var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, barres100: 1, histogramme: 1 };
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
     var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
@@ -2034,7 +2040,7 @@
   }
 
   root.StatsKit = {
-    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES, esc: esc,
+    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES, esc: esc, sansCouleurs: sansCouleurs,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible, preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },

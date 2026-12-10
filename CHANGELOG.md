@@ -19,10 +19,19 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   celui des barres (une courbe en % n'est plus graduée en euros).
 - **Gantt** : l'échelle de l'avancement vaut pour toute la colonne (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas
   100 %) ; `avancement.sur` (1 ou 100) l'impose.
+- **Barres en %** (`barres100`) : la série était ignorée (et le formulaire de la démo l'enlevait sans le dire). Chaque barre
+  est maintenant découpée par série — segment = part du total, infobulle « catégorie — série : n (x % du total, y % de la
+  catégorie) » — avec la légende, en barres comme en colonnes. Le champ Série est masqué pour l'anneau et le treemap, qui
+  n'en ont pas. Le formulaire n'écrit plus dans la tuile les libellés et couleurs déjà réglés dans « Libellés et couleurs »
+  (les valeurs de la série suivent aussi l'ordre du dictionnaire).
 - **Image PNG** : la place des boutons retirés de l'image (⬇, ✏️, ✕…) restait vide ; l'en-tête et le bloc reprennent leur
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Palette de la page et couleurs des libellés** : une palette choisie en haut de la page remplaçait toutes les couleurs, y
+  compris celles réglées dans « Libellés et couleurs » (ex. Femmes en rose devenue bleue). Elle colore maintenant les valeurs
+  sans couleur réglée et garde celles du dictionnaire ; la case « Couleurs des libellés » (décochée) rétablit l'ancien
+  comportement. Gardé avec les préférences. `StatsKit.sansCouleurs(config)` exposé.
 - **Tuiles de plusieurs jeux dans un même tableau de bord** : le champ « Données » en tête de la fenêtre d'une tuile choisit
   un autre jeu (importé ou de démonstration) ; la tuile le calcule sur ses lignes et l'indique sous son titre (« 📂 nom »).
   Les sélecteurs de la page s'appliquent si ce jeu a leurs colonnes. Une source supprimée est signalée sur la tuile. Ces
@@ -34,8 +43,8 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   outils (colonnes dérivées, libellés, qualité) restent ceux du jeu de la page. Flèches ← → entre les onglets.
 - **Choix des feuilles d'un classeur** : un fichier Excel à plusieurs feuilles de données ouvre la fenêtre « Feuilles à importer »
   (lignes et colonnes de chaque feuille, feuilles vides grisées). Une ou plusieurs feuilles : un jeu par feuille, ou réunies en
-  un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees` importée
-  seule. `DemoIO.lireFeuilles(fichier, choisir)`.
+  un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees`, importée
+  seule ou en un jeu par feuille (pas réunie à d'autres). `DemoIO.lireFeuilles(fichier, choisir)`.
 - **Import d'un classeur filtré** : la sélection des sélecteurs fait partie de l'export ; au réimport, elle filtrait la page sans
   le dire (ex. jeu D exporté avec « Europe » : 400 lignes affichées sur 1 710, comme si des pays manquaient). Le message
   d'import le signale maintenant (« Filtre repris du fichier (…) : 400 lignes affichées sur 1 710 ») avec un bouton
