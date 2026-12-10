@@ -412,7 +412,12 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .col-liste .col-usage { grid-column: 2 / -1; color: var(--c-texte-2); font-size: .85em; }
 .col-liste li.col-bloquee label { cursor: not-allowed; }
 .retirees li { text-decoration: none; opacity: .9; }
-@media (pointer: coarse) { .col-liste label { min-height: 44px; } .col-outils input[type="search"] { min-height: 44px; } }
+.feu-mode { margin: 12px 16px 0; padding: 8px 12px; border: 1px solid var(--c-bordure); border-radius: 6px; display: grid; gap: 6px; }
+.feu-mode[disabled] { opacity: .55; }
+.feu-mode legend { padding: 0 4px; color: var(--c-texte-2); font-size: .88em; }
+.feu-mode label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+@media (pointer: coarse) { .feu-mode label { min-height: 44px; } }
+@media (pointer: coarse) { .col-liste label { min-height: 44px; } .col-outils input[type="search"] { min-height: 44px; } .col-outils .lien { min-height: 44px; } }
 
 /* Tuiles KPI sur écran tactile : « ⋯ » ouvre un menu (Modifier, Dupliquer, Image, Supprimer) au lieu de quatre icônes de 44 px
    qui passaient sur deux lignes et doublaient la hauteur de la tuile. */

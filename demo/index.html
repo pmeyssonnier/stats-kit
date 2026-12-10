@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=4a7c823782">
+<link rel="stylesheet" href="app.css?v=215f784d90">
 </head>
 <body>
 <header class="bandeau">
@@ -276,6 +276,22 @@
   </form>
 </dialog>
 
+<dialog id="dlgFeuilles" class="dlg-confirmer dlg-colonnes" aria-labelledby="feuTitre" aria-describedby="feuAide">
+  <form method="dialog">
+    <h2 id="feuTitre">Feuilles à importer</h2>
+    <p id="feuAide">Ce classeur contient plusieurs feuilles de données. Cochez celles à importer.</p>
+    <div class="col-outils"><button type="button" class="lien" id="feuTout">Tout cocher</button> <button type="button" class="lien" id="feuAucune">Tout décocher</button></div>
+    <ul id="feuListe" class="col-liste"></ul>
+    <fieldset id="feuMode" class="feu-mode" disabled>
+      <legend>Plusieurs feuilles</legend>
+      <label><input type="radio" name="feuMode" value="separes" checked> Un jeu par feuille</label>
+      <label><input type="radio" name="feuMode" value="reunir"> Réunir dans un seul jeu (colonne « feuille » ajoutée)</label>
+    </fieldset>
+    <div id="feuEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="feuOk" class="bouton plein">Importer</button></div>
+  </form>
+</dialog>
 <dialog id="dlgColonnes" class="dlg-confirmer dlg-colonnes" aria-labelledby="colTitre" aria-describedby="colAide">
   <form method="dialog">
     <h2 id="colTitre">Colonnes du jeu</h2>
@@ -333,7 +349,7 @@
 <script src="js/pays.js?v=fa0747ea48"></script>
 <script src="js/spec.js?v=1bb0c9e38c"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=08a0d81144"></script>
+<script src="js/io.js?v=acad486347"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=8cabded855"></script>
 <script src="js/selecteurs.js?v=50b42b2390"></script>
@@ -343,6 +359,6 @@
 <script src="js/stockage.js?v=77c7fade7f"></script>
 <script src="js/derivees.js?v=fa725d9564"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=e0791c98f1"></script>
+<script src="js/app.js?v=5acb007cf1"></script>
 </body>
 </html>

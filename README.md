@@ -465,7 +465,8 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   Formulaire du graphique : onglets Données,
   Apparence, Détail au clic ; le JSON généré s'affiche à côté sur demande (« { } JSON »), synchronisé en direct et validé
   (colonnes existantes, tranches, couleurs, formats, couple graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.
-- **Import** CSV ou Excel ; **export** (bouton « ↓ Exporter ») en classeur Excel, réimportable : feuille `donnees`, feuille `configuration` (une ligne JSON
+- **Import** CSV ou Excel ; classeur à plusieurs feuilles de données : fenêtre « Feuilles à importer » (une ou plusieurs feuilles,
+  un jeu par feuille ou réunies en un seul jeu avec une colonne `feuille`) ; **export** (bouton « ↓ Exporter ») en classeur Excel, réimportable : feuille `donnees`, feuille `configuration` (une ligne JSON
   par tuile — KPI compris —, sélecteur ou colonne dérivée ; un classeur d'une version précédente, aux lignes `kpi` à part, est
   repris : ses KPI deviennent des tuiles en tête, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
   hiérarchique et ce qui est retenu, en lecture seule). La sélection des sélecteurs est exportée : au réimport, un message
@@ -506,7 +507,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées dont tranches et pays), conversion, dates, tuiles proposées, référentiel des pays, dictionnaire, propositions |
 | `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
-| `demo-import` | import CSV, tuile ajoutée, export Excel → réimport |
+| `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |

@@ -23,6 +23,10 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Choix des feuilles d'un classeur** : un fichier Excel à plusieurs feuilles de données ouvre la fenêtre « Feuilles à importer »
+  (lignes et colonnes de chaque feuille, feuilles vides grisées). Une ou plusieurs feuilles : un jeu par feuille, ou réunies en
+  un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees` importée
+  seule. `DemoIO.lireFeuilles(fichier, choisir)`.
 - **Import d'un classeur filtré** : la sélection des sélecteurs fait partie de l'export ; au réimport, elle filtrait la page sans
   le dire (ex. jeu D exporté avec « Europe » : 400 lignes affichées sur 1 710, comme si des pays manquaient). Le message
   d'import le signale maintenant (« Filtre repris du fichier (…) : 400 lignes affichées sur 1 710 ») avec un bouton

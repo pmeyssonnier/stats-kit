@@ -356,15 +356,59 @@
   });
 
   // ── Import / export ──────────────────────────────────────────────────────────
+  // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
+  function nouveauJeu(r, fichier) {
+    var prop = r.config ? null : DemoAuto.proposer(r.lignes);
+    var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
+      description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
+      tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
+      derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
+    appliquerDerivees(jeu); jeux.push(jeu);
+    return jeu;
+  }
+  // Fenêtre « Feuilles à importer » (classeur à plusieurs feuilles de données) → Promise<{ feuilles, reunir } | null>
+  function choisirFeuilles(infos, principale) {
+    return new Promise(function (ok) {
+      var d = $('dlgFeuilles'), retour = document.activeElement;
+      $('feuListe').innerHTML = infos.map(function (f) {
+        return '<li><label><input type="checkbox" value="' + esc(f.nom) + '"' + (f.nom === principale ? ' checked' : '') + (f.lignes ? '' : ' disabled') + '>'
+          + '<span>' + esc(f.nom) + '</span><span class="col-info">' + f.lignes.toLocaleString('fr-BE') + ' ligne' + (f.lignes > 1 ? 's' : '') + ' · ' + f.colonnes + ' colonne' + (f.colonnes > 1 ? 's' : '') + '</span></label></li>';
+      }).join('');
+      var cases = function () { return Array.prototype.slice.call($('feuListe').querySelectorAll('input:not(:disabled)')); };
+      var etat = function () {
+        var n = cases().filter(function (i) { return i.checked; }).length;
+        $('feuMode').disabled = n < 2; $('feuOk').disabled = !n;
+        $('feuEtat').textContent = n ? n + ' feuille' + (n > 1 ? 's' : '') + ' cochée' + (n > 1 ? 's' : '') : 'Cochez au moins une feuille.';
+      };
+      var tout = function (v) { return function () { cases().forEach(function (i) { i.checked = v; }); etat(); }; };
+      $('feuTout').onclick = tout(true); $('feuAucune').onclick = tout(false); $('feuListe').onchange = etat;
+      d.querySelector('input[name="feuMode"][value="separes"]').checked = true;
+      d.returnValue = ''; etat();
+      d.addEventListener('close', function fin() {
+        d.removeEventListener('close', fin);
+        if (retour && retour.isConnected) retour.focus();
+        if (d.returnValue !== 'oui') { ok(null); return; }
+        ok({ feuilles: cases().filter(function (i) { return i.checked; }).map(function (i) { return i.value; }),
+          reunir: d.querySelector('input[name="feuMode"]:checked').value === 'reunir' });
+      });
+      d.showModal(); (cases().find(function (i) { return i.checked; }) || cases()[0] || $('feuOk')).focus();
+    });
+  }
   function importer(fichier) {
     message('Lecture de « ' + fichier.name + ' »…');
-    DemoIO.lire(fichier).then(function (r) {
-      if (!r.lignes.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
-      var prop = DemoAuto.proposer(r.lignes);
-      var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu, description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
-        tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
-        derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
-      appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
+    return DemoIO.lireFeuilles(fichier, choisirFeuilles).then(function (liste) {
+      if (!liste.length) { message('Import annulé : aucune feuille choisie.'); return; }
+      var pleins = liste.filter(function (x) { return x.lignes.length; });
+      if (!pleins.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
+      if (pleins.length > 1) {   // un jeu par feuille : le premier est affiché
+        var crees = pleins.map(function (x) { return nouveauJeu(x, fichier); });
+        choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
+        message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste.', 'ok');
+        return;
+      }
+      var r = pleins[0], jeu = nouveauJeu(r, fichier);
+      choisir(jeu);
       garderImporte(jeu, true, true);
       // Sélection reprise du fichier (sélecteurs avec des choix) : dite clairement, avec le nombre de lignes affichées, et annulable
       var filtres = sel.actifs(), vues = filtres.length ? sel.lignesPour(null).length : jeu.lignes.length;
