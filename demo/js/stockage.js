@@ -43,7 +43,7 @@
   }
 
   function meta(jeu) {
-    return { id: jeu.id, n: jeu.n, nom: jeu.nom, renomme: !!jeu.renomme, description: jeu.description || '',
+    return { id: jeu.id, n: jeu.n, nom: jeu.nom, renomme: !!jeu.renomme, lot: jeu.lot || null, description: jeu.description || '',
       config: { tuiles: jeu.tuiles || [], selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [], champs: jeu.champs || {},
         retirees: jeu.retirees || [], ignorees: jeu.ignorees || [] } };
   }

@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=92f5eab2ad">
+<link rel="stylesheet" href="app.css?v=a7a29b9311">
 </head>
 <body>
 <header class="bandeau">
@@ -101,6 +101,9 @@
   </section>
 
   <section id="pTableau" role="tabpanel" aria-labelledby="tTableau" hidden>
+    <div id="ongletsTableaux" class="onglets sous-onglets onglets-tableaux" role="tablist" aria-label="Tableaux de données du tableau de bord" hidden></div>
+    <p id="tableauAutre" class="tableau-autre" hidden><span id="tableauAutreTexte"></span>
+      <button type="button" id="btnOuvrirTableau" class="bouton clair petit" title="Afficher ce jeu dans la page (ses tuiles, ses réglages)">Ouvrir ce jeu</button></p>
     <div class="outils-tableau">
       <button type="button" id="btnDerivee" class="bouton clair"><span aria-hidden="true">+</span> Colonne dérivée</button>
       <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
@@ -357,9 +360,9 @@
 <script src="js/dictionnaire.js?v=2ae4e4ec6e"></script>
 <script src="js/colonnes.js?v=9d89ff973c"></script>
 <script src="js/qualite.js?v=9cb1145370"></script>
-<script src="js/stockage.js?v=77c7fade7f"></script>
+<script src="js/stockage.js?v=15e563e729"></script>
 <script src="js/derivees.js?v=58c4beb75b"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=e50ff7d8f2"></script>
+<script src="js/app.js?v=0aa9b62765"></script>
 </body>
 </html>

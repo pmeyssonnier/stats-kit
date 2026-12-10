@@ -61,6 +61,20 @@ const { ouvrirDemo } = require('./_demo');
     return { jeu: window.Demo.courant().id, val: c && c.querySelector('.sk-kpi-val') ? c.querySelector('.sk-kpi-val').textContent : null }; });
   A(apres.jeu === idJuin && apres.val === '5', 'après rechargement : tuile de l’autre jeu gardée et dessinée → ' + JSON.stringify(apres));
 
+  // Onglet Tableau : un onglet par tableau de données du tableau de bord (juin, et juillet lu par ses tuiles) ; celui de juillet
+  // montre ses lignes, sans les outils du jeu de la page, avec « Ouvrir ce jeu »
+  await p.click('#tTableau');
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('#ongletsTableaux [role="tab"]')].map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? '*' : '')));
+  await p.click('#ongletsTableaux [role="tab"]:nth-child(2)');
+  const vueJuillet = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.querySelector('.outils-tableau')).display,
+    texte: document.getElementById('tableauAutreTexte').textContent, ouvrir: !document.getElementById('tableauAutre').hidden }));
+  await p.keyboard.press('ArrowLeft');
+  const retour = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.querySelector('.outils-tableau')).display, autre: !document.getElementById('tableauAutre').hidden }));
+  await p.click('#tGraphes');
+  A(tabs.length === 2 && /juin/.test(tabs[0]) && tabs[0].endsWith('*') && /juillet/.test(tabs[1]) && vueJuillet.lignes === 5 && vueJuillet.outils === 'none' && vueJuillet.ouvrir
+    && /5 lignes · 2 colonnes/.test(vueJuillet.texte) && retour.lignes === 3 && retour.outils !== 'none' && !retour.autre,
+    'onglet Tableau : un onglet par tableau (juin, juillet), lignes de juillet sans les outils du jeu, flèche ← : retour à juin → ' + JSON.stringify({ tabs, vueJuillet, retour }));
+
   // Export Excel du tableau de bord de juin : les tuiles de juillet ne sont pas dans la feuille « configuration »
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
   await p.waitForFunction(() => /non exportée/.test(document.getElementById('message').textContent));
@@ -77,6 +91,23 @@ const { ouvrirDemo } = require('./_demo');
   await p.selectOption('#selJeu', idJuin); await p.waitForTimeout(200);
   const manque = await p.evaluate(() => [...document.querySelectorAll('#grille .carte .erreur')].map(e => e.textContent));
   A(manque.length === 1 && manque.every(t => /introuvable/.test(t)), 'jeu source supprimé : ses tuiles l’indiquent (« introuvable ») → ' + JSON.stringify(manque));
+
+  // Classeur importé en un jeu par feuille : chaque feuille a son onglet dans l'onglet Tableau, même sans tuile qui la lise,
+  // et après rechargement ; « Ouvrir ce jeu » affiche la feuille dans la page
+  const lancer = p.evaluate(() => { const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ a: 1 }, { a: 2 }]), 'Enquetes');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ b: 'x' }, { b: 'y' }, { b: 'z' }]), 'Contacts');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ c: 'p' }]), 'Personnes');
+    return window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'statbel.xlsx')); });
+  await p.waitForSelector('#dlgFeuilles[open]'); await p.click('#feuTout'); await p.click('#feuOk'); await lancer;
+  const lireTabs = () => p.evaluate(() => [...document.querySelectorAll('#ongletsTableaux [role="tab"]')].map(b => b.textContent.replace(/ \(importé\)/, '')));
+  await p.click('#tTableau'); const tabsLot = await lireTabs();
+  await p.reload(); await p.waitForFunction(() => window.Demo && window.Demo.charges); await p.evaluate(() => window.Demo.charges); await p.waitForTimeout(200);
+  const tabsLot2 = await lireTabs();
+  await p.click('#ongletsTableaux [role="tab"]:nth-child(3)'); await p.click('#btnOuvrirTableau');
+  const ouvert = await p.evaluate(() => ({ jeu: window.Demo.courant().nom, sel: document.querySelector('#ongletsTableaux [aria-selected="true"]').textContent, lignes: document.querySelectorAll('#tableau tbody tr').length }));
+  A(tabsLot.join() === 'statbel — Enquetes,📂 statbel — Contacts,📂 statbel — Personnes' && tabsLot2.join() === tabsLot.join() && /Personnes/.test(ouvert.jeu) && /Personnes/.test(ouvert.sel) && ouvert.lignes === 1,
+    'classeur en un jeu par feuille : un onglet par feuille (gardé après rechargement), « Ouvrir ce jeu » → ' + JSON.stringify({ tabsLot, tabsLot2, ouvert }));
 
   await fin();
 })().catch(e => { console.error(e); process.exit(1); });

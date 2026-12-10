@@ -443,3 +443,9 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .f-jeu { display: flex; align-items: center; gap: var(--esp-2); margin: 0 0 10px; font-size: 12px; color: var(--c-texte-2); }
 .f-jeu select { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; min-height: 36px; border-radius: var(--rayon-s); border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }
 @media (pointer: coarse) { .f-jeu select { min-height: 44px; } }
+
+/* Onglet Tableau : un onglet par tableau de données du tableau de bord (feuilles du même classeur, jeux lus par les tuiles) */
+.onglets-tableaux { margin: 0 0 12px; overflow-x: auto; flex-wrap: nowrap; }
+.onglets-tableaux [role="tab"] { white-space: nowrap; }
+.tableau-autre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; color: var(--c-texte-2); font-size: 14px; }
+#pTableau.autre-tableau .outils-tableau, #pTableau.autre-tableau .qualite, #pTableau.autre-tableau .qualite-filtre { display: none; }

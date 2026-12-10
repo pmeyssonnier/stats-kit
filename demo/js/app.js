@@ -81,7 +81,7 @@
     var retires = jeux.filter(function (j) { return prefs.masques.indexOf(j.id) >= 0; });
     if (retires.length < jeux.length) retires.forEach(function (j) { masques.push(j); jeux.splice(jeux.indexOf(j), 1); });
   }
-  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
+  var courant = jeux[0], tableauVu = null, onglet = 'graphes', analyse = [], nImport = 0;
   var palettePage = '';
 
   var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
@@ -191,7 +191,7 @@
     if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
-  function choisir(jeu) { courant = jeu; jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; tableauVu = null; jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -200,6 +200,26 @@
     });
     $('pGraphes').hidden = onglet !== 'graphes'; $('pTableau').hidden = onglet !== 'tableau';
   }
+
+  // ── Onglets de l'onglet Tableau : un par tableau de données du tableau de bord ─────
+  // Le jeu de la page, les autres feuilles importées du même classeur (même lot), puis les jeux lus par ses tuiles (t.jeu).
+  var anaAutres = new WeakMap();
+  function tableauxPage() {
+    var l = [courant], ajout = function (j) { if (j && l.indexOf(j) < 0) l.push(j); };
+    if (courant.lot) jeux.forEach(function (j) { if (j.lot === courant.lot) ajout(j); });
+    courant.tuiles.forEach(function (t) { if (t.jeu) ajout(trouverJeu(t.jeu)); });
+    return l;
+  }
+  function ongletsTableaux(liste, vu) {
+    var o = $('ongletsTableaux');
+    o.hidden = liste.length < 2;
+    o.innerHTML = liste.length < 2 ? '' : liste.map(function (j) {
+      var a = j === vu;
+      return '<button type="button" role="tab" data-jeu="' + esc(j.id) + '" aria-selected="' + a + '" tabindex="' + (a ? 0 : -1) + '" aria-controls="tableau"'
+        + ' title="' + esc(j.nom) + ' — ' + j.lignes.length.toLocaleString('fr-BE') + ' lignes">' + (j === courant ? '' : '<span aria-hidden="true">📂 </span>') + esc(j.nom) + '</button>';
+    }).join('');
+  }
+  function voirTableau(id) { tableauVu = id === courant.id ? null : id; rendu(); var b = document.querySelector('#ongletsTableaux [aria-selected="true"]'); if (b) b.focus(); }
 
   // ── Sélecteurs (barre au-dessus des onglets) et hiérarchies (fenêtre « Niveaux ») → js/selecteurs.js ──
   // ── Colonnes dérivées : fenêtre « Créer une colonne dérivée » (onglet Tableau) → js/derivees.js ──
@@ -214,6 +234,17 @@
     majOnglets(); sel.barre(); dico.bandeau();
     $('btnOrigine').hidden = !modifie(courant);
     if (onglet === 'tableau') {
+      var liste = tableauxPage(), vu = liste.filter(function (j) { return j.id === tableauVu; })[0] || courant;
+      ongletsTableaux(liste, vu);
+      $('pTableau').classList.toggle('autre-tableau', vu !== courant); $('tableauAutre').hidden = vu === courant;
+      if (vu !== courant) {   // tableau d'un autre jeu du tableau de bord : lecture seule, sélecteurs de la page appliqués si ses colonnes y sont
+        var lv = sel.lignesJeu(vu, null), fa = sel.actifsPour(vu, null);
+        $('tableauAutreTexte').textContent = '« ' + vu.nom + ' » : ' + (lv.length !== vu.lignes.length ? lv.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
+          + vu.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + vu.colonnes.length + ' colonnes'
+          + (fa.length ? ' (sélecteurs de la page appliqués : ' + fa.map(function (s) { return sel.nom(s); }).join(', ') + ')' : '') + '.';
+        if (!anaAutres.has(vu)) anaAutres.set(vu, DemoAuto.colonnes(vu.lignes));
+        DemoTableau.dessiner($('tableau'), lv === vu.lignes ? vu : Object.assign({}, vu, { lignes: lv }), anaAutres.get(vu)); return;
+      }
       derivees.listeDerivees(); dico.listeChamps(); cols.liste(); qual.panneau(); page = qual.filtrer(page);
       DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return;
     }
@@ -377,10 +408,10 @@
 
   // ── Import / export ──────────────────────────────────────────────────────────
   // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
-  function nouveauJeu(r, fichier) {
+  function nouveauJeu(r, fichier, lot) {
     var prop = r.config ? null : DemoAuto.proposer(r.lignes);
     var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
-      description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
+      lot: lot || null, description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
       tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
       derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
     appliquerDerivees(jeu); jeux.push(jeu);
@@ -421,10 +452,10 @@
       var pleins = liste.filter(function (x) { return x.lignes.length; });
       if (!pleins.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
       if (pleins.length > 1) {   // un jeu par feuille : le premier est affiché
-        var crees = pleins.map(function (x) { return nouveauJeu(x, fichier); });
+        var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
         choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
         message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
-          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste.', 'ok');
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
         return;
       }
       var r = pleins[0], jeu = nouveauJeu(r, fichier);
@@ -457,7 +488,7 @@
     return DemoStockage.lire().then(function (liste) {
       liste.forEach(function (g) {
         if (jeux.concat(masques).some(function (j) { return j.id === g.id; })) return;
-        var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, description: g.description,
+        var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, lot: g.lot || null, description: g.description,
           lignes: g.lignes, colonnes: g.colonnes.slice(), selecteurs: [], derivees: [], champs: {}, ignorees: [], retirees: [] };
         nImport = Math.max(nImport, g.n || 0);
         var okDer = Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)
@@ -583,6 +614,13 @@
   document.addEventListener('pointerdown', function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });
   window.addEventListener('resize', function () { fermerMenuTuile(false); });
   window.addEventListener('scroll', function () { fermerMenuTuile(false); }, { passive: true });
+  $('ongletsTableaux').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) voirTableau(b.dataset.jeu); });
+  $('ongletsTableaux').addEventListener('keydown', function (e) {
+    var l = Array.prototype.slice.call(this.querySelectorAll('[role="tab"]')), k = l.indexOf(document.activeElement);
+    var d = { ArrowRight: 1, ArrowLeft: -1, Home: -k, End: l.length - 1 - k }[e.key]; if (d == null || k < 0) return;
+    e.preventDefault(); voirTableau(l[(k + d + l.length) % l.length].dataset.jeu);
+  });
+  $('btnOuvrirTableau').addEventListener('click', function () { var j = trouverJeu(tableauVu); if (j && jeux.indexOf(j) >= 0) choisir(j); });
   $('ongletsPage').addEventListener('click', function (e) {
     var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); rendu(); b.focus();
   });

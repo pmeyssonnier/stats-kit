@@ -28,6 +28,10 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   Les sélecteurs de la page s'appliquent si ce jeu a leurs colonnes. Une source supprimée est signalée sur la tuile. Ces
   tuiles ne sont pas exportées dans le classeur Excel (leurs données n'y sont pas) ; le message d'export le dit. Clé `jeu`
   d'une tuile.
+- **Plusieurs tableaux de données, un par onglet** : l'onglet Tableau montre un onglet par tableau du tableau de bord — le
+  jeu de la page, les autres feuilles du même classeur importées en un jeu par feuille, et les jeux lus par ses tuiles. Un
+  autre tableau s'affiche en lecture (sélecteurs de la page appliqués si ses colonnes y sont) avec « Ouvrir ce jeu » ; les
+  outils (colonnes dérivées, libellés, qualité) restent ceux du jeu de la page. Flèches ← → entre les onglets.
 - **Choix des feuilles d'un classeur** : un fichier Excel à plusieurs feuilles de données ouvre la fenêtre « Feuilles à importer »
   (lignes et colonnes de chaque feuille, feuilles vides grisées). Une ou plusieurs feuilles : un jeu par feuille, ou réunies en
   un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees` importée
