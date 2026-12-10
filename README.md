@@ -179,7 +179,7 @@ Trois façons de lire des barres avec une série ou des parts :
 |---|---|---|
 | `barres-empilees` | la valeur de la catégorie, partagée entre les séries (longueurs comparables d'une barre à l'autre) | personnes par état civil, hommes / femmes |
 | `barres-empilees100` | **100 %**, partagée entre les séries : la **répartition de la série dans la catégorie** (part écrite dans chaque segment quand elle tient) | part de femmes par état civil |
-| `barres100` | la **part de la catégorie dans le total** (une couleur par catégorie) | part de chaque état civil dans la population |
+| `barres100` | la **part de la catégorie dans le total** (une couleur par catégorie) ; avec une `series`, cette part est découpée par série (chaque segment = part du total, légende) | part de chaque état civil dans la population, hommes / femmes |
 
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au

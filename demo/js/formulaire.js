@@ -274,9 +274,21 @@
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
     var COULEURS = ['#1a237e', '#c2185b', '#00897b', '#f9a825', '#6a1b9a', '#2e7d32'];
+    // Valeurs d'une série (les plus fréquentes, rangées selon l'ordre du dictionnaire du jeu) : libellé et couleur écrits dans la tuile
+    // seulement s'ils ne sont pas réglés dans « Libellés et couleurs » (sinon la tuile les figerait, ex. « M » au lieu de « Hommes »).
     function valeursSerie(champ, max) {
       var n = Object.create(null); src().lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
-      var o = Object.create(null); Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max).forEach(function (v, k) { o[v] = { libelle: v, couleur: COULEURS[k] }; });
+      var E = DemoSpec.entreeChamp(DemoSpec.champsDuJeu(src()), champ) || {}, lib = E.libelles || {}, cou = E.couleurs || {};
+      var ordre = Array.isArray(E.ordre) ? E.ordre.map(String) : [];
+      var garde = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max);
+      var rang = function (v) { var i = ordre.indexOf(v); return i < 0 ? ordre.length + garde.indexOf(v) : i; };
+      var o = Object.create(null);
+      garde.slice().sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (v, k) {
+        var x = {};
+        if (!Object.prototype.hasOwnProperty.call(lib, v)) x.libelle = v;
+        if (!Object.prototype.hasOwnProperty.call(cou, v)) x.couleur = COULEURS[k % COULEURS.length];
+        o[v] = x;
+      });
       return o;
     }
     function toutesSeries(champ) {
@@ -372,7 +384,7 @@
         t.niveaux = niv.map(function (c) { return dimPour(c, 8); }); t.large = true;
       } else {
         t.dimension = dimPour(dim, type === 'treemap' ? 15 : 12);
-        if (serie && (type === 'barres' || type === 'barres-empilees')) {
+        if (serie && (type === 'barres' || type === 'barres-empilees' || type === 'barres100')) {   // barres en % : chaque barre se partage entre les valeurs de la série
           t.series = toutesSeries(serie);
         } else if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
           if (!serie) { return refus('Ce type de tuile demande une série (colonne qui partage chaque barre, ex. sexe).'); }

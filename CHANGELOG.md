@@ -19,6 +19,11 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   celui des barres (une courbe en % n'est plus graduée en euros).
 - **Gantt** : l'échelle de l'avancement vaut pour toute la colonne (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas
   100 %) ; `avancement.sur` (1 ou 100) l'impose.
+- **Barres en %** (`barres100`) : la série était ignorée (et le formulaire de la démo l'enlevait sans le dire). Chaque barre
+  est maintenant découpée par série — segment = part du total, infobulle « catégorie — série : n (x % du total, y % de la
+  catégorie) » — avec la légende, en barres comme en colonnes. Le champ Série est masqué pour l'anneau et le treemap, qui
+  n'en ont pas. Le formulaire n'écrit plus dans la tuile les libellés et couleurs déjà réglés dans « Libellés et couleurs »
+  (les valeurs de la série suivent aussi l'ordre du dictionnaire).
 - **Image PNG** : la place des boutons retirés de l'image (⬇, ✏️, ✕…) restait vide ; l'en-tête et le bloc reprennent leur
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 

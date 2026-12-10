@@ -42,11 +42,15 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const jC = JSON.parse(await pf.inputValue('#fJson'));
   await pf.selectOption('#fType', 'barres'); await pf.selectOption('#fDim', 'commune'); await pf.selectOption('#fSerie', 'region');
   const jB = JSON.parse(await pf.inputValue('#fJson'));
+  await pf.selectOption('#fType', 'barres100'); await pf.selectOption('#fSerie', 'region');
+  const jP = JSON.parse(await pf.inputValue('#fJson'));
+  await pf.selectOption('#fType', 'donut'); const serieDonut = await pf.isVisible('#fSerie');
   await pf.click('#fAnnuler');
   await pf.context().close();
   A(serieCombine && jC.type === 'combine' && jC.series && Object.keys(jC.series.valeurs).sort().join() === 'Bruxelles,Flandre,Wallonie' && !jC.series.autres
-    && jB.type === 'barres' && jB.series && Object.keys(jB.series.valeurs).length === 3,
-    'formulaire : série proposée pour « barres + ligne » et « barres » (toutes les valeurs de la colonne) → ' + JSON.stringify({ serieCombine, jC, jB }));
+    && jB.type === 'barres' && jB.series && Object.keys(jB.series.valeurs).length === 3
+    && jP.type === 'barres100' && jP.series && jP.series.champ === 'region' && Object.keys(jP.series.valeurs).length === 3 && !serieDonut,
+    'formulaire : série gardée pour « barres + ligne », « barres » et « barres en % » ; pas de série pour l\'anneau → ' + JSON.stringify({ serieCombine, jC, jB, jP, serieDonut }));
   // Cas limites des graphiques à axes
   const ax = await p.evaluate(() => {
     const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d); const r = {};
