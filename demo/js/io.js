@@ -5,6 +5,8 @@
  *       XLSX / XLS (SheetJS, lib/xlsx.full.min.js) : feuille « donnees » (sinon la 1re feuille), et feuille « configuration »
  *       facultative (colonnes genre | json : une ligne par tuile « tuile », KPI compris, cf. js/spec.js) → mêmes graphiques.
  *       Ancien export (lignes « kpi » : { libelle, mesure, … }) : chaque KPI devient une tuile « kpi », en tête.
+ *   lireFeuilles(fichier, choisir) → Promise<[résultats comme lire()]> : classeur à PLUSIEURS feuilles de données → choisir()
+ *       (fenêtre de la page) : une ou plusieurs feuilles, un jeu par feuille ou réunies en un jeu (colonne « feuille »).
  *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
  *                              colonnes dérivées « colonne » ; dictionnaire du jeu « champ » : { champ, nom?, libelles?, couleurs?,
  *                              ordre? }, une ligne par colonne réglée ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
@@ -133,7 +135,7 @@
         return;
       }
       if (genre === 'kpi') { var t = DemoSpec.depuisKpi(obj); if (DemoSpec.valide(t, colonnes)) kpis.push(t); else ignorees++; }   // ancien format
-      else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
+      else if (genre === 'tuile' && obj && obj.jeu == null && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);   // tuile d'un autre jeu (jeu) : jamais reprise
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
@@ -154,37 +156,93 @@
     });
   }
 
+  function feuillesDonnees(wb) { return wb.SheetNames.filter(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE; }); }
+  // Feuille lue en { colonnes, lignes } (en-têtes uniques, lignes entièrement vides écartées, dates Excel en texte)
+  function lireFeuille(wb, nomF) {
+    datesEnTexte(wb.Sheets[nomF]);
+    var brut = XLSX.utils.sheet_to_json(wb.Sheets[nomF], { header: 1, defval: '', raw: true });
+    var entetes = entetesUniques(brut[0] || []);
+    var lignes = brut.slice(1).filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); })
+      .map(function (l) { var o = {}; entetes.forEach(function (h, k) { o[h] = l[k] == null ? '' : l[k]; }); return o; });
+    return { colonnes: entetes, lignes: lignes };
+  }
+  // Feuille « configuration » appliquée à un résultat (feuille de données principale lue seule)
+  function appliquerConfig(wb, res) {
+    if (wb.SheetNames.indexOf(FEUILLE_CONFIG) < 0) return res;
+    var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], res.colonnes);
+    // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
+    res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.champs = c.champs; res.ignorees = c.ignorees;
+    if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
+    // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
+    var noms = c.derivees.map(function (d) { return d.nom; });
+    if (noms.length) {
+      res.colonnes = res.colonnes.filter(function (h) { return noms.indexOf(h) < 0; });
+      res.lignes.forEach(function (o) { noms.forEach(function (x) { delete o[x]; }); });
+    }
+    return res;
+  }
+  function ouvrirClasseur(fichier) {
+    return Promise.all([fichier.arrayBuffer(), chargerXlsx()]).then(function (r) {
+      var wb = XLSX.read(r[0], { type: 'array', cellNF: true });   // cellNF : format des cellules (dates)
+      var cand = feuillesDonnees(wb);
+      if (!cand.length) throw new Error('Aucune feuille de données dans ce classeur.');
+      return { wb: wb, cand: cand, principale: cand.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : cand[0] };
+    });
+  }
+  // Un fichier → un jeu : feuille « donnees » (sinon la 1re feuille de données) et sa configuration.
   function lire(fichier) {
     var nom = nomSans(fichier.name);
     if (/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) {
-      return Promise.all([fichier.arrayBuffer(), chargerXlsx()]).then(function (r) {
-        var buf = r[0], wb = XLSX.read(buf, { type: 'array', cellNF: true });   // cellNF : format des cellules (dates)
-        var fd = wb.SheetNames.indexOf(FEUILLE_DONNEES) >= 0 ? FEUILLE_DONNEES : wb.SheetNames.find(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE; });
-        if (!fd) throw new Error('Aucune feuille de données dans ce classeur.');
-        datesEnTexte(wb.Sheets[fd]);
-        var brut = XLSX.utils.sheet_to_json(wb.Sheets[fd], { header: 1, defval: '', raw: true });
-        var entetes = entetesUniques(brut[0] || []);
-        var lignes = brut.slice(1).filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); })
-          .map(function (l) { var o = {}; entetes.forEach(function (h, k) { o[h] = l[k] == null ? '' : l[k]; }); return o; });
-        var res = { nom: nom, colonnes: entetes, lignes: lignes, ignorees: 0 };
-        if (wb.SheetNames.indexOf(FEUILLE_CONFIG) >= 0) {
-          var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], entetes);
-          // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
-          res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.champs = c.champs; res.ignorees = c.ignorees;
-          if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
-          // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
-          var noms = c.derivees.map(function (d) { return d.nom; });
-          if (noms.length) {
-            res.colonnes = entetes.filter(function (h) { return noms.indexOf(h) < 0; });
-            lignes.forEach(function (o) { noms.forEach(function (n) { delete o[n]; }); });
-          }
-        }
-        return res;
+      return ouvrirClasseur(fichier).then(function (c) {
+        var f = lireFeuille(c.wb, c.principale);
+        return appliquerConfig(c.wb, { nom: nom, colonnes: f.colonnes, lignes: f.lignes, ignorees: 0 });
       });
     }
     return fichier.text().then(function (txt) {
       var p = parserCsv(txt);
       return { nom: nom, colonnes: p.colonnes, lignes: p.lignes, ignorees: 0 };
+    });
+  }
+  // Un fichier → un ou plusieurs jeux. Classeur à plusieurs feuilles de données : choisir(feuilles, principale) est appelé
+  //   feuilles : [{ nom, lignes, colonnes }] (nombre de lignes et de colonnes), principale : la feuille proposée par défaut ;
+  //   il rend une Promise de { feuilles: [noms], reunir: bool } ou de null (annulé → []).
+  //   reunir : un seul jeu, colonnes réunies (dans l'ordre des feuilles), plus une colonne « feuille » (nom de la feuille d'origine) ;
+  //   sinon un jeu par feuille, nommé « fichier — feuille ». La feuille « configuration » ne vaut que pour la feuille principale lue seule.
+  // CSV, ou classeur à une seule feuille de données : comme lire(), dans une liste.
+  function lireFeuilles(fichier, choisir) {
+    var nom = nomSans(fichier.name);
+    if (!/\.(xlsx|xls|xlsm|ods)$/i.test(fichier.name)) return lire(fichier).then(function (r) { return [r]; });
+    return ouvrirClasseur(fichier).then(function (c) {
+      if (c.cand.length < 2 || typeof choisir !== 'function') {
+        var f0 = lireFeuille(c.wb, c.principale);
+        return [appliquerConfig(c.wb, { nom: nom, colonnes: f0.colonnes, lignes: f0.lignes, ignorees: 0 })];
+      }
+      var lues = {};
+      var infos = c.cand.map(function (n) {
+        var f = lues[n] = lireFeuille(c.wb, n);
+        return { nom: n, lignes: f.lignes.length, colonnes: f.colonnes.length };
+      });
+      return Promise.resolve(choisir(infos, c.principale)).then(function (choix) {
+        var noms = choix && Array.isArray(choix.feuilles) ? c.cand.filter(function (n) { return choix.feuilles.indexOf(n) >= 0; }) : [];
+        if (!noms.length) return [];
+        if (noms.length === 1 || !choix.reunir) {
+          return noms.map(function (n) {
+            var f = lues[n], r = { nom: noms.length === 1 && n === c.principale ? nom : nom + ' — ' + n, colonnes: f.colonnes, lignes: f.lignes, ignorees: 0, feuille: n };
+            return n === c.principale && noms.length === 1 ? appliquerConfig(c.wb, r) : r;
+          });
+        }
+        // Réunies : colonnes de toutes les feuilles (même nom = même colonne), colonne « feuille » en tête
+        var cols = [], colF = 'feuille', k = 2;
+        noms.forEach(function (n) { lues[n].colonnes.forEach(function (h) { if (cols.indexOf(h) < 0) cols.push(h); }); });
+        while (cols.indexOf(colF) >= 0) colF = 'feuille_' + (k++);
+        var lignes = [];
+        noms.forEach(function (n) {
+          lues[n].lignes.forEach(function (l) {
+            var o = {}; o[colF] = n; cols.forEach(function (h) { o[h] = Object.prototype.hasOwnProperty.call(l, h) ? l[h] : ''; }); lignes.push(o);
+          });
+        });
+        return [{ nom: nom + ' — ' + (noms.length <= 3 ? noms.join(' + ') : noms.length + ' feuilles'), colonnes: [colF].concat(cols), lignes: lignes, ignorees: 0, feuilles: noms }];
+      });
     });
   }
 
@@ -222,13 +280,15 @@
     });
     return aoa;
   }
+  // Tuiles du jeu lui-même : celles qui lisent un autre jeu (t.jeu) ne sont pas exportées (son identifiant ne vaut que dans ce navigateur)
+  function tuilesPropres(jeu) { return (jeu.tuiles || []).filter(function (t) { return t.jeu == null || t.jeu === jeu.id; }); }
   function exporterXlsx(jeu) { return chargerXlsx().then(function () { ecrireXlsx(jeu); }); }
   function ecrireXlsx(jeu) {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
       .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
-      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
+      .concat(tuilesPropres(jeu).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))   // pas celles d'un autre jeu
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
       .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; }).map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
@@ -251,5 +311,5 @@
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, chargerXlsx: chargerXlsx };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, tuilesPropres: tuilesPropres, chargerXlsx: chargerXlsx };
 })(typeof window !== 'undefined' ? window : globalThis);

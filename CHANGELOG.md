@@ -23,6 +23,19 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Tuiles de plusieurs jeux dans un même tableau de bord** : le champ « Données » en tête de la fenêtre d'une tuile choisit
+  un autre jeu (importé ou de démonstration) ; la tuile le calcule sur ses lignes et l'indique sous son titre (« 📂 nom »).
+  Les sélecteurs de la page s'appliquent si ce jeu a leurs colonnes. Une source supprimée est signalée sur la tuile. Ces
+  tuiles ne sont pas exportées dans le classeur Excel (leurs données n'y sont pas) ; le message d'export le dit. Clé `jeu`
+  d'une tuile.
+- **Plusieurs tableaux de données, un par onglet** : l'onglet Tableau montre un onglet par tableau du tableau de bord — le
+  jeu de la page, les autres feuilles du même classeur importées en un jeu par feuille, et les jeux lus par ses tuiles. Un
+  autre tableau s'affiche en lecture (sélecteurs de la page appliqués si ses colonnes y sont) avec « Ouvrir ce jeu » ; les
+  outils (colonnes dérivées, libellés, qualité) restent ceux du jeu de la page. Flèches ← → entre les onglets.
+- **Choix des feuilles d'un classeur** : un fichier Excel à plusieurs feuilles de données ouvre la fenêtre « Feuilles à importer »
+  (lignes et colonnes de chaque feuille, feuilles vides grisées). Une ou plusieurs feuilles : un jeu par feuille, ou réunies en
+  un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees` importée
+  seule. `DemoIO.lireFeuilles(fichier, choisir)`.
 - **Import d'un classeur filtré** : la sélection des sélecteurs fait partie de l'export ; au réimport, elle filtrait la page sans
   le dire (ex. jeu D exporté avec « Europe » : 400 lignes affichées sur 1 710, comme si des pays manquaient). Le message
   d'import le signale maintenant (« Filtre repris du fichier (…) : 400 lignes affichées sur 1 710 ») avec un bouton

@@ -38,6 +38,10 @@
  *   info? (texte de l'infobulle), infobulle?, detail? }. L'ancien format (liste « kpis » de { libelle, mesure, … }) est converti
  *   par migrer() : les KPI deviennent des tuiles « kpi » placées en tête.
  * Tuile : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile.
+ * Tuile : jeu?: 'id' — elle lit les données d'un AUTRE jeu (son tableau, ses colonnes dérivées, son dictionnaire) : tuiles de
+ *   plusieurs jeux dans un même tableau de bord. Colonnes vérifiées d'après ce jeu quand il est connu (DemoSpec.colonnesJeu(id),
+ *   fourni par la page ; undefined : jeu pas encore chargé, colonnes non vérifiées). Les sélecteurs de la page la filtrent si ce jeu a
+ *   leurs colonnes. Jamais exportée (l'identifiant ne vaut que dans ce navigateur).
  * Sélecteur (barre de la page, choix multiple) : { champ, valeurs?: [valeurs retenues ; vide = toutes], portee?: 'choix' }
  *   ou hiérarchie (arbre) : { niveaux: ['continent', 'pays'], chemins?: [['Europe'], ['Asie', 'Japon']], portee?: 'choix' }
  *   (un chemin retient tout ce qu'il y a en dessous ; portee 'choix' : seulement les tuiles choisies, les autres
@@ -91,7 +95,7 @@
   // Tuile JSON → configuration de StatsKit.bloc.
   function versConfig(t) {
     var c = {}, k;
-    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles', 'horsSelecteurs'].indexOf(k) < 0) c[k] = t[k];
+    for (k in t) if (['large', 'format', 'formatLigne', 'filtre', 'largeurLibelles', 'horsSelecteurs', 'jeu'].indexOf(k) < 0) c[k] = t[k];
     if (t.palette != null) c.imposerPalette = t.imposerPalette !== false;
     if (t.dimension) c.dimension = dimension(t.dimension);
     if (t.niveaux) c.niveaux = t.niveaux.map(dimension);
@@ -301,6 +305,12 @@
   function erreurs(t, cols, profondeur) {
     var e = [];
     if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
+    if (!profondeur && t.jeu != null) {   // données d'un autre jeu : ses colonnes (inconnues tant qu'il n'est pas chargé)
+      if (!texte(t.jeu)) return ['« jeu » : l’identifiant d’un jeu de données (texte).'];
+      var cj = typeof root.DemoSpec.colonnesJeu === 'function' ? root.DemoSpec.colonnesJeu(t.jeu) : undefined;
+      cols = cj === undefined ? null : cj;
+      if (cols === null && cj !== undefined) return ['Jeu de données « ' + t.jeu + ' » introuvable.'];
+    }
     if (TYPES.indexOf(t.type) < 0) return ['Type inconnu « ' + t.type + ' » (' + TYPES.join(', ') + ').'];
     ['hauteur', 'ratio'].forEach(function (k) {   // dimensions du dessin : un nombre > 0 (jamais un texte, qui entrerait dans le SVG)
       if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]) && t[k] > 0 && t[k] <= 10000)) e.push('« ' + k + ' » : un nombre plus grand que 0 (10 000 au plus).');

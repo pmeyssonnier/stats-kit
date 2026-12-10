@@ -5,7 +5,8 @@
  *     ouvrir : ouvre la fenêtre, genre 'tuile' (graphique) ou 'kpi' (ajout, ou modification de la tuile k : ouvrir(genreDe(t), k)) ;
  *     maj : listes de colonnes du formulaire (après un rendu) ;
  *     enEdition : la tuile k est-elle ouverte dans la fenêtre ; oublier : aucune tuile en édition (changement de jeu).
- *     ctx (fourni par app.js) : courant(), analyse(), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
+ *     ctx (fourni par app.js) : courant(), analyse(), jeux(), jeu(id), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
+ *     Champ « Données » : la tuile peut lire un AUTRE jeu (tuile.jeu) ; les listes de colonnes sont alors les siennes.
  * Script CLASSIQUE ; expose window.DemoFormulaire ; dépend de StatsKit (esc, types, PALETTES), DemoSpec, DemoAuto.
  */
 /* global StatsKit, DemoSpec, DemoAuto */
@@ -18,6 +19,23 @@
     var sousOnglet = 'donnees';   // onglet du formulaire de tuile : 'donnees' | 'apparence' | 'detail'
     var dernierJson = '', dernierRefus = '';   // JSON écrit par le formulaire (ou dernier JSON valide appliqué) ; raison d'un formulaire incomplet
     var genreDlg = 'tuile'; // formulaire affiché : 'tuile' (graphique) | 'kpi' (indicateur) ; edition = indice dans courant.tuiles
+    // Jeu dont la tuile lit les données (champ « Données ») : null = le jeu courant ; sinon l'id d'un autre jeu (tuile.jeu)
+    var srcId = null, anaCache = new WeakMap();
+    function src() { return (srcId && ctx.jeu(srcId)) || ctx.courant(); }
+    function ana() {   // colonnes analysées du jeu source (celles du jeu courant : ctx.analyse(), tenues à jour par la page)
+      var j = src(); if (j === ctx.courant()) return ctx.analyse();
+      if (!anaCache.has(j)) anaCache.set(j, DemoAuto.colonnes(j.lignes));
+      return anaCache.get(j);
+    }
+    function majJeux() {   // liste « Données » : le jeu courant d'abord, puis les autres
+      var c = ctx.courant(), l = ctx.jeux().filter(function (j) { return j !== c; });
+      if (srcId && l.every(function (j) { return j.id !== srcId; }) && ctx.jeu(srcId)) l.push(ctx.jeu(srcId));   // jeu retiré de la liste, encore lu
+      $('fJeu').innerHTML = '<option value="">Ce jeu (« ' + esc(c.nom) + ' »)</option>'
+        + l.map(function (j) { return '<option value="' + esc(j.id) + '">' + esc(j.nom) + '</option>'; }).join('');
+      $('fJeu').value = srcId || '';
+      $('fJeu').closest('label').hidden = !l.length;
+    }
+    function fixerSource(id) { srcId = id && id !== ctx.courant().id && ctx.jeu(id) ? id : null; majJeux(); }
     // Types : registre de StatsKit (libellé, famille, champs du formulaire, pleine largeur conseillée).
     function typeInfo(t) { return Object.prototype.hasOwnProperty.call(StatsKit.types, t) ? StatsKit.types[t] : null; }
     function typeLib(t) { var T = typeInfo(t); return T ? T.libelle : t; }
@@ -49,14 +67,14 @@
       $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
       $('kCouleur').closest('label').hidden = $('kCouleurMode').value !== 'unique';
       $('kFiltreVal').closest('label').hidden = !$('kFiltreChamp').value;
-      var kDim = ctx.analyse().find(function (c) { return c.nom === $('kDim').value; });
+      var kDim = ana().find(function (c) { return c.nom === $('kDim').value; });
       $('kTop').closest('label').hidden = !kDim || kDim.genre === 'nombre';   // un chiffre par valeur : top N (pas de tranches)
       $('kValeur').closest('label').hidden = $('kMesure').value !== 'part';
       var multi = !!$('kAutres').querySelector('.indic-ligne');   // plusieurs indicateurs : libellé du 1ᵉʳ ; ni dimension ni top
       $('kLibelle').closest('label').hidden = !multi;
       $('kDim').closest('label').hidden = multi; if (multi) $('kTop').closest('label').hidden = true;
       $('kChamp').closest('label').hidden = $('kMesure').value === 'compte';
-      var cDim = ctx.analyse().find(function (c) { return c.nom === $('fDim').value; }) || {};
+      var cDim = ana().find(function (c) { return c.nom === $('fDim').value; }) || {};
       if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
       var points = type === 'carte' && $('fCleFond').value === '';
       document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
@@ -81,7 +99,7 @@
     function majFiltreVal(v, pre) {
       pre = pre || 'f';
       var c = $(pre + 'FiltreChamp').value, vus = new Set();
-      if (c) ctx.courant().lignes.forEach(function (r) { vus.add(r[c] == null ? '' : String(r[c])); });
+      if (c) src().lignes.forEach(function (r) { vus.add(r[c] == null ? '' : String(r[c])); });
       $(pre + 'FiltreVal').innerHTML = Array.from(vus).sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); })
         .map(function (x) { return '<option value="' + esc(x) + '">' + esc(x === '' ? '(vide)' : x) + '</option>'; }).join('');
       if (v != null) $(pre + 'FiltreVal').value = String(v);
@@ -94,7 +112,7 @@
     }
     function couleurDe(inp) { return inp.dataset.orig && inp.value === inp.dataset.hex ? inp.dataset.orig : inp.value; }
     function colonneDates(col) {
-      var v = []; ctx.courant().lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 300; });
+      var v = []; src().lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 300; });
       if (!v.length || (v.every(function (x) { return typeof x === 'number'; }) && new Set(v).size > 60 && !v.every(function (x) { return x > 20000 && x < 100000; }))) return false;
       return v.filter(function (x) { return StatsKit.lireDate(x) != null; }).length >= v.length * 0.8;
     }
@@ -223,22 +241,22 @@
     ];
 
     function majFormulaire() {
-      var utiles = ctx.analyse().filter(function (c) { return c.genre !== 'vide'; }), nums = ctx.analyse().filter(function (c) { return c.genre === 'nombre' || c.genre === 'categorie'; });
+      var utiles = ana().filter(function (c) { return c.genre !== 'vide'; }), nums = ana().filter(function (c) { return c.genre === 'nombre' || c.genre === 'categorie'; });
       $('fType').innerHTML = DemoSpec.TYPES.filter(function (t) { return t !== 'kpi'; }).map(function (t) { return '<option value="' + t + '">' + esc(typeLib(t)) + '</option>'; }).join('');
       $('fDim').innerHTML = options(utiles);
-      $('fSerie').innerHTML = options(ctx.analyse().filter(function (c) { return c.genre === 'categorie'; }), '(aucune)');
+      $('fSerie').innerHTML = options(ana().filter(function (c) { return c.genre === 'categorie'; }), '(aucune)');
       $('fChamp').innerHTML = options(nums, '—'); $('fDetChamp').innerHTML = options(nums, '—');
       $('fChampL').innerHTML = options(nums, '—');
       $('fFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal();
-      var nombres = ctx.analyse().filter(function (c) { return c.genre === 'nombre'; });
+      var nombres = ana().filter(function (c) { return c.genre === 'nombre'; });
       $('fX').innerHTML = options(nombres); $('fY').innerHTML = options(nombres);
       if (nombres.length > 1) $('fY').selectedIndex = 1;
-      var numeriques = ctx.analyse().filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
+      var numeriques = ana().filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
       $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
       $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
       $('fEtiq').innerHTML = options(utiles, '(aucun : la catégorie)');
       // Gantt : colonnes de dates (au moins 80 % des valeurs renseignées lisibles par StatsKit.lireDate), début puis fin
-      var dates = ctx.analyse().filter(function (c) { return c.genre !== 'vide' && colonneDates(c.nom); });
+      var dates = ana().filter(function (c) { return c.genre !== 'vide' && colonneDates(c.nom); });
       $('fDebut').innerHTML = options(dates); $('fFin').innerHTML = options(dates);
       var dDeb = dates.find(function (c) { return /d[ée]but|start|depuis/i.test(c.nom); }), dFin = dates.find(function (c) { return /^fin|fin$|_fin|end|jusqu/i.test(c.nom); });
       if (dDeb) $('fDebut').value = dDeb.nom; if (dFin) $('fFin').value = dFin.nom; else if (dates.length > 1) $('fFin').selectedIndex = 1;
@@ -257,17 +275,17 @@
     }
     var COULEURS = ['#1a237e', '#c2185b', '#00897b', '#f9a825', '#6a1b9a', '#2e7d32'];
     function valeursSerie(champ, max) {
-      var n = Object.create(null); ctx.courant().lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
+      var n = Object.create(null); src().lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
       var o = Object.create(null); Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max).forEach(function (v, k) { o[v] = { libelle: v, couleur: COULEURS[k] }; });
       return o;
     }
     function toutesSeries(champ) {
       var series = { champ: champ, valeurs: valeursSerie(champ, Infinity) };
-      if (ctx.courant().lignes.some(function (r) { return r[champ] == null || r[champ] === ''; })) series.autres = { libelle: 'Non renseigné' };
+      if (src().lignes.some(function (r) { return r[champ] == null || r[champ] === ''; })) series.autres = { libelle: 'Non renseigné' };
       return series;
     }
     function dimPour(champ, top) {
-      var c = ctx.analyse().find(function (x) { return x.nom === champ; }) || {}, d = { champ: champ };
+      var c = ana().find(function (x) { return x.nom === champ; }) || {}, d = { champ: champ };
       if (c.genre === 'nombre') d.classes = DemoAuto.classesNombre(c.min, c.max);
       else if (c.distincts > top) { d.top = top; d.autres = 'Autres'; }
       return d;
@@ -288,7 +306,7 @@
         if (serie && serie === dim) return refus('Nuage : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
         if (serie) t.series = toutesSeries(serie);
         communs(t, type);
-        return DemoSpec.valide(t, ctx.courant().colonnes) ? t : refus('Tuile incomplète.');
+        return DemoSpec.valide(t, src().colonnes) ? t : refus('Tuile incomplète.');
       }
       if (type === 'bulles') {  // surface = une 3ᵉ colonne (une bulle par ligne) ou mesure (une bulle par catégorie de la dimension)
         var bx = $('fX').value, by = $('fY').value, ta = $('fTaille').value;
@@ -344,7 +362,7 @@
           return refus('Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.');
         }
       } else if (type === 'histogramme') {   // distribution d'une colonne numérique : intervalles automatiques (StatsKit), série = empilement
-        var cn = ctx.analyse().find(function (c) { return c.nom === dim; }) || {};
+        var cn = ana().find(function (c) { return c.nom === dim; }) || {};
         if (cn.genre !== 'nombre') return refus('Histogramme : choisissez une colonne numérique (âge, montant…) comme dimension ; pour des catégories, choisissez « Barres ».');
         t.dimension = { champ: dim }; if (!$('fTitre').value.trim()) t.titre = dim + ' (distribution)';
         if (serie) t.series = { champ: serie, valeurs: valeursSerie(serie, 6) };
@@ -401,7 +419,7 @@
         if (dm && dm === 'compte') delete t.detail.mesure;
         if ($('fDetTitre').value.trim()) t.detail.titre = $('fDetTitre').value.trim();
       }
-      if (!DemoSpec.valide(t, ctx.courant().colonnes)) { return refus('Tuile incomplète.'); }
+      if (!DemoSpec.valide(t, src().colonnes)) { return refus('Tuile incomplète.'); }
       return t;
     }
     // Détail au clic : la MÊME mesure que la tuile, répartie par la colonne choisie, sur les lignes de l'élément cliqué (ex. le solde
@@ -418,14 +436,14 @@
     // (≤ 60 valeurs : un revenu de 1 961 € n'est pas une année).
     var DATE = /^(\d{4}[-/.]\d{1,2}([-/.]\d{1,2})?|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-\s]?(T|Q|S)[1-4])$/i;
     function temporel(champ) {
-      var vals = []; ctx.courant().lignes.some(function (r) { var v = r[champ]; if (v !== '' && v != null) vals.push(String(v).trim()); return vals.length >= 500; });
+      var vals = []; src().lignes.some(function (r) { var v = r[champ]; if (v !== '' && v != null) vals.push(String(v).trim()); return vals.length >= 500; });
       var dist = new Set(vals);
       if (dist.size < 4) return false;
       if (vals.every(function (v) { return DATE.test(v); })) return true;
       return dist.size <= 60 && vals.every(function (v) { return /^\d{4}$/.test(v) && +v >= 1900 && +v <= 2100; });
     }
     function typeAutoDetail(det, mesure) {
-      var m = mesure || { type: 'compte' }, cm = ctx.analyse().find(function (c) { return c.nom === m.champ; }) || {}, cd = ctx.analyse().find(function (c) { return c.nom === det; }) || {};
+      var m = mesure || { type: 'compte' }, cm = ana().find(function (c) { return c.nom === m.champ; }) || {}, cd = ana().find(function (c) { return c.nom === det; }) || {};
       if (det && temporel(det)) return 'lignes';
       var additif = m.type === 'compte' || (m.type === 'somme' && cm.min != null && cm.min >= 0);
       if (cd.genre === 'nombre') return additif ? 'histogramme' : 'barres';   // distribution ; une moyenne par tranche : des barres
@@ -441,9 +459,9 @@
     }
     // Pourquoi un graphique de détail choisi ne peut pas montrer la mesure (null s'il le peut) : parts d'une moyenne, surfaces négatives.
     function obstacleDetail(type, mesure) {
-      var m = mesure || { type: 'compte' }, col = ctx.analyse().find(function (c) { return c.nom === m.champ; }) || {};
+      var m = mesure || { type: 'compte' }, col = ana().find(function (c) { return c.nom === m.champ; }) || {};
       var parts = type === 'treemap' || type === 'donut' || type === 'barres100';
-      var cd = ctx.analyse().find(function (c) { return c.nom === $('fDetail').value; }) || {};
+      var cd = ana().find(function (c) { return c.nom === $('fDetail').value; }) || {};
       if (type === 'histogramme') {
         if (cd.genre !== 'nombre') return 'un histogramme montre la distribution d’une colonne numérique — choisissez « Barres » pour « ' + $('fDetail').value + ' ».';
         if (!StatsKit.compatible(type, m) || (m.type === 'somme' && col.min != null && col.min < 0)) return 'un histogramme additionne les lignes de chaque intervalle ; une ' + m.type + (m.type === 'somme' ? ' de valeurs négatives' : '') + ' ne s’y prête pas — choisissez « Barres ».';
@@ -531,7 +549,7 @@
       part: 'Part d’une valeur (%)', compte: 'Nombre de lignes' };
     function ligneInfo(boite, d) {
       d = d || { type: 'moyenne' };
-      var cols = ctx.analyse().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
+      var cols = ana().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
       l.className = 'info-ligne'; l._orig = d;
       l.innerHTML = '<label>Mesure <select data-i="type">' + Object.keys(TYPES_INFO).map(function (k) { return '<option value="' + k + '">' + esc(TYPES_INFO[k]) + '</option>'; }).join('') + '</select></label>'
         + '<label data-i-champ>Colonne <select data-i="champ">' + options(cols, '—') + '</select></label>'
@@ -586,7 +604,7 @@
     function ligneIndic(d, boite) {
       boite = boite || 'kAutres';
       d = d || { libelle: '', mesure: { type: 'compte' } };
-      var m = d.mesure || {}, cols = ctx.analyse().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
+      var m = d.mesure || {}, cols = ana().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
       l.className = 'info-ligne indic-ligne'; l._orig = d;
       l.innerHTML = '<label>Libellé <input data-i="libelle" type="text" placeholder="(ex. Panier moyen)"></label>'
         + '<label>Mesure <select data-i="type">' + Object.keys(TYPES_INFO).map(function (k) { return '<option value="' + k + '">' + esc(TYPES_INFO[k]) + '</option>'; }).join('') + '</select></label>'
@@ -713,13 +731,15 @@
     // Instantané des champs du formulaire affiché : s'il n'a pas bougé, l'objet de départ est rendu TEL QUEL (JSON → Formulaire → JSON
     // sans retouche = JSON inchangé, même pour une mesure que le formulaire ne sait pas afficher, comme « max » ou « part » d'une tuile).
     function instantane() {
-      return [].map.call(document.querySelectorAll(genreDlg === 'kpi' ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) { return e.value; }).join('\u0001');
+      return [$('fJeu').value].concat([].map.call(document.querySelectorAll(genreDlg === 'kpi' ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) { return e.value; })).join('\u0001');
     }
     var base = null, depart = null;   // objet de départ de la fenêtre (origine ou dernier JSON valide) et instantané du formulaire rempli avec
     function depuisFormulaire(silencieux) {
       if (base && instantane() === depart) return copie(base);
       var o = genreDlg === 'kpi' ? construireKpi(silencieux) : construire(silencieux);
-      return o && base ? (genreDlg === 'kpi' ? fusionnerKpi(base, o) : fusionner(base, o)) : o;
+      o = o && base ? (genreDlg === 'kpi' ? fusionnerKpi(base, o) : fusionner(base, o)) : o;
+      if (o) { if (srcId) o.jeu = srcId; else delete o.jeu; }   // données d'un autre jeu (champ « Données »)
+      return o;
     }
 
     // ── Fenêtre « Ajouter / Modifier » une tuile (graphique ou indicateur) ──────
@@ -774,7 +794,9 @@
       try { t = JSON.parse($('fJson').value); } catch (err) { etatJson('JSON invalide : ' + err.message, 'err'); return; }
       errs = erreursJson(t);
       if (errs.length) { etatJson(errs[0] + (errs.length > 1 ? ' (+' + (errs.length - 1) + ')' : ''), 'err'); return; }
-      base = t; if (genreDlg === 'kpi') { viderKpi(); remplirKpi(t); } else remplir(t);
+      base = t;
+      if ((t.jeu || null) !== srcId) { fixerSource(t.jeu); majFormulaire(); }   // autre jeu : ses colonnes dans les listes
+      if (genreDlg === 'kpi') { viderKpi(); remplirKpi(t); } else remplir(t);
       selonType();
       depart = instantane(); dernierJson = $('fJson').value; erreurDlg(''); etatJson('✓ formulaire mis à jour', 'ok');
     }
@@ -800,7 +822,7 @@
     function ouvrirDlg(genre, k) {
       genreDlg = genre; edition = k === undefined ? null : k;
       var o = edition !== null ? liste()[edition] : null;
-      majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
+      fixerSource(o && o.jeu); majFormulaire(); selonType(); sousOnglet = 'donnees'; erreurDlg(''); afficherPanneaux(); clearTimeout(minuteurJson);
       if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { viderChamps(); remplirInfos($('fInfo'), []); remplirIndics([], 'fAutres'); if (o) remplir(o); }
       selonType();
       base = o ? copie(o) : null; depart = instantane();
@@ -876,6 +898,12 @@
     $('kFiltreChamp').addEventListener('change', function () { majFiltreVal(null, 'k'); selonType(); });
     $('fFond').addEventListener('change', function () { majCles(); selonType(); });
     $('formTuile').addEventListener('submit', enregistrer);
+    // Autre jeu choisi : listes de colonnes de ce jeu ; les réglages qui dépendent des colonnes repartent de zéro
+    $('fJeu').addEventListener('change', function () {
+      fixerSource(this.value); majFormulaire(); base = null;
+      if (genreDlg === 'kpi') viderKpi(); else viderChamps();
+      selonType(); jsonDepuisFormulaire();
+    });
     $('fAnnuler').addEventListener('click', fermerDlg);
     $('dlgFermer').addEventListener('click', fermerDlg);
     $('dlgTuile').addEventListener('close', function () { edition = null; surligner(); });

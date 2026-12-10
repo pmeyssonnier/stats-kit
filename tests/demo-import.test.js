@@ -96,5 +96,39 @@ const { ouvrirDemo, CSV } = require('./_demo');
   A(dx.l[0].date === '2025-03-15' && dx.l[0].quand === '2025-11-30 14:30' && dx.l[1].date === 'texte' && dx.l[1].quand === 45000 && dx.mois[0] === 3,
     'import Excel : cellules de date → « 2025-03-15 » (heure gardée), nombre ordinaire inchangé, colonne dérivée « mois » calculée → ' + JSON.stringify(dx));
 
+  // Classeur à plusieurs feuilles de données : fenêtre « Feuilles à importer » (feuille vide grisée, choix réunir / un jeu par feuille,
+  // Échap = annulé) ; feuille « donnees » choisie seule : sa configuration s'applique
+  const classeur = await p.evaluate(() => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ ville: 'Liège', n: 1 }, { ville: 'Namur', n: 2 }]), 'donnees');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ ville: 'Mons', n: 3, extra: 'x' }]), 'Juillet');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['vide']]), 'Notes');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume'], ['tuile', JSON.stringify({ type: 'kpi', titre: 'Villes', mesure: { type: 'distinct', champ: 'ville' } }), '']]), 'configuration');
+    return Array.from(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })));
+  });
+  const envoyer = async () => { await p.setInputFiles('#fichier', { name: 'mois.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from(classeur) }); await p.waitForSelector('#dlgFeuilles[open]'); };
+  const nJeux = () => p.evaluate(() => window.Demo.jeux.length);
+  const n0 = await nJeux();
+  await envoyer();
+  const fe = await p.evaluate(() => ({ li: [...document.querySelectorAll('#feuListe li')].map(l => { const i = l.querySelector('input'); return i.value + (i.checked ? '+' : '') + (i.disabled ? '!' : ''); }).join(),
+    mode: document.getElementById('feuMode').disabled, focus: document.activeElement.value }));
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => /annulé/.test(document.getElementById('message').textContent));
+  const annule = await nJeux() === n0;
+  await envoyer(); await p.click('#feuOk'); await p.waitForFunction(n => window.Demo.jeux.length === n + 1, n0);
+  const seule = await p.evaluate(() => ({ nom: window.Demo.courant().nom, t: window.Demo.courant().tuiles.map(t => t.titre).join(), n: window.Demo.courant().lignes.length }));
+  await envoyer(); await p.check('#feuListe input[value="Juillet"]');
+  const modeActif = await p.evaluate(() => !document.getElementById('feuMode').disabled);
+  await p.check('input[name="feuMode"][value="reunir"]'); await p.click('#feuOk'); await p.waitForFunction(n => window.Demo.jeux.length === n + 2, n0);
+  const reunies = await p.evaluate(() => { const j = window.Demo.courant(); return { nom: j.nom, cols: j.colonnes.join(), feuilles: j.lignes.map(l => l.feuille + ':' + l.ville + ':' + l.extra).join('|') }; });
+  await envoyer(); await p.click('#feuTout'); await p.click('#feuOk'); await p.waitForFunction(n => window.Demo.jeux.length === n + 4, n0);
+  const separes = await p.evaluate(() => ({ noms: window.Demo.jeux.slice(-2).map(j => j.nom + ':' + j.lignes.length).join('|'), msg: document.getElementById('message').textContent }));
+  A(fe.li === 'donnees+,Juillet,Notes!' && fe.mode && fe.focus === 'donnees' && annule,
+    'classeur à plusieurs feuilles : fenêtre de choix (feuille principale cochée, feuille vide grisée, mode grisé pour une feuille), Échap = rien importé → ' + JSON.stringify(fe));
+  A(seule.nom === 'mois (importé)' && seule.t === 'Villes' && seule.n === 2, 'feuille « donnees » seule : configuration du classeur appliquée → ' + JSON.stringify(seule));
+  A(modeActif && reunies.nom === 'mois — donnees + Juillet (importé)' && reunies.cols === 'feuille,ville,n,extra' && reunies.feuilles === 'donnees:Liège:|donnees:Namur:|Juillet:Mons:x',
+    'deux feuilles réunies : un jeu, colonnes réunies, colonne « feuille » d’origine → ' + JSON.stringify(reunies));
+  A(separes.noms === 'mois — donnees (importé):2|mois — Juillet (importé):1' && /en 2 jeux/.test(separes.msg),
+    'un jeu par feuille : un jeu par feuille cochée (feuille vide ignorée) → ' + JSON.stringify(separes));
+
   await fin();
 })();

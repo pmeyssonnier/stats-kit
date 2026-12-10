@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=4a7c823782">
+<link rel="stylesheet" href="app.css?v=a7a29b9311">
 </head>
 <body>
 <header class="bandeau">
@@ -101,6 +101,9 @@
   </section>
 
   <section id="pTableau" role="tabpanel" aria-labelledby="tTableau" hidden>
+    <div id="ongletsTableaux" class="onglets sous-onglets onglets-tableaux" role="tablist" aria-label="Tableaux de données du tableau de bord" hidden></div>
+    <p id="tableauAutre" class="tableau-autre" hidden><span id="tableauAutreTexte"></span>
+      <button type="button" id="btnOuvrirTableau" class="bouton clair petit" title="Afficher ce jeu dans la page (ses tuiles, ses réglages)">Ouvrir ce jeu</button></p>
     <div class="outils-tableau">
       <button type="button" id="btnDerivee" class="bouton clair"><span aria-hidden="true">+</span> Colonne dérivée</button>
       <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
@@ -127,6 +130,7 @@
       <button type="button" class="icone" id="dlgFermer" aria-label="Fermer sans enregistrer">✕</button></div>
     <div class="dlg-corps">
     <div class="dlg-form">
+    <label class="f-jeu">Données <select id="fJeu" title="Jeu de données lu par la tuile : celui de la page, ou un autre (tuiles de plusieurs jeux dans un même tableau de bord)"></select></label>
     <div id="pForm">
       <div class="onglets sous-onglets" id="ongletsForm" role="tablist" aria-label="Réglages de la tuile">
         <button type="button" role="tab" id="tDonnees" data-sous="donnees" aria-controls="sDonnees" aria-selected="true">Données</button>
@@ -276,6 +280,22 @@
   </form>
 </dialog>
 
+<dialog id="dlgFeuilles" class="dlg-confirmer dlg-colonnes" aria-labelledby="feuTitre" aria-describedby="feuAide">
+  <form method="dialog">
+    <h2 id="feuTitre">Feuilles à importer</h2>
+    <p id="feuAide">Ce classeur contient plusieurs feuilles de données. Cochez celles à importer.</p>
+    <div class="col-outils"><button type="button" class="lien" id="feuTout">Tout cocher</button> <button type="button" class="lien" id="feuAucune">Tout décocher</button></div>
+    <ul id="feuListe" class="col-liste"></ul>
+    <fieldset id="feuMode" class="feu-mode" disabled>
+      <legend>Plusieurs feuilles</legend>
+      <label><input type="radio" name="feuMode" value="separes" checked> Un jeu par feuille</label>
+      <label><input type="radio" name="feuMode" value="reunir"> Réunir dans un seul jeu (colonne « feuille » ajoutée)</label>
+    </fieldset>
+    <div id="feuEtat" class="hier-etat" role="status" aria-live="polite"></div>
+    <div class="dlg-pied"><button type="submit" value="non" class="bouton clair">Annuler</button>
+      <button type="submit" value="oui" id="feuOk" class="bouton plein">Importer</button></div>
+  </form>
+</dialog>
 <dialog id="dlgColonnes" class="dlg-confirmer dlg-colonnes" aria-labelledby="colTitre" aria-describedby="colAide">
   <form method="dialog">
     <h2 id="colTitre">Colonnes du jeu</h2>
@@ -331,18 +351,18 @@
 <script src="fonds/monde.js?v=c6579370a8"></script>
 <script src="fonds/belgique.js?v=8bcfc5e77b"></script>
 <script src="js/pays.js?v=fa0747ea48"></script>
-<script src="js/spec.js?v=1bb0c9e38c"></script>
+<script src="js/spec.js?v=034d0367a1"></script>
 <script src="js/auto.js?v=4eece701f7"></script>
-<script src="js/io.js?v=08a0d81144"></script>
+<script src="js/io.js?v=13cf982140"></script>
 <script src="js/tableau.js?v=bd341b6c33"></script>
-<script src="js/formulaire.js?v=8cabded855"></script>
-<script src="js/selecteurs.js?v=50b42b2390"></script>
+<script src="js/formulaire.js?v=196e98f187"></script>
+<script src="js/selecteurs.js?v=2a82d17dea"></script>
 <script src="js/dictionnaire.js?v=2ae4e4ec6e"></script>
 <script src="js/colonnes.js?v=9d89ff973c"></script>
 <script src="js/qualite.js?v=9cb1145370"></script>
-<script src="js/stockage.js?v=77c7fade7f"></script>
-<script src="js/derivees.js?v=fa725d9564"></script>
+<script src="js/stockage.js?v=15e563e729"></script>
+<script src="js/derivees.js?v=58c4beb75b"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=e0791c98f1"></script>
+<script src="js/app.js?v=0aa9b62765"></script>
 </body>
 </html>

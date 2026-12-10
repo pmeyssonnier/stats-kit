@@ -51,6 +51,17 @@
       var cle = a.map(cleSel).join(SEP);
       return cacheFiltre[cle] || (cacheFiltre[cle] = filtrer(ctx.courant().lignes, a));
     }
+    // Tuile qui lit un AUTRE jeu (t.jeu) : sélecteurs actifs dont ce jeu a toutes les colonnes (hors horsSelecteurs), et ses lignes filtrées.
+    function actifsPour(jeu, o) {
+      var hors = (o && o.horsSelecteurs) || [];
+      return actifs().filter(function (s) { return hors.indexOf(cleSel(s)) < 0 && niveaux(s).every(function (c) { return jeu.colonnes.indexOf(c) >= 0; }); });
+    }
+    function lignesJeu(jeu, o) {
+      var a = actifsPour(jeu, o);
+      if (!a.length) return jeu.lignes;
+      var cle = '\u0002' + jeu.id + SEP + a.map(cleSel).join(SEP);
+      return cacheFiltre[cle] || (cacheFiltre[cle] = filtrer(jeu.lignes, a));
+    }
     function resumeValeurs(v, n) { return !v || !v.length ? 'toutes' : v.length <= n ? v.join(', ') : v.slice(0, n - 1).join(', ') + ' + ' + (v.length - n + 1) + ' autres'; }
     function resumeSel(s, n) { var ch = champs(), nv = niveaux(s); return resumeValeurs(chemins(s).map(function (c) { return libVal(ch, nv[c.length - 1], c[c.length - 1]); }), n); }
     // Arbre des valeurs (toutes les lignes) ; n = nombre de lignes une fois appliqués les AUTRES sélecteurs (0 : grisée).
@@ -354,7 +365,7 @@
 
 
     return {
-      lignesPour: lignesPour, actifs: actifs, cle: cleSel, nom: nomSel, resume: resumeSel, barre: barreSelecteurs,
+      lignesPour: lignesPour, lignesJeu: lignesJeu, actifsPour: actifsPour, actifs: actifs, cle: cleSel, nom: nomSel, resume: resumeSel, barre: barreSelecteurs,
       viderCache: function () { cacheFiltre = {}; }, replier: function () { deplies = {}; },
       // Tous les sélecteurs vidés (ils restent, sans choix) : toutes les lignes (ex. « Afficher toutes les lignes » après un import filtré)
       toutAfficher: function () { (ctx.courant().selecteurs || []).forEach(function (s) { fixerChemins(s, []); }); cacheFiltre = {}; apresSel(); },

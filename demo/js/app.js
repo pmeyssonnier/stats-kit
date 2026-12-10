@@ -28,6 +28,14 @@
   // de l'origine. Relue avec la même validation que l'onglet JSON : un jeu dont une tuile est refusée repart de l'origine.
   // Ancien format (liste « kpis » à part) : converti (DemoSpec.migrer, les KPI deviennent des tuiles en tête).
   var CLE_CONFIG = 'statskit-demo.config';
+  // Tuile d'un autre jeu (t.jeu) : colonnes de ce jeu pour la validation (js/spec.js) ; undefined tant que les jeux importés ne
+  // sont pas rechargés (le jeu peut être l'un d'eux), null s'il n'existe pas.
+  var importsCharges = false;
+  DemoSpec.colonnesJeu = function (id) {
+    var j = trouverJeu(id);
+    return j ? j.colonnes : importsCharges && jeux ? null : undefined;
+  };
+  function trouverJeu(id) { return (jeux || []).concat(masques || []).find(function (j) { return j.id === id; }) || null; }
   var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
@@ -73,7 +81,7 @@
     var retires = jeux.filter(function (j) { return prefs.masques.indexOf(j.id) >= 0; });
     if (retires.length < jeux.length) retires.forEach(function (j) { masques.push(j); jeux.splice(jeux.indexOf(j), 1); });
   }
-  var courant = jeux[0], onglet = 'graphes', analyse = [], nImport = 0;
+  var courant = jeux[0], tableauVu = null, onglet = 'graphes', analyse = [], nImport = 0;
   var palettePage = '';
 
   var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
@@ -183,7 +191,7 @@
     if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
-  function choisir(jeu) { courant = jeu; jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; tableauVu = null; jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -192,6 +200,26 @@
     });
     $('pGraphes').hidden = onglet !== 'graphes'; $('pTableau').hidden = onglet !== 'tableau';
   }
+
+  // ── Onglets de l'onglet Tableau : un par tableau de données du tableau de bord ─────
+  // Le jeu de la page, les autres feuilles importées du même classeur (même lot), puis les jeux lus par ses tuiles (t.jeu).
+  var anaAutres = new WeakMap();
+  function tableauxPage() {
+    var l = [courant], ajout = function (j) { if (j && l.indexOf(j) < 0) l.push(j); };
+    if (courant.lot) jeux.forEach(function (j) { if (j.lot === courant.lot) ajout(j); });
+    courant.tuiles.forEach(function (t) { if (t.jeu) ajout(trouverJeu(t.jeu)); });
+    return l;
+  }
+  function ongletsTableaux(liste, vu) {
+    var o = $('ongletsTableaux');
+    o.hidden = liste.length < 2;
+    o.innerHTML = liste.length < 2 ? '' : liste.map(function (j) {
+      var a = j === vu;
+      return '<button type="button" role="tab" data-jeu="' + esc(j.id) + '" aria-selected="' + a + '" tabindex="' + (a ? 0 : -1) + '" aria-controls="tableau"'
+        + ' title="' + esc(j.nom) + ' — ' + j.lignes.length.toLocaleString('fr-BE') + ' lignes">' + (j === courant ? '' : '<span aria-hidden="true">📂 </span>') + esc(j.nom) + '</button>';
+    }).join('');
+  }
+  function voirTableau(id) { tableauVu = id === courant.id ? null : id; rendu(); var b = document.querySelector('#ongletsTableaux [aria-selected="true"]'); if (b) b.focus(); }
 
   // ── Sélecteurs (barre au-dessus des onglets) et hiérarchies (fenêtre « Niveaux ») → js/selecteurs.js ──
   // ── Colonnes dérivées : fenêtre « Créer une colonne dérivée » (onglet Tableau) → js/derivees.js ──
@@ -206,6 +234,17 @@
     majOnglets(); sel.barre(); dico.bandeau();
     $('btnOrigine').hidden = !modifie(courant);
     if (onglet === 'tableau') {
+      var liste = tableauxPage(), vu = liste.filter(function (j) { return j.id === tableauVu; })[0] || courant;
+      ongletsTableaux(liste, vu);
+      $('pTableau').classList.toggle('autre-tableau', vu !== courant); $('tableauAutre').hidden = vu === courant;
+      if (vu !== courant) {   // tableau d'un autre jeu du tableau de bord : lecture seule, sélecteurs de la page appliqués si ses colonnes y sont
+        var lv = sel.lignesJeu(vu, null), fa = sel.actifsPour(vu, null);
+        $('tableauAutreTexte').textContent = '« ' + vu.nom + ' » : ' + (lv.length !== vu.lignes.length ? lv.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
+          + vu.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + vu.colonnes.length + ' colonnes'
+          + (fa.length ? ' (sélecteurs de la page appliqués : ' + fa.map(function (s) { return sel.nom(s); }).join(', ') + ')' : '') + '.';
+        if (!anaAutres.has(vu)) anaAutres.set(vu, DemoAuto.colonnes(vu.lignes));
+        DemoTableau.dessiner($('tableau'), lv === vu.lignes ? vu : Object.assign({}, vu, { lignes: lv }), anaAutres.get(vu)); return;
+      }
       derivees.listeDerivees(); dico.listeChamps(); cols.liste(); qual.panneau(); page = qual.filtrer(page);
       DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return;
     }
@@ -226,17 +265,24 @@
       if (t.type === 'kpi' && t.couleur) carte.style.setProperty('--sk-kpi', t.couleur);   // liseré du KPI
       var bloc = carte.querySelector('.bloc');
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
-      var lignesT = DemoSpec.lignesDe(t, sel.lignesPour(t));
-      // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
-      var conf = DemoSpec.versConfig(DemoSpec.avecChamps(t, champsJeu, DemoSpec.lignesDe(t, courant.lignes)));
-      if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
-      // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
-      var f = sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
-      if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
-      if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
-      conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
-      try { StatsKit.bloc(bloc, lignesT, conf); }
-      catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
+      // Données de la tuile : celles du jeu courant, ou d'un autre jeu (t.jeu : tuiles de plusieurs jeux dans un même tableau de bord)
+      var src = t.jeu && t.jeu !== courant.id ? trouverJeu(t.jeu) : courant, autre = src !== courant, f = [], pb = '';
+      if (!src) pb = importsCharges ? 'Jeu de données « ' + t.jeu + ' » introuvable (supprimé ?). Modifiez la tuile pour choisir un autre jeu, ou supprimez-la.' : 'Chargement du jeu de données…';
+      else if (autre) { var ej = DemoSpec.erreurs(t, src.colonnes); if (ej.length) pb = 'Tuile impossible à dessiner avec « ' + src.nom + ' » : ' + ej[0]; }
+      if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
+      else {
+        var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
+        // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
+        var conf = DemoSpec.versConfig(DemoSpec.avecChamps(t, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
+        if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
+        // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
+        f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
+        if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
+        if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
+        conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
+        try { StatsKit.bloc(bloc, lignesT, conf); }
+        catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
+      }
       // ✏️ et ✕ en haut à droite, à côté du ⬇ PNG de StatsKit (data-sk-hors-image : absents de l'image exportée)
       var tete = bloc.querySelector('.sk-entete');
       if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
@@ -252,6 +298,11 @@
         + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
+      // Tuile d'un autre jeu : son nom sous le titre (aussi dans l'image exportée)
+      if (autre && src) {
+        var srcNote = document.createElement('p'); srcNote.className = 'tuile-source'; srcNote.textContent = '📂 ' + src.nom; srcNote.title = 'Données du jeu « ' + src.nom + ' »';
+        tete.parentNode.insertBefore(srcNote, tete.nextSibling);
+      }
       // Sélecteurs qui filtrent cette tuile : rappelés sous le titre (pas dans un KPI d'un chiffre : la barre des sélecteurs suffit)
       if (f.length && !chiffre) {
         var note = document.createElement('p'); note.className = 'tuile-filtre';
@@ -356,15 +407,59 @@
   });
 
   // ── Import / export ──────────────────────────────────────────────────────────
+  // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
+  function nouveauJeu(r, fichier, lot) {
+    var prop = r.config ? null : DemoAuto.proposer(r.lignes);
+    var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
+      lot: lot || null, description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
+      tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
+      derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
+    appliquerDerivees(jeu); jeux.push(jeu);
+    return jeu;
+  }
+  // Fenêtre « Feuilles à importer » (classeur à plusieurs feuilles de données) → Promise<{ feuilles, reunir } | null>
+  function choisirFeuilles(infos, principale) {
+    return new Promise(function (ok) {
+      var d = $('dlgFeuilles'), retour = document.activeElement;
+      $('feuListe').innerHTML = infos.map(function (f) {
+        return '<li><label><input type="checkbox" value="' + esc(f.nom) + '"' + (f.nom === principale ? ' checked' : '') + (f.lignes ? '' : ' disabled') + '>'
+          + '<span>' + esc(f.nom) + '</span><span class="col-info">' + f.lignes.toLocaleString('fr-BE') + ' ligne' + (f.lignes > 1 ? 's' : '') + ' · ' + f.colonnes + ' colonne' + (f.colonnes > 1 ? 's' : '') + '</span></label></li>';
+      }).join('');
+      var cases = function () { return Array.prototype.slice.call($('feuListe').querySelectorAll('input:not(:disabled)')); };
+      var etat = function () {
+        var n = cases().filter(function (i) { return i.checked; }).length;
+        $('feuMode').disabled = n < 2; $('feuOk').disabled = !n;
+        $('feuEtat').textContent = n ? n + ' feuille' + (n > 1 ? 's' : '') + ' cochée' + (n > 1 ? 's' : '') : 'Cochez au moins une feuille.';
+      };
+      var tout = function (v) { return function () { cases().forEach(function (i) { i.checked = v; }); etat(); }; };
+      $('feuTout').onclick = tout(true); $('feuAucune').onclick = tout(false); $('feuListe').onchange = etat;
+      d.querySelector('input[name="feuMode"][value="separes"]').checked = true;
+      d.returnValue = ''; etat();
+      d.addEventListener('close', function fin() {
+        d.removeEventListener('close', fin);
+        if (retour && retour.isConnected) retour.focus();
+        if (d.returnValue !== 'oui') { ok(null); return; }
+        ok({ feuilles: cases().filter(function (i) { return i.checked; }).map(function (i) { return i.value; }),
+          reunir: d.querySelector('input[name="feuMode"]:checked').value === 'reunir' });
+      });
+      d.showModal(); (cases().find(function (i) { return i.checked; }) || cases()[0] || $('feuOk')).focus();
+    });
+  }
   function importer(fichier) {
     message('Lecture de « ' + fichier.name + ' »…');
-    DemoIO.lire(fichier).then(function (r) {
-      if (!r.lignes.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
-      var prop = DemoAuto.proposer(r.lignes);
-      var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu, description: 'Importé de « ' + fichier.name + ' ».', lignes: r.lignes, colonnes: r.colonnes,
-        tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
-        derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
-      appliquerDerivees(jeu); jeux.push(jeu); choisir(jeu);
+    return DemoIO.lireFeuilles(fichier, choisirFeuilles).then(function (liste) {
+      if (!liste.length) { message('Import annulé : aucune feuille choisie.'); return; }
+      var pleins = liste.filter(function (x) { return x.lignes.length; });
+      if (!pleins.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
+      if (pleins.length > 1) {   // un jeu par feuille : le premier est affiché
+        var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
+        choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
+        message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
+        return;
+      }
+      var r = pleins[0], jeu = nouveauJeu(r, fichier);
+      choisir(jeu);
       garderImporte(jeu, true, true);
       // Sélection reprise du fichier (sélecteurs avec des choix) : dite clairement, avec le nombre de lignes affichées, et annulable
       var filtres = sel.actifs(), vues = filtres.length ? sel.lignesPour(null).length : jeu.lignes.length;
@@ -393,7 +488,7 @@
     return DemoStockage.lire().then(function (liste) {
       liste.forEach(function (g) {
         if (jeux.concat(masques).some(function (j) { return j.id === g.id; })) return;
-        var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, description: g.description,
+        var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, lot: g.lot || null, description: g.description,
           lignes: g.lignes, colonnes: g.colonnes.slice(), selecteurs: [], derivees: [], champs: {}, ignorees: [], retirees: [] };
         nImport = Math.max(nImport, g.n || 0);
         var okDer = Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)
@@ -408,7 +503,9 @@
         jeux.push(jeu);
         if (jeuVoulu === jeu.id) choisir(jeu);
       });
+      importsCharges = true;
       if (liste.length) majSelecteur();
+      rendu();   // tuiles qui lisent un jeu importé : dessinées maintenant qu'il est là
       return liste.length;
     });
   }
@@ -418,6 +515,7 @@
     courant: function () { return courant; },
     reanalyser: function (jeu) { if (jeu === courant) analyse = DemoAuto.colonnes(jeu.lignes); },
     analyse: function () { return analyse; }, choisir: function (jeu) { choisir(jeu); },
+    jeux: function () { return jeux; }, jeu: function (id) { return trouverJeu(id); },
     garderConfig: garderConfig, rendu: function () { rendu(); }, message: message, libSelecteur: function (s) { return sel.cle(s); },
     appliquerDerivees: appliquerDerivees,
   };
@@ -450,7 +548,8 @@
   $('btnXlsx').addEventListener('click', function () {
     var b = this; if (!window.XLSX) message('Préparation du module Excel…');
     b.disabled = true;
-    DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).', 'ok'); })
+    var autres = courant.tuiles.length - DemoIO.tuilesPropres(courant).length;
+    DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).' + (autres ? ' ' + autres + ' tuile' + (autres > 1 ? 's' : '') + ' d’un autre jeu de données non exportée' + (autres > 1 ? 's : leurs' : ' : ses') + ' données ne sont pas dans ce fichier.' : ''), 'ok'); })
       .catch(function (err) { message('Export Excel impossible : ' + (err && err.message ? err.message : err), 'alerte'); })
       .then(function () { b.disabled = false; });
   });
@@ -515,6 +614,13 @@
   document.addEventListener('pointerdown', function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });
   window.addEventListener('resize', function () { fermerMenuTuile(false); });
   window.addEventListener('scroll', function () { fermerMenuTuile(false); }, { passive: true });
+  $('ongletsTableaux').addEventListener('click', function (e) { var b = e.target.closest('[role="tab"]'); if (b) voirTableau(b.dataset.jeu); });
+  $('ongletsTableaux').addEventListener('keydown', function (e) {
+    var l = Array.prototype.slice.call(this.querySelectorAll('[role="tab"]')), k = l.indexOf(document.activeElement);
+    var d = { ArrowRight: 1, ArrowLeft: -1, Home: -k, End: l.length - 1 - k }[e.key]; if (d == null || k < 0) return;
+    e.preventDefault(); voirTableau(l[(k + d + l.length) % l.length].dataset.jeu);
+  });
+  $('btnOuvrirTableau').addEventListener('click', function () { var j = trouverJeu(tableauVu); if (j && jeux.indexOf(j) >= 0) choisir(j); });
   $('ongletsPage').addEventListener('click', function (e) {
     var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); rendu(); b.focus();
   });
