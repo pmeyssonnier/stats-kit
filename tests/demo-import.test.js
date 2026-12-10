@@ -121,14 +121,15 @@ const { ouvrirDemo, CSV } = require('./_demo');
   await p.check('input[name="feuMode"][value="reunir"]'); await p.click('#feuOk'); await p.waitForFunction(n => window.Demo.jeux.length === n + 2, n0);
   const reunies = await p.evaluate(() => { const j = window.Demo.courant(); return { nom: j.nom, cols: j.colonnes.join(), feuilles: j.lignes.map(l => l.feuille + ':' + l.ville + ':' + l.extra).join('|') }; });
   await envoyer(); await p.click('#feuTout'); await p.click('#feuOk'); await p.waitForFunction(n => window.Demo.jeux.length === n + 4, n0);
-  const separes = await p.evaluate(() => ({ noms: window.Demo.jeux.slice(-2).map(j => j.nom + ':' + j.lignes.length).join('|'), msg: document.getElementById('message').textContent }));
+  const separes = await p.evaluate(() => ({ noms: window.Demo.jeux.slice(-2).map(j => j.nom + ':' + j.lignes.length).join('|'), msg: document.getElementById('message').textContent,
+    tuiles: window.Demo.jeux.slice(-2).map(j => j.tuiles.map(t => t.titre).indexOf('Villes') >= 0).join() }));
   A(fe.li === 'donnees+,Juillet,Notes!' && fe.mode && fe.focus === 'donnees' && annule,
     'classeur à plusieurs feuilles : fenêtre de choix (feuille principale cochée, feuille vide grisée, mode grisé pour une feuille), Échap = rien importé → ' + JSON.stringify(fe));
   A(seule.nom === 'mois (importé)' && seule.t === 'Villes' && seule.n === 2, 'feuille « donnees » seule : configuration du classeur appliquée → ' + JSON.stringify(seule));
   A(modeActif && reunies.nom === 'mois — donnees + Juillet (importé)' && reunies.cols === 'feuille,ville,n,extra' && reunies.feuilles === 'donnees:Liège:|donnees:Namur:|Juillet:Mons:x',
     'deux feuilles réunies : un jeu, colonnes réunies, colonne « feuille » d’origine → ' + JSON.stringify(reunies));
-  A(separes.noms === 'mois — donnees (importé):2|mois — Juillet (importé):1' && /en 2 jeux/.test(separes.msg),
-    'un jeu par feuille : un jeu par feuille cochée (feuille vide ignorée) → ' + JSON.stringify(separes));
+  A(separes.noms === 'mois — donnees (importé):2|mois — Juillet (importé):1' && /en 2 jeux/.test(separes.msg) && separes.tuiles === 'true,false' && /feuille « configuration » pour la feuille principale/.test(separes.msg),
+    'un jeu par feuille : un jeu par feuille cochée (feuille vide ignorée), configuration appliquée à la feuille principale → ' + JSON.stringify(separes));
 
   await fin();
 })();

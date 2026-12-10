@@ -455,7 +455,7 @@
         var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
         choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
         message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
-          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles proposées automatiquement. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
         return;
       }
       var r = pleins[0], jeu = nouveauJeu(r, fichier);

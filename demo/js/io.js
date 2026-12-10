@@ -228,7 +228,7 @@
         if (noms.length === 1 || !choix.reunir) {
           return noms.map(function (n) {
             var f = lues[n], r = { nom: noms.length === 1 && n === c.principale ? nom : nom + ' — ' + n, colonnes: f.colonnes, lignes: f.lignes, ignorees: 0, feuille: n };
-            return n === c.principale && noms.length === 1 ? appliquerConfig(c.wb, r) : r;
+            return n === c.principale ? appliquerConfig(c.wb, r) : r;   // la configuration vaut pour la feuille principale, seule ou avec d'autres
           });
         }
         // Réunies : colonnes de toutes les feuilles (même nom = même colonne), colonne « feuille » en tête
