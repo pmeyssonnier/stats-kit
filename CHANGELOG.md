@@ -23,6 +23,11 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Tuiles de plusieurs jeux dans un même tableau de bord** : le champ « Données » en tête de la fenêtre d'une tuile choisit
+  un autre jeu (importé ou de démonstration) ; la tuile le calcule sur ses lignes et l'indique sous son titre (« 📂 nom »).
+  Les sélecteurs de la page s'appliquent si ce jeu a leurs colonnes. Une source supprimée est signalée sur la tuile. Ces
+  tuiles ne sont pas exportées dans le classeur Excel (leurs données n'y sont pas) ; le message d'export le dit. Clé `jeu`
+  d'une tuile.
 - **Choix des feuilles d'un classeur** : un fichier Excel à plusieurs feuilles de données ouvre la fenêtre « Feuilles à importer »
   (lignes et colonnes de chaque feuille, feuilles vides grisées). Une ou plusieurs feuilles : un jeu par feuille, ou réunies en
   un seul jeu (colonnes réunies, colonne `feuille` d'origine). La feuille `configuration` vaut pour la feuille `donnees` importée

@@ -313,6 +313,8 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .sel-ajout { font: inherit; font-size: 13px; min-height: 34px; max-width: 100%; padding: 5px 8px; border: 1px dashed var(--c-bordure);
   border-radius: var(--rayon-rond); background: var(--c-surface); color: var(--c-texte-2); cursor: pointer; }
 .tuile-filtre { margin: -6px 0 8px; font-size: 12px; color: var(--c-accent); }
+.tuile-source { margin: -6px 0 8px; font-size: 12px; color: var(--c-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carte-kpi .tuile-source { margin: -2px 0 4px; }
 @media (pointer: coarse) { .sel > summary, .sel-ajout { min-height: 44px; } .sel-v { min-height: 36px; } .sel-pli { width: 32px; height: 36px; } }
 @media (max-width: 760px) {
   .filtres { position: relative; }
@@ -437,3 +439,7 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
   color: var(--c-texte); font: inherit; text-align: left; cursor: pointer; }
 .menu-tuile button:hover, .menu-tuile button:focus-visible { background: var(--c-surface-2); }
 .menu-tuile .menu-suppr { color: var(--c-alerte); }
+/* Fenêtre de tuile : champ « Données » (jeu lu par la tuile : celui de la page ou un autre) */
+.f-jeu { display: flex; align-items: center; gap: var(--esp-2); margin: 0 0 10px; font-size: 12px; color: var(--c-texte-2); }
+.f-jeu select { flex: 1; font: inherit; font-size: 14px; padding: 6px 8px; min-height: 36px; border-radius: var(--rayon-s); border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }
+@media (pointer: coarse) { .f-jeu select { min-height: 44px; } }

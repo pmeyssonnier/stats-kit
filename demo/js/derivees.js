@@ -53,7 +53,7 @@
   // Une colonne dérivée sert-elle à une tuile (KPI compris) ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
   function usagesColonne(jeu, nom, libSel) {
     var cite = function (o) { var trouve = false; JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre') trouve = true; return v; }); return trouve; };
-    return jeu.tuiles.filter(cite).map(function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; })
+    return jeu.tuiles.filter(function (t) { return (t.jeu == null || t.jeu === jeu.id) && cite(t); }).map(function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; })
       .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }));
   }
 

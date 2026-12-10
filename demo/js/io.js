@@ -135,7 +135,7 @@
         return;
       }
       if (genre === 'kpi') { var t = DemoSpec.depuisKpi(obj); if (DemoSpec.valide(t, colonnes)) kpis.push(t); else ignorees++; }   // ancien format
-      else if (genre === 'tuile' && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
+      else if (genre === 'tuile' && obj && obj.jeu == null && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);   // tuile d'un autre jeu (jeu) : jamais reprise
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
@@ -280,13 +280,15 @@
     });
     return aoa;
   }
+  // Tuiles du jeu lui-même : celles qui lisent un autre jeu (t.jeu) ne sont pas exportées (son identifiant ne vaut que dans ce navigateur)
+  function tuilesPropres(jeu) { return (jeu.tuiles || []).filter(function (t) { return t.jeu == null || t.jeu === jeu.id; }); }
   function exporterXlsx(jeu) { return chargerXlsx().then(function () { ecrireXlsx(jeu); }); }
   function ecrireXlsx(jeu) {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
       .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
-      .concat((jeu.tuiles || []).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
+      .concat(tuilesPropres(jeu).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))   // pas celles d'un autre jeu
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
       .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; }).map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
@@ -309,5 +311,5 @@
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, chargerXlsx: chargerXlsx };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, tuilesPropres: tuilesPropres, chargerXlsx: chargerXlsx };
 })(typeof window !== 'undefined' ? window : globalThis);

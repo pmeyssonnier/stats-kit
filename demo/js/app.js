@@ -28,6 +28,14 @@
   // de l'origine. Relue avec la même validation que l'onglet JSON : un jeu dont une tuile est refusée repart de l'origine.
   // Ancien format (liste « kpis » à part) : converti (DemoSpec.migrer, les KPI deviennent des tuiles en tête).
   var CLE_CONFIG = 'statskit-demo.config';
+  // Tuile d'un autre jeu (t.jeu) : colonnes de ce jeu pour la validation (js/spec.js) ; undefined tant que les jeux importés ne
+  // sont pas rechargés (le jeu peut être l'un d'eux), null s'il n'existe pas.
+  var importsCharges = false;
+  DemoSpec.colonnesJeu = function (id) {
+    var j = trouverJeu(id);
+    return j ? j.colonnes : importsCharges && jeux ? null : undefined;
+  };
+  function trouverJeu(id) { return (jeux || []).concat(masques || []).find(function (j) { return j.id === id; }) || null; }
   var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
@@ -226,17 +234,24 @@
       if (t.type === 'kpi' && t.couleur) carte.style.setProperty('--sk-kpi', t.couleur);   // liseré du KPI
       var bloc = carte.querySelector('.bloc');
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
-      var lignesT = DemoSpec.lignesDe(t, sel.lignesPour(t));
-      // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
-      var conf = DemoSpec.versConfig(DemoSpec.avecChamps(t, champsJeu, DemoSpec.lignesDe(t, courant.lignes)));
-      if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
-      // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
-      var f = sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
-      if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
-      if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
-      conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
-      try { StatsKit.bloc(bloc, lignesT, conf); }
-      catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
+      // Données de la tuile : celles du jeu courant, ou d'un autre jeu (t.jeu : tuiles de plusieurs jeux dans un même tableau de bord)
+      var src = t.jeu && t.jeu !== courant.id ? trouverJeu(t.jeu) : courant, autre = src !== courant, f = [], pb = '';
+      if (!src) pb = importsCharges ? 'Jeu de données « ' + t.jeu + ' » introuvable (supprimé ?). Modifiez la tuile pour choisir un autre jeu, ou supprimez-la.' : 'Chargement du jeu de données…';
+      else if (autre) { var ej = DemoSpec.erreurs(t, src.colonnes); if (ej.length) pb = 'Tuile impossible à dessiner avec « ' + src.nom + ' » : ' + ej[0]; }
+      if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
+      else {
+        var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
+        // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
+        var conf = DemoSpec.versConfig(DemoSpec.avecChamps(t, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
+        if (conf.palette == null && palettePage) { conf.palette = palettePage; conf.imposerPalette = true; }
+        // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
+        f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
+        if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
+        if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
+        conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
+        try { StatsKit.bloc(bloc, lignesT, conf); }
+        catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
+      }
       // ✏️ et ✕ en haut à droite, à côté du ⬇ PNG de StatsKit (data-sk-hors-image : absents de l'image exportée)
       var tete = bloc.querySelector('.sk-entete');
       if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
@@ -252,6 +267,11 @@
         + '<button type="button" class="tuile-ico" data-modifier="' + k + '" title="Modifier" aria-label="Modifier la tuile « ' + nom + ' »">✏️</button>'
         + '<button type="button" class="tuile-ico" data-supprimer="' + k + '" title="Supprimer" aria-label="Supprimer la tuile « ' + nom + ' »">✕</button>';
       tete.appendChild(act);
+      // Tuile d'un autre jeu : son nom sous le titre (aussi dans l'image exportée)
+      if (autre && src) {
+        var srcNote = document.createElement('p'); srcNote.className = 'tuile-source'; srcNote.textContent = '📂 ' + src.nom; srcNote.title = 'Données du jeu « ' + src.nom + ' »';
+        tete.parentNode.insertBefore(srcNote, tete.nextSibling);
+      }
       // Sélecteurs qui filtrent cette tuile : rappelés sous le titre (pas dans un KPI d'un chiffre : la barre des sélecteurs suffit)
       if (f.length && !chiffre) {
         var note = document.createElement('p'); note.className = 'tuile-filtre';
@@ -452,7 +472,9 @@
         jeux.push(jeu);
         if (jeuVoulu === jeu.id) choisir(jeu);
       });
+      importsCharges = true;
       if (liste.length) majSelecteur();
+      rendu();   // tuiles qui lisent un jeu importé : dessinées maintenant qu'il est là
       return liste.length;
     });
   }
@@ -462,6 +484,7 @@
     courant: function () { return courant; },
     reanalyser: function (jeu) { if (jeu === courant) analyse = DemoAuto.colonnes(jeu.lignes); },
     analyse: function () { return analyse; }, choisir: function (jeu) { choisir(jeu); },
+    jeux: function () { return jeux; }, jeu: function (id) { return trouverJeu(id); },
     garderConfig: garderConfig, rendu: function () { rendu(); }, message: message, libSelecteur: function (s) { return sel.cle(s); },
     appliquerDerivees: appliquerDerivees,
   };
@@ -494,7 +517,8 @@
   $('btnXlsx').addEventListener('click', function () {
     var b = this; if (!window.XLSX) message('Préparation du module Excel…');
     b.disabled = true;
-    DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).', 'ok'); })
+    var autres = courant.tuiles.length - DemoIO.tuilesPropres(courant).length;
+    DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).' + (autres ? ' ' + autres + ' tuile' + (autres > 1 ? 's' : '') + ' d’un autre jeu de données non exportée' + (autres > 1 ? 's : leurs' : ' : ses') + ' données ne sont pas dans ce fichier.' : ''), 'ok'); })
       .catch(function (err) { message('Export Excel impossible : ' + (err && err.message ? err.message : err), 'alerte'); })
       .then(function () { b.disabled = false; });
   });
