@@ -23,6 +23,10 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Palette de la page et couleurs des libellés** : une palette choisie en haut de la page remplaçait toutes les couleurs, y
+  compris celles réglées dans « Libellés et couleurs » (ex. Femmes en rose devenue bleue). Elle colore maintenant les valeurs
+  sans couleur réglée et garde celles du dictionnaire ; la case « Couleurs des libellés » (décochée) rétablit l'ancien
+  comportement. Gardé avec les préférences. `StatsKit.sansCouleurs(config)` exposé.
 - **Tuiles de plusieurs jeux dans un même tableau de bord** : le champ « Données » en tête de la fenêtre d'une tuile choisit
   un autre jeu (importé ou de démonstration) ; la tuile le calcule sur ses lignes et l'indique sous son titre (« 📂 nom »).
   Les sélecteurs de la page s'appliquent si ce jeu a leurs colonnes. Une source supprimée est signalée sur la tuile. Ces

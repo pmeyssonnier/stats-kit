@@ -81,6 +81,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
 | `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps` ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`). Sert à construire un formulaire ou valider une configuration | objet gelé |
 | `esc(texte)` | échappement HTML / SVG (`& < > " '`), celui qu'utilise la bibliothèque pour tout texte injecté | texte |
+| `sansCouleurs(config)` | copie de la configuration sans ses couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension ou d'un niveau, couleurs des séries) : ce que retire `imposerPalette` | objet |
 | `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
 | `encreSur(couleur)`, `pctTxt(n, total)` | encre lisible sur un fond, pourcentage arrondi (« <1 % ») | texte |
 
@@ -202,6 +203,9 @@ elle tient) ; `orientation: 'horizontale'` dessine l'histogramme en lignes joint
 
 Sans `imposerPalette`, les couleurs écrites dans la configuration (ex. Hommes en bleu, Femmes en rose) gardent la main et la
 palette colore le reste. Le détail hérite de la palette du bloc.
+
+Démonstration : la palette choisie en haut de la page remplace les couleurs écrites dans les tuiles, mais garde celles du
+dictionnaire du jeu (« Libellés et couleurs ») ; décocher « Couleurs des libellés » lui fait tout remplacer.
 
 ## Additivité : quels graphiques pour quelles mesures
 
@@ -521,7 +525,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs », tranches, export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
-| `demo-memoire` | préférences, palette de la page, configuration gardée, colonnes dérivées |
+| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

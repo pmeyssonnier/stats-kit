@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=a7a29b9311">
+<link rel="stylesheet" href="app.css?v=52b4c72a72">
 </head>
 <body>
 <header class="bandeau">
@@ -82,6 +82,7 @@
           <span>Colonnes</span><button type="button" data-cols="1" aria-pressed="false">1</button><button type="button" data-cols="2" aria-pressed="true" class="actif">2</button><button type="button" data-cols="3" aria-pressed="false">3</button>
         </div>
         <label class="choix-palette" title="Palette de tous les graphiques (une tuile peut avoir la sienne)">Palette <select id="selPalette"></select><span class="apercu" id="apercuPalette" aria-hidden="true"></span></label>
+        <label class="choix-dico" id="lblDico" hidden title="Cochée : les couleurs réglées dans « Libellés et couleurs » (ex. Hommes / Femmes) sont gardées, la palette colore le reste. Décochée : la palette remplace toutes les couleurs."><input type="checkbox" id="chkDico" checked> Couleurs des libellés</label>
       </div>
       <div class="outils-actions">
         <div class="menu-ajout">
@@ -344,7 +345,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=b5875576ba"></script>
+<script src="lib/stats-kit.js?v=60952b1c9c"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -363,6 +364,6 @@
 <script src="js/stockage.js?v=15e563e729"></script>
 <script src="js/derivees.js?v=58c4beb75b"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=5e8f9ed106"></script>
+<script src="js/app.js?v=178256b465"></script>
 </body>
 </html>

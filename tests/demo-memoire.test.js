@@ -31,10 +31,17 @@ const { ouvrirDemo } = require('./_demo');
   const couleursPage = () => pp.evaluate(() => [...document.querySelectorAll('#grille .sk-barre, #grille svg rect:not(.sk-bande), #grille circle, #grille path[fill]:not([fill="none"])')]
     .map(e => e.getAttribute('fill') || e.getAttribute('stroke') || getComputedStyle(e).backgroundColor).filter(c => c && c !== 'none' && !/^rgba?\(0, 0, 0, 0\)|transparent/.test(c)));
   const bleus = await pp.evaluate(() => StatsKit.PALETTES.bleus.map(c => { const e = document.createElement('i'); e.style.color = c; document.body.appendChild(e); const r = getComputedStyle(e).color; e.remove(); return [c, r]; }).flat());
+  // Par défaut (« Couleurs des libellés » cochée) : les couleurs du dictionnaire du jeu sont gardées (Femmes en rose), la palette colore le reste
+  const rose = await pp.evaluate(() => { const e = document.createElement('i'); e.style.color = '#c2185b'; document.body.appendChild(e); const r = getComputedStyle(e).color; e.remove(); return ['#c2185b', r]; });
+  const cd = await couleursPage(), visibleDico = await pp.evaluate(() => !document.getElementById('lblDico').hidden && document.getElementById('chkDico').checked);
+  A(visibleDico && cd.some(c => rose.includes(c)) && cd.some(c => bleus.includes(c)),
+    'palette de la page « bleus », « Couleurs des libellés » cochée : couleurs du dictionnaire gardées (Femmes en rose), le reste en bleus → ' + [...new Set(cd)].slice(0, 6).join(' '));
+  await pp.uncheck('#chkDico');
   await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
   const cp1 = await couleursPage();
-  A(await pp.inputValue('#selPalette') === 'bleus' && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
-    'palette de la page « bleus » : toutes les tuiles en bleus, aperçu affiché, gardée après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
+  A(await pp.inputValue('#selPalette') === 'bleus' && !(await pp.isChecked('#chkDico')) && cp1.length > 5 && cp1.every(c => bleus.includes(c) || /^var\(/.test(c)) && await pp.evaluate(() => document.querySelectorAll('#apercuPalette i').length) === 7,
+    'palette « bleus », « Couleurs des libellés » décochée : toutes les tuiles en bleus, aperçu affiché, gardés après rechargement → ' + [...new Set(cp1)].slice(0, 6).join(' '));
+  await pp.check('#chkDico');
   await pp.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', 'chaude'); await pp.click('#fValider');
   const t0 = await pp.evaluate(() => window.Demo.courant().tuiles.find(t => t.type !== 'kpi').palette);
   const c0 = await pp.evaluate(() => [...document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-barre, #grille .carte:nth-child(1 of .carte:not(.carte-kpi)) svg rect:not(.sk-bande), #grille .carte:nth-child(1 of .carte:not(.carte-kpi)) circle')]
@@ -42,8 +49,9 @@ const { ouvrirDemo } = require('./_demo');
   A(t0 === 'chaude' && c0.some(c => /#7f0000|#b30000|rgb\(127, 0, 0\)|rgb\(179, 0, 0\)/.test(c)), 'palette propre à une tuile (« chaude ») : prioritaire sur celle de la page → ' + c0.slice(0, 3).join(' '));
   await pp.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) [data-modifier]'); await pp.click('#tApparence'); await pp.selectOption('#fPalette', ''); await pp.click('#fValider');
   await pp.selectOption('#selPalette', '');
-  A(await pp.evaluate(() => window.Demo.courant().tuiles.find(t => t.type !== 'kpi').palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette),
-    'retour à « Palette de la page » puis « Couleurs des tuiles » : rien ne reste');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles.find(t => t.type !== 'kpi').palette === undefined && !JSON.parse(localStorage.getItem('statskit-demo.prefs')).palette
+    && document.getElementById('lblDico').hidden),
+    'retour à « Palette de la page » puis « Couleurs des tuiles » : rien ne reste, case « Couleurs des libellés » cachée');
 
   // Configuration des jeux A / B / C gardée d'une ouverture à l'autre (ex. le détail au clic d'une tuile) ; « ↺ Tuiles d'origine » l'efface
   const detail0 = () => pp.evaluate(() => { const t = window.Demo.courant().tuiles.find(x => x.type !== 'kpi'); return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; });
