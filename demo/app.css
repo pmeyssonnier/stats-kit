@@ -267,8 +267,8 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: var(--taille-
   .sk-kpis, .bande-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sk-kpi-val { font-size: 19px; }
 }
-/* Écran tactile (doigt) : cibles d'au moins 44 px (boutons, listes, icônes ✏️ ✕ ⬇) et lignes de barres cliquables plus hautes.
-   Choix de la page hôte : src/stats-kit.css ne l'impose pas. */
+/* Écran tactile (doigt) : cibles d'au moins 44 px (boutons, listes, icônes ✏️ ✕ ⬇). Les graphiques cliquables (lignes de
+   barres, cases, rangées de Gantt) sont agrandis par src/stats-kit.css et la bibliothèque. */
 @media (pointer: coarse) {
   .bouton, .bouton.petit, select, .intro-jeu select, .choix-palette select, .champs select, .onglets [role="tab"], .choix button, .choix-dico { min-height: 44px; }
   .bouton, .icone { min-width: 44px; }
@@ -276,7 +276,6 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: var(--taille-
   .jeu-btn, .intro-jeu input, .menu-jeu button { min-height: 44px; } .jeu-menu-btn { width: 44px; }
   .tuile-ico, .carte-kpi .tuile-ico, .sk-png, .carte-kpi .sk-png, .sk-x, .sk-detail-tete .sk-x { width: 44px; height: 44px; }
   .carte .sk-png { margin: -10px 0 0 0; }
-  .sk-ligne.sk-clic, .sk-pyr-ligne.sk-clic, .sk-leg-ligne.sk-clic { min-height: 32px; }
   .tab-info .lien { min-height: 44px; padding: 0 8px; }
 }
 
@@ -322,7 +321,7 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: var(--taille-
 .sel-noeud .sel-v { flex: 1; min-width: 0; }
 .sel-pli { flex: none; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--c-texte-2); cursor: pointer; border-radius: var(--rayon-xs); font-size: var(--taille-2); }
 button.sel-pli:hover { background: var(--c-surface-2); }
-button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
+button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
 .sel:not(.sel-hier) .sel-pli { display: none; }
 .sel-portee-choix { border: 0; border-top: 1px solid var(--c-bordure); margin: 0; padding: 8px 0 0; display: flex; flex-direction: column; gap: 3px; font-size: var(--taille-3); }
 .sel-portee-choix legend { font-weight: 600; font-size: var(--taille-2); color: var(--c-texte-2); padding: 0; }
@@ -333,7 +332,8 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); }
 .tuile-filtre { margin: -6px 0 8px; font-size: var(--taille-2); color: var(--c-accent); }
 .tuile-source { margin: -6px 0 8px; font-size: var(--taille-2); color: var(--c-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .carte-kpi .tuile-source { margin: -2px 0 4px; }
-@media (pointer: coarse) { .sel > summary, .sel-ajout { min-height: 44px; } .sel-v { min-height: 36px; } .sel-pli { width: 32px; height: 36px; } }
+@media (pointer: coarse) { .sel > summary, .sel-ajout { min-height: 44px; } .sel-outils .lien, .sel-pied .lien { min-height: 44px; padding: 0 6px; } .sel-v, .sel-cherche { min-height: 44px; } .sel-pli { width: 44px; height: 44px; }
+  .sel-portee-choix label, .sel-cibles label { display: flex; align-items: center; gap: 6px; min-height: 44px; } }
 @media (max-width: 760px) {
   .filtres { position: relative; }
   .sel { position: static; min-width: 0; }

@@ -1092,8 +1092,10 @@
   }
   function couper(t, px) { t = String(t); var n = Math.max(3, Math.floor(px / 6.4)); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
 
-  // Écran tactile (doigt) : cases de heatmap d'au moins 34 px de haut (36 avec l'espacement), comme les lignes de barres.
+  // Écran tactile (doigt) : true quand le pointeur principal est le doigt (pointer: coarse).
   function tactile() { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; }
+  // Taille minimale d'une cible au doigt (WCAG 2.5.5) : hauteur d'une case de heatmap ou d'une rangée de Gantt cliquables.
+  var CIBLE = 44;
   // Étiquettes de bulles posées APRÈS les bulles (jamais recouvertes) : à droite, à gauche, au-dessus ou au-dessous de la bulle,
   // ou en diagonale, à la première place qui ne touche ni une autre étiquette ni une autre bulle ; sans place libre, l'étiquette
   // est omise (le nom reste dans l'infobulle) plutôt que d'être écrite sur une bulle voisine.
@@ -1152,7 +1154,7 @@
     // Libellés de colonnes trop larges : tournés de 45° (vers la droite : une marge à droite pour le dernier).
     var lk = maxListe(K.map(function (k) { return String(k.libelle).length; })) * 6.8, tourne = lk > (W - lg - 4) / K.length - 8;
     var cw = (W - lg - 4 - (tourne ? Math.min(110, lk) * 0.7 : 0)) / K.length;
-    var ht = tourne ? Math.min(120, lk * 0.72 + 12) : 20, ch = Math.max(tactile() ? 36 : 18, Math.min(34, cw * 0.62)), H = Math.round(ht + L.length * ch + 4);
+    var ht = tourne ? Math.min(120, lk * 0.72 + 12) : 20, ch = Math.max(o.clic && tactile() ? CIBLE + 1.5 : tactile() ? 36 : 18, Math.min(34, cw * 0.62)), H = Math.round(ht + L.length * ch + 4);
     var s = '';
     K.forEach(function (k, j) {
       var x = lg + cw * (j + 0.5);
@@ -1431,7 +1433,7 @@
     var its = d.items, note = d.ignorees ? '<p class="sk-note">' + esc(o.T(d.ignorees > 1 ? 'ganttIgnoreesN' : 'ganttIgnorees').replace('{n}', o.fmtNum(d.ignorees))) + '</p>' : '';
     if (!its.length) return htmlVide(o) + note;
     var W = Math.max(300, Math.round(o.largeur || 640)), lmax = Math.max.apply(null, its.map(function (i) { return String(i.libelle).length; }));
-    var lw = Math.round(Math.min(W * 0.35, 180, Math.max(56, lmax * 6.4 + 12))), x0 = lw + 8, x1 = W - 12, haut = 26, rang = 26, bh = 14;
+    var lw = Math.round(Math.min(W * 0.35, 180, Math.max(56, lmax * 6.4 + 12))), x0 = lw + 8, x1 = W - 12, haut = 26, rang = o.clic && tactile() ? CIBLE : 26, bh = 14;
     var H = haut + its.length * rang + 6;
     var t0 = minListe(its.map(function (i) { return i.debut; })), t1 = maxListe(its.map(function (i) { return i.fin; })) + JOUR;
     var auj = o.aujourdhui === true ? (function () { var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); })() : o.aujourdhui ? lireDate(o.aujourdhui) : null;
