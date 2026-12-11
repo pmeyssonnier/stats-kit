@@ -3,11 +3,15 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.8.0] — 2026-12-11
 
 Les réglages communs d'une colonne se font une fois, au niveau du jeu de données, et plus dans chaque graphique : groupes
 (tranches) en colonnes dérivées, libellés et couleurs des valeurs dans un dictionnaire, hiérarchie géographique
-pays › sous-continent › continent, le tout proposé automatiquement quand le jeu ne le contient pas.
+pays › sous-continent › continent, le tout proposé automatiquement quand le jeu ne le contient pas. La démonstration gagne
+aussi un contrôle de qualité des données, le retrait de colonnes, des tuiles de plusieurs jeux dans un même tableau de
+bord, le choix des feuilles d'un classeur, des jeux importés gardés après un rechargement, un menu ⋯ sur chaque tuile et
+un onglet Tableau en sous-onglets ; barres en % par série et corrections (histogramme de petites valeurs, dates Excel,
+axe droit du barres + ligne, avancement du Gantt, image PNG).
 
 ### Corrections (bibliothèque et démo)
 - **Histogramme** : avec de très petites valeurs (1e-7…), les bornes étaient arrondies à 0 et des observations disparaissaient
