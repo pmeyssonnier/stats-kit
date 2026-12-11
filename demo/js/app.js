@@ -128,7 +128,7 @@
       // Gardé dans l'écran : recalé sur l'autre bord du bouton s'il déborde
       var r = liste.getBoundingClientRect(), w = document.documentElement.clientWidth;
       if (r.right > w) { liste.style.left = 'auto'; liste.style.right = '0'; } else if (r.left < 0) { liste.style.left = '0'; liste.style.right = 'auto'; }
-      items()[0].focus();
+      var l = items(); if (l.length) l[0].focus();   // garde : un menu dont toutes les entrées seraient masquées
     }
     function fermer(focus) {
       if (liste.hidden) return;
@@ -355,7 +355,6 @@
 
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
-  if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
   var menuJeu = menuDeroulant($('btnMenuJeu'), $('menuJeu'), preparerMenuJeu);
   // « + Ajouter une tuile » : Indicateur (KPI) ou Graphique, chacun son formulaire ; le menu se ferme en rendant le focus au bouton,
   // que la fenêtre lui rendra à sa fermeture

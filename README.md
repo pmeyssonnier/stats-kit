@@ -79,7 +79,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `compatible(type, mesure, series?)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration ; des barres avec `series` se lisent comme des parts) | booléen |
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
 | `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
-| `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps` ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`). Sert à construire un formulaire ou valider une configuration | objet gelé |
+| `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps`, `chiffres` (KPI, jauge), `tableau` (table) ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`, `kpi`, `jauge`, `table`, `format`). Sert à construire un formulaire ou valider une configuration | objet gelé |
 | `esc(texte)` | échappement HTML / SVG (`& < > " '`), celui qu'utilise la bibliothèque pour tout texte injecté | texte |
 | `sansCouleurs(config)` | copie de la configuration sans ses couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension ou d'un niveau, couleurs des séries) : ce que retire `imposerPalette` | objet |
 | `PALETTE`, `PALETTES`, `TEXTES`, `version` | palette par défaut, palettes nommées, textes par défaut, numéro de version | |
@@ -392,7 +392,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 
 `stats-kit.css` reprend les jetons de la page hôte quand ils existent (`--c-texte`, `--c-surface`, `--c-accent`,
 `--c-danger`…) et propose sinon ses propres valeurs ; thème sombre sous `:root[data-theme="dark"]`. Variables utiles :
-`--sk-lbl` (largeur des libellés des barres), `--sk-negatif` (barres négatives), `--sk-kpi` (liseré d'un indicateur).
+`--sk-lbl` (largeur des libellés des barres), `--sk-negatif` (barres négatives), `--sk-kpi` (liseré d'un indicateur) ;
+`--z-infobulle` (plan de l'infobulle, 400 par défaut : à placer au-dessus des fenêtres et menus de la page hôte).
 Rayons : `--sk-rayon-xs`, `--sk-rayon`, `--sk-rayon-m`, `--sk-rayon-l` reprennent les jetons de forme de la page
 (`--rayon-xs` 4 px, `--rayon-s` 6 px, `--rayon-m` 8 px, `--rayon-l` 10 px par défaut) : une page aux angles plus ronds ou plus
 vifs les redéfinit une fois, les blocs suivent.
@@ -500,7 +501,7 @@ Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne déri
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
-`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays),
+`derivees.js` (colonnes dérivées), `stockage.js` (jeux importés gardés dans le navigateur), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays),
 `importer.js` (import CSV / Excel, export Excel, jeux importés rechargés), `tuiles.js` (menu ⋯ d'une tuile, déplacer, dupliquer, supprimer),
 `onglet-tableau.js` (sous-onglets des tableaux, onglets d'outils), `fonds.js` (fonds de carte à la demande) et `app.js` (état de la page, menu du jeu, rendu des tuiles ; installe les modules précédents).
 

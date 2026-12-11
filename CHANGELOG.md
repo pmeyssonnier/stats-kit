@@ -39,6 +39,17 @@ calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du 
 - Suite `demo-robustesse` : un scénario par anomalie de l'audit, et les trois du suivi (deux onglets, identifiant d'une version
   précédente, ordre des feuilles).
 
+### Corrections (audit des fichiers de la 0.8.0)
+- **« Top N + Autres »** : les lignes du reste étaient réunies par concaténations successives (coût quadratique) ; une seule
+  copie maintenant. Top 5 sur 5 000 catégories (100 000 lignes) : 867 → 19 ms.
+- **`compatible('aires', mesure, series)`** acceptait une moyenne (ou un compte dédoublonné) pour des aires empilées, que le
+  dessin refuse ensuite : le formulaire de la démo laissait la choisir. Elle exige maintenant une mesure additive, comme le dessin.
+- Démo : garde sur un menu déroulant sans entrée visible ; test de version de développement retiré (`main` garde le numéro de
+  la dernière version publiée).
+- Documentation : `sansCouleurs`, `PALETTES` et la signature `exporterPng(el, nom?, options?)` dans l'en-tête de
+  `stats-kit.js` ; commentaire de `compatible` (Sankey, aires empilées) ; README : familles `chiffres` et `tableau`, champs
+  `kpi`, `jauge`, `table`, `format`, variable `--z-infobulle`, `stockage.js` dans la liste des scripts de la démo.
+
 ### Démo : ouverture allégée
 - **Fonds de carte à la demande** : `fonds/monde.js` (126 Ko) et `fonds/belgique.js` (24 Ko) ne sont plus chargés à
   l'ouverture, mais à la première carte qui s'en sert (`js/fonds.js`, adresses dans `<template id="srcFonds">` comme SheetJS).

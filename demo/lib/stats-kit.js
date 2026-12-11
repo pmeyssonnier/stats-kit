@@ -23,11 +23,14 @@
  *   nombre(v), additive(mesure), compatible(type, mesure) → lecture stricte d'un nombre ; mesure toujours additive ; couple possible
  *   infoLignes(lignes, defs)                → texte (les lignes de mesures d'une infobulle, une par ligne)
  *   infobulle.attacher(conteneur)           → active l'infobulle (souris / toucher / focus) sur tout [data-sk-tip] du conteneur
- *   exporterPng(el, nomFichier?)            → image PNG de l'élément (repli SVG si le navigateur refuse le canvas)
+ *   exporterPng(el, nomFichier?, options?)  → image PNG de l'élément (repli SVG si le navigateur refuse le canvas ;
+ *                                             options.auRepli(nomSvg) est alors appelé — dans un bloc : config.auRepli)
+ *   sansCouleurs(config)                    → copie de la configuration sans ses couleurs écrites (détail compris), pour qu'une
+ *                                             palette les remplace (cf. config.imposerPalette)
  *   types                                   → registre des types de graphique (lecture seule) : { barres: { libelle, famille, parts?,
  *                                             negatif?, large?, champs: [...] }, … } — cf. « Registre des types »
  *   esc(texte)                              → texte échappé pour HTML / SVG (& < > " ')
- *   PALETTE, TEXTES, encreSur(hex), pctTxt(n, total), version
+ *   PALETTE, PALETTES, TEXTES, encreSur(hex), pctTxt(n, total), version
  *
  * Configuration d'un bloc :
  *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
@@ -185,7 +188,8 @@
   }
   // Couple graphique / mesure (contrôle de la CONFIGURATION). Anneau, barres en %, barres empilées, pyramide, treemap : des PARTS d'un
   // total, des segments mis bout à bout ou des surfaces → mesure additive (une moyenne de 10 et une de 20 ne font pas 30), ou mesure
-  // dédoublonnée dont l'additivité est vérifiée au dessin. Barres simples, Sankey : toute mesure.
+  // dédoublonnée dont l'additivité est vérifiée au dessin. Aires empilées (avec séries) : mesure additive (couches mises bout à
+  // bout, comme au dessin). Sankey : nombre de lignes ou somme, sans dédoublonnage. Barres simples, lignes, aire seule : toute mesure.
   // Histogramme : la hauteur d'une barre est l'effectif (ou la somme) de l'intervalle ; une moyenne par tranche, ce sont des barres.
   // ── Registre des types : UNE déclaration par type de graphique ──
   // La bibliothèque en dérive ses règles, et les outils qui la pilotent (formulaire, validation de la démo) leur liste, libellés
@@ -234,7 +238,8 @@
   // ménage » n'aurait pas de sens dans des flux ligne à ligne : la mesure serait ignorée).
   function compatible(type, m, series) {
     var T = typeDe(type);
-    return T && T.famille === 'flux' ? additive(m) : !partsDe(type, series) || additive(m) || cleUnique(m) != null;
+    if (T && (T.famille === 'flux' || (type === 'aires' && series))) return additive(m);
+    return !partsDe(type, series) || additive(m) || cleUnique(m) != null;
   }
   // Le type dessine-t-il des parts d'un total (segments, surfaces) ? Barres : seulement empilées par série.
   function partsDe(type, series) { return !!(PARTS[type] || (series && type === 'barres')); }
@@ -453,7 +458,7 @@
       items = items.filter(function (i) { return garde.has(i); });
       if (dim.autres !== false && reste.length) {
         items.push(finir({ cle: CLE_AUTRES, estAutres: true, libelle: typeof dim.autres === 'string' ? dim.autres : C.T('autres'),
-          lignes: reste.reduce(function (a, i) { return a.concat(i.lignes); }, []) }));
+          lignes: [].concat.apply([], reste.map(function (i) { return i.lignes; })) }));   // une seule copie (pas de concat répété)
       }
     }
     // Mesure dédoublonnée : nombre de clés (ménages…) présentes dans PLUSIEURS cases (catégorie × série). 0 → les valeurs
