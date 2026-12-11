@@ -6,9 +6,11 @@
  *     garder : jeu importé gardé dans IndexedDB (js/stockage.js) ; un échec à l'import est ajouté au message.
  *     recharger : jeux importés gardés, relus après le démarrage (configuration validée comme celle des jeux livrés).
  *     charges() : vrai une fois les jeux importés relus (une tuile qui lit un jeu absent est alors en erreur, pas en chargement).
- *   Identifiants imp1, imp2… : numéro gardé dans les préférences (« nImport ») et jamais redescendu, pour qu'un identifiant
- *   supprimé ne soit pas réattribué (les tuiles qui lisaient ce jeu restent en erreur au lieu de lire un autre fichier).
- *   ctx (app.js) : courant(), jeux(), masques(), choisir(jeu), rendu(), message(), majSelecteur(), nomPris(nom), nomUnique(nom),
+ *   Identifiants « imp<n>-<suffixe> » : n = numéro d'ordre (préférences « nImport », jamais redescendu ; ordre des jeux), suffixe
+ *   tiré au hasard. Un identifiant n'est donc jamais réattribué, même par deux onglets ouverts en même temps ou après un jeu
+ *   supprimé sous une version précédente (identifiants « imp1 »…) : une tuile qui lisait un jeu supprimé reste en erreur au lieu
+ *   de lire un autre fichier, et un import n'en écrase pas un autre dans IndexedDB.
+ *   ctx (app.js) : courant(), jeux(), jeu(id), masques(), choisir(jeu), rendu(), message(), majSelecteur(), nomPris(nom), nomUnique(nom),
  *     jeuVoulu(), prefs, retenir(cle, val), appliquerDerivees(jeu), tuileGardeeValide(t, jeu), modules.sel.
  * Script CLASSIQUE ; expose window.DemoImport ; dépend de StatsKit (esc), DemoSpec, DemoAuto, DemoIO, DemoDerivees, DemoStockage.
  */
@@ -21,11 +23,17 @@
     var message = ctx.message, sel = ctx.modules.sel, charges = false;
     var nImport = Number.isInteger(ctx.prefs.nImport) && ctx.prefs.nImport > 0 ? ctx.prefs.nImport : 0;
 
+    // Suffixe aléatoire (8 caractères base 36) des identifiants de jeu et de lot
+    function suffixe() {
+      var c = root.crypto && root.crypto.getRandomValues ? root.crypto.getRandomValues(new Uint32Array(2)) : [Math.random() * 4294967296, Math.random() * 4294967296];
+      return Array.prototype.map.call(c, function (x) { return ('000000' + (x >>> 0).toString(36)).slice(-4); }).join('');
+    }
     // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
     function nouveauJeu(r, fichier, lot) {
-      var prop = r.config ? null : DemoAuto.proposer(r.lignes);
+      var prop = r.config ? null : DemoAuto.proposer(r.lignes), pris = function (id) { return ctx.jeu(id); }, id;
       ctx.retenir('nImport', ++nImport);
-      var jeu = { id: 'imp' + nImport, n: nImport, nom: ctx.nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
+      do id = 'imp' + nImport + '-' + suffixe(); while (pris(id));
+      var jeu = { id: id, n: nImport, nom: ctx.nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
         lot: lot || null, description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
         tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
         derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
@@ -75,10 +83,11 @@
         if (!liste.length) { message('Import annulé : aucune feuille choisie.'); return; }
         var pleins = liste.filter(function (x) { return x.lignes.length; });
         if (!pleins.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
-        if (pleins.length > 1) {   // un jeu par feuille : le premier est affiché
-          var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
-          ctx.choisir(crees[0]); crees.forEach(function (j) { garder(j, true, true); });
-          var av = avisFiltre(crees[0]);   // jeu affiché (feuille principale) : sa sélection reprise est signalée comme pour une seule feuille
+        if (pleins.length > 1) {   // un jeu par feuille : celui de la feuille principale (feuille « configuration ») est affiché, sinon le premier
+          var lot = 'lot-' + suffixe(), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
+          var vu = crees[Math.max(0, pleins.findIndex(function (x) { return x.config; }))];
+          ctx.choisir(vu); crees.forEach(function (j) { garder(j, true, true); });
+          var av = avisFiltre(vu);   // jeu affiché : sa sélection reprise est signalée comme pour une seule feuille, quel que soit l'ordre des feuilles
           message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
             + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.'
             + av.texte, av.action ? 'alerte' : 'ok', av.action);

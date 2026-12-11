@@ -118,6 +118,19 @@ const parSexe = SK.agreger(L, { dimension: { champ: 'hh', ordre: 'cle' }, series
 A(parSexe === 'a:1/2=3 b:1/0=1 c:1/1=2', 'référence : séries M / F par ménage, total = somme des segments → ' + parSexe);
 
 // ── Sankey : la mesure est appliquée aux flux, ou refusée (jamais ignorée) ──
+// Aires empilées (avec séries) : mesure additive, comme au dessin ; aire seule et lignes : toute mesure
+A(!SK.compatible('aires', { type: 'moyenne', champ: 'x' }, { champ: 's' }) && !SK.compatible('aires', { type: 'compte', distinct: 'hh' }, { champ: 's' })
+  && SK.compatible('aires', { type: 'somme', champ: 'x' }, { champ: 's' }) && SK.compatible('aires', { type: 'moyenne', champ: 'x' })
+  && SK.compatible('lignes', { type: 'moyenne', champ: 'x' }, { champ: 's' }),
+  'compatible : aires empilées refusent une moyenne ou un compte dédoublonné (comme le dessin) ; aire seule et lignes l’acceptent');
+// « Top N + Autres » : les lignes du reste sont réunies une seule fois (5 000 catégories) et toutes comptées
+(function () {
+  const L = []; for (let i = 0; i < 5000; i++) for (let k = 0; k < 20; k++) L.push({ c: 'c' + i, v: 1 });
+  const t0 = Date.now(), it = SK.agreger(L, { dimension: { champ: 'c', top: 5 }, mesure: { type: 'compte' } }), ms = Date.now() - t0;
+  const au = it[it.length - 1];
+  A(it.length === 6 && au.estAutres && au.valeur === 4995 * 20 && au.lignes.length === 4995 * 20 && ms < 2000,
+    'top 5 sur 5 000 catégories (100 000 lignes) : « Autres » réunit 99 900 lignes, en ' + ms + ' ms');
+})();
 A(SK.compatible('sankey', { type: 'compte' }) && SK.compatible('sankey', { type: 'somme', champ: 'x' })
   && !['moyenne', 'mediane', 'min', 'max', 'part', 'distinct'].some(t => SK.compatible('sankey', { type: t, champ: 'x' }))
   && !SK.compatible('sankey', { type: 'compte', distinct: 'hh' }), 'Sankey : nombre de lignes ou somme seulement (ni moyenne, ni « une fois par »)');

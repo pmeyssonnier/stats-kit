@@ -27,8 +27,37 @@ calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du 
 - **Import d'un classeur en un jeu par feuille** : le filtre repris de la feuille « configuration » n'était pas signalé ; il
   l'est comme pour une seule feuille (lignes affichées sur le total, « Afficher toutes les lignes »).
 
+### Corrections (suivi de l'audit, 0.8.0)
+- **Identifiants des jeux importés uniques** : `imp<n>-<suffixe aléatoire>` au lieu de `imp<n>`. Deux onglets ouverts ensemble
+  pouvaient donner le même identifiant à deux imports (le second écrasait le premier dans IndexedDB et une tuile lisait le mauvais
+  fichier) ; après une mise à jour depuis la 0.7.0, le compteur absent pouvait redonner `imp1` à un nouvel import alors qu'une
+  tuile lisait encore l'ancien `imp1` supprimé. Les jeux déjà gardés conservent leur identifiant.
+- **Import d'un classeur en un jeu par feuille** : le jeu affiché est celui de la feuille principale (celle de la feuille
+  « configuration »), quel que soit l'ordre des feuilles ; le filtre repris est signalé pour ce jeu.
+
 ### Tests
-- Suite `demo-robustesse` : un scénario par anomalie de l'audit.
+- Suite `demo-robustesse` : un scénario par anomalie de l'audit, et les trois du suivi (deux onglets, identifiant d'une version
+  précédente, ordre des feuilles).
+
+### Corrections (audit des fichiers de la 0.8.0)
+- **« Top N + Autres »** : les lignes du reste étaient réunies par concaténations successives (coût quadratique) ; une seule
+  copie maintenant. Top 5 sur 5 000 catégories (100 000 lignes) : 867 → 19 ms.
+- **`compatible('aires', mesure, series)`** acceptait une moyenne (ou un compte dédoublonné) pour des aires empilées, que le
+  dessin refuse ensuite : le formulaire de la démo laissait la choisir. Elle exige maintenant une mesure additive, comme le dessin.
+- Démo : garde sur un menu déroulant sans entrée visible ; test de version de développement retiré (`main` garde le numéro de
+  la dernière version publiée).
+- Documentation : `sansCouleurs`, `PALETTES` et la signature `exporterPng(el, nom?, options?)` dans l'en-tête de
+  `stats-kit.js` ; commentaire de `compatible` (Sankey, aires empilées) ; README : familles `chiffres` et `tableau`, champs
+  `kpi`, `jauge`, `table`, `format`, variable `--z-infobulle`, `stockage.js` dans la liste des scripts de la démo.
+
+### Démo : ouverture allégée
+- **Fonds de carte à la demande** : `fonds/monde.js` (126 Ko) et `fonds/belgique.js` (24 Ko) ne sont plus chargés à
+  l'ouverture, mais à la première carte qui s'en sert (`js/fonds.js`, adresses dans `<template id="srcFonds">` comme SheetJS).
+  Ouverture : 778 → 632 Ko pour un jeu sans carte, 758 Ko pour le jeu A (carte du monde). La tuile affiche « Chargement du
+  fond de carte… » en gardant sa place ; un échec réseau est dit sur la tuile, avec un nouvel essai au changement de jeu ou
+  d'onglet. Le catalogue des fonds reste disponible dès l'ouverture (formulaire, validation des tuiles gardées).
+- `donnees-demo.js` (60 Ko, 9 ms d'exécution) reste chargé à l'ouverture : le jeu affiché en a besoin aussitôt.
+- Tests : suite `demo-ouverture` ; les autres suites préchargent les fonds (`ouvrirDemo`).
 
 ### Interne (démo)
 - `demo/js/app.js` redécoupé (770 → 423 lignes), sans changement visible : l'import / export et le rechargement des jeux

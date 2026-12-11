@@ -13,9 +13,10 @@
  *   DemoColonnes (js/colonnes.js : colonnes retirées), puis, avec ces modules (ctx.modules) : DemoImport (js/importer.js : import
  *   CSV / Excel, export Excel, jeux importés rechargés), DemoTuiles (js/tuiles.js : menu ⋯ d'une tuile, déplacer, dupliquer,
  *   supprimer) et DemoOngletTableau (js/onglet-tableau.js : sous-onglets des tableaux, onglets d'outils).
- * Script CLASSIQUE ; dépend aussi de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoDonnees, DemoStockage (js/stockage.js).
+ * Script CLASSIQUE ; dépend aussi de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoDonnees, DemoStockage (js/stockage.js),
+ *   DemoCartes (js/fonds.js : fonds de carte chargés à la demande).
  */
-/* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau */
+/* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoCartes, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau */
 (function () {
   'use strict';
 
@@ -127,7 +128,7 @@
       // Gardé dans l'écran : recalé sur l'autre bord du bouton s'il déborde
       var r = liste.getBoundingClientRect(), w = document.documentElement.clientWidth;
       if (r.right > w) { liste.style.left = 'auto'; liste.style.right = '0'; } else if (r.left < 0) { liste.style.left = '0'; liste.style.right = 'auto'; }
-      items()[0].focus();
+      var l = items(); if (l.length) l[0].focus();   // garde : un menu dont toutes les entrées seraient masquées
     }
     function fermer(focus) {
       if (liste.hidden) return;
@@ -203,7 +204,7 @@
     if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
-  function choisir(jeu) { courant = jeu; tab.oublier(); jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; fondsEchec = {}; tab.oublier(); jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -219,6 +220,21 @@
   // ── Colonnes dérivées : fenêtre « Créer une colonne dérivée » (onglet Tableau) → js/derivees.js ──
 
   // ── Rendu ────────────────────────────────────────────────────────────────────
+  // Fonds de carte chargés à la demande (js/fonds.js) : une carte dont le fond manque affiche « Chargement… » ; la page est
+  // redessinée à son arrivée (un seul rendu pour plusieurs fonds). Échec (connexion) : dit sur les tuiles ; nouvel essai quand on
+  // change de jeu ou d'onglet (jamais en boucle).
+  var fondsEchec = {}, renduFonds = null;
+  function attendreFonds(t) {
+    var noms = DemoCartes.manquants(t); if (!noms.length) return null;
+    var e = noms.filter(function (n) { return fondsEchec[n]; })[0];
+    if (e) return { erreur: true, texte: 'Carte impossible à dessiner : ' + fondsEchec[e] + ' Changer d’onglet ou de jeu pour réessayer.' };
+    noms.forEach(function (n) {
+      DemoCartes.charger(n).catch(function (err) { fondsEchec[n] = err.message; }).then(function () {
+        if (!renduFonds) renduFonds = setTimeout(function () { renduFonds = null; rendu(); }, 0);
+      });
+    });
+    return { texte: 'Chargement du fond de carte…' };
+  }
   var apis = [];   // tuiles dessinées, par position : { api, lignes, conf } (menu ⋯ › Données (CSV), js/tuiles.js)
   function rendu() {
     sel.viderCache();
@@ -250,7 +266,9 @@
       var src = t.jeu && t.jeu !== courant.id ? trouverJeu(t.jeu) : courant, autre = src !== courant, f = [], pb = '';
       if (!src) pb = imp.charges() ? 'Jeu de données « ' + t.jeu + ' » introuvable (supprimé ?). Modifiez la tuile pour choisir un autre jeu, ou supprimez-la.' : 'Chargement du jeu de données…';
       else if (autre) { var ej = DemoSpec.erreurs(t, src.colonnes); if (ej.length) pb = 'Tuile impossible à dessiner avec « ' + src.nom + ' » : ' + ej[0]; }
-      if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
+      var attente = !pb && attendreFonds(t);   // carte dont le fond n'est pas encore là : dessinée à son arrivée
+      if (attente) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="' + (attente.erreur ? 'erreur' : 'vide attente-fond') + '">' + esc(attente.texte) + '</p>';
+      else if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
       else {
         var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
         // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
@@ -337,7 +355,6 @@
 
   // ── Évènements ───────────────────────────────────────────────────────────────
   $('version').textContent = 'v' + StatsKit.version;
-  if (/-dev$/.test(StatsKit.version)) $('version').title = 'Version de développement (branche main) : pas une version publiée';
   var menuJeu = menuDeroulant($('btnMenuJeu'), $('menuJeu'), preparerMenuJeu);
   // « + Ajouter une tuile » : Indicateur (KPI) ou Graphique, chacun son formulaire ; le menu se ferme en rendant le focus au bouton,
   // que la fenêtre lui rendra à sa fermeture
@@ -371,12 +388,12 @@
   form.voirJson(prefs.json === true);
   $('btnJson').addEventListener('click', function () { var oui = $('pJson').hidden; form.voirJson(oui); retenir('json', oui); if (oui) $('fJson').focus(); });
   $('ongletsPage').addEventListener('click', function (e) {
-    var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); rendu(); b.focus();
+    var b = e.target.closest('[role="tab"]'); if (!b) return; onglet = b.dataset.onglet; retenir('onglet', onglet); fondsEchec = {}; rendu(); b.focus();
   });
   $('ongletsPage').addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
+    onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); fondsEchec = {}; rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
   });
   // Thème : celui choisi (bouton, gardé) ; sinon celui du système, suivi en direct tant qu'aucun choix n'est gardé.
   var themeSysteme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;

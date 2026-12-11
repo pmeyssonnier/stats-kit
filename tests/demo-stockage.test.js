@@ -31,7 +31,7 @@ const { ouvrirDemo, outil } = require('./_demo');
   await p.waitForTimeout(300);
   await recharger();
   const e1 = await etat();
-  A(e0.id === 'imp1' && e1.id === e0.id && e1.nom === e0.nom && e1.n === 40 && e1.cols === e0.cols && e1.tuiles === e0.tuiles && e1.l0 === e0.l0
+  A(/^imp1-[0-9a-z]{8}$/.test(e0.id) && e1.id === e0.id && e1.nom === e0.nom && e1.n === 40 && e1.cols === e0.cols && e1.tuiles === e0.tuiles && e1.l0 === e0.l0
     && e1.cartes > 0 && e1.liste.includes(e0.nom),
     'jeu XLSX importé : retrouvé après rechargement (données, tuiles, nom), et toujours choisi → ' + JSON.stringify({ e0: e0.nom, e1: [e1.id, e1.n, e1.cartes] }));
 
@@ -62,28 +62,28 @@ const { ouvrirDemo, outil } = require('./_demo');
   await p.evaluate(async () => {
     await window.Demo.importer(new File(['a;b\n1;x\n2;y\n3;x'], 'petit.csv', { type: 'text/csv' }));
   });
-  await p.waitForFunction(() => window.Demo.courant().id !== 'imp1');
+  await p.waitForFunction(id => window.Demo.courant().id !== id, e0.id);
   await p.waitForTimeout(300);
   await recharger();
   const e4 = await etat();
   const ids = await p.evaluate(() => window.Demo.jeux.map(j => j.id).join());
-  A(e4.id === 'imp2' && /imp1,imp2$/.test(ids), 'deux jeux importés : gardés tous les deux, dans l’ordre, jeu courant repris → ' + ids);
+  A(/^imp2-[0-9a-z]{8}$/.test(e4.id) && ids.endsWith(e0.id + ',' + e4.id), 'deux jeux importés : gardés tous les deux, dans l’ordre, jeu courant repris → ' + ids);
 
   // Choix d'un jeu livré : gardé (le jeu importé n'est pas imposé au rechargement)
   await p.selectOption('#selJeu', 'B'); await recharger();
   A((await etat()).id === 'B', 'jeu livré choisi après un jeu importé : repris au rechargement');
 
   // Suppression d'un jeu importé : oublié après rechargement ; « Annuler » le garde
-  await p.selectOption('#selJeu', 'imp2'); await p.waitForTimeout(100);
+  await p.selectOption('#selJeu', e4.id); await p.waitForTimeout(100);
   await p.click('#btnMenuJeu'); await p.click('#mSupprimer'); await p.click('#confOk'); await p.waitForTimeout(300);
   await recharger();
   const ids2 = await p.evaluate(() => window.Demo.jeux.map(j => j.id).join());
-  await p.selectOption('#selJeu', 'imp1'); await p.waitForTimeout(100);
+  await p.selectOption('#selJeu', e0.id); await p.waitForTimeout(100);
   await p.click('#btnMenuJeu'); await p.click('#mSupprimer'); await p.click('#confOk'); await p.waitForTimeout(100);
   await p.click('#message button'); await p.waitForTimeout(300);
   await recharger();
   const ids3 = await p.evaluate(() => window.Demo.jeux.map(j => j.id).join());
-  A(!ids2.includes('imp2') && ids2.includes('imp1') && ids3.includes('imp1'),
+  A(!ids2.includes(e4.id) && ids2.includes(e0.id) && ids3.includes(e0.id),
     'jeu importé supprimé : oublié après rechargement ; supprimé puis « Annuler » : gardé → ' + JSON.stringify([ids2, ids3]));
 
   await fin();

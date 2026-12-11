@@ -181,6 +181,7 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 .champs .apercu { margin-top: 3px; align-self: flex-start; }
 .vide, .erreur { color: var(--c-texte-2); font-size: 13px; }
 .erreur { color: var(--c-alerte); }
+.attente-fond { min-height: 280px; }   /* carte en attente de son fond : la place est gardée */
 /* Fenêtre « Ajouter / Modifier une tuile » */
 #dlgTuile { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--c-bordure); border-radius: var(--rayon-fenetre);
   background: var(--c-surface); color: var(--c-texte); box-shadow: var(--ombre-fenetre); }
