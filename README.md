@@ -495,8 +495,9 @@ Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne déri
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
-`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays)
-et `app.js` (le reste de la page, qui installe les modules précédents).
+`derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays),
+`importer.js` (import CSV / Excel, export Excel, jeux importés rechargés), `tuiles.js` (menu ⋯ d'une tuile, déplacer, dupliquer, supprimer),
+`onglet-tableau.js` (sous-onglets des tableaux, onglets d'outils) et `app.js` (état de la page, menu du jeu, rendu des tuiles ; installe les modules précédents).
 
 ## Tests
 
