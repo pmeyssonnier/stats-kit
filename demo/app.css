@@ -161,7 +161,8 @@ h2 span { font-weight: normal; font-size: 12.5px; color: var(--c-texte-2); }
 .carte-kpi .tuile-ico { width: 28px; height: 28px; font-size: 13px; margin: 0; }
 .carte-kpi .tuile-poignee { font-size: 13px; }
 .carte-kpi .sk-kpi-bloc { border-left: none; padding: 0; }
-.carte-kpi .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(30px, 13cqw); letter-spacing: -.025em; line-height: 1.2; }
+.carte-kpi .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(26px, 15cqw); letter-spacing: -.025em; line-height: 1.2; }
+.carte-kpi:not(.kpi-liste) .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: min(30px, 13cqw); }   /* KPI seul : chiffre centré, plus grand */
 /* KPI en liste (plusieurs chiffres) : bande d'icônes en haut, titre dessous */
 .carte.carte-kpi.kpi-liste > .bloc > .sk-entete { flex-wrap: wrap; margin-bottom: 4px; gap: 0; }
 .carte.carte-kpi.kpi-liste > .bloc > .sk-entete > * { order: 1; }
