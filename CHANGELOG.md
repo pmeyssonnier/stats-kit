@@ -3,10 +3,13 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.8.1] — 2026-12-11
 
-Corrections de l'audit du 11 décembre 2026 (PR #31 à #39) : tableaux de bord qui combinent plusieurs jeux, dates Excel au
-calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du filtre repris.
+Version de corrections, sans nouvelle fonction ni changement d'API. Elle corrige deux audits externes de la 0.8.0 :
+tableaux de bord qui combinent plusieurs jeux (identifiants d'import uniques, même entre deux onglets), dates Excel au
+calendrier 1904, avancement du Gantt, bornes de l'histogramme, filtre repris d'un classeur, « Top N + Autres » sur de gros
+volumes, mesures des aires empilées. La démonstration s'ouvre plus légère (fonds de carte chargés à la demande) et
+`app.js` est redécoupé en trois modules, sans changement visible.
 
 ### Corrections (bibliothèque et démo)
 - **Jeu importé supprimé** : son identifiant (`imp1`…) pouvait être redonné au fichier importé suivant après un rechargement ;
