@@ -144,6 +144,7 @@
     jours: '{n} j', avancement: 'Avancement : {n} %', aujourdhui: 'aujourd’hui',
     lignesMesure: 'Lignes', totalTable: 'Total', ariaTable: 'Tableau', ariaCroise: 'Tableau croisé', trier: 'Trier par « {c} »',
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
+    altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
@@ -1690,8 +1691,33 @@
     el = elem(el); if (!el) return;
     options = options || {};
     el.classList.add('sk-bloc');
-    el.innerHTML = rendre(type, items, optionsRendu(options, contexte(options), el));
+    var C = contexte(options);
+    el.innerHTML = rendre(type, items, optionsRendu(options, C, el));
+    alternatives(el, C);
     infobulle.attacher(el);
+  }
+
+  // ── Alternative textuelle des graphiques dessinés en image ─────────────────────
+  // Un SVG role="img" n'expose que son nom (« Diagramme de flux », « Carte proportionnelle ») : ses éléments, même nommés, restent
+  // muets pour un lecteur d'écran. Juste après lui, une liste masquée à l'écran (.sk-sr) reprend le texte de chaque infobulle
+  // (« Belgique : 130 (59 %) », « Belgique → Hommes : 60 »), soit ce qu'un survol montre ; au plus ALT_MAX éléments. Sans objet :
+  // SVG cliquables (role="group" : chaque élément est un bouton nommé), anneau (sa légende donne les valeurs), jauge (valeur dans
+  // son nom).
+  var ALT_MAX = 100;
+  function alternatives(racine, C) {
+    [].forEach.call(racine.querySelectorAll('.sk-sr'), function (x) { x.remove(); });
+    [].forEach.call(racine.querySelectorAll('svg[role="img"]'), function (svg) {
+      if (svg.closest('.sk-donut, .sk-jauge')) return;
+      var vus = new Set(), l = [];
+      [].forEach.call(svg.querySelectorAll('[data-sk-tip]'), function (e) {
+        var t = e.getAttribute('data-sk-tip').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(' ; ');
+        if (t && !vus.has(t)) { vus.add(t); l.push(t); }
+      });
+      if (!l.length) return;
+      svg.insertAdjacentHTML('afterend', '<div class="sk-sr"><p>' + esc(C.T('altDonnees', { nom: svg.getAttribute('aria-label') || '' })) + '</p><ul>'
+        + l.slice(0, ALT_MAX).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('')
+        + (l.length > ALT_MAX ? '<li>' + esc(C.T('altPlus', { n: l.length - ALT_MAX })) + '</li>' : '') + '</ul></div>');
+    });
   }
 
   // ── Infobulle (souris : près du pointeur ; toucher : lue 4 s ; focus clavier) ─
@@ -1779,6 +1805,7 @@
     copierStyles(el, clone);
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
+    clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)
     clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) {
       for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
       x.remove();
@@ -1939,7 +1966,8 @@
         if (n.hasAttribute('aria-expanded')) n.setAttribute('aria-expanded', oui ? 'true' : 'false');
       });
     }
-    function tracer() {
+    function tracer() { dessin(); alternatives(corps, C); }
+    function dessin() {
       var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
       var o = optionsRendu(cf, C, corps), legende = '', ls = lignes;
       seriesLegende = [];

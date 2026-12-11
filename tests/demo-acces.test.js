@@ -144,5 +144,49 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await cv.close();
   }
 
+  // ── Alternative textuelle des graphiques dessinés en image (SVG role="img") : liste masquée (.sk-sr) des textes des infobulles ──
+  await choisirJeu(p, 'A');
+  const alt = await p.evaluate(() => {
+    const r = {};
+    // dans la démo : chaque SVG « image » (hors anneau et jauge) est suivi de sa liste ; les SVG cliquables n'en ont pas
+    const svgs = [...document.querySelectorAll('#grille svg[role="img"], #grille svg[role="group"]')];
+    r.sansListe = svgs.filter(s => s.getAttribute('role') === 'img' && !s.closest('.sk-donut, .sk-jauge') && !(s.nextElementSibling && s.nextElementSibling.matches('.sk-sr'))).length;
+    r.groupeAvecListe = svgs.filter(s => s.getAttribute('role') === 'group' && s.nextElementSibling && s.nextElementSibling.matches('.sk-sr')).length;
+    const sk = document.querySelector('#grille svg[aria-label="Diagramme de flux"] + .sk-sr');
+    const box = sk.getBoundingClientRect();
+    r.sankey = { intro: sk.querySelector('p').textContent, n: sk.querySelectorAll('li').length, flux: [...sk.querySelectorAll('li')].some(l => /^Belgique → Hommes : \d+/.test(l.textContent)), taille: box.width * box.height };
+    // bibliothèque seule : Sankey non cliquable, treemap cliquable (pas de liste), plus de 100 éléments (plafond et mention), mise à jour
+    const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+    const L = [];
+    for (let i = 0; i < 150; i++) L.push({ a: 'A' + (i % 3), b: 'B' + (i % 2), x: i, y: i % 7 });
+    const s = StatsKit.bloc(d, L, { type: 'sankey', titre: 'f', niveaux: [{ champ: 'a' }, { champ: 'b' }] });
+    r.lib = [...d.querySelectorAll('.sk-sr li')].map(l => l.textContent);
+    s.maj(L.slice(0, 30)); r.apresMaj = d.querySelectorAll('.sk-sr').length;
+    StatsKit.bloc(d, L, { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'b' } } });
+    r.clic = d.querySelectorAll('.sk-sr').length;
+    StatsKit.bloc(d, L, { type: 'nuage', titre: 'n', x: { champ: 'x' }, y: { champ: 'y' } });
+    r.nuage = { n: d.querySelectorAll('.sk-sr li').length, fin: d.querySelector('.sk-sr li:last-child').textContent };
+    StatsKit.bloc(d, L, { type: 'nuage', titre: 'n', x: { champ: 'x' }, y: { champ: 'y' }, textes: { altDonnees: 'Data of « {nom} »:' } });
+    r.texte = d.querySelector('.sk-sr p').textContent;
+    StatsKit.dessiner(d, 'treemap', [{ cle: 'a', libelle: 'Alpha', valeur: 3 }, { cle: 'b', libelle: 'Bêta', valeur: 1 }]);
+    r.dessiner = [...d.querySelectorAll('.sk-sr li')].map(l => l.textContent);
+    d.remove();
+    return r;
+  });
+  A(alt.sansListe === 0 && alt.groupeAvecListe === 0 && alt.sankey.intro === 'Données du graphique « Diagramme de flux » :' && alt.sankey.n > 10 && alt.sankey.flux && alt.sankey.taille <= 1
+    && alt.lib.length === 11 && alt.lib.indexOf('A0 → B0 : 25 (17\u202f%)') >= 0 && alt.lib.indexOf('A0 : 50 (33\u202f%)') >= 0 && alt.apresMaj === 1 && alt.clic === 0
+    && alt.nuage.n === 101 && /^… et 50 autres éléments/.test(alt.nuage.fin) && alt.texte === 'Data of « Nuage de points »:'
+    && alt.dessiner.join('|') === 'Alpha : 3 (75\u202f%)|Bêta : 1 (25\u202f%)',
+  'lecteurs d\'écran : chaque graphique dessiné en image a sa liste masquée des valeurs (flux du Sankey, nœuds…), au plus 100 + mention ; pas de liste pour un graphique cliquable ; textes traduisibles → ' + JSON.stringify(alt));
+  // l'image PNG ne contient pas la liste : XML sérialisé par exporterPng (clone du bloc) relevé au passage
+  const png = await p.evaluate(() => {
+    const orig = XMLSerializer.prototype.serializeToString, vus = [];
+    XMLSerializer.prototype.serializeToString = function (n) { const x = orig.call(this, n); vus.push(x); return x; };
+    const bloc = document.querySelector('#grille svg[aria-label="Diagramme de flux"]').closest('.sk-bloc');
+    try { StatsKit.exporterPng(bloc, 'essai'); } finally { XMLSerializer.prototype.serializeToString = orig; }
+    return { page: !!bloc.querySelector('.sk-sr'), xml: vus.length, dansImage: vus.some(x => /sk-sr/.test(x)), sankey: vus.some(x => /Diagramme de flux/.test(x)) };
+  });
+  A(png.page && png.xml === 1 && png.sankey && !png.dansImage, 'image PNG : sans la liste des valeurs (gardée dans la page) → ' + JSON.stringify(png));
+
   await fin();
 })();
