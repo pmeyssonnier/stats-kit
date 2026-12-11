@@ -397,9 +397,13 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 Rayons : `--sk-rayon-xs`, `--sk-rayon`, `--sk-rayon-m`, `--sk-rayon-l` reprennent les jetons de forme de la page
 (`--rayon-xs` 4 px, `--rayon-s` 6 px, `--rayon-m` 8 px, `--rayon-l` 10 px par défaut) : une page aux angles plus ronds ou plus
 vifs les redéfinit une fois, les blocs suivent.
+Tailles de texte : `--sk-taille-1` à `--sk-taille-5` reprennent l'échelle de la page (`--taille-1` à `--taille-5` : 11, 12, 13,
+14, 16 px par défaut ; 1 : axes, légendes, notes ; 2 : texte des blocs ; 5 : titres) ; rien sous 11 px. Hors échelle : les chiffres
+des indicateurs et les étiquettes dessinées dans le repère d'un graphique (treemap, Sankey, jauge), proportionnés à leur place.
 
 Jetons de la démo (`demo/app.css`, en tête) : couleurs `--c-*` (deux thèmes), rayons `--rayon-*`, espacements `--esp-1` à
-`--esp-5` (4, 6, 8, 12, 16 px), ombres `--ombre-*`, couleurs du bandeau d'accueil `--intro-*` (toujours foncé). Les rares
+`--esp-5` (4, 6, 8, 12, 16 px), tailles de texte `--taille-1` à `--taille-5` (11, 12, 13, 14, 16 px) et `--taille-icone`
+(20 px, pictogrammes des boutons de menu), ombres `--ombre-*`, couleurs du bandeau d'accueil `--intro-*` (toujours foncé). Les rares
 valeurs hors échelle (pictogramme du logo, pastilles de palette) sont des réglages optiques laissés en clair.
 
 Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque dans `demo/lib/` et met à jour les empreintes
@@ -540,6 +544,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 | `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |
+| `demo-tailles` | échelle des tailles de texte : feuilles sans taille en dur, tout texte affiché (jeux, outils, formulaire, téléphone, axes et cases des graphiques) à 11, 12, 13, 14 ou 16 px, bibliothèque qui suit l'échelle de la page |
 | `demo-robustesse` | non-régressions de l'audit du 11 décembre : identifiant d'un jeu supprimé non réattribué, colonne lue par un autre tableau de bord, dates Excel 1904, Gantt après `maj`, histogramme, filtre d'un classeur à plusieurs feuilles (quel que soit l'ordre des feuilles) ; identifiants d'import uniques entre deux onglets et après une version précédente |
 
 Chaque suite de la démo ouvre sa propre page (`tests/_demo.js`) et pose son état de départ (jeu choisi, CSV importé…) : elles

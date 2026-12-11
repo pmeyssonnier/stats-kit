@@ -3,7 +3,8 @@
  * Classes préfixées .sk-* ; couleurs de structure par variables --sk-* qui reprennent les jetons communs (--c-*) de la page
  * quand ils existent, avec une valeur de repli : la feuille fonctionne seule, sur n'importe quelle page.
  * Les couleurs de DONNÉES (séries, palette) sont portées en ligne par la bibliothèque, depuis la configuration.
- * Rayons : --sk-rayon* reprennent les jetons de forme de la page (--rayon-xs, -s, -m, -l) quand ils existent.
+ * Rayons : --sk-rayon* reprennent les jetons de forme de la page (--rayon-xs, -s, -m, -l) quand ils existent ; tailles de texte :
+ * --sk-taille-1 à -5 reprennent l'échelle de la page (--taille-1 à -5 : 11, 12, 13, 14, 16 px par défaut).
  * Thème sombre : celui de la page hôte (jetons --c-*) ; sans jetons, :root[data-theme="dark"] ci-dessous.
  */
 .sk-bloc, .sk-kpis, #skTip {
@@ -18,6 +19,9 @@
   --sk-negatif: var(--c-danger, #c62828);
   /* rayons : ceux de la page (--rayon-*) s'ils existent */
   --sk-rayon-xs: var(--rayon-xs, 4px); --sk-rayon: var(--rayon-s, 6px); --sk-rayon-m: var(--rayon-m, 8px); --sk-rayon-l: var(--rayon-l, 10px);
+  /* tailles de texte : l'échelle de la page (--taille-1 à --taille-5) si elle existe ; rien sous 11 px */
+  --sk-taille-1: var(--taille-1, 11px); --sk-taille-2: var(--taille-2, 12px); --sk-taille-3: var(--taille-3, 13px);
+  --sk-taille-4: var(--taille-4, 14px); --sk-taille-5: var(--taille-5, 16px);
   --sk-lbl: 86px;   /* largeur de la colonne des libellés (barres) : à régler par bloc si besoin */
 }
 :root[data-theme="dark"] .sk-bloc, :root[data-theme="dark"] .sk-kpis, :root[data-theme="dark"] #skTip {
@@ -33,18 +37,18 @@
 }
 
 /* ── Bloc ── */
-.sk-bloc { position: relative; display: flex; flex-direction: column; min-width: 0; color: var(--sk-encre); font-size: 12px; }
+.sk-bloc { position: relative; display: flex; flex-direction: column; min-width: 0; color: var(--sk-encre); font-size: var(--sk-taille-2); }
 .sk-entete { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
-.sk-titre { flex: 1; min-width: 0; font-weight: bold; font-size: 14px; color: var(--sk-accent); }
-.sk-sous-titre { margin: -6px 0 10px; color: var(--sk-encre-2); font-size: 11.5px; }
+.sk-titre { flex: 1; min-width: 0; font-weight: bold; font-size: var(--sk-taille-4); color: var(--sk-accent); }
+.sk-sous-titre { margin: -6px 0 10px; color: var(--sk-encre-2); font-size: var(--sk-taille-1); }
 .sk-png, .sk-x {
   flex: none; width: 28px; height: 28px; padding: 0; line-height: 1; display: flex; align-items: center; justify-content: center;
-  background: none; border: none; border-radius: var(--sk-rayon); color: var(--sk-encre-3); font-size: 13px; cursor: pointer;
+  background: none; border: none; border-radius: var(--sk-rayon); color: var(--sk-encre-3); font-size: var(--sk-taille-3); cursor: pointer;
 }
 .sk-png { margin: -5px -5px 0 0; }
 .sk-png:hover, .sk-x:hover { background: var(--sk-surface-2); color: var(--sk-accent); }
 .sk-png:focus-visible, .sk-x:focus-visible, .sk-clic:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; }
-.sk-vide { color: var(--sk-encre-2); font-size: 12px; }
+.sk-vide { color: var(--sk-encre-2); font-size: var(--sk-taille-2); }
 .sk-clic { cursor: pointer; }
 .sk-svg { width: 100%; height: auto; display: block; font-family: inherit; }
 .sk-svg-2 { fill: var(--sk-encre-2); }
@@ -54,24 +58,24 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 
 /* Détail (sous-population de l'élément cliqué) calé en BAS du bloc : dans une rangée de cartes de même hauteur, les détails s'alignent. */
 .sk-detail:not(:empty) { padding-top: 10px; }   /* juste sous le graphique, même dans une carte étirée par sa voisine */
-.sk-detail-tete { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sk-encre-2); margin: 2px 0 4px; }
+.sk-detail-tete { display: flex; align-items: center; gap: 8px; font-size: var(--sk-taille-2); color: var(--sk-encre-2); margin: 2px 0 4px; }
 .sk-detail-tete > span { flex: 1; min-width: 0; }
 .sk-detail-tete b { color: var(--sk-encre); }
 .sk-detail-tete .sk-x { width: 24px; height: 24px; border: 1px solid var(--sk-bordure); }
 
 /* ── Barres ── */
-.sk-ligne { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 11px; border-radius: var(--sk-rayon); }
+.sk-ligne { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: var(--sk-taille-1); border-radius: var(--sk-rayon); }
 .sk-ligne.sk-clic:hover, .sk-pyr-ligne.sk-clic:hover, .sk-leg-ligne.sk-clic:hover { background: var(--sk-surface-2); }
 .sk-ligne.sk-actif, .sk-pyr-ligne.sk-actif, .sk-leg-ligne.sk-actif { background: var(--sk-surface-2); box-shadow: inset 2px 0 0 var(--sk-accent); }
 .sk-lbl { width: var(--sk-lbl); flex-shrink: 0; color: var(--sk-encre-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-piste { flex: 1; min-width: 0; display: flex; background: var(--sk-piste); border-radius: var(--sk-rayon-xs); height: 14px; overflow: hidden; }
 .sk-barre { height: 100%; border-radius: var(--sk-rayon-xs); min-width: 2px; }
 .sk-val { min-width: 26px; text-align: right; color: var(--sk-encre-2); font-weight: bold; flex-shrink: 0; }
-.sk-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: 11px; color: var(--sk-encre-2); }
+.sk-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: var(--sk-taille-1); color: var(--sk-encre-2); }
 .sk-legende span, .sk-legende .sk-serie { display: inline-flex; align-items: center; gap: 5px; }
 .sk-legende:has(> .sk-serie) { gap: 3px 6px; }
 .sk-legende .sk-serie { position: relative; isolation: isolate; justify-content: center; gap: 4px; min-height: 24px; padding: 2px 8px;
-  font: inherit; font-size: 11px; line-height: 1.2; color: inherit; background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
+  font: inherit; font-size: var(--sk-taille-1); line-height: 1.2; color: inherit; background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
 /* Le contour dessine une petite puce même quand la zone tactile est plus haute. */
 .sk-legende .sk-serie::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 1px solid var(--sk-bordure); border-radius: inherit; }
 .sk-legende .sk-serie:hover::before, .sk-legende .sk-serie[aria-pressed="true"]::before { background: var(--sk-surface-2); border-color: var(--sk-accent); }
@@ -86,7 +90,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 }
 
 /* ── Pyramide ── */
-.sk-pyramide { font-size: 11px; }
+.sk-pyramide { font-size: var(--sk-taille-1); }
 .sk-pyr-tete { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 6px; }
 .sk-pyr-ligne { display: flex; align-items: center; margin-bottom: 4px; border-radius: var(--sk-rayon); }
 .sk-pyr-g { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
@@ -99,14 +103,14 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-donut { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .sk-donut > svg { width: 118px; height: 118px; flex: none; }
 .sk-donut circle.sk-actif { stroke-width: 7.5; }
-.sk-leg-ligne { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; border-radius: var(--sk-rayon); }
+.sk-leg-ligne { display: flex; align-items: center; gap: 6px; font-size: var(--sk-taille-2); margin: 2px 0; border-radius: var(--sk-rayon); }
 
 /* ── Tuiles d'indicateurs ── */
 .sk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .sk-kpi { background: var(--sk-surface); border: 1px solid var(--sk-bordure); border-left: 4px solid var(--sk-kpi, var(--sk-accent));
   border-radius: var(--sk-rayon-l); padding: 10px 12px; min-width: 0; }
 .sk-kpi-val { font-size: 22px; font-weight: bold; color: var(--sk-encre); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sk-kpi-lbl { font-size: 11.5px; color: var(--sk-encre-2); margin-top: 2px; }
+.sk-kpi-lbl { font-size: var(--sk-taille-1); color: var(--sk-encre-2); margin-top: 2px; }
 /* Bloc de type « kpi » : un grand chiffre (liseré de couleur), ou un chiffre par valeur de la dimension */
 .sk-kpi-bloc { border-left: 4px solid var(--sk-kpi, var(--sk-accent)); padding: 2px 0 2px 12px; }
 .sk-kpi-bloc > .sk-kpi-item > .sk-kpi-val { font-size: 30px; line-height: 1.15; }
@@ -120,12 +124,12 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 
 /* ── Infobulle (posée sur <html>) ── */
 #skTip { position: fixed; left: 0; top: 0; max-width: min(320px, 90vw); background: var(--c-entete, #1a237e); color: var(--c-sur-plein, #fff);
-  padding: 6px 10px; border-radius: var(--sk-rayon-m); font: 600 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 6px 10px; border-radius: var(--sk-rayon-m); font: 600 var(--sk-taille-3)/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   box-shadow: 0 4px 14px rgba(0,0,0,0.25); opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: var(--z-infobulle, 400);
   white-space: pre-line; }   /* une mesure par ligne */
 #skTip.sk-montre { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #skTip { transition: none; } }
-.sk-erreur { margin: 6px 0; padding: 8px 10px; border-radius: var(--sk-rayon); font-size: 12.5px; color: var(--sk-encre-2); background: var(--sk-surface-2); }   /* graphique impossible (ex. mesure non additive empilée) */
+.sk-erreur { margin: 6px 0; padding: 8px 10px; border-radius: var(--sk-rayon); font-size: var(--sk-taille-2); color: var(--sk-encre-2); background: var(--sk-surface-2); }   /* graphique impossible (ex. mesure non additive empilée) */
 /* Barres divergentes (valeurs négatives) : axe zéro, barre placée à gauche ou à droite de l'axe */
 .sk-piste-div { position: relative; display: block; overflow: visible; }
 .sk-piste-div .sk-barre { position: absolute; top: 0; border-radius: 0; min-width: 0; }
@@ -133,9 +137,9 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-neg .sk-val { color: var(--sk-negatif); }
 /* Graphiques à axes (lignes, aires, barres + ligne, nuage) */
 .sk-axes { display: block; width: 100%; height: auto; overflow: visible; }
-.sk-axe-txt { font-size: 10.5px; fill: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
+.sk-axe-txt { font-size: var(--sk-taille-1); fill: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
 .sk-axe-droit { fill: var(--sk-encre-2); }
-.sk-axe-titre { font-size: 10.5px; font-weight: bold; fill: var(--sk-encre-2); }
+.sk-axe-titre { font-size: var(--sk-taille-1); font-weight: bold; fill: var(--sk-encre-2); }
 .sk-grille { stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-axe-zero { stroke: var(--sk-encre-3); stroke-width: 1.5; }
 .sk-bande { fill: transparent; }
@@ -144,12 +148,12 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-col-val { fill: var(--sk-encre-2); }
 .sk-col-contigu { stroke: var(--sk-surface); stroke-width: 1; }
 /* Barres empilées 100 % : part de chaque segment écrite dedans quand elle tient */
-.sk-seg100 { display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 10px; font-variant-numeric: tabular-nums; }
-.sk-seg-txt { font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.sk-seg100 { display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: var(--sk-taille-1); font-variant-numeric: tabular-nums; }
+.sk-seg-txt { font-size: var(--sk-taille-1); font-variant-numeric: tabular-nums; pointer-events: none; }
 /* Heatmap : cases colorées (intensité = valeur), valeur écrite dedans quand elle tient */
 .sk-heatmap, .sk-carte { display: block; width: 100%; height: auto; }
 .sk-case:not([fill]) { fill: var(--sk-piste); }
-.sk-case-txt { font-size: 10.5px; fill: var(--sk-encre); font-variant-numeric: tabular-nums; pointer-events: none; }
+.sk-case-txt { font-size: var(--sk-taille-1); fill: var(--sk-encre); font-variant-numeric: tabular-nums; pointer-events: none; }
 .sk-case-txt.sk-fonce { fill: #fff; }
 .sk-case.sk-clic, .sk-zone.sk-clic, circle.sk-clic { cursor: pointer; }
 .sk-case.sk-clic:hover, .sk-zone.sk-clic:hover { stroke: var(--sk-encre-2); stroke-width: 1.5; }
@@ -160,7 +164,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-zone { stroke: var(--sk-surface); stroke-width: .7; stroke-linejoin: round; }
 .sk-bulle-txt { fill: var(--sk-encre-2); paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; stroke-linejoin: round; }   /* halo : lisible sur une bulle ou une frontière */
 /* Échelle de couleur (heatmap, carte) : min ▭ max, « sans donnée » */
-.sk-echelle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
+.sk-echelle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--sk-taille-1); color: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
 .sk-echelle > i { width: 120px; height: 10px; border-radius: 3px; border: 1px solid var(--sk-bordure); }
 .sk-sans { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
 .sk-sans i { width: 12px; height: 10px; border-radius: 2px; background: var(--sk-piste); border: 1px solid var(--sk-bordure); }
@@ -168,11 +172,11 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-contigu .sk-ligne { margin-bottom: 0; border-radius: 0; }
 .sk-contigu .sk-piste { border-radius: 0; height: 18px; }
 .sk-contigu .sk-barre { border-radius: 0; box-shadow: inset 0 -1px 0 var(--sk-surface); }
-.sk-note { margin: 4px 0 0; font-size: 11px; color: var(--sk-encre-3); }
+.sk-note { margin: 4px 0 0; font-size: var(--sk-taille-1); color: var(--sk-encre-3); }
 
 /* Diagramme de Gantt */
 .sk-gantt-fond { fill: var(--sk-surface-2); fill-opacity: .5; }
-.sk-gantt-lib { font-size: 11.5px; fill: var(--sk-encre-2); }
+.sk-gantt-lib { font-size: var(--sk-taille-1); fill: var(--sk-encre-2); }
 .sk-gantt g.sk-clic:hover rect, .sk-gantt g.sk-actif rect { stroke: var(--sk-encre-2); stroke-width: 1; }
 .sk-gantt-auj { stroke: var(--sk-negatif); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .sk-gantt-auj-txt { fill: var(--sk-negatif); }
@@ -180,7 +184,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 /* ── Table et tableau croisé : en-tête et total collés au bord de la zone qui défile, 1ʳᵉ colonne collée à gauche ── */
 .sk-table-zone { max-height: 440px; overflow: auto; border: 1px solid var(--sk-bordure); border-radius: var(--sk-rayon-m); }
 .sk-table-zone:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; }
-.sk-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sk-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--sk-taille-2); font-variant-numeric: tabular-nums; }
 .sk-table th, .sk-table td { padding: 5px 9px; text-align: left; border-bottom: 1px solid var(--sk-bordure); white-space: nowrap; background: var(--sk-surface); }
 .sk-table thead th { position: sticky; top: 0; z-index: 2; background: var(--sk-surface-2); color: var(--sk-encre-2); font-weight: 600; }
 .sk-table tbody th, .sk-table tfoot th { position: sticky; left: 0; z-index: 1; font-weight: normal; color: var(--sk-encre); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
@@ -189,7 +193,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table tfoot th { z-index: 2; }
 .sk-table .sk-num { text-align: right; }
 .sk-table .sk-total { font-weight: bold; }
-.sk-table .sk-coin { color: var(--sk-encre-3); font-weight: normal; font-size: 11px; }
+.sk-table .sk-coin { color: var(--sk-encre-3); font-weight: normal; font-size: var(--sk-taille-1); }
 .sk-table .sk-repete { color: var(--sk-encre-3); }
 .sk-table .sk-case-vide { color: var(--sk-encre-3); }
 .sk-table td.sk-fonce { color: #fff; }

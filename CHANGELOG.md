@@ -5,6 +5,18 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Styles : échelle de 5 tailles de texte
+- Cinq tailles de texte en variables, rien sous 11 px : `--taille-1` à `--taille-5` (11, 12, 13, 14, 16 px) dans la démo ;
+  la bibliothèque les reprend par `--sk-taille-1` à `--sk-taille-5`, avec les mêmes valeurs de repli sur une page qui n'en a
+  pas. Les feuilles employaient 16 tailles distinctes (10 ; 10,5 ; 11 ; 11,5 ; 12 ; 12,5 ; 13 ; 14 ; 14,5 ; 15 ; 16 ; 20 px…).
+- Changements visibles, faibles : textes des axes, des cases (heatmap) et des segments 10 et 10,5 → 11 px ; titres et libellés
+  des indicateurs 11,5 → 11 px ; quelques textes 12,5 → 12 px et 14,5 / 15 → 14 px ; nom « StatsKit » de l'en-tête de la
+  démo 20 → 16 px.
+- Hors échelle, par choix : chiffres des indicateurs (selon la largeur de la tuile), titre de la page d'accueil, pictogrammes
+  des boutons de menu (`--taille-icone`, 20 px), étiquettes dessinées dans le repère d'un graphique (treemap, Sankey, jauge).
+- Tests : nouvelle suite `demo-tailles` (feuilles sans taille en dur ; plus de 11 000 éléments relevés sur les jeux, les outils,
+  le formulaire et un téléphone, tous à une taille de l'échelle ; la bibliothèque suit l'échelle de la page).
+
 ### Interne (démo)
 - `demo/js/formulaire.js` : la partie propre à chaque type (libellés « Dimension » / « Série », colonnes lues et écrites,
   niveaux, messages d'un formulaire incomplet, clés retirées au changement de type) est décrite dans une table `FORMES`, une
