@@ -30,6 +30,15 @@ calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du 
 ### Tests
 - Suite `demo-robustesse` : un scénario par anomalie de l'audit.
 
+### Démo : ouverture allégée
+- **Fonds de carte à la demande** : `fonds/monde.js` (126 Ko) et `fonds/belgique.js` (24 Ko) ne sont plus chargés à
+  l'ouverture, mais à la première carte qui s'en sert (`js/fonds.js`, adresses dans `<template id="srcFonds">` comme SheetJS).
+  Ouverture : 778 → 632 Ko pour un jeu sans carte, 758 Ko pour le jeu A (carte du monde). La tuile affiche « Chargement du
+  fond de carte… » en gardant sa place ; un échec réseau est dit sur la tuile, avec un nouvel essai au changement de jeu ou
+  d'onglet. Le catalogue des fonds reste disponible dès l'ouverture (formulaire, validation des tuiles gardées).
+- `donnees-demo.js` (60 Ko, 9 ms d'exécution) reste chargé à l'ouverture : le jeu affiché en a besoin aussitôt.
+- Tests : suite `demo-ouverture` ; les autres suites préchargent les fonds (`ouvrirDemo`).
+
 ### Interne (démo)
 - `demo/js/app.js` redécoupé (770 → 423 lignes), sans changement visible : l'import / export et le rechargement des jeux
   importés passent dans `js/importer.js`, le menu ⋯ des tuiles et leurs actions (déplacer, dupliquer, supprimer, CSV,

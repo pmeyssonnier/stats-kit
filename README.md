@@ -293,7 +293,8 @@ StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ
   (`'fond'`). Une valeur de la dimension absente du fond est signalée sous la carte (« 1 valeur(s) sans zone… »).
 - StatsKit n'embarque **aucun fond** : `fond` est un objet GeoJSON (`FeatureCollection` de `Polygon` / `MultiPolygon`).
   La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
-  `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py`.
+  `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py` et chargés à la
+  demande (`demo/js/fonds.js`, dont le catalogue reprend leur en-tête : à mettre à jour avec un nouveau fond).
 - Bulles et points : étiquettes (≤ 40 bulles) posées sans chevauchement ni sur une autre bulle, sinon omises au-delà de 8 (le nom reste dans l'infobulle) ;
   note « Surface des bulles : … (la plus grande : …) ».
 
@@ -461,8 +462,12 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   Sud-Est, du Sud ; Australie et Nouvelle-Zélande, Mélanésie, Micronésie, Polynésie ; Antarctique.
 - **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
   toute la page (🎨) ou par tuile, thème clair / sombre (au départ celui du système, suivi tant qu'on n'a pas choisi).
-- **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel ; la page s'ouvre
-  avec environ 0,5 Mo au lieu de 1,4 Mo. En cas d'échec (hors ligne), un message le dit et un nouveau clic réessaie.
+- **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel. En cas d'échec
+  (hors ligne), un message le dit et un nouveau clic réessaie.
+- **Fonds de carte à la demande** (`demo/js/fonds.js`) : le monde (126 Ko) et la Belgique (24 Ko) ne sont chargés qu'à la
+  première carte qui s'en sert ; la tuile affiche « Chargement du fond de carte… » en attendant. Leur catalogue (nom, propriétés)
+  est là dès l'ouverture, pour le formulaire et la validation. La page s'ouvre avec 0,63 Mo (jeu sans carte) à 0,76 Mo
+  (jeu A, carte du monde), au lieu de 1,7 Mo avec tout chargé.
 - **Tuiles** : un indicateur (KPI) ou un graphique. Bouton « + Ajouter une tuile » : **Indicateur (KPI)** ou **Graphique**,
   chacun son formulaire ; ✏️ ouvre celui de la tuile. Un KPI est une tuile comme les autres (⠿ déplacer, ⧉ dupliquer, ⬇ PNG,
   ✏️, ✕ ; sur écran tactile, ⠿ et un menu « ⋯ » pour garder la tuile compacte) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
@@ -497,7 +502,7 @@ Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, v
 `donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `selecteurs.js` (sélecteurs, hiérarchies),
 `derivees.js` (colonnes dérivées), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays),
 `importer.js` (import CSV / Excel, export Excel, jeux importés rechargés), `tuiles.js` (menu ⋯ d'une tuile, déplacer, dupliquer, supprimer),
-`onglet-tableau.js` (sous-onglets des tableaux, onglets d'outils) et `app.js` (état de la page, menu du jeu, rendu des tuiles ; installe les modules précédents).
+`onglet-tableau.js` (sous-onglets des tableaux, onglets d'outils), `fonds.js` (fonds de carte à la demande) et `app.js` (état de la page, menu du jeu, rendu des tuiles ; installe les modules précédents).
 
 ## Tests
 
@@ -533,6 +538,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
+| `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |
 | `demo-robustesse` | non-régressions de l'audit du 11 décembre : identifiant d'un jeu supprimé non réattribué, colonne lue par un autre tableau de bord, dates Excel 1904, Gantt après `maj`, histogramme, filtre d'un classeur à plusieurs feuilles |
 
 Chaque suite de la démo ouvre sa propre page (`tests/_demo.js`) et pose son état de départ (jeu choisi, CSV importé…) : elles

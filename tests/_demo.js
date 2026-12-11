@@ -2,7 +2,7 @@
  * tests/_demo.js — ouverture de la démonstration pour les suites tests/demo-*.test.js :
  *     const { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile } = require('./_demo');
  *     const { b, ctx, p, srv, errs, etat, URL_DEMO, dir, fin } = await ouvrirDemo();
- * Page neuve (1280 × 900, téléchargements acceptés) sur demo/index.html, tuiles du jeu A dessinées ; erreurs JS et console
+ * Page neuve (1280 × 900, téléchargements acceptés) sur demo/index.html, tuiles du jeu A dessinées, fonds de carte chargés ; erreurs JS et console
  * collectées dans errs ; choisirJeu(p, 'C') et importerCsv(p) : état de départ d'une suite (un jeu livré, ou le CSV importé) ; dir : dossier temporaire (fichiers exportés). fin() vérifie « aucune erreur JS », ferme le navigateur et le serveur, puis affiche le bilan.
  */
 const { chromium, serve, EXEC, A, bilan } = require('./_harness');
@@ -23,7 +23,9 @@ async function importerCsv(p) {
   await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
 }
 
-async function ouvrirDemo() {
+// opts.fondsALaDemande : ne pas précharger les fonds de carte (js/fonds.js) ; sinon ils sont chargés dès l'ouverture, pour que
+// les suites lisent les cartes aussitôt un jeu choisi (le chargement à la demande est vérifié par demo-ouverture).
+async function ouvrirDemo(opts) {
   const srv = await serve();
   const b = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
@@ -32,6 +34,10 @@ async function ouvrirDemo() {
   const URL_DEMO = srv.url + '/demo/index.html', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skdemo-'));
   await p.goto(URL_DEMO, { waitUntil: 'load' });
   await p.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0);
+  if (!(opts && opts.fondsALaDemande)) {
+    await p.evaluate(() => Promise.all(Object.keys(DemoCartes.CATALOGUE).map(DemoCartes.charger)));
+    await p.waitForFunction(() => !document.querySelector('#grille .attente-fond'));
+  }
   const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, kpis: document.querySelectorAll('#grille .carte-kpi').length,   // graphiques, tuiles KPI
    
     resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
