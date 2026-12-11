@@ -28,6 +28,21 @@ pays › sous-continent › continent, le tout proposé automatiquement quand le
   hauteur sans eux (un KPI exporté n'a plus de vide entre le titre et le chiffre, ni en dessous).
 
 ### Démonstration
+- **Menu ⋯ sur toutes les tuiles** (graphiques comme KPI) : Modifier, Dupliquer, Image (PNG), Données (CSV : une ligne par
+  catégorie avec les séries et le total, séparateur « ; », virgule décimale), Pleine largeur / Demi-largeur, Supprimer.
+  L'en-tête d'une tuile ne garde que ⠿ et ⋯. **KPI centrés** : le chiffre au milieu de la boîte, le titre en petites
+  capitales dessous.
+- **Onglet Tableau en sous-onglets** : Données (le tableau des lignes, avec le rappel du filtre de qualité), Colonnes dérivées,
+  Libellés et couleurs, Colonnes, Qualité — chacun avec son compteur (le nombre de problèmes de qualité en orange). Pastilles
+  qui défilent sur mobile et restent en haut ; flèches ← → / Début / Fin ; le sous-onglet ouvert est retenu. « Voir les
+  lignes » d'un contrôle de qualité ouvre « Données ».
+- **Colonnes dérivées modifiables** : une carte par colonne (nom, aperçu des tranches ou du calcul) avec ✏️ et ✕. ✏️ rouvre la
+  fenêtre pré-remplie (source, calcul, bornes, unité, nom) ; « Enregistrer » recalcule la colonne sur chaque ligne (son propre
+  nom est accepté ; renommer est refusé tant qu'une tuile ou un sélecteur s'en sert), avec « Annuler ».
+- **Libellés et couleurs compacts** : toutes les colonnes en pastilles (les réglées d'abord, marquées ●) ; dans la fenêtre,
+  une ligne par valeur — pastille de couleur (hachurée sans couleur imposée), libellé, valeur · effectif, ↑ ↓ —, les plus
+  fréquentes d'abord, barre d'aperçu des parts. Couleurs en un clic : **Statbel** (couleurs de l'application d'enquêtes),
+  **Palette de la page**, données de la valeur la plus fréquente à la plus rare, ou **Sans couleur** ; « Trier par effectif ».
 - **Palette de la page et couleurs des libellés** : une palette choisie en haut de la page remplaçait toutes les couleurs, y
   compris celles réglées dans « Libellés et couleurs » (ex. Femmes en rose devenue bleue). Elle colore maintenant les valeurs
   sans couleur réglée et garde celles du dictionnaire ; la case « Couleurs des libellés » (décochée) rétablit l'ancien

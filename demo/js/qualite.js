@@ -172,7 +172,7 @@
           + (p.lignes.length ? '<button type="button" class="bouton clair q-voir" data-q="' + esc(p.id) + '">' + (filtre && filtre.id === p.id ? 'Tout afficher' : 'Voir ' + (p.lignes.length > 1 ? 'les ' + p.lignes.length.toLocaleString('fr-BE') + ' lignes' : 'la ligne')) + '</button>' : '') + '</li>';
       }).join('') : '<li class="q-ok-msg">✓ Aucun problème détecté : valeurs manquantes, doublons, types, dates, valeurs extrêmes, écritures et codes pays contrôlés.</li>';
       $('qualiteFiltre').hidden = !filtre;
-      if (filtre) $('qualiteFiltre').innerHTML = '🔎 Lignes concernées par « ' + esc(filtre.titre) + ' » uniquement. <button type="button" class="lien" data-q-tout>Tout afficher</button>';
+      if (filtre) $('qualiteFiltre').innerHTML = '🔎 Lignes concernées par « ' + esc(filtre.titre) + ' » uniquement (onglet Qualité). <button type="button" class="lien" data-q-tout>Tout afficher</button>';
     }
     function filtrer(lignes) { return filtre ? lignes.filter(function (r) { return filtre.lignes.has(r); }) : lignes; }
     $('qualiteListe').addEventListener('click', function (e) {
@@ -181,10 +181,14 @@
       var b = e.target.closest('[data-q]'); if (!b) return;
       var p = qualite().problemes.find(function (x) { return x.id === b.dataset.q; }); if (!p) return;
       filtre = filtre && filtre.id === p.id ? null : { id: p.id, titre: (p.colonne ? p.colonne + ' : ' : '') + p.titre, lignes: new Set(p.lignes) };
+      if (filtre && ctx.voirOutil) ctx.voirOutil('donnees');   // les lignes concernées, dans l'onglet Données (bandeau « Tout afficher »)
       ctx.rendu();
-      var nb = $('qualiteListe').querySelector('[data-q="' + CSS.escape(p.id) + '"]'); if (nb) nb.focus();
+      var nb = filtre ? $('qualiteFiltre').querySelector('[data-q-tout]') : $('qualiteListe').querySelector('[data-q="' + CSS.escape(p.id) + '"]'); if (nb) nb.focus();
     });
-    $('qualiteFiltre').addEventListener('click', function (e) { if (e.target.closest('[data-q-tout]')) { filtre = null; ctx.rendu(); $('qualite').querySelector('summary').focus(); } });
+    $('qualiteFiltre').addEventListener('click', function (e) {
+      if (!e.target.closest('[data-q-tout]')) return;
+      filtre = null; if (ctx.voirOutil) ctx.voirOutil('qualite'); ctx.rendu(); $('qualite').querySelector('summary').focus();
+    });
     return { panneau: panneau, filtrer: filtrer, analyse: qualite };
   }
 

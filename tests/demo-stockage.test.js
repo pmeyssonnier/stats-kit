@@ -4,7 +4,7 @@
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-stockage.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
-const { ouvrirDemo } = require('./_demo');
+const { ouvrirDemo, outil } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
@@ -47,7 +47,7 @@ const { ouvrirDemo } = require('./_demo');
     'jeu importé renommé et modifié : nom et tuiles repris après rechargement → ' + JSON.stringify([e2.nom, e2.tuiles.split('|').length]));
 
   // Configuration (dérivée + retirée) : enregistrée par le contrôle des colonnes, rechargée avec ses valeurs
-  await p.click('#tTableau');
+  await outil(p, 'colonnes');
   await p.click('#btnColonnes'); await p.waitForSelector('#dlgColonnes[open]');
   await p.uncheck('#colListe li[data-col="vide"] input'); await p.click('#colOk');
   await p.waitForFunction(() => !document.getElementById('dlgColonnes').open);

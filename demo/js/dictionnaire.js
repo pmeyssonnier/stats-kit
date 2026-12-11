@@ -159,6 +159,10 @@
 
     // ── Fenêtre « Libellés et couleurs » d'une colonne ──
     var MAX_LIGNES = 200, retour = null;
+    // Couleurs des enquêtes Statbel (relevées dans l'application d'enquêtes), données aux valeurs les plus fréquentes d'abord
+    var STATBEL = ['#1a237e', '#00897b', '#f9a825', '#6a1b9a', '#c62828', '#2e7d32', '#0277bd', '#ef6c00', '#5d4037', '#c2185b', '#9e9d24', '#4527a0', '#00838f', '#e64a19', '#283593', '#afb42b'];
+    function palettePage() { var s = $('selPalette'), p = StatsKit.PALETTES[(s && s.value) || 'defaut'] || StatsKit.PALETTES.defaut; return p.length ? p : STATBEL; }
+    function mini(pal) { return pal.slice(0, 6).map(function (c) { return '<b style="background:' + esc(c) + '"></b>'; }).join(''); }
     function valeursDe(c) {   // [valeur, nombre de lignes], les plus fréquentes d'abord
       var n = new Map(); ctx.courant().lignes.forEach(function (r) { var v = r[c]; if (v == null || v === '') return; v = String(v); n.set(v, (n.get(v) || 0) + 1); });
       return Array.from(n.entries()).sort(function (a, b) { return b[1] - a[1]; });
@@ -170,6 +174,8 @@
         return '<option value="' + esc(x) + '">' + esc(x) + (E ? ' — réglée' : '') + '</option>';
       }).join('');
       $('chColonne').value = c && cols.indexOf(c) >= 0 ? c : cols[0];
+      $('dlgChamp').querySelector('[data-pal="statbel"] i').innerHTML = mini(STATBEL);
+      $('dlgChamp').querySelector('[data-pal="page"] i').innerHTML = mini(palettePage());
       retour = document.activeElement; remplir(); $('dlgChamp').showModal();
     }
     function couleurHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? '#' + c.slice(1).split('').map(function (x) { return x + x; }).join('') : '#888888'; }
@@ -178,47 +184,72 @@
       var vals = valeursDe(c), ordre = Array.isArray(E.ordre) ? E.ordre.map(String) : null, trop = vals.length > MAX_LIGNES;
       vals = vals.slice(0, MAX_LIGNES);
       var rang = function (v) { var i = ordre ? ordre.indexOf(v[0]) : -1; return i < 0 ? 1e9 : i; };
-      vals.sort(function (a, b) { return rang(a) - rang(b) || (ordre ? 0 : String(a[0]).localeCompare(String(b[0]), 'fr', { numeric: true })); });
+      vals.sort(function (a, b) { return rang(a) - rang(b); });   // ordre imposé, sinon les plus fréquentes d'abord (tri stable)
       $('chNom').value = E.nom || ''; $('chNom').placeholder = c;
       $('chOrdre').checked = !!ordre;
       $('chPays').hidden = !(root.DemoPays && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; })) && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; })) !== 'nom');
+      // Une ligne par valeur : pastille de couleur (hachurée : pas de couleur imposée), libellé, valeur · effectif, ↑ ↓
       $('chValeurs').innerHTML = vals.map(function (v) {
-        var k = v[0], a = esc(k), aCoul = propre(cou, k);
-        return '<tr data-v="' + a + '"><th scope="row">' + a + ' <small>' + v[1].toLocaleString('fr-BE') + '</small></th>'
-          + '<td><input type="text" class="ch-lib" value="' + esc(propre(lib, k) ? lib[k] : '') + '" placeholder="' + a + '" aria-label="Libellé de ' + a + '"></td>'
-          + '<td class="ch-coul"><input type="checkbox" class="ch-coul-on"' + (aCoul ? ' checked' : '') + ' aria-label="Couleur imposée pour ' + a + '">'
-          + '<input type="color" class="ch-coul-v" value="' + couleurHex(cou[k]) + '"' + (aCoul ? '' : ' disabled') + ' aria-label="Couleur de ' + a + '"></td>'
-          + '<td class="ch-deplacer"><button type="button" data-monter aria-label="Monter ' + a + '">↑</button><button type="button" data-descendre aria-label="Descendre ' + a + '">↓</button></td></tr>';
+        var k = v[0], a = esc(k), aCoul = propre(cou, k), hex = couleurHex(cou[k]);
+        return '<li class="ch-valeur" data-v="' + a + '" data-n="' + v[1] + '"' + (aCoul ? ' data-coul="' + hex + '"' : '') + '>'
+          + '<label class="ch-pastille' + (aCoul ? '' : ' vide') + '"' + (aCoul ? ' style="background:' + hex + '"' : '') + ' title="Couleur de ' + a + '">'
+          + '<input type="color" class="ch-coul-v" value="' + hex + '" aria-label="Couleur de ' + a + (aCoul ? '' : ' (aucune imposée)') + '"></label>'
+          + '<div class="ch-texte"><input type="text" class="ch-lib" value="' + esc(propre(lib, k) ? lib[k] : '') + '" placeholder="' + a + '" aria-label="Libellé de ' + a + '">'
+          + '<small>' + a + ' · ' + v[1].toLocaleString('fr-BE') + '</small></div>'
+          + '<div class="ch-deplacer"><button type="button" data-monter aria-label="Monter ' + a + '">↑</button><button type="button" data-descendre aria-label="Descendre ' + a + '">↓</button></div></li>';
       }).join('');
+      apercuCouleurs();
       $('chEtat').textContent = !vals.length ? 'Cette colonne est vide.' : trop ? 'Seules les ' + MAX_LIGNES + ' valeurs les plus fréquentes sont listées ; les réglages des autres sont gardés.' : vals.length + ' valeur' + (vals.length > 1 ? 's' : '') + '.';
       $('chEffacer').disabled = !propre(ctx.courant().champs, c);
     }
     $('chColonne').addEventListener('change', remplir);
-    $('chValeurs').addEventListener('change', function (e) {
-      if (e.target.classList.contains('ch-coul-on')) e.target.nextElementSibling.disabled = !e.target.checked;
-    });
+    // Couleur d'une valeur (null : aucune imposée) ; barre d'aperçu : une part par valeur, à la taille de son effectif, dans l'ordre de la liste
+    function couleur(li, c) {
+      var p = li.querySelector('.ch-pastille'), i = li.querySelector('.ch-coul-v'), a = li.dataset.v;
+      if (c) { li.dataset.coul = c; i.value = c; p.style.background = c; p.classList.remove('vide'); i.setAttribute('aria-label', 'Couleur de ' + a); }
+      else { delete li.dataset.coul; p.style.background = ''; p.classList.add('vide'); i.setAttribute('aria-label', 'Couleur de ' + a + ' (aucune imposée)'); }
+    }
+    function apercuCouleurs() {
+      var l = Array.from($('chValeurs').children);
+      $('chApercu').innerHTML = l.map(function (li) { return '<i style="flex:' + (+li.dataset.n || 1) + (li.dataset.coul ? ';background:' + li.dataset.coul : '') + '"></i>'; }).join('');
+      $('chApercu').hidden = !l.length;
+    }
     $('chValeurs').addEventListener('input', function (e) {   // choisir une couleur l'impose
-      if (e.target.classList.contains('ch-coul-v')) e.target.previousElementSibling.checked = true;
+      if (e.target.classList.contains('ch-coul-v')) { couleur(e.target.closest('li'), e.target.value); apercuCouleurs(); }
+    });
+    // Palette en un clic : Statbel ou celle de la page, la 1ʳᵉ couleur à la valeur la plus fréquente ; « Sans couleur » les retire toutes
+    $('dlgChamp').querySelector('.ch-palettes').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pal]'); if (!b) return;
+      var pal = b.dataset.pal === 'statbel' ? STATBEL : b.dataset.pal === 'page' ? palettePage() : null;
+      var l = Array.from($('chValeurs').children).sort(function (x, y) { return (+y.dataset.n) - (+x.dataset.n); });
+      l.forEach(function (li, i) { couleur(li, pal ? couleurHex(pal[i % pal.length]) : null); });
+      apercuCouleurs();
+      $('chEtat').textContent = pal ? 'Couleurs « ' + b.textContent.trim() + ' » données aux ' + l.length + ' valeurs, de la plus fréquente à la plus rare.' : 'Plus aucune couleur imposée.';
+    });
+    $('chTri').addEventListener('click', function () {
+      var ul = $('chValeurs');
+      Array.from(ul.children).sort(function (x, y) { return (+y.dataset.n) - (+x.dataset.n); }).forEach(function (li) { ul.appendChild(li); });
+      $('chOrdre').checked = true; apercuCouleurs();
     });
     $('chValeurs').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      var tr = b.closest('tr'), haut = b.hasAttribute('data-monter'), voisin = haut ? tr.previousElementSibling : tr.nextElementSibling;
+      var tr = b.closest('li'), haut = b.hasAttribute('data-monter'), voisin = haut ? tr.previousElementSibling : tr.nextElementSibling;
       if (!voisin) return;
       if (haut) tr.parentNode.insertBefore(tr, voisin); else tr.parentNode.insertBefore(voisin, tr);
-      $('chOrdre').checked = true; b.focus();
+      $('chOrdre').checked = true; b.focus(); apercuCouleurs();
     });
     $('chPays').addEventListener('click', function () {
-      $('chValeurs').querySelectorAll('tr').forEach(function (tr) {
+      $('chValeurs').querySelectorAll('li').forEach(function (tr) {
         var p = DemoPays.chercher(tr.dataset.v), i = tr.querySelector('.ch-lib'); if (p && !i.value) i.value = p.nom;
       });
     });
     // Réglages lus dans la fenêtre → entrée du dictionnaire (null : plus rien) ; les valeurs non listées gardent les leurs.
     function lireEntree(c) {
       var E = DemoSpec.entreeChamp(ctx.courant().champs, c) || {}, lib = Object.assign({}, E.libelles), cou = Object.assign({}, E.couleurs), ordre = [];
-      $('chValeurs').querySelectorAll('tr').forEach(function (tr) {
-        var v = tr.dataset.v, l = tr.querySelector('.ch-lib').value.trim(), on = tr.querySelector('.ch-coul-on').checked;
+      $('chValeurs').querySelectorAll('li').forEach(function (tr) {
+        var v = tr.dataset.v, l = tr.querySelector('.ch-lib').value.trim();
         if (l && l !== v) lib[v] = l; else delete lib[v];
-        if (on) cou[v] = tr.querySelector('.ch-coul-v').value; else delete cou[v];
+        if (tr.dataset.coul) cou[v] = tr.dataset.coul; else delete cou[v];
         ordre.push(v);
       });
       var e = {}, nom = $('chNom').value.trim();
@@ -241,13 +272,16 @@
       if (retour && retour.isConnected) retour.focus();
     });
     $('btnChamps').addEventListener('click', function () { ouvrir(null); });
-    // Liste des colonnes réglées (onglet Tableau) : un clic rouvre la fenêtre sur la colonne.
+    // Pastilles des colonnes (onglet Tableau › Libellés et couleurs) : les colonnes réglées d'abord (●), puis les autres ; un clic ouvre la
+    // fenêtre sur la colonne.
     function listeChamps() {
-      var ch = ctx.courant().champs || {}, l = Object.keys(ch).filter(function (c) { return ctx.courant().colonnes.indexOf(c) >= 0; });
+      var ch = ctx.courant().champs || {}, cols = ctx.courant().colonnes, regle = function (c) { return propre(ch, c); };
+      var l = cols.filter(regle).concat(cols.filter(function (c) { return !regle(c); }));
       $('listeChamps').innerHTML = l.map(function (c) {
-        return '<li><button type="button" class="lien ch-ouvrir" data-champ="' + esc(c) + '" title="' + esc(DemoSpec.resumeChamp(c, ch[c])) + '">🏷 ' + esc(DemoSpec.nomColonne(ch, c)) + '</button></li>';
+        var r = regle(c);
+        return '<li><button type="button" class="ch-ouvrir' + (r ? ' regle' : '') + '" data-champ="' + esc(c) + '" title="' + esc(r ? DemoSpec.resumeChamp(c, ch[c]) : c + ' : pas encore réglée') + '">'
+          + esc(DemoSpec.nomColonne(ch, c)) + (r ? '<span class="sr-only"> (réglée)</span>' : '') + '</button></li>';
       }).join('');
-      $('listeChamps').hidden = !l.length;
     }
     $('listeChamps').addEventListener('click', function (e) { var b = e.target.closest('[data-champ]'); if (b) ouvrir(b.dataset.champ); });
     return { bandeau: bandeau, listeChamps: listeChamps, ouvrir: ouvrir };

@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=a05612142d">
-<link rel="stylesheet" href="app.css?v=52b4c72a72">
+<link rel="stylesheet" href="app.css?v=4c36329bda">
 </head>
 <body>
 <header class="bandeau">
@@ -105,20 +105,42 @@
     <div id="ongletsTableaux" class="onglets sous-onglets onglets-tableaux" role="tablist" aria-label="Tableaux de données du tableau de bord" hidden></div>
     <p id="tableauAutre" class="tableau-autre" hidden><span id="tableauAutreTexte"></span>
       <button type="button" id="btnOuvrirTableau" class="bouton clair petit" title="Afficher ce jeu dans la page (ses tuiles, ses réglages)">Ouvrir ce jeu</button></p>
-    <div class="outils-tableau">
-      <button type="button" id="btnDerivee" class="bouton clair"><span aria-hidden="true">+</span> Colonne dérivée</button>
-      <ul id="listeDerivees" class="derivees" aria-label="Colonnes dérivées"></ul>
-      <button type="button" id="btnChamps" class="bouton clair" title="Nom affiché, libellés, couleurs et ordre des valeurs d’une colonne, pour toutes les tuiles"><span aria-hidden="true">🏷</span> Libellés et couleurs</button>
-      <ul id="listeChamps" class="derivees" aria-label="Colonnes réglées (libellés et couleurs)" hidden></ul>
-      <button type="button" id="btnColonnes" class="bouton clair" title="Retirer du jeu les colonnes inutiles (ou les remettre)"><span aria-hidden="true">☰</span> Colonnes…</button>
-      <ul id="listeRetirees" class="derivees retirees" aria-label="Colonnes retirées" hidden></ul>
+    <!-- Un onglet par outil : les données d'abord, puis les réglages du jeu (pastilles qui défilent sur mobile, collées en haut) -->
+    <div id="outilsOnglets" class="outils-onglets" role="tablist" aria-label="Données et réglages du jeu">
+      <button type="button" role="tab" id="oDonnees" data-outil="donnees" aria-controls="opDonnees" aria-selected="true">Données <span class="nb" id="nbDonnees"></span></button>
+      <button type="button" role="tab" id="oDerivees" data-outil="derivees" aria-controls="opDerivees" aria-selected="false" tabindex="-1">Colonnes dérivées <span class="nb" id="nbDerivees"></span></button>
+      <button type="button" role="tab" id="oLibelles" data-outil="libelles" aria-controls="opLibelles" aria-selected="false" tabindex="-1">Libellés et couleurs <span class="nb" id="nbLibelles"></span></button>
+      <button type="button" role="tab" id="oColonnes" data-outil="colonnes" aria-controls="opColonnes" aria-selected="false" tabindex="-1">Colonnes <span class="nb" id="nbColonnes"></span></button>
+      <button type="button" role="tab" id="oQualite" data-outil="qualite" aria-controls="opQualite" aria-selected="false" tabindex="-1">Qualité <span class="nb" id="nbQualite"></span></button>
     </div>
-    <details id="qualite" class="qualite">
-      <summary><span aria-hidden="true">🩺</span> <span id="qualiteTitre">Qualité des données</span></summary>
-      <ul id="qualiteListe" class="qualite-liste"></ul>
-    </details>
-    <p id="qualiteFiltre" class="qualite-filtre" role="status" hidden></p>
-    <div id="tableau"></div>
+    <div id="opDonnees" class="outil-panneau" role="tabpanel" aria-labelledby="oDonnees">
+      <p id="qualiteFiltre" class="qualite-filtre" role="status" hidden></p>
+      <div id="tableau"></div>
+    </div>
+    <div id="opDerivees" class="outil-panneau" role="tabpanel" aria-labelledby="oDerivees" hidden>
+      <div class="outil-tete"><h2>Colonnes dérivées</h2>
+        <button type="button" id="btnDerivee" class="bouton plein"><span aria-hidden="true">+</span> Ajouter</button></div>
+      <p class="outil-aide">Colonnes calculées sur chaque ligne (tranches d’âge, année d’une date, continent d’un pays…), utilisables dans les tuiles et les sélecteurs.</p>
+      <ul id="listeDerivees" class="outil-liste" aria-label="Colonnes dérivées"></ul>
+    </div>
+    <div id="opLibelles" class="outil-panneau" role="tabpanel" aria-labelledby="oLibelles" hidden>
+      <div class="outil-tete"><h2>Libellés et couleurs</h2>
+        <button type="button" id="btnChamps" class="bouton clair" title="Nom affiché, libellés, couleurs et ordre des valeurs d’une colonne, pour toutes les tuiles">Régler une colonne…</button></div>
+      <p class="outil-aide">Réglés une fois pour tout le jeu : les tuiles, les sélecteurs et les infobulles les utilisent. Choisir une colonne (● déjà réglée) :</p>
+      <ul id="listeChamps" class="outil-pastilles" aria-label="Colonnes du jeu (libellés et couleurs)"></ul>
+    </div>
+    <div id="opColonnes" class="outil-panneau" role="tabpanel" aria-labelledby="oColonnes" hidden>
+      <div class="outil-tete"><h2>Colonnes</h2>
+        <button type="button" id="btnColonnes" class="bouton clair" title="Retirer du jeu les colonnes inutiles (ou les remettre)"><span aria-hidden="true">☰</span> Choisir les colonnes…</button></div>
+      <p class="outil-aide" id="colResume"></p>
+      <ul id="listeRetirees" class="outil-liste retirees" aria-label="Colonnes retirées" hidden></ul>
+    </div>
+    <div id="opQualite" class="outil-panneau" role="tabpanel" aria-labelledby="oQualite" hidden>
+      <details id="qualite" class="qualite" open>
+        <summary><span aria-hidden="true">🩺</span> <span id="qualiteTitre">Qualité des données</span></summary>
+        <ul id="qualiteListe" class="qualite-liste"></ul>
+      </details>
+    </div>
   </section>
 </main>
 
@@ -318,11 +340,17 @@
     <div class="champs der-champs">
       <label>Colonne <select id="chColonne"></select></label>
       <label>Nom affiché <input id="chNom" type="text" autocomplete="off" maxlength="60"></label>
-      <div class="ch-options"><label class="ch-case"><input type="checkbox" id="chOrdre"> Imposer l’ordre de la liste (↑ ↓)</label>
-        <button type="button" class="lien" id="chPays" hidden>Remplir avec les noms des pays</button></div>
     </div>
-    <div class="ch-zone"><table class="ch-table"><thead><tr><th scope="col">Valeur</th><th scope="col">Libellé</th><th scope="col">Couleur</th><th scope="col">Ordre</th></tr></thead>
-      <tbody id="chValeurs"></tbody></table></div>
+    <div class="ch-palettes" role="group" aria-label="Couleurs en un clic">
+      <button type="button" class="ch-pal" data-pal="statbel" title="Couleurs des enquêtes Statbel, dans l’ordre des effectifs"><i aria-hidden="true"></i>Statbel</button>
+      <button type="button" class="ch-pal" data-pal="page" title="Palette choisie pour la page (StatsKit par défaut), dans l’ordre des effectifs"><i aria-hidden="true"></i>Palette de la page</button>
+      <button type="button" class="ch-pal" data-pal="aucune" title="Retirer toutes les couleurs imposées">✕ Sans couleur</button>
+    </div>
+    <div class="ch-apercu" id="chApercu" aria-hidden="true"></div>
+    <div class="ch-options"><label class="ch-case"><input type="checkbox" id="chOrdre"> Imposer l’ordre (↑ ↓)</label>
+      <button type="button" class="lien" id="chTri">Trier par effectif</button>
+      <button type="button" class="lien" id="chPays" hidden>Remplir avec les noms des pays</button></div>
+    <ul id="chValeurs" class="ch-valeurs"></ul>
     <div id="chEtat" class="hier-etat" role="status" aria-live="polite"></div>
     <div class="dlg-pied"><button type="button" id="chEffacer" class="bouton clair">Effacer les réglages</button>
       <button type="submit" value="non" class="bouton clair">Annuler</button>
@@ -358,12 +386,12 @@
 <script src="js/tableau.js?v=bd341b6c33"></script>
 <script src="js/formulaire.js?v=512b79dfe9"></script>
 <script src="js/selecteurs.js?v=2a82d17dea"></script>
-<script src="js/dictionnaire.js?v=2ae4e4ec6e"></script>
+<script src="js/dictionnaire.js?v=e00e6c6c7e"></script>
 <script src="js/colonnes.js?v=9d89ff973c"></script>
-<script src="js/qualite.js?v=9cb1145370"></script>
+<script src="js/qualite.js?v=007454097c"></script>
 <script src="js/stockage.js?v=15e563e729"></script>
-<script src="js/derivees.js?v=58c4beb75b"></script>
+<script src="js/derivees.js?v=8a5fd11981"></script>
 <script src="js/donnees-demo.js?v=fbd2c60c79"></script>
-<script src="js/app.js?v=178256b465"></script>
+<script src="js/app.js?v=0d6d6301ab"></script>
 </body>
 </html>

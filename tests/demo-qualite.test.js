@@ -7,7 +7,7 @@
 const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
-const { ouvrirDemo } = require('./_demo');
+const { ouvrirDemo, outil } = require('./_demo');
 
 const PAYS = ['BEL', 'FRA', 'DEU', 'NLD', 'LUX', 'ITA', 'ESP', 'PRT', 'AUT', 'CHE'];
 const VILLES = ['Liège', 'Namur', 'Gand', 'Mons'];
@@ -31,14 +31,13 @@ const csv = 'id;ville;pays;age;montant;date\n' + lignes.concat([Object.assign({}
 
   await p.setInputFiles('#fichier', { name: 'controle.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + csv) });
   await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
-  await p.click('#tTableau');
-  await p.click('#qualite summary');
-  const q = await p.evaluate(() => ({ titre: document.getElementById('qualiteTitre').textContent, erreur: document.getElementById('qualite').classList.contains('q-erreur'),
+  await outil(p, 'qualite');
+  const q = await p.evaluate(() => ({ onglet: document.getElementById('oQualite').classList.contains('alerte') && document.getElementById('nbQualite').textContent, titre: document.getElementById('qualiteTitre').textContent, erreur: document.getElementById('qualite').classList.contains('q-erreur'),
     items: [...document.querySelectorAll('#qualiteListe li')].map(li => li.className.replace('q-', '') + ' ' + li.querySelector('strong').textContent),
     ex: [...document.querySelectorAll('#qualiteListe li')].map(li => (li.querySelector('.q-ex') || {}).textContent || '') }));
   const has = t => q.items.some(i => i.includes(t));
-  A(/^Qualité des données : 3 erreurs, \d alertes?, \d remarques?$/.test(q.titre) && q.erreur && q.items[0].startsWith('erreur'),
-    'CSV aux défauts connus : résumé « 3 erreurs, N alertes… », erreurs en tête, liseré rouge → ' + q.titre);
+  A(/^Qualité des données : 3 erreurs, \d alertes?, \d remarques?$/.test(q.titre) && q.erreur && q.items[0].startsWith('erreur') && /^\d+$/.test(q.onglet) && +q.onglet >= 3,
+    'CSV aux défauts connus : résumé « 3 erreurs, N alertes… », erreurs en tête, liseré rouge, sous-onglet « Qualité » marqué avec le nombre de problèmes → ' + q.titre + ' / ' + q.onglet);
   A(has('erreur « montant » — Texte dans une colonne de nombres') && has('erreur « age » — Âge impossible') && has('erreur « date » — Dates illisibles'),
     'erreurs : texte parmi des nombres (n/a), âge impossible (150), date illisible (mois 13) → ' + JSON.stringify(q.items));
   A(has('alerte « ville » — Variantes d’écriture') && has('alerte « ville » — Espaces en trop') && has('alerte « pays » — Codes pays inconnus') && has('Lignes en double') && has('« montant » — Valeurs extrêmes')
@@ -49,9 +48,10 @@ const csv = 'id;ville;pays;age;montant;date\n' + lignes.concat([Object.assign({}
   // « Voir les lignes » : tableau réduit aux lignes concernées, puis « Tout afficher »
   await p.click('#qualiteListe li:has(strong:text("Codes pays inconnus")) .q-voir');
   const v = await p.evaluate(() => ({ lignes: [...document.querySelectorAll('#tableau tbody tr')].map(tr => tr.children[2].textContent), filtre: document.getElementById('qualiteFiltre').textContent,
-    bouton: document.querySelector('#qualiteListe li.q-actif .q-voir').textContent, focus: document.activeElement.classList.contains('q-voir') }));
-  A(v.lignes.join() === 'XXX' && /Lignes concernées par « pays : Codes pays inconnus »/.test(v.filtre) && v.bouton === 'Tout afficher' && v.focus,
-    '« Voir la ligne » : tableau réduit à la ligne XXX, rappel du filtre, focus gardé → ' + JSON.stringify(v));
+    bouton: document.querySelector('#qualiteListe li.q-actif .q-voir').textContent, focus: document.activeElement.hasAttribute('data-q-tout'),
+    onglet: document.querySelector('#outilsOnglets [aria-selected="true"]').dataset.outil, vu: !document.getElementById('opDonnees').hidden }));
+  A(v.lignes.join() === 'XXX' && /Lignes concernées par « pays : Codes pays inconnus »/.test(v.filtre) && v.bouton === 'Tout afficher' && v.focus && v.onglet === 'donnees' && v.vu,
+    '« Voir la ligne » : sous-onglet « Données » affiché, réduit à la ligne XXX, rappel du filtre, focus sur « Tout afficher » → ' + JSON.stringify(v));
   await p.click('#qualiteFiltre [data-q-tout]');
   A(await p.evaluate(() => document.querySelectorAll('#tableau tbody tr').length === 41 && document.getElementById('qualiteFiltre').hidden), '« Tout afficher » : 41 lignes de nouveau');
 

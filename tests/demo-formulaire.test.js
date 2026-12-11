@@ -3,7 +3,7 @@
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-formulaire.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
-const { ouvrirDemo, choisirJeu } = require('./_demo');
+const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
 
 (async () => {
   const { b, p, fin } = await ouvrirDemo();
@@ -106,7 +106,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const vNu = await p.evaluate(() => [DemoSpec.erreurs({ type: 'nuage', x: { champ: 'a' } }), DemoSpec.erreurs({ type: 'combine', dimension: { champ: 'm' } })]);
   A(vNu[0].some(e => /axe y/.test(e)) && vNu[1].some(e => /mesure de la ligne/.test(e)), 'validation JSON : nuage sans axe y, barres + ligne sans mesure de ligne → erreurs');
   // Détail au clic d'une période : la valeur de la période répartie (même mesure que la tuile), pas un nombre de lignes
-  await p.click('#grille [data-modifier="1"]'); await p.click('#tDetail'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
+  await tuile(p, 1, 'modifier'); await p.click('#tDetail'); await p.selectOption('#fDetail', 'commune'); await p.click('#fValider');
   const det = await p.evaluate(() => window.Demo.courant().tuiles[1].detail);
   await p.click('#grille .carte:nth-child(2 of .carte:not(.carte-kpi)) .sk-ligne.sk-clic >> nth=14');   // 2026-03
   const rep = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[1], bloc = window.Demo.courant().tuiles[1];
@@ -119,7 +119,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(rep.vals.length === 13 && rep.somme === rep.attendu && !rep.vals.every(v => v === 1),
     'clic sur ' + rep.mois + ' : détail par commune (12 premières + « Autres ») = solde de la période réparti (' + rep.vals.join(' ') + ' ; somme ' + rep.somme + ' = ' + rep.attendu + ')');
   // Choix du graphique du détail : treemap refusé (solde négatif), lignes accepté ; « Automatique » réaffiché pour un type automatique
-  await p.click('#grille [data-modifier="1"]');
+  await tuile(p, 1, 'modifier');
   const autoAff = await p.evaluate(() => document.getElementById('fDetailType').value);
   await p.click('#tDetail'); await p.selectOption('#fDetailType', 'treemap'); await p.click('#fValider');
   const refusTm = await p.evaluate(() => ({ err: document.getElementById('dlgErreur').textContent, ouvert: document.getElementById('dlgTuile').open }));
@@ -157,7 +157,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(ap.large && /Top 5 des communes/.test(ap.st) && ap.lignes.length === 6 && /Autres/.test(ap.lignes[5]) && !ap.lignes.some(l => /Liège|Bruxelles|Namur/.test(l)) && ap.coul === 'rgb(198, 40, 40)',
     'tuile dessinée : pleine largeur, sous-titre, 5 communes flamandes + « Autres », en rouge → ' + ap.lignes.length + ' lignes, ' + ap.coul);
   const kAp = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
-  await p.click('#grille [data-modifier="' + kAp + '"]');
+  await tuile(p, kAp, 'modifier');
   const reAp = await p.evaluate(() => ['fSousTitre', 'fTop', 'fFiltreChamp', 'fFiltreVal', 'fCouleurMode', 'fCouleur', 'fFormat', 'fLarge'].map(id => document.getElementById(id).value).join('|'));
   await p.click('#tDonnees'); await p.fill('#fTop', ''); await p.click('#tApparence'); await p.selectOption('#fLarge', 'demi'); await p.selectOption('#fCouleurMode', ''); await p.click('#fValider');
   const ap2 = await p.evaluate(k => window.Demo.courant().tuiles[k], kAp);
@@ -166,9 +166,9 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
   // Couleur d'un KPI au formulaire (liseré de sa tuile)
   const kK = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'kpi' && !t.couleur));
-  await p.click('#grille [data-modifier="' + kK + '"]'); await p.selectOption('#kCouleurMode', 'unique'); await p.fill('#kCouleur', '#00897b'); await p.click('#fValider');
+  await tuile(p, kK, 'modifier'); await p.selectOption('#kCouleurMode', 'unique'); await p.fill('#kCouleur', '#00897b'); await p.click('#fValider');
   A(await p.evaluate(k => window.Demo.courant().tuiles[k].couleur === '#00897b' && document.querySelector('#grille .carte[data-k="' + k + '"]').style.getPropertyValue('--sk-kpi') === '#00897b', kK), 'KPI : couleur choisie au formulaire (liseré de la tuile)');
-  await p.click('#grille [data-modifier="' + kK + '"]'); await p.selectOption('#kCouleurMode', ''); await p.click('#fValider');
+  await tuile(p, kK, 'modifier'); await p.selectOption('#kCouleurMode', ''); await p.click('#fValider');
   A(await p.evaluate(k => !('couleur' in window.Demo.courant().tuiles[k]) && !document.querySelector('#grille .carte[data-k="' + k + '"]').style.getPropertyValue('--sk-kpi'), kK), 'KPI : « Par défaut » retire la couleur');
   // Titre et mesure du détail au formulaire (onglet Détail au clic) : écrits dans le JSON, relus, gardés quand on ne change que le titre
   await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'barres'); await p.selectOption('#fDim', 'region');
@@ -183,20 +183,20 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     && dTit.detail.type === 'barres' && dTit.mesure.champ === 'naissances' && !('mesurePropre' in dTit.detail),
     'détail : titre et mesure propres (moyenne du chômage sous une somme de naissances), champs cachés sans colonne de détail → ' + JSON.stringify(dTit.detail));
   const kDet = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
-  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail');
+  await tuile(p, kDet, 'modifier'); await p.click('#tDetail');
   const relDet = await p.evaluate(() => ({ t: document.getElementById('fDetTitre').value, m: document.getElementById('fDetMesure').value, c: document.getElementById('fDetChamp').value }));
   await p.fill('#fDetTitre', ''); await p.click('#fValider');
   const dTit2 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
   A(relDet.t === 'Communes de la région' && relDet.m === 'moyenne' && relDet.c === 'chomage_pct' && dTit2.titre === 'par commune' && dTit2.mesure.type === 'moyenne',
     'détail relu au formulaire ; titre vidé → automatique (« par commune »), mesure propre gardée → ' + JSON.stringify(relDet));
-  await p.click('#grille [data-modifier="' + kDet + '"]'); await p.click('#tDetail'); await p.selectOption('#fDetMesure', ''); await p.click('#fValider');
+  await tuile(p, kDet, 'modifier'); await p.click('#tDetail'); await p.selectOption('#fDetMesure', ''); await p.click('#fValider');
   const dTit3 = await p.evaluate(k => window.Demo.courant().tuiles[k].detail, kDet);
   A(dTit3.mesure && dTit3.mesure.type === 'somme' && dTit3.mesure.champ === 'naissances', '« Celle de la tuile » : le détail reprend la mesure de la tuile');
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
   // Un détail hors de la liste (barres empilées du jeu A) garde son type quand on modifie la tuile au formulaire
   await p.selectOption('#selJeu', 'A');
   const kEmp = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.detail && t.detail.type === 'barres-empilees'));
-  await p.click('#grille [data-modifier="' + kEmp + '"]'); await p.click('#tDonnees'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
+  await tuile(p, kEmp, 'modifier'); await p.click('#tDonnees'); await p.fill('#fTitre', 'Retitrée'); await p.click('#fValider');
   A(await p.evaluate(k => { const t = window.Demo.courant().tuiles[k]; return t.titre === 'Retitrée' && t.detail.type === 'barres-empilees' && !!t.detail.series; }, kEmp),
     'détail « barres empilées » (hors liste) gardé tel quel quand on retitre la tuile au formulaire');
   await p.selectOption('#selJeu', 'C');
@@ -211,7 +211,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   await p.selectOption('#selJeu', 'B'); await p.waitForFunction(() => /460 lignes/.test(document.getElementById('resume').textContent));
   await graphesDabord();
   // JSON → Formulaire → JSON : réglages avancés (inconnus du formulaire) gardés ; sans retouche, JSON identique
-  await p.click('#grille [data-modifier="0"]');
+  await tuile(p, 0, 'modifier');
   const av = await p.evaluate(() => { const t = JSON.parse(document.getElementById('fJson').value);
     t.legende = false; t.couleurNegative = '#123456'; t.hauteur = 180; t.mesure.unite = '€'; t.reglageInconnu = { a: 1 }; return t; });
   await p.fill('#fJson', JSON.stringify(av, null, 2));
@@ -248,7 +248,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   // KPI à plusieurs mesures : « Autres indicateurs de la tuile » (lignes), le 1ᵉʳ indicateur est celui des champs principaux
   const kPan = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Paniers'));
   const panAvant = await p.evaluate(k => JSON.stringify(window.Demo.courant().tuiles[k]), kPan);
-  await p.click('#grille [data-modifier="' + kPan + '"]');
+  await tuile(p, kPan, 'modifier');
   const pm = await p.evaluate(() => ({ lignes: document.querySelectorAll('#kAutres .indic-ligne').length, lib1: document.getElementById('kLibelle').value, libVisible: !document.getElementById('kLibelle').closest('label').hidden,
     dimCache: document.getElementById('kDim').closest('label').hidden, mes: document.getElementById('kMesure').value, lib2: document.querySelector('#kAutres .indic-ligne [data-i="libelle"]').value }));
   A(pm.lignes === 3 && pm.lib1 === 'Panier minimum' && pm.libVisible && pm.dimCache && pm.mes === 'min' && pm.lib2 === 'Panier médian',
@@ -265,7 +265,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(/Indicateur 5 : une part/.test(refusInd) && pa.t.mesures.length === 5 && m5.libelle === '% Web' && m5.mesure.type === 'part' && m5.mesure.valeur === 'Web' && m5.suffixe === ' %' && m5.decimales === 0
     && pa.t.mesures[2].couleur === '#c62828' && pa.t.mesures[0].format === 'euros' && pa.items.length === 5 && /^% Web=\d+ %$/.test(pa.items[4]) && /rgb\(198, 40, 40\)/.test(pa.rouge),
     'KPI : un indicateur ajouté (part de « Web », libellé automatique, suffixe, décimales) ; couleurs et formats des autres gardés → ' + pa.items.join(' · '));
-  await p.click('#grille [data-modifier="' + kPan + '"]'); await p.selectOption('#kDim', 'region').catch(() => {});
+  await tuile(p, kPan, 'modifier'); await p.selectOption('#kDim', 'region').catch(() => {});
   await p.evaluate(() => { const d = document.getElementById('kDim'); d.value = 'region'; d.dispatchEvent(new Event('change', { bubbles: true })); });
   await p.click('#fValider');
   const refusDim = await p.evaluate(() => ({ ouvert: document.getElementById('dlgTuile').open, err: document.getElementById('dlgErreur').textContent }));

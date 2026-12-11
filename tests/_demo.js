@@ -1,6 +1,6 @@
 /*
  * tests/_demo.js — ouverture de la démonstration pour les suites tests/demo-*.test.js :
- *     const { ouvrirDemo, choisirJeu, importerCsv, CSV } = require('./_demo');
+ *     const { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile } = require('./_demo');
  *     const { b, ctx, p, srv, errs, etat, URL_DEMO, dir, fin } = await ouvrirDemo();
  * Page neuve (1280 × 900, téléchargements acceptés) sur demo/index.html, tuiles du jeu A dessinées ; erreurs JS et console
  * collectées dans errs ; choisirJeu(p, 'C') et importerCsv(p) : état de départ d'une suite (un jeu livré, ou le CSV importé) ; dir : dossier temporaire (fichiers exportés). fin() vérifie « aucune erreur JS », ferme le navigateur et le serveur, puis affiche le bilan.
@@ -43,4 +43,22 @@ async function ouvrirDemo() {
   return { srv, b, ctx, p, errs, etat, URL_DEMO, dir, fin };
 }
 
-module.exports = { ouvrirDemo, choisirJeu, importerCsv, CSV };
+// Action d'une tuile par son menu « ⋯ » : `cible` = rang de la tuile (nombre) ou sélecteur de sa carte ; action = modifier, dupliquer,
+// supprimer, png, csv, largeur.
+async function tuile(p, cible, action) {
+  const b = typeof cible === 'number' ? '#grille [data-menu-tuile="' + cible + '"]' : cible + ' [data-menu-tuile]';
+  // le menu se ferme quand la page défile (défilement en douceur après un enregistrement) : nouvel essai s'il s'est refermé
+  for (let i = 0; ; i++) {
+    if (await p.isVisible('#menuTuile')) await p.keyboard.press('Escape');
+    await p.click(b);
+    try { await p.click('#menuTuile [data-' + action + ']', { timeout: 1500 }); return; } catch (e) { if (i >= 3) throw e; await p.waitForTimeout(400); }
+  }
+}
+
+// onglet Tableau → sous-onglet d'outil (donnees, derivees, libelles, colonnes, qualite)
+async function outil(p, nom) {
+  if (!(await p.isVisible('#outilsOnglets'))) await p.click('#tTableau');
+  await p.click('#outilsOnglets [data-outil="' + nom + '"]');
+}
+
+module.exports = { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile, outil };
