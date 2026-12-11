@@ -59,15 +59,26 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /\(0 tuile\)/.test(vide.msg),
     'export puis réimport sans tuile : 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
 
-  // Tactile : cibles d'au moins 44 px (lignes de barres : 32 px)
+  // Tactile : cibles d'au moins 44 px, sur les cinq jeux livrés
   {
     const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true }); const pt = await ct.newPage();
     await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte:not(.carte-kpi)');
-    const petits = await pt.evaluate(() => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
-      // Zones d'une carte et bulles : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8), la liste reste au clavier.
-      if (!r.width || e.matches('.sk-zone, circle')) return false; const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case'); return ligne ? r.height < 32 : (r.width < 44 || r.height < 44); })
-      .map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)));
-    A(!petits.length, 'tactile (390 px) : boutons, listes et icônes ≥ 44 px, lignes de barres ≥ 32 px' + (petits.length ? ' → ' + petits.slice(0, 5).join(', ') : ''));
+    await pt.evaluate(() => Promise.all(Object.keys(DemoCartes.CATALOGUE).map(DemoCartes.charger)));
+    const petits = [], vus = {};
+    for (const j of ['A', 'B', 'C', 'D', 'E']) {
+      await pt.selectOption('#selJeu', j); await pt.waitForFunction(id => Demo.courant().id === id && !document.querySelector('#grille .attente-fond'), j);
+      petits.push(...await pt.evaluate(j => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
+        // Zones d'une carte, bulles et éléments d'un treemap : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8),
+        // la liste reste au clavier. Lignes de barres, cases de heatmap, rangées de Gantt : 44 px de haut, largeur selon la donnée.
+        if (!r.width || e.matches('.sk-zone, circle, .sk-treemap *')) return false;
+        const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case, .sk-bande'); return ligne ? r.height < 44 : (r.width < 44 || r.height < 44); })
+        .map(e => j + ' ' + (e.id || e.getAttribute('class')) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)), j));
+      Object.assign(vus, await pt.evaluate(j => Object.fromEntries(['.sk-ligne.sk-clic', '.sk-pyr-ligne.sk-clic', '.sk-leg-ligne.sk-clic', '.sk-case.sk-clic', '.sk-bande.sk-clic']
+        .filter(c => document.querySelector('#grille ' + c)).map(c => [c, j])), j));
+    }
+    A(!petits.length && Object.keys(vus).length === 5, 'tactile (390 px, jeux A à E) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
+      + (petits.length ? petits.join(', ') : JSON.stringify(vus)));
+    await pt.selectOption('#selJeu', 'A'); await pt.waitForFunction(() => Demo.courant().id === 'A');
     await pt.tap('#btnAjout');
     const mt = await pt.evaluate(() => [...document.querySelectorAll('#menuAjout [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
       return { h: Math.round(r.height), dedans: r.left >= 0 && r.right <= innerWidth }; }));

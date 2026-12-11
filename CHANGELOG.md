@@ -5,6 +5,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Accessibilité : cibles tactiles de 44 px
+- Écran tactile (`pointer: coarse`) : la bibliothèque porte à 44 px de haut les lignes cliquables (barres, pyramide, légende
+  en liste ; 32 px jusqu'ici, réglés par la démo), les cases de heatmap cliquables (35 px) et les rangées de Gantt cliquables
+  (26 px). La largeur suit la donnée ; l'épaisseur des barres ne change pas. En-têtes de tri des tables : 44 px de large au moins.
+- Démo, panneau d'un sélecteur : recherche, valeurs, boutons de pli de l'arbre, choix de la portée, « Tout effacer »,
+  « Niveaux… » et « Retirer le sélecteur » à 44 px (21 à 36 px jusqu'ici) ; contour de focus du pli dessiné dans le bouton.
+- Restent à la taille de la donnée, par choix : zones d'une carte, bulles, pavés d'un treemap.
+- Tests : la vérification tactile de `demo-acces` parcourt les cinq jeux (jeu A seul jusqu'ici) avec un seuil de 44 px partout.
+
 ### Accessibilité : alternative textuelle des graphiques
 - Chaque graphique dessiné en image (`svg role="img"`) est suivi d'une liste masquée à l'écran (`.sk-sr`) reprenant le texte
   de ses infobulles : un lecteur d'écran annonçait jusqu'ici le seul nom du graphique. Au plus 100 éléments, puis

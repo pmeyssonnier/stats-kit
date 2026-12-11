@@ -88,6 +88,11 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
   .sk-legende .sk-serie { min-height: 44px; min-width: 44px; padding-block: 12px; }
   .sk-legende .sk-serie::before { inset-block: 10px; }
 }
+/* Écran tactile : lignes cliquables (barres, pyramide, légende en liste) d'au moins 44 px de haut, la barre garde son épaisseur.
+   Cases de heatmap et rangées de Gantt cliquables : 44 px de haut, réglés au dessin (voir tactile()). */
+@media (pointer: coarse) {
+  .sk-ligne.sk-clic, .sk-pyr-ligne.sk-clic, .sk-leg-ligne.sk-clic { min-height: 44px; }
+}
 
 /* ── Pyramide ── */
 .sk-pyramide { font-size: var(--sk-taille-1); }
@@ -207,7 +212,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 @media (pointer: coarse) {
   .sk-table th, .sk-table td { padding-block: 11px; }
   .sk-table thead th:has(> .sk-tri) { padding-block: 0; }
-  .sk-table thead .sk-tri { min-height: 44px; width: 100%; }
+  .sk-table thead .sk-tri { min-height: 44px; min-width: 44px; width: 100%; }
   .sk-table th:has(> .sk-table-cle), .sk-table td:has(> .sk-table-cle) { padding-block: 0; }
   .sk-table-cle { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
   .sk-num > .sk-table-cle { justify-content: flex-end; }

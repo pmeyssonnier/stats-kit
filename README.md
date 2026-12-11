@@ -420,7 +420,10 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   Belgique → Hommes : 1 234 (12 %) ; … ». Au plus 100 éléments, puis « … et N autres éléments ». Pas de liste pour un graphique
   cliquable (ses éléments sont déjà des boutons), l'anneau (sa légende donne les valeurs) ni la jauge (valeur dans son nom).
   Régénérée à chaque tracé, retirée de l'export PNG ; textes `altDonnees` et `altPlus` traduisibles par `textes`.
-- Tailles tactiles : laissées à la page hôte (la démo agrandit ses cibles à 44 px sous `pointer: coarse`).
+- Écran tactile (`pointer: coarse`) : cibles d'au moins 44 px de haut pour les éléments cliquables des graphiques (entrées de
+  légende, lignes de barres, de pyramide et de légende en liste, en-têtes de tri et clés des tables, cases de heatmap, rangées
+  de Gantt) ; la largeur suit la donnée. Zones d'une carte, bulles et pavés d'un treemap gardent la taille de la donnée
+  (exception « essentielle » de WCAG 2.5.8). Les autres contrôles sont laissés à la page hôte (la démo les met à 44 px).
 
 ## Application de démonstration
 
@@ -540,7 +543,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
-| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
+| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
