@@ -85,7 +85,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.7.0';   // entre deux versions publiées : « X.Y.Z-dev » (la branche main ne se confond pas avec la dernière publiée)
+  var VERSION = '0.8.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
