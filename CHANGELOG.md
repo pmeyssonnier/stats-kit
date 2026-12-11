@@ -3,6 +3,33 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+Corrections de l'audit du 11 décembre 2026 (PR #31 à #39) : tableaux de bord qui combinent plusieurs jeux, dates Excel au
+calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du filtre repris.
+
+### Corrections (bibliothèque et démo)
+- **Jeu importé supprimé** : son identifiant (`imp1`…) pouvait être redonné au fichier importé suivant après un rechargement ;
+  une tuile qui lisait l'ancien jeu (tuile d'un autre tableau de bord) affichait alors les données du nouveau. Le numéro du
+  dernier import est gardé dans les préférences et ne redescend plus : la tuile reste « jeu introuvable » jusqu'à ce qu'on lui
+  choisisse un jeu.
+- **Colonne lue par un autre tableau de bord** : « Colonnes… », le renommage et la suppression d'une colonne dérivée ne
+  regardaient que les tuiles du jeu lui-même. Une colonne lue par la tuile d'un autre tableau de bord est maintenant protégée,
+  avec l'usage cité (« KPI « … » du tableau de bord « … » »). Au rechargement, une tuile d'un autre jeu dont une colonne manque
+  n'efface plus toute la configuration du tableau de bord (remplacée par les tuiles automatiques) : elle seule est en erreur.
+- **Dates Excel au calendrier 1904** (classeurs Mac) : lues 4 ans et un jour trop tôt (44592 → 2022-01-31 au lieu de
+  2026-02-01) ; le calendrier du classeur est maintenant suivi.
+- **Gantt** : sans `avancement.sur`, l'échelle (0–1 ou 0–100) dépendait des lignes dessinées ; une tâche à 1 passait de 1 % à
+  100 % quand un filtre ne gardait qu'elle (`bloc.maj`). L'échelle est fixée au premier dessin (dans la démo : sur toutes les
+  lignes du jeu).
+- **Histogramme automatique** : une valeur juste sous une borne (0,9999999999 avec 1 et 2) tombait hors des intervalles ; le
+  premier intervalle couvre toujours le minimum. Les classes imposées gardent leur avertissement.
+- **Import d'un classeur en un jeu par feuille** : le filtre repris de la feuille « configuration » n'était pas signalé ; il
+  l'est comme pour une seule feuille (lignes affichées sur le total, « Afficher toutes les lignes »).
+
+### Tests
+- Suite `demo-robustesse` : un scénario par anomalie de l'audit.
+
 ## [0.8.0] — 2026-12-11
 
 Les réglages communs d'une colonne se font une fois, au niveau du jeu de données, et plus dans chaque graphique : groupes

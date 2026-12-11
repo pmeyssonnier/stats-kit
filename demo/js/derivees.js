@@ -1,6 +1,6 @@
 /* demo/js/derivees.js — COLONNES DÉRIVÉES de la démo (ex. « annee » d'après « mois », « tranche_age » d'après « age »,
  *   « continent » d'après un code pays).
- *   Calculs (sans état) : colonnesBase(jeu), derivationsValides(liste, base), appliquer(jeu), usages(jeu, nom, libSel?).
+ *   Calculs (sans état) : colonnesBase(jeu), derivationsValides(liste, base), appliquer(jeu), usages(jeu, nom, libSel?, tous?).
  *     appliquer() retire aussi les colonnes de jeu.retirees (valeurs gardées à part dans jeu.reserve, rétablies si on les remet).
  *     Calculées sur chaque ligne du jeu, placées juste après leur colonne source ; refaites à chaque changement (les anciennes sont
  *     d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée).
@@ -50,11 +50,17 @@
     });
     jeu.colonnes = cols; jeu.derivesAppliquees = (jeu.derivees || []).map(function (d) { return d.nom; });
   }
-  // Une colonne dérivée sert-elle à une tuile (KPI compris) ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
-  function usagesColonne(jeu, nom, libSel) {
+  // Une colonne sert-elle à une tuile (KPI compris) ou un sélecteur ? (valeur de champ, niveau ou source d'une autre)
+  // tous (facultatif) : tous les jeux ; les tuiles des AUTRES tableaux de bord qui lisent ce jeu (t.jeu) comptent aussi.
+  function usagesColonne(jeu, nom, libSel, tous) {
     var cite = function (o) { var trouve = false; JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre') trouve = true; return v; }); return trouve; };
-    return jeu.tuiles.filter(function (t) { return (t.jeu == null || t.jeu === jeu.id) && cite(t); }).map(function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; })
-      .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }));
+    var lib = function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; };
+    return jeu.tuiles.filter(function (t) { return (t.jeu == null || t.jeu === jeu.id) && cite(t); }).map(lib)
+      .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }))
+      .concat((tous || []).filter(function (h) { return h !== jeu; }).reduce(function (acc, h) {
+        return acc.concat((h.tuiles || []).filter(function (t) { return t && t.jeu === jeu.id && cite(t); })
+          .map(function (t) { return lib(t) + ' du tableau de bord « ' + h.nom + ' »'; }));
+      }, []));
   }
 
   // Tranches proposées pour une colonne de nombres : un âge (0 à 120 ans, nombres entiers) en tranches de 10 ans de 15 à 75 ;
@@ -178,7 +184,7 @@
     // ou une autre colonne dérivée l'utilise sous son ancien nom.
     function modifierDerivee(jeu, i, d) {
       var avant = jeu.derivees, champsAvant = jeu.champs, ancien = avant[i], renomme = ancien.nom !== d.nom;
-      var us = renomme ? usagesColonne(jeu, ancien.nom, ctx.libSelecteur) : [];
+      var us = renomme ? usagesColonne(jeu, ancien.nom, ctx.libSelecteur, ctx.jeux()) : [];
       if (us.length) { ctx.message('« ' + ancien.nom + ' » sert à : ' + us.join(', ') + '. Gardez son nom, ou retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
       jeu.derivees = avant.slice(); jeu.derivees[i] = d;
       if (renomme && jeu.champs && Object.prototype.hasOwnProperty.call(jeu.champs, ancien.nom)) {
@@ -191,7 +197,7 @@
       var b = $('listeDerivees').querySelector('[data-der-mod="' + i + '"]'); if (b) b.focus();
     }
     function retirerDerivee(jeu, nom, sansAnnuler) {
-      var us = usagesColonne(jeu, nom, ctx.libSelecteur);
+      var us = usagesColonne(jeu, nom, ctx.libSelecteur, ctx.jeux());
       if (us.length) { ctx.message('La colonne « ' + nom + ' » sert à : ' + us.join(', ') + '. Retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
       var avant = jeu.derivees, i = avant.findIndex(function (d) { return d.nom === nom; }); if (i < 0) return;
       var champsAvant = jeu.champs;   // ses réglages du dictionnaire partent avec elle (rendus par « Annuler »)

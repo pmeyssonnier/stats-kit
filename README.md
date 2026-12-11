@@ -112,7 +112,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
-| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100`), trait du jour (`true` ou une date) |
+| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
@@ -532,6 +532,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
+| `demo-robustesse` | non-régressions de l'audit du 11 décembre : identifiant d'un jeu supprimé non réattribué, colonne lue par un autre tableau de bord, dates Excel 1904, Gantt après `maj`, histogramme, filtre d'un classeur à plusieurs feuilles |
 
 Chaque suite de la démo ouvre sa propre page (`tests/_demo.js`) et pose son état de départ (jeu choisi, CSV importé…) : elles
 sont indépendantes et peuvent être lancées seules.
