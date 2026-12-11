@@ -119,6 +119,7 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
     // une tuile qui s'en sert (heatmap province × année), puis rechargement : colonne et tuile reprises
     await pd.evaluate(() => { const j = window.Demo.courant(); j.tuiles.push({ type: 'heatmap', titre: 'Naissances par année', dimension: { champ: 'province' }, colonnes: { champ: 'annee' }, mesure: { type: 'somme', champ: 'naissances' } }); });
     await pd.click('#btnDerivee'); await pd.selectOption('#derCalcul', 'trimestre'); await pd.click('#derOk');   // déclenche garderConfig + rendu
+    await pd.waitForFunction(() => (window.Demo.courant().derivees || []).length === 2);   // « close » de la fenêtre : asynchrone, avant le rechargement
     await pd.reload(); await pd.waitForSelector('#listeDerivees li'); await pd.selectOption('#selJeu', 'C');   // onglet Tableau et sous-onglet gardés
     await pd.click('#tGraphes'); await pd.waitForSelector('#grille .carte:not(.carte-kpi)');
     const relu = await pd.evaluate(() => { const j = window.Demo.courant(), c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')].find(e => /Naissances par année/.test(e.textContent));
