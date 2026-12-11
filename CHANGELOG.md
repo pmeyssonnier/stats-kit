@@ -5,6 +5,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Accessibilité : alternative textuelle des graphiques
+- Chaque graphique dessiné en image (`svg role="img"`) est suivi d'une liste masquée à l'écran (`.sk-sr`) reprenant le texte
+  de ses infobulles : un lecteur d'écran annonçait jusqu'ici le seul nom du graphique. Au plus 100 éléments, puis
+  « … et N autres éléments (au survol du graphique) ».
+- Exclus : graphiques cliquables (éléments déjà exposés en boutons), anneau (légende) et jauge (valeur dans son nom).
+- Régénérée à chaque tracé (`maj`, filtres, `dessiner`), retirée de l'image PNG ; textes `altDonnees` et `altPlus` traduisibles.
+- Tests : `demo-acces` (liste après chaque graphique en image de la démo, flux et nœuds du Sankey, plafond, traduction, export PNG).
+
 ### Styles : échelle de 5 tailles de texte
 - Cinq tailles de texte en variables, rien sous 11 px : `--taille-1` à `--taille-5` (11, 12, 13, 14, 16 px) dans la démo ;
   la bibliothèque les reprend par `--sk-taille-1` à `--sk-taille-5`, avec les mêmes valeurs de repli sur une page qui n'en a
