@@ -1,15 +1,17 @@
 /* demo/js/formulaire.js — FORMULAIRE de la démo : fenêtre « Ajouter / Modifier » une tuile. Deux formulaires selon l'objet de
  * la tuile : GRAPHIQUE (onglets Données, Apparence, Détail ; champs selon le type, registre StatsKit.types) ou INDICATEUR (KPI :
  * tuile de type « kpi » — mesure, dimension facultative, format) ; infobulle ; JSON synchronisé ; palettes.
+ * Ce qui est propre à chaque type (libellés des champs, colonnes lues et écrites, messages d'un formulaire incomplet) est décrit
+ * dans la table FORMES (formes.js) : un nouveau type s'y ajoute en une entrée, sans toucher à construire(), remplir() ni fusionner().
  *   installer(ctx) → { ouvrir(genre, k?), maj(), voirJson(oui), enEdition(k), oublier(), optionsPalette(vide), apercu(el, nom), genreDe(t) }
  *     ouvrir : ouvre la fenêtre, genre 'tuile' (graphique) ou 'kpi' (ajout, ou modification de la tuile k : ouvrir(genreDe(t), k)) ;
  *     maj : listes de colonnes du formulaire (après un rendu) ;
  *     enEdition : la tuile k est-elle ouverte dans la fenêtre ; oublier : aucune tuile en édition (changement de jeu).
  *     ctx (fourni par app.js) : courant(), analyse(), jeux(), jeu(id), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
  *     Champ « Données » : la tuile peut lire un AUTRE jeu (tuile.jeu) ; les listes de colonnes sont alors les siennes.
- * Script CLASSIQUE ; expose window.DemoFormulaire ; dépend de StatsKit (esc, types, PALETTES), DemoSpec, DemoAuto.
+ * Script CLASSIQUE ; expose window.DemoFormulaire ; dépend de StatsKit (esc, types, PALETTES), DemoSpec, DemoAuto, DemoFormes.
  */
-/* global StatsKit, DemoSpec, DemoAuto */
+/* global StatsKit, DemoSpec, DemoAuto, DemoFormes */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
@@ -36,10 +38,12 @@
       $('fJeu').closest('label').hidden = !l.length;
     }
     function fixerSource(id) { srcId = id && id !== ctx.courant().id && ctx.jeu(id) ? id : null; majJeux(); }
+    // Ce qui est propre à chaque type (libellés, colonnes lues et écrites, messages) : table FORMES de formes.js.
+    var formes = DemoFormes.creer({ $: $, src: src, ana: ana, lireGroupe: lireGroupe, lireIndics: lireIndics, libelleAuto: libelleAuto });
+    var forme = formes.forme, libelle = formes.libelle, dimPour = formes.dimPour;
     // Types : registre de StatsKit (libellé, famille, champs du formulaire, pleine largeur conseillée).
     function typeInfo(t) { return Object.prototype.hasOwnProperty.call(StatsKit.types, t) ? StatsKit.types[t] : null; }
     function typeLib(t) { var T = typeInfo(t); return T ? T.libelle : t; }
-    function surAxe(t) { var T = typeInfo(t); return !!T && T.famille === 'axes'; }
     // Palettes : celles de StatsKit, avec un libellé ; la palette de la PAGE (préférence) s'applique aux tuiles qui n'ont pas la leur.
     var PALETTES_LIB = { defaut: 'StatsKit (par défaut)', daltonisme: 'Daltonisme (Okabe-Ito)', contrastee: 'Contrastée', vive: 'Vive', pastel: 'Pastel',
       terre: 'Terre', bleus: 'Bleus (dégradé)', verts: 'Verts (dégradé)', chaude: 'Chaude (dégradé)', viridis: 'Viridis (dégradé)', gris: 'Gris (dégradé)' };
@@ -51,14 +55,14 @@
     // lit x), data-sans-champ="x" (affiché s'il ne le lit pas). Nuage / bulles → axes x / y ; bulles → taille (ou regroupement) ;
     // carte → fond, liaison aux zones ou lat / lon ; combine → mesure de la ligne. Les bulles par ligne n'ont ni mesure ni détail.
     function selonType() {
-      var type = $('fType').value, champs = (typeInfo(type) || { champs: [] }).champs;
+      var type = $('fType').value, champs = (typeInfo(type) || { champs: [] }).champs, F = forme(type);
       document.querySelectorAll('#pForm [data-champ]').forEach(function (e) { e.hidden = champs.indexOf(e.getAttribute('data-champ')) < 0; });
       document.querySelectorAll('#pForm [data-sans-champ]').forEach(function (e) { e.hidden = champs.indexOf(e.getAttribute('data-sans-champ')) >= 0; });
       var parLigne = type === 'bulles' && $('fTaille').value !== '';
       if (parLigne) document.querySelectorAll('#pForm .si-mesure, #sDetail [data-champ="detail"]').forEach(function (e) { e.hidden = true; });
       // Titre et mesure du détail : seulement avec une colonne de détail (pas pour le Sankey : 3ᵉ niveau) ; colonne si la mesure en a une
-      if (!parLigne && type !== 'nuage') {
-        var sansDet = !$('fDetail').value || type === 'sankey';
+      if (!parLigne && !F.points) {
+        var sansDet = !$('fDetail').value || F.niveauDetail;
         document.querySelectorAll('#sDetail .si-detail').forEach(function (e) { e.hidden = sansDet; });
         if (!sansDet) $('lblDetChamp').hidden = !$('fDetMesure').value || $('fDetMesure').value === 'compte';
       }
@@ -79,10 +83,9 @@
       var points = type === 'carte' && $('fCleFond').value === '';
       document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
       $('fValeur').closest('label').hidden = $('fValeur').closest('label').hidden || $('fMesure').value !== 'part';
-      $('fDim').closest('label').hidden = type === 'jauge';   // une seule valeur : la mesure sur toutes les lignes
-      $('lblDim').textContent = type === 'table' ? 'Une ligne par' : type === 'gantt' ? 'Une rangée par (tâche)' : type === 'nuage' ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des points') : type === 'bulles' ? (parLigne ? ($('fSerie').value ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par')
-        : type === 'heatmap' || type === 'croise' ? 'Lignes' : type === 'carte' ? (points ? 'Un point par' : 'Codes des zones') : surAxe(type) ? 'Axe horizontal' : 'Dimension';
-      $('lblSerie').textContent = type === 'heatmap' || type === 'croise' ? 'Colonnes' : 'Série';
+      $('fDim').closest('label').hidden = !!F.sansDim;   // jauge : une seule valeur, la mesure sur toutes les lignes
+      var e = { parLigne: parLigne, points: points, serie: $('fSerie').value };
+      $('lblDim').textContent = libelle(F.dim, e, 'Dimension'); $('lblSerie').textContent = libelle(F.serie, e, 'Série');
     }
     // Propriétés du fond choisi (codes pays, province, région…) ; « Points » : bulles placées par latitude / longitude.
     function majCles() {
@@ -121,7 +124,7 @@
     // (tuile → champ) et se LIT (champ → tuile). groupe : moment où construire() le lit — 'communs' (tous les types, nuage compris),
     // 'apparence' (après les réglages communs, sauf nuage), 'carte' / 'gantt' (dans la branche de ce type) ; aucun : lu ailleurs
     // (titre par défaut, détail). fusion 'valeur' : à la modification, la valeur du formulaire remplace celle d'origine (ou l'efface).
-    // Ce qui dépend du type (dimension, série, niveaux, mesure, détail) reste écrit dans construire(), remplir() et fusionner().
+    // Ce qui dépend du type (dimension, série, niveaux, colonnes propres) est décrit par type dans FORMES (formes.js).
     function choisirValeur(id, v) { var el = $(id); if ([].some.call(el.options, function (o) { return o.value === v; })) el.value = v; }
     function texte(id, cle, groupe) {   // texte libre (espaces retirés) ; vide = absent du JSON
       return { id: id, cle: cle, groupe: groupe, fusion: 'valeur', vide: '',
@@ -273,128 +276,21 @@
       $('kFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal(null, 'k');
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
-    var COULEURS = ['#1a237e', '#c2185b', '#00897b', '#f9a825', '#6a1b9a', '#2e7d32'];
-    // Valeurs d'une série (les plus fréquentes, rangées selon l'ordre du dictionnaire du jeu) : libellé et couleur écrits dans la tuile
-    // seulement s'ils ne sont pas réglés dans « Libellés et couleurs » (sinon la tuile les figerait, ex. « M » au lieu de « Hommes »).
-    function valeursSerie(champ, max) {
-      var n = Object.create(null); src().lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null) n[v] = (n[v] || 0) + 1; });
-      var E = DemoSpec.entreeChamp(DemoSpec.champsDuJeu(src()), champ) || {}, lib = E.libelles || {}, cou = E.couleurs || {};
-      var ordre = Array.isArray(E.ordre) ? E.ordre.map(String) : [];
-      var garde = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, max);
-      var rang = function (v) { var i = ordre.indexOf(v); return i < 0 ? ordre.length + garde.indexOf(v) : i; };
-      var o = Object.create(null);
-      garde.slice().sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (v, k) {
-        var x = {};
-        if (!Object.prototype.hasOwnProperty.call(lib, v)) x.libelle = v;
-        if (!Object.prototype.hasOwnProperty.call(cou, v)) x.couleur = COULEURS[k % COULEURS.length];
-        o[v] = x;
-      });
-      return o;
-    }
-    function toutesSeries(champ) {
-      var series = { champ: champ, valeurs: valeursSerie(champ, Infinity) };
-      if (src().lignes.some(function (r) { return r[champ] == null || r[champ] === ''; })) series.autres = { libelle: 'Non renseigné' };
-      return series;
-    }
-    function dimPour(champ, top) {
-      var c = ana().find(function (x) { return x.nom === champ; }) || {}, d = { champ: champ };
-      if (c.genre === 'nombre') d.classes = DemoAuto.classesNombre(c.min, c.max);
-      else if (c.distincts > top) { d.top = top; d.autres = 'Autres'; }
-      return d;
-    }
     // Réglages communs à tous les types (nuage compris) : sous-titre, nom des points, top N, filtre, couleur, format, largeur.
     function communs(t, type) { lireGroupe(t, type, 'communs'); }
-    // Formulaire → tuile JSON (null + message si incomplet).
+    // Formulaire → tuile JSON (null + message si incomplet) : champs propres au type (FORMES), réglages communs, mesure, détail.
     function construire(silencieux) {
       var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };
-      var type = $('fType').value, dim = $('fDim').value, serie = $('fSerie').value, mes = $('fMesure').value, champ = $('fChamp').value, det = $('fDetail').value;
-      var t = { type: type, titre: $('fTitre').value.trim() || dim };
-      if (type === 'nuage') {   // un point par ligne : deux colonnes numériques ; la dimension colore les points
-        var x = $('fX').value, y = $('fY').value;
-        if (!x || !y) return refus('Nuage : choisissez deux colonnes numériques (axes x et y).');
-        t.x = { champ: x }; t.y = { champ: y }; if (!$('fTitre').value.trim()) t.titre = y + ' selon ' + x;
-        if (dim) t.dimension = { champ: dim };
-        // série : couleur et légende (cliquable) des points ; la dimension reste dans l'infobulle
-        if (serie && serie === dim) return refus('Nuage : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
-        if (serie) t.series = toutesSeries(serie);
-        communs(t, type);
-        return DemoSpec.valide(t, src().colonnes) ? t : refus('Tuile incomplète.');
-      }
-      if (type === 'bulles') {  // surface = une 3ᵉ colonne (une bulle par ligne) ou mesure (une bulle par catégorie de la dimension)
-        var bx = $('fX').value, by = $('fY').value, ta = $('fTaille').value;
-        if (!bx || !by) return refus('Bulles : choisissez deux colonnes numériques (axes x et y).');
-        t.x = { champ: bx }; t.y = { champ: by }; if (!$('fTitre').value.trim()) t.titre = by + ' selon ' + bx;
-        if (ta) { t.taille = { champ: ta }; if (dim) t.dimension = { champ: dim }; det = ''; mes = 'compte'; }
-        else { t.regrouper = true; t.dimension = dimPour(dim, 30); }
-        // série : couleur et légende (cliquable) ; regroupées, une bulle par catégorie ET par valeur de la série
-        if (serie && serie === dim) return refus('Bulles : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
-        if (serie) t.series = toutesSeries(serie);
-      } else if (type === 'gantt') {   // une rangée par valeur de la dimension (la tâche), une barre par ligne de début à fin
-        var de = $('fDebut').value, fi = $('fFin').value;
-        if (!de || !fi) return refus('Gantt : choisissez les colonnes de début et de fin (dates : « 2026-12-09 », « 09/12/2026 »…).');
-        t.dimension = { champ: dim }; t.debut = { champ: de }; t.fin = { champ: fi }; t.large = true;
-        lireGroupe(t, type, 'gantt');   // avancement, trait « aujourd'hui »
-        if (serie && serie === dim) return refus('Gantt : la série doit être une autre colonne que la dimension (« ' + dim + ' »).');
-        if (serie) t.series = toutesSeries(serie);
-        if (!$('fTitre').value.trim()) t.titre = 'Planning par ' + dim;
-        mes = 'compte';
-      } else if (type === 'carte') {   // zones reliées par une propriété du fond, ou points placés par latitude / longitude
-        var fo = $('fFond').value, cf = $('fCleFond').value;
-        t.fond = fo; t.large = true;
-        if (cf) { t.cleFond = cf; t.dimension = { champ: dim }; }
-        else {
-          if (!$('fLat').value || !$('fLon').value) return refus('Carte en points : choisissez les colonnes de latitude et de longitude.');
-          t.lat = { champ: $('fLat').value }; t.lon = { champ: $('fLon').value }; t.dimension = { champ: dim };
-        }
-        lireGroupe(t, type, 'carte');   // cadrage
-      } else if (type === 'jauge') {   // une valeur : la mesure sur toutes les lignes, entre un minimum et un maximum
-        lireGroupe(t, type, 'jauge');   // min, max, objectif, seuils
-        if (t.max != null && t.max <= (t.min != null ? t.min : 0)) return refus('Jauge : le maximum doit être plus grand que le minimum (0 par défaut).');
-        delete t.titre;   // titre par défaut : la mesure (plus bas)
-      } else if (type === 'table') {   // une ligne par valeur de la dimension (et de la 2ᵉ), une colonne par mesure
-        var d2 = $('fDim2').value;
-        if (d2 && d2 === dim) return refus('Table : la 2ᵉ dimension doit être une autre colonne que la 1ʳᵉ (« ' + dim + ' »).');
-        if (d2) t.niveaux = [dimPour(dim, 200), dimPour(d2, 200)]; else t.dimension = dimPour(dim, 200);
-        if (d2 && !$('fTitre').value.trim()) t.titre = dim + ' × ' + d2;
-      } else if (type === 'heatmap' || type === 'croise') {   // tableau croisé (coloré ou non) : dimension en lignes, « Colonnes » en colonnes
-        var nomT = type === 'heatmap' ? 'Heatmap' : 'Tableau croisé';
-        if (!serie) return refus(nomT + ' : choisissez la colonne des colonnes (champ « Colonnes »).');
-        if (serie === dim) return refus(nomT + ' : les lignes et les colonnes doivent être deux colonnes différentes.');
-        t.dimension = dimPour(dim, 20); t.colonnes = dimPour(serie, 24); t.large = true;
-        if (!$('fTitre').value.trim()) t.titre = dim + ' × ' + serie;
-      } else if (surAxe(type)) {         // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
-        t.dimension = dimPour(dim, 1000); t.large = true;
-        if (serie) t.series = type === 'combine' ? toutesSeries(serie) : { champ: serie, valeurs: valeursSerie(serie, 8) };
-        if (type === 'combine') {
-          var mL = $('fMesureL').value, cL = $('fChampL').value;
-          if (mL !== 'compte' && !cL) return refus('Barres + ligne : la mesure de la ligne porte sur une colonne, choisissez-la.');
-          t.mesureLigne = mL === 'compte' ? { type: 'compte' } : { type: mL, champ: cL };
-        }
-        if (type === 'aires' && t.series && mes !== 'compte' && mes !== 'somme') {
-          return refus('Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.');
-        }
-      } else if (type === 'histogramme') {   // distribution d'une colonne numérique : intervalles automatiques (StatsKit), série = empilement
-        var cn = ana().find(function (c) { return c.nom === dim; }) || {};
-        if (cn.genre !== 'nombre') return refus('Histogramme : choisissez une colonne numérique (âge, montant…) comme dimension ; pour des catégories, choisissez « Barres ».');
-        t.dimension = { champ: dim }; if (!$('fTitre').value.trim()) t.titre = dim + ' (distribution)';
-        if (serie) t.series = { champ: serie, valeurs: valeursSerie(serie, 6) };
-      } else if (type === 'sankey') {
-        var niv = [dim, serie, det].filter(Boolean).filter(function (v, k, a) { return a.indexOf(v) === k; });
-        if (niv.length < 2) { return refus('Sankey : choisissez au moins deux colonnes différentes (dimension, série ou détail).'); }
-        t.niveaux = niv.map(function (c) { return dimPour(c, 8); }); t.large = true;
-      } else {
-        t.dimension = dimPour(dim, type === 'treemap' ? 15 : 12);
-        if (serie && (type === 'barres' || type === 'barres-empilees' || type === 'barres100')) {   // barres en % : chaque barre se partage entre les valeurs de la série
-          t.series = toutesSeries(serie);
-        } else if (type === 'barres-empilees' || type === 'barres-empilees100' || type === 'pyramide') {
-          if (!serie) { return refus('Ce type de tuile demande une série (colonne qui partage chaque barre, ex. sexe).'); }
-          t.series = { champ: serie, valeurs: valeursSerie(serie, type === 'pyramide' ? 2 : 6) };
-        }
-      }
+      var type = $('fType').value, F = forme(type), champ = $('fChamp').value;
+      var v = { dim: $('fDim').value, serie: $('fSerie').value, det: $('fDetail').value, mes: $('fMesure').value, titre: $('fTitre').value.trim() };
+      var t = { type: type, titre: v.titre || v.dim };
+      var pb = F.lire(t, v); if (pb) return refus(pb);
+      if (F.points) { communs(t, type); return DemoSpec.valide(t, src().colonnes) ? t : refus('Tuile incomplète.'); }
       communs(t, type);
-      if (type === 'jauge' || type === 'table') lireGroupe(t, type, 'format');   // décimales, suffixe
+      if ((typeInfo(type) || { champs: [] }).champs.indexOf('format') >= 0) lireGroupe(t, type, 'format');   // décimales, suffixe (jauge, table)
       lireGroupe(t, type, 'apparence');   // orientation, palette
       var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
+      var mes = v.mes, det = v.det;
       if (mes !== 'compte') {
         if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
         if (!StatsKit.compatible(type, { type: mes, champ: champ }, t.series)) {
@@ -405,28 +301,16 @@
         t.mesure = { type: mes, champ: champ };
         if (mes === 'part') { var vp = $('fValeur').value.trim(); if (!vp) return refus('Une part (%) demande la valeur comptée (ex. Web).'); t.mesure.valeur = vp; }
       }
-      if (type === 'jauge') {
-        var mj = t.mesure || { type: 'compte' };
-        t.titre = $('fTitre').value.trim() || libelleAuto(mj);
-        var tt = {}; Object.keys(t).forEach(function (k) { if (k !== 'titre') tt[k] = t[k]; }); t = Object.assign({ type: t.type, titre: t.titre }, tt);   // titre en 2ᵉ position du JSON
-      }
-      if (type === 'table') {   // autres mesures : une colonne chacune ; la 1ʳᵉ est celle des champs principaux (avec décimales, suffixe, format)
-        var autres = lireIndics('fAutres'); if (autres.erreur) return refus(autres.erreur);
-        if (autres.length) {
-          var m0 = t.mesure || { type: 'compte' }, premier = { libelle: libelleAuto(m0), mesure: m0 };
-          ['decimales', 'suffixe', 'format'].forEach(function (c) { if (t[c] != null) { premier[c] = t[c]; delete t[c]; } });
-          delete t.mesure; t.mesures = [premier].concat(autres);
-        }
-      }
-      if (det && type !== 'sankey') {
+      if (F.apres) { pb = F.apres(t, v); if (pb) return refus(pb); }   // titre de la jauge, mesures de la table
+      if (det) {
         // Mesure du détail : « Celle de la tuile » (défaut, elle la suit) ou une autre (ex. tuile en somme, détail en moyenne)
         var dm = $('fDetMesure').value, dc = $('fDetChamp').value, mDet = t.mesure;
         if (dm) {
           if (dm !== 'compte' && !dc) return refus('Mesure du détail : choisissez sa colonne (« … sur la colonne »).');
           mDet = dm === 'compte' ? { type: 'compte' } : { type: dm, champ: dc };
         }
-        var dt = $('fDetailType').value, pb = dt === 'auto' ? null : obstacleDetail(dt, mDet);
-        if (pb) return refus('Graphique du détail : ' + pb);
+        var dt = $('fDetailType').value, obstacle = dt === 'auto' ? null : obstacleDetail(dt, mDet);
+        if (obstacle) return refus('Graphique du détail : ' + obstacle);
         t.detail = detailDe(det, mDet, dt);
         if (dm && dm === 'compte') delete t.detail.mesure;
         if ($('fDetTitre').value.trim()) t.detail.titre = $('fDetTitre').value.trim();
@@ -489,8 +373,8 @@
     function copie(o) { return JSON.parse(JSON.stringify(o)); }
     function fusionner(orig, t) {
       var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
-      ['x', 'y', 'taille', 'lat', 'lon', 'colonnes', 'debut', 'fin', 'avancement'].forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
-      ['regrouper', 'fond', 'cleFond', 'cadrage', 'aujourdhui'].forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
+      formes.CLES_COLONNES.forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
+      formes.CLES_REGLAGES.forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
       if (t.mesureLigne) {
         var ol = orig.mesureLigne || {};
         r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '') ? orig.mesureLigne : Object.assign({}, ol, t.mesureLigne);
@@ -865,16 +749,16 @@
     }
     // Tuile → champs du formulaire.
     function remplir(t) {
-      var niv = t.niveaux || [], val = choisirValeur;
+      var val = choisirValeur;
       val('fType', t.type);
       CHAMPS.forEach(function (c) { if (c.ecrire) c.ecrire(t); });   // titre, sous-titre, top N, filtre, couleur, format, largeur, colonnes…
       if (typeof t.fond === 'string') val('fFond', t.fond); majCles();
       if (t.type === 'carte') $('fCleFond').value = t.cleFond || ''; else $('fCleFond').selectedIndex = 0;
       if (t.mesureLigne) { val('fMesureL', t.mesureLigne.type || 'compte'); val('fChampL', t.mesureLigne.champ || ''); }
-      val('fDim', t.type === 'sankey' || (t.type === 'table' && niv.length) ? (niv[0] || {}).champ : (t.dimension || {}).champ);
-      $('fDim2').value = ''; if (t.type === 'table' && niv[1]) val('fDim2', niv[1].champ);
-      val('fSerie', t.type === 'sankey' ? ((niv[1] || {}).champ || '') : t.type === 'heatmap' || t.type === 'croise' ? (t.colonnes || {}).champ : (t.series ? t.series.champ : ''));
-      val('fDetail', t.type === 'sankey' ? ((niv[2] || {}).champ || '') : (t.detail && t.detail.dimension ? t.detail.dimension.champ : ''));
+      // colonnes des champs Dimension, Série, Détail (et 2ᵉ dimension) : selon le type (FORMES)
+      var c = formes.colonnesDe(t);
+      val('fDim', c.dim); $('fDim2').value = ''; if (c.dim2) val('fDim2', c.dim2);
+      val('fSerie', c.serie); val('fDetail', c.detail);
       // Graphique du détail : « Automatique » s'il est celui que l'automatique choisirait (il suivra alors un changement de mesure).
       // Type hors de la liste (barres empilées…) : « Automatique » affiché, le type d'origine est gardé par la fusion.
       var dType = t.detail && t.detail.type, dansListe = [].some.call($('fDetailType').options, function (o) { return o.value === dType; });
