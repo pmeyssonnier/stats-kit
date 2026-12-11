@@ -144,12 +144,13 @@
 
   // Vraies cellules de date d'Excel (nombre de jours au format date, ou type « d ») → texte « AAAA-MM-JJ » (« AAAA-MM-JJ HH:MM »
   // avec une heure), lu partout (colonnes dérivées, Gantt, tri) ; sans fuseau horaire (le code de date est décomposé tel quel).
-  function datesEnTexte(ws) {
+  // date1904 : classeur au calendrier 1904 (Mac) — le même numéro de jour y désigne une date 1 462 jours plus tard.
+  function datesEnTexte(ws, date1904) {
     var deux = function (n) { return (n < 10 ? '0' : '') + n; };
     Object.keys(ws).forEach(function (k) {
       if (k.charAt(0) === '!') return;
       var c = ws[k], p = null;
-      if (c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) p = XLSX.SSF.parse_date_code(c.v);
+      if (c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) p = XLSX.SSF.parse_date_code(c.v, { date1904: date1904 });
       else if (c.t === 'd' && c.v instanceof Date && !isNaN(c.v)) p = { y: c.v.getFullYear(), m: c.v.getMonth() + 1, d: c.v.getDate(), H: c.v.getHours(), M: c.v.getMinutes() };
       if (!p || !p.y) return;
       c.t = 's'; c.v = p.y + '-' + deux(p.m) + '-' + deux(p.d) + (p.H || p.M ? ' ' + deux(p.H) + ':' + deux(p.M) : ''); delete c.w; delete c.z;   // sans format : lue comme texte
@@ -159,7 +160,7 @@
   function feuillesDonnees(wb) { return wb.SheetNames.filter(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE; }); }
   // Feuille lue en { colonnes, lignes } (en-têtes uniques, lignes entièrement vides écartées, dates Excel en texte)
   function lireFeuille(wb, nomF) {
-    datesEnTexte(wb.Sheets[nomF]);
+    datesEnTexte(wb.Sheets[nomF], !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904));
     var brut = XLSX.utils.sheet_to_json(wb.Sheets[nomF], { header: 1, defval: '', raw: true });
     var entetes = entetesUniques(brut[0] || []);
     var lignes = brut.slice(1).filter(function (l) { return l.some(function (c) { return String(c).trim() !== ''; }); })

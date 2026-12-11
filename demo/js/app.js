@@ -35,6 +35,14 @@
     var j = trouverJeu(id);
     return j ? j.colonnes : importsCharges && jeux ? null : undefined;
   };
+  // Tuile gardée (navigateur) : validée comme à l'onglet JSON, sauf une tuile qui lit un AUTRE jeu (t.jeu) : sa structure seulement.
+  // Ses colonnes dépendent de ce jeu, qui a pu changer depuis (colonne retirée…) : l'erreur s'affiche alors sur cette seule tuile,
+  // au lieu de refuser toute la configuration du tableau de bord (et de la remplacer par les tuiles d'origine).
+  function tuileGardeeValide(t, jeu) {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return false;
+    if (t.jeu != null && t.jeu !== jeu.id) return typeof t.jeu === 'string' && t.jeu !== '' && !DemoSpec.erreurs(Object.assign({}, t, { jeu: undefined })).length;
+    return !DemoSpec.erreurs(t, jeu.colonnes).length;
+  }
   function trouverJeu(id) { return (jeux || []).concat(masques || []).find(function (j) { return j.id === id; }) || null; }
   var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
   var jeux = DemoDonnees.jeux.map(function (j) {
@@ -46,7 +54,7 @@
       && (c.retirees == null || (Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !(c.derivees || o.derivees).some(function (d) { return d.source === x; }); })));
     jeu.derivees = okDer && c.derivees ? c.derivees : o.derivees; jeu.retirees = okDer && c.retirees ? c.retirees : o.retirees; appliquerDerivees(jeu);
     var ok = okDer && Array.isArray(c.tuiles)
-      && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; })
+      && c.tuiles.every(function (t) { return tuileGardeeValide(t, jeu); })
       && (c.selecteurs == null || (Array.isArray(c.selecteurs) && c.selecteurs.every(function (s) { return !DemoSpec.erreursSelecteur(s, jeu.colonnes).length; })))
       && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;   // dictionnaire : colonnes retirées comprises
     if (c && !ok) { delete configs[j.id]; jeu.derivees = o.derivees; jeu.retirees = o.retirees; appliquerDerivees(jeu); }
@@ -81,7 +89,9 @@
     var retires = jeux.filter(function (j) { return prefs.masques.indexOf(j.id) >= 0; });
     if (retires.length < jeux.length) retires.forEach(function (j) { masques.push(j); jeux.splice(jeux.indexOf(j), 1); });
   }
-  var courant = jeux[0], tableauVu = null, onglet = 'graphes', analyse = [], nImport = 0;
+  // nImport : numéro du dernier jeu importé (identifiants imp1, imp2…). Gardé dans les préférences et jamais redescendu : un
+  // identifiant supprimé n'est pas réattribué (les tuiles qui lisaient ce jeu restent en erreur au lieu de lire un autre fichier).
+  var courant = jeux[0], tableauVu = null, onglet = 'graphes', analyse = [], nImport = Number.isInteger(prefs.nImport) && prefs.nImport > 0 ? prefs.nImport : 0;
   var palettePage = '', garderDico = true;   // palette de la page ; garder les couleurs du dictionnaire du jeu
   // Tuile sans ses propres couleurs (détail compris) : la palette de la page les remplace, le dictionnaire du jeu les remet ensuite
   function sansCouleursTuile(t) { var r = StatsKit.sansCouleurs(t); if (t.detail && typeof t.detail === 'object') r.detail = StatsKit.sansCouleurs(t.detail); return r; }
@@ -292,6 +302,11 @@
         var pal = t.palette == null && palettePage, dico = pal && garderDico, base = dico ? sansCouleursTuile(t) : t;
         var conf = DemoSpec.versConfig(DemoSpec.avecChamps(base, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
         if (pal) { conf.palette = palettePage; conf.imposerPalette = !dico; }
+        // Gantt sans « avancement.sur » : échelle (0–1 ou 0–100) lue sur TOUTES les lignes du jeu, pas sur les lignes filtrées
+        var av = conf.type === 'gantt' && conf.avancement;
+        if (av && av.champ && av.sur !== 1 && av.sur !== 100) {
+          conf.avancement = Object.assign({}, av, { sur: DemoSpec.lignesDe(t, src.lignes).some(function (r) { var n = DemoSpec.nombre(r[av.champ]); return n != null && n > 1; }) ? 100 : 1 });
+        }
         // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
         f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
         if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
@@ -424,7 +439,8 @@
   // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
   function nouveauJeu(r, fichier, lot) {
     var prop = r.config ? null : DemoAuto.proposer(r.lignes);
-    var jeu = { id: 'imp' + (++nImport), n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
+    retenir('nImport', ++nImport);
+    var jeu = { id: 'imp' + nImport, n: nImport, nom: nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
       lot: lot || null, description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
       tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
       derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
@@ -459,6 +475,15 @@
       d.showModal(); (cases().find(function (i) { return i.checked; }) || cases()[0] || $('feuOk')).focus();
     });
   }
+  // Sélection reprise du fichier (sélecteurs avec des choix) pour le jeu importé affiché : dite clairement, avec le nombre de lignes
+  // affichées, et annulable (« Afficher toutes les lignes »). Même avis pour un import d'une feuille ou de plusieurs.
+  function avisFiltre(jeu) {
+    var filtres = courant === jeu ? sel.actifs() : [];
+    if (!filtres.length) return { texte: '', action: null };
+    return { texte: ' Filtre repris du fichier (' + filtres.map(function (s) { return sel.nom(s) + ' : ' + sel.resume(s, 3); }).join(' ; ') + ') : '
+        + sel.lignesPour(null).length.toLocaleString('fr-BE') + ' lignes affichées sur ' + jeu.lignes.length.toLocaleString('fr-BE') + ' dans « ' + jeu.nom + ' ».',
+      action: { libelle: 'Afficher toutes les lignes', fn: function () { if (courant !== jeu) choisir(jeu); sel.toutAfficher(); message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } };
+  }
   function importer(fichier) {
     message('Lecture de « ' + fichier.name + ' »…');
     return DemoIO.lireFeuilles(fichier, choisirFeuilles).then(function (liste) {
@@ -468,21 +493,19 @@
       if (pleins.length > 1) {   // un jeu par feuille : le premier est affiché
         var lot = 'lot' + (nImport + 1), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
         choisir(crees[0]); crees.forEach(function (j) { garderImporte(j, true, true); });
+        var av = avisFiltre(crees[0]);   // jeu affiché (feuille principale) : sa sélection reprise est signalée comme pour une seule feuille
         message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
-          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.', 'ok');
+          + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.'
+          + av.texte, av.action ? 'alerte' : 'ok', av.action);
         return;
       }
       var r = pleins[0], jeu = nouveauJeu(r, fichier);
       choisir(jeu);
       garderImporte(jeu, true, true);
-      // Sélection reprise du fichier (sélecteurs avec des choix) : dite clairement, avec le nombre de lignes affichées, et annulable
-      var filtres = sel.actifs(), vues = filtres.length ? sel.lignesPour(null).length : jeu.lignes.length;
+      var avis = avisFiltre(jeu);
       message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
         + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.'
-        + (filtres.length ? ' Filtre repris du fichier (' + filtres.map(function (s) { return sel.nom(s) + ' : ' + sel.resume(s, 3); }).join(' ; ') + ') : '
-          + vues.toLocaleString('fr-BE') + ' lignes affichées sur ' + jeu.lignes.length.toLocaleString('fr-BE') + '.' : ''),
-      filtres.length ? 'alerte' : 'ok',
-      filtres.length ? { libelle: 'Afficher toutes les lignes', fn: function () { if (courant !== jeu) choisir(jeu); sel.toutAfficher(); message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } : null);
+        + avis.texte, avis.action ? 'alerte' : 'ok', avis.action);
     }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
   }
 
@@ -504,12 +527,12 @@
         if (jeux.concat(masques).some(function (j) { return j.id === g.id; })) return;
         var c = g.config, jeu = { id: g.id, n: g.n, nom: nomPris(g.nom) ? nomUnique(g.nom) : g.nom, renomme: g.renomme, lot: g.lot || null, description: g.description,
           lignes: g.lignes, colonnes: g.colonnes.slice(), selecteurs: [], derivees: [], champs: {}, ignorees: [], retirees: [] };
-        nImport = Math.max(nImport, g.n || 0);
+        if ((g.n || 0) > nImport) retenir('nImport', nImport = g.n);
         var okDer = Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)
           && Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !c.derivees.some(function (d) { return d.source === x; }); });
         if (okDer) { jeu.derivees = c.derivees; jeu.retirees = c.retirees; }
         appliquerDerivees(jeu);
-        var ok = okDer && Array.isArray(c.tuiles) && c.tuiles.every(function (t) { return t && typeof t === 'object' && !DemoSpec.erreurs(t, jeu.colonnes).length; })
+        var ok = okDer && Array.isArray(c.tuiles) && c.tuiles.every(function (t) { return tuileGardeeValide(t, jeu); })
           && Array.isArray(c.selecteurs) && c.selecteurs.every(function (x) { return !DemoSpec.erreursSelecteur(x, jeu.colonnes).length; })
           && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;
         if (!ok) { jeu.derivees = []; jeu.retirees = []; appliquerDerivees(jeu); jeu.tuiles = DemoAuto.proposer(jeu.lignes).tuiles; garderImporte(jeu, false); }

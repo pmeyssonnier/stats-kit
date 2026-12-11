@@ -1,12 +1,13 @@
 /* demo/js/colonnes.js — COLONNES RETIRÉES du jeu (onglet Tableau, « ☰ Colonnes… »).
  *   DemoColonnes.installer(ctx) → { liste(), ouvrir(), retirer(noms) } :
  *     fenêtre « Colonnes du jeu » : une case par colonne des données (cochée = gardée), recherche, « Tout cocher »,
- *     « Décocher les colonnes vides » ; une colonne utilisée (tuile, KPI, sélecteur, source d'une colonne dérivée) reste cochée,
- *     l'usage est cité. « Appliquer » : jeu.retirees mis à jour (gardé avec la configuration), message avec « Annuler ».
+ *     « Décocher les colonnes vides » ; une colonne utilisée (tuile, KPI, sélecteur, source d'une colonne dérivée, tuile d'un
+ *     autre tableau de bord qui lit ce jeu) reste cochée, l'usage est cité. « Appliquer » : jeu.retirees mis à jour (gardé
+ *     avec la configuration), message avec « Annuler ».
  *     liste() : puces des colonnes retirées sous les outils du tableau, « ↺ » remet une colonne.
  *   Les valeurs d'une colonne retirée quittent les lignes (DemoDerivees.appliquer, jeu.reserve) : absentes du tableau, des
  *   formulaires, des sélecteurs, de l'analyse et de l'export ; remise, la colonne retrouve ses valeurs et son dictionnaire.
- *   ctx (app.js) : courant(), appliquerDerivees(jeu), reanalyser(jeu), garderConfig(jeu), rendu(), message(), libSelecteur(s).
+ *   ctx (app.js) : courant(), jeux(), appliquerDerivees(jeu), reanalyser(jeu), garderConfig(jeu), rendu(), message(), libSelecteur(s).
  * Script CLASSIQUE ; expose window.DemoColonnes ; dépend de StatsKit (esc), DemoSpec, DemoDerivees.
  */
 /* global StatsKit, DemoSpec, DemoDerivees */
@@ -16,8 +17,9 @@
 
   function vide(v) { return v == null || (typeof v === 'string' && v.trim() === ''); }
   // Pourquoi une colonne ne peut pas être retirée : [] si rien ne s'en sert.
-  function usages(jeu, c, libSel) {
-    return DemoDerivees.usages(jeu, c, libSel).concat((jeu.derivees || []).filter(function (d) { return d.source === c; })
+  // tous (facultatif) : tous les jeux, pour compter les tuiles d'autres tableaux de bord qui lisent ce jeu.
+  function usages(jeu, c, libSel, tous) {
+    return DemoDerivees.usages(jeu, c, libSel, tous).concat((jeu.derivees || []).filter(function (d) { return d.source === c; })
       .map(function (d) { return 'colonne dérivée « ' + d.nom + ' »'; }));
   }
   function valeurs(jeu, c) { return jeu.reserve && Object.prototype.hasOwnProperty.call(jeu.reserve, c) ? jeu.reserve[c] : jeu.lignes.map(function (r) { return r[c]; }); }
@@ -35,7 +37,7 @@
       var j = ctx.courant(), base = DemoDerivees.colonnesBase(j), ret = j.retirees || [];
       $('colListe').innerHTML = base.map(function (c) {
         var v = valeurs(j, c), rempli = v.filter(function (x) { return !vide(x); }).length, dist = new Set(v.filter(function (x) { return !vide(x); }).map(String)).size;
-        var us = ret.indexOf(c) < 0 ? usages(j, c, ctx.libSelecteur) : [], nom = DemoSpec.nomColonne(j.champs, c);
+        var us = ret.indexOf(c) < 0 ? usages(j, c, ctx.libSelecteur, ctx.jeux()) : [], nom = DemoSpec.nomColonne(j.champs, c);
         return '<li data-col="' + esc(c) + '" data-vide="' + (rempli ? '0' : '1') + '"' + (us.length ? ' class="col-bloquee"' : '') + '><label>'
           + '<input type="checkbox" value="' + esc(c) + '"' + (ret.indexOf(c) < 0 ? ' checked' : '') + (us.length ? ' disabled' : '') + '>'
           + '<span>' + esc(c) + (nom !== c ? ' <span class="col-info">« ' + esc(nom) + ' »</span>' : '') + '</span>'
@@ -86,8 +88,8 @@
     });
     // Retrait direct (ex. colonne vide signalée par le contrôle de qualité) ; refusé si la colonne sert.
     function retirer(noms) {
-      var j = ctx.courant(), bloq = noms.filter(function (c) { return usages(j, c, ctx.libSelecteur).length; });
-      if (bloq.length) { ctx.message('« ' + bloq.join(', ') + ' » ne peut pas être retirée : ' + usages(j, bloq[0], ctx.libSelecteur).join(', ') + '.', 'alerte'); return false; }
+      var j = ctx.courant(), bloq = noms.filter(function (c) { return usages(j, c, ctx.libSelecteur, ctx.jeux()).length; });
+      if (bloq.length) { ctx.message('« ' + bloq.join(', ') + ' » ne peut pas être retirée : ' + usages(j, bloq[0], ctx.libSelecteur, ctx.jeux()).join(', ') + '.', 'alerte'); return false; }
       appliquer(j, (j.retirees || []).concat(noms.filter(function (c) { return (j.retirees || []).indexOf(c) < 0; })), 'Colonne' + (noms.length > 1 ? 's' : '') + ' retirée' + (noms.length > 1 ? 's' : '') + ' : ' + noms.join(', ') + '.');
       return true;
     }

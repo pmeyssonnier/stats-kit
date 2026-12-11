@@ -48,7 +48,7 @@
  *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
  *                par catégorie ET par série)
  *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), series
- *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur de la colonne dépasse 1), aujourdhui: true | date ;
+ *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur dépasse 1, fixé au 1er dessin), aujourdhui: true | date ;
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
@@ -348,6 +348,9 @@
     var rond = function (x) { return Number(x.toFixed(Math.min(20, dec + 2))); };
     var f = function (x) { try { return x.toLocaleString(langue || 'fr', { maximumFractionDigits: dec }); } catch (e) { return String(x); } };
     var debut = Math.floor(min / pas + 1e-9) * pas, out = [], fini = false;
+    // La tolérance (1e-9) évite qu'un minimum « rond » (0,3 avec un pas de 0,1) ouvre un intervalle vide ; mais une valeur juste
+    // sous une borne (0,9999999999) la ferait passer au-dessus du minimum : on recule alors d'un pas, pour tout couvrir.
+    if (rond(debut) > min) debut -= pas;
     // Pas trop fin pour la plage (ex. pas 1 de 0 à 1 000) : aucun intervalle plutôt qu'un histogramme tronqué qui perdrait des
     // observations ; out.trop dit combien il en faudrait et propose un pas (le bloc l'affiche en message).
     var besoin = Math.max(1, Math.ceil((max - debut) / pas - 1e-9));
@@ -1355,13 +1358,19 @@
     if (/^\d{4}$/.test(t)) return lireDate(+t, fin);
     return null;
   }
+  // Échelle de l'avancement d'une colonne : 100 dès qu'une valeur dépasse 1, sinon 1.
+  function echelleAvancement(lignes, champ) {
+    var la = lecteur(champ);
+    return (lignes || []).some(function (r) { var n = num(la(r)); return n != null && n > 1; }) ? 100 : 1;
+  }
   function preparerGantt(lignes, cfg, C, filtrer, S) {
     var dim = cfg.dimension || {}, lg = lecteur(dim.champ), ld = lecteur((cfg.debut || {}).champ), lf = lecteur((cfg.fin || {}).champ);
     var la = cfg.avancement && cfg.avancement.champ ? lecteur(cfg.avancement.champ) : null, serieDe = S ? affecteurSeries(cfg.series, S) : null;
     var barres = [], ignorees = 0;
     // Échelle de l'avancement, pour TOUTE la colonne : avancement.sur (1 ou 100), sinon 100 dès qu'une valeur dépasse 1
-    // (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas 100 %).
-    var sur = la ? (cfg.avancement.sur === 100 || cfg.avancement.sur === 1 ? cfg.avancement.sur : (lignes || []).some(function (r) { var n = num(la(r)); return n != null && n > 1; }) ? 100 : 1) : 1;
+    // (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas 100 %). Dans un bloc, elle est fixée sur les lignes du premier
+    // dessin (voir bloc) : un filtre (maj) ne la change pas.
+    var sur = la ? (cfg.avancement.sur === 100 || cfg.avancement.sur === 1 ? cfg.avancement.sur : echelleAvancement(lignes, cfg.avancement.champ)) : 1;
     (lignes || []).forEach(function (r) {
       var a = lireDate(ld(r)), b = lireDate(lf(r), true);
       if (a == null || b == null || b < a) { ignorees++; return; }
@@ -1872,6 +1881,10 @@
     var api = { el: el, items: [], config: cfg };
 
     function monter() {
+      // Gantt sans avancement.sur : échelle fixée sur les lignes reçues ici (toutes, en général) ; les mises à jour (maj, lignes
+      // filtrées) la gardent, sans quoi la même tâche à 1 passerait de 1 % à 100 % selon les autres lignes visibles.
+      var av = cfg.type === 'gantt' && cfg.avancement;
+      if (av && av.champ && av.sur !== 1 && av.sur !== 100) cfg = api.config = Object.assign({}, cfg, { avancement: Object.assign({}, av, { sur: echelleAvancement(lignes, av.champ) }) });
       C = contexte(cfg);
       var png = cfg.exportPng != null ? cfg.exportPng : !!cfg.titre;
       el.classList.add('sk-bloc');
