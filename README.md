@@ -539,7 +539,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 | `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |
-| `demo-robustesse` | non-régressions de l'audit du 11 décembre : identifiant d'un jeu supprimé non réattribué, colonne lue par un autre tableau de bord, dates Excel 1904, Gantt après `maj`, histogramme, filtre d'un classeur à plusieurs feuilles |
+| `demo-robustesse` | non-régressions de l'audit du 11 décembre : identifiant d'un jeu supprimé non réattribué, colonne lue par un autre tableau de bord, dates Excel 1904, Gantt après `maj`, histogramme, filtre d'un classeur à plusieurs feuilles (quel que soit l'ordre des feuilles) ; identifiants d'import uniques entre deux onglets et après une version précédente |
 
 Chaque suite de la démo ouvre sa propre page (`tests/_demo.js`) et pose son état de départ (jeu choisi, CSV importé…) : elles
 sont indépendantes et peuvent être lancées seules.

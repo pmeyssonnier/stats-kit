@@ -6,6 +6,8 @@
  *   P2 classeur Excel au calendrier 1904 ; avancement du Gantt stable quand les lignes changent (maj) ; histogramme automatique
  *      qui couvre une valeur juste sous une borne ;
  *   P3 import d'un classeur en un jeu par feuille : filtre repris signalé comme pour une seule feuille.
+ * Suivi du même audit (0.8.0) : identifiants d'import uniques même entre deux onglets ouverts ensemble ou après un import supprimé
+ *   sous une version précédente (identifiant « imp1 ») ; filtre repris signalé quel que soit l'ordre des feuilles.
  * Données fictives.
  * Lancer :  CHROMIUM_PATH=… node tests/demo-robustesse.test.js   (toutes les suites : npm test)
  */
@@ -13,7 +15,7 @@ const { A } = require('./_harness');
 const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
 
 (async () => {
-  const { p, fin } = await ouvrirDemo();
+  const { p, ctx, URL_DEMO, fin } = await ouvrirDemo();
   const importer = async (nom, csv) => {
     await p.setInputFiles('#fichier', { name: nom, mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await p.waitForFunction(n => window.Demo.courant().description.includes(n), nom);
@@ -100,7 +102,52 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     && mf.bouton === 'Afficher toutes les lignes' && mf.kpi === '1' && mf2 === '2',
     'classeur filtré en un jeu par feuille : filtre repris signalé et annulable, comme pour une seule feuille → ' + JSON.stringify({ mf, mf2 }));
 
+  // ── Suivi P3 : même classeur, feuille « autre » AVANT « donnees » : le jeu de la feuille principale est affiché et averti ──
+  const lancer2 = p.evaluate(() => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ ville: 'Mons' }]), 'autre');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ ville: 'Liège' }, { ville: 'Namur' }]), 'donnees');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume'],
+      ['tuile', JSON.stringify({ type: 'kpi', titre: 'Lignes', mesure: { type: 'compte' } }), ''],
+      ['selecteur', JSON.stringify({ champ: 'ville', valeurs: ['Liège'] }), '']]), 'configuration');
+    return window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'ordre.xlsx'));
+  });
+  await p.waitForSelector('#dlgFeuilles[open]'); await p.click('#feuTout'); await p.click('#feuOk'); await lancer2; await p.waitForTimeout(200);
+  const mo = await p.evaluate(() => { const m = document.getElementById('message');
+    return { msg: m.textContent, bouton: (m.querySelector('button') || {}).textContent, jeu: window.Demo.courant().description, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }; });
+  await p.click('#message button'); await p.waitForTimeout(200);
+  const mo2 = await p.evaluate(() => document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent);
+  A(/feuille « donnees »/.test(mo.jeu) && /Filtre repris du fichier \(ville : Liège\) : 1 lignes? affichées? sur 2/.test(mo.msg) && mo.bouton === 'Afficher toutes les lignes' && mo.kpi === '1' && mo2 === '2',
+    'feuille « autre » avant « donnees » : jeu de la feuille principale affiché, filtre signalé et annulable → ' + JSON.stringify({ mo, mo2 }));
+
+  // ── Suivi P1 : deux onglets ouverts ensemble importent chacun un fichier : identifiants distincts, les deux gardés ──
+  const p2 = await ctx.newPage(); await p2.goto(URL_DEMO); await p2.waitForFunction(() => window.Demo && window.Demo.charges); await p2.evaluate(() => window.Demo.charges);
+  const imp = async (pg, nom, csv) => { await pg.setInputFiles('#fichier', { name: nom, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await pg.waitForFunction(n => window.Demo.courant().description.includes(n), nom); await pg.waitForTimeout(200);
+    return pg.evaluate(() => { const j = window.Demo.courant(); return { id: j.id, n: j.n }; }); };
+  const o1 = await imp(p, 'onglet1.csv', 'v\n1\n2'), o2 = await imp(p2, 'onglet2.csv', 'v\n1\n2\n3\n4\n5');
+  await p2.close(); await recharger();
+  const o3 = await p.evaluate(ids => ids.map(id => { const j = window.Demo.jeux.find(x => x.id === id); return j ? j.lignes.length : null; }), [o1.id, o2.id]);
+  A(o1.n === o2.n && o1.id !== o2.id && o3[0] === 2 && o3[1] === 5,
+    'deux onglets, un import chacun (même numéro) : identifiants distincts, les deux jeux gardés → ' + JSON.stringify({ o1, o2, lignes: o3 }));
+
+  // ── Suivi P1 : tuile qui lit un jeu « imp1 » supprimé sous une version précédente (compteur absent des préférences) ──
+  await p.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('statskit-demo.config')), t = c.A.tuiles.find(x => x.titre === 'Lignes importées'); t.jeu = 'imp1';
+    localStorage.setItem('statskit-demo.config', JSON.stringify(c));
+    const pr = JSON.parse(localStorage.getItem('statskit-demo.prefs')); delete pr.nImport; localStorage.setItem('statskit-demo.prefs', JSON.stringify(pr));
+  });
+  await recharger();
+  for (const id of [o1.id, o2.id]) await supprimerJeu(id);
+  await recharger();
+  const idNeuf = await importer('apres-maj.csv', 'v\n1\n2\n3\n4\n5');
+  await choisirJeu(p, 'A');
+  const vieux = await carte('Lignes importées');
+  A(idNeuf !== 'imp1' && /^imp\d+-[0-9a-z]{8}$/.test(idNeuf) && vieux && vieux.val === null && /« imp1 » introuvable/.test(vieux.err || ''),
+    'ancien identifiant « imp1 » (jeu supprimé, compteur absent) : le nouvel import reçoit un autre identifiant, la tuile reste « introuvable » → ' + JSON.stringify({ idNeuf, vieux }));
+
   // ── P2 : dates Excel au calendrier 1900 et 1904 (même jour : 1er février 2026) ──
+  await p.evaluate(() => DemoIO.chargerXlsx());   // page rechargée plus haut
   const dates = await p.evaluate(async () => {
     const lire = async (n, d1904) => {
       const ws = XLSX.utils.aoa_to_sheet([['jour'], [n]]); ws.A2.z = 'yyyy-mm-dd';

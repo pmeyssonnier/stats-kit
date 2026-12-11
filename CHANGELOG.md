@@ -27,8 +27,17 @@ calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du 
 - **Import d'un classeur en un jeu par feuille** : le filtre repris de la feuille « configuration » n'était pas signalé ; il
   l'est comme pour une seule feuille (lignes affichées sur le total, « Afficher toutes les lignes »).
 
+### Corrections (suivi de l'audit, 0.8.0)
+- **Identifiants des jeux importés uniques** : `imp<n>-<suffixe aléatoire>` au lieu de `imp<n>`. Deux onglets ouverts ensemble
+  pouvaient donner le même identifiant à deux imports (le second écrasait le premier dans IndexedDB et une tuile lisait le mauvais
+  fichier) ; après une mise à jour depuis la 0.7.0, le compteur absent pouvait redonner `imp1` à un nouvel import alors qu'une
+  tuile lisait encore l'ancien `imp1` supprimé. Les jeux déjà gardés conservent leur identifiant.
+- **Import d'un classeur en un jeu par feuille** : le jeu affiché est celui de la feuille principale (celle de la feuille
+  « configuration »), quel que soit l'ordre des feuilles ; le filtre repris est signalé pour ce jeu.
+
 ### Tests
-- Suite `demo-robustesse` : un scénario par anomalie de l'audit.
+- Suite `demo-robustesse` : un scénario par anomalie de l'audit, et les trois du suivi (deux onglets, identifiant d'une version
+  précédente, ordre des feuilles).
 
 ### Démo : ouverture allégée
 - **Fonds de carte à la demande** : `fonds/monde.js` (126 Ko) et `fonds/belgique.js` (24 Ko) ne sont plus chargés à
