@@ -30,6 +30,12 @@ calendrier 1904, avancement du Gantt, bornes de l'histogramme, avertissement du 
 ### Tests
 - Suite `demo-robustesse` : un scénario par anomalie de l'audit.
 
+### Interne (démo)
+- `demo/js/app.js` redécoupé (770 → 423 lignes), sans changement visible : l'import / export et le rechargement des jeux
+  importés passent dans `js/importer.js`, le menu ⋯ des tuiles et leurs actions (déplacer, dupliquer, supprimer, CSV,
+  largeur) dans `js/tuiles.js`, les sous-onglets et onglets d'outils du Tableau dans `js/onglet-tableau.js`. Ces modules
+  suivent le même modèle que les autres (`installer(ctx)`) ; `ctx.modules` leur donne les modules déjà installés.
+
 ## [0.8.0] — 2026-12-11
 
 Les réglages communs d'une colonne se font une fois, au niveau du jeu de données, et plus dans chaque graphique : groupes
