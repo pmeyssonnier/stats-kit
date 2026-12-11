@@ -245,9 +245,21 @@
           + vu.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + vu.colonnes.length + ' colonnes'
           + (fa.length ? ' (sélecteurs de la page appliqués : ' + fa.map(function (s) { return sel.nom(s); }).join(', ') + ')' : '') + '.';
         if (!anaAutres.has(vu)) anaAutres.set(vu, DemoAuto.colonnes(vu.lignes));
+        majOutils('donnees'); $('nbDonnees').textContent = lv.length.toLocaleString('fr-BE');
         DemoTableau.dessiner($('tableau'), lv === vu.lignes ? vu : Object.assign({}, vu, { lignes: lv }), anaAutres.get(vu)); return;
       }
       derivees.listeDerivees(); dico.listeChamps(); cols.liste(); qual.panneau(); page = qual.filtrer(page);
+      // Compteurs des onglets d'outils : lignes affichées, colonnes dérivées, colonnes réglées, colonnes, alertes de qualité
+      var qr = DemoQualite.resume(qual.analyse()), nAl = qr.n.erreur + qr.n.alerte, ret = (courant.retirees || []).length;
+      $('nbDonnees').textContent = page.length.toLocaleString('fr-BE');
+      $('nbDerivees').textContent = (courant.derivees || []).length;
+      $('nbLibelles').textContent = Object.keys(courant.champs || {}).filter(function (c) { return courant.colonnes.indexOf(c) >= 0; }).length;
+      $('nbColonnes').textContent = courant.colonnes.length;
+      $('nbQualite').textContent = nAl || (qr.n.info ? qr.n.info : '✓');
+      $('oQualite').classList.toggle('alerte', nAl > 0);
+      $('oQualite').title = 'Qualité des données : ' + qr.texte;
+      $('colResume').textContent = courant.colonnes.length + ' colonne' + (courant.colonnes.length > 1 ? 's' : '') + ' dans le jeu' + (ret ? ', ' + ret + ' retirée' + (ret > 1 ? 's' : '') + ' (↺ pour la remettre)' : '') + '.';
+      majOutils(outil);
       DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), analyse); return;
     }
     var grille = $('grille'), bande = null, champsJeu = DemoSpec.champsDuJeu(courant);
@@ -512,6 +524,28 @@
     });
   }
 
+  // Onglets d'outils du Tableau (Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité) : un seul panneau visible ; gardé.
+  var OUTILS = ['donnees', 'derivees', 'libelles', 'colonnes', 'qualite'], outil = OUTILS.indexOf(prefs.outil) >= 0 ? prefs.outil : 'donnees';
+  function majOutils(o) {
+    OUTILS.forEach(function (x) {
+      var t = document.querySelector('#outilsOnglets [data-outil="' + x + '"]'), oui = x === o;
+      t.setAttribute('aria-selected', String(oui)); t.tabIndex = oui ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !oui;
+    });
+  }
+  function voirOutil(o, focus) {
+    if (OUTILS.indexOf(o) < 0) return;
+    outil = o; retenir('outil', o); majOutils(o);
+    var t = document.querySelector('#outilsOnglets [data-outil="' + o + '"]');
+    if (focus) t.focus();
+    t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  $('outilsOnglets').addEventListener('click', function (e) { var b = e.target.closest('[data-outil]'); if (b) voirOutil(b.dataset.outil, true); });
+  $('outilsOnglets').addEventListener('keydown', function (e) {
+    var k = OUTILS.indexOf(outil), d = { ArrowRight: 1, ArrowLeft: -1, Home: -k, End: OUTILS.length - 1 - k }[e.key]; if (d == null) return;
+    e.preventDefault(); voirOutil(OUTILS[(k + d + OUTILS.length) % OUTILS.length], true);
+  });
+
   // Modules de la page (js/formulaire.js, js/selecteurs.js, js/derivees.js) : ce qu'ils lisent et appellent d'app.js passe par ce contexte.
   var ctx = {
     courant: function () { return courant; },
@@ -519,7 +553,7 @@
     analyse: function () { return analyse; }, choisir: function (jeu) { choisir(jeu); },
     jeux: function () { return jeux; }, jeu: function (id) { return trouverJeu(id); },
     garderConfig: garderConfig, rendu: function () { rendu(); }, message: message, libSelecteur: function (s) { return sel.cle(s); },
-    appliquerDerivees: appliquerDerivees,
+    appliquerDerivees: appliquerDerivees, voirOutil: function (o, focus) { voirOutil(o, focus); },
   };
   var form = DemoFormulaire.installer(ctx), sel = DemoSelecteurs.installer(ctx), derivees = DemoDerivees.installer(ctx), dico = DemoDictionnaire.installer(ctx), qual = DemoQualite.installer(ctx), cols = DemoColonnes.installer(ctx);
   ctx.retirerColonnes = function (noms) { return cols.retirer(noms); };   // contrôle de qualité : « Retirer la colonne » (vide)

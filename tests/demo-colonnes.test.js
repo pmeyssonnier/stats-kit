@@ -7,11 +7,11 @@
 const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
-const { ouvrirDemo, choisirJeu } = require('./_demo');
+const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
 
 (async () => {
   const { p, dir, fin } = await ouvrirDemo();
-  await choisirJeu(p, 'D'); await p.click('#tTableau');
+  await choisirJeu(p, 'D'); await outil(p, 'colonnes');
   const avant = await p.evaluate(() => ({ cols: window.Demo.courant().colonnes.slice(), urb: window.Demo.courant().lignes.map(l => l.urbain_pct) }));
   await p.click('#btnColonnes');
   const d0 = await p.evaluate(() => { const li = c => document.querySelector('#colListe li[data-col="' + c + '"]');
@@ -53,7 +53,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   }, fs.readFileSync(f).toString('base64'));
   A(!x.includes('capitale') && !x.includes('urbain_pct') && x.includes('iso3'), 'export Excel : colonnes retirées absentes de la feuille « donnees » → ' + x.join(','));
   // ↺ remet une colonne, avec ses valeurs
-  await p.click('#tTableau');
+  await outil(p, 'colonnes');
   await p.click('#listeRetirees [data-remettre="urbain_pct"]');
   const r3 = await p.evaluate(() => ({ ret: window.Demo.courant().retirees, urb: window.Demo.courant().lignes.map(l => l.urbain_pct), i: window.Demo.courant().colonnes.indexOf('urbain_pct') }));
   A(r3.ret.join() === 'capitale' && JSON.stringify(r3.urb) === JSON.stringify(avant.urb) && r3.i === avant.cols.filter(c => c !== 'capitale').indexOf('urbain_pct'), '↺ : colonne remise à sa place, avec toutes ses valeurs → ' + JSON.stringify({ ret: r3.ret, i: r3.i, attendu: avant.cols.indexOf('urbain_pct'), u: r3.urb.slice(0, 3), a: avant.urb.slice(0, 3) }));
@@ -64,7 +64,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   const csv = 'ville;vide;n\n' + Array.from({ length: 12 }, (_, i) => ['Liège', 'Namur', 'Mons'][i % 3] + ';;' + i).join('\n');
   await p.setInputFiles('#fichier', { name: 'vide.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
-  await p.click('#tTableau'); await p.click('#qualite summary');
+  await outil(p, 'qualite');
   await p.click('#qualiteListe [data-q-retirer="vide"]');
   const v = await p.evaluate(() => ({ cols: window.Demo.courant().colonnes, titre: document.getElementById('qualiteTitre').textContent }));
   A(v.cols.join() === 'ville,n' && !/Colonne vide/.test(await p.textContent('#qualiteListe')), 'contrôle de qualité : colonne vide → « Retirer la colonne » → ' + JSON.stringify(v));

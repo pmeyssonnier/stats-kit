@@ -66,10 +66,10 @@ const { ouvrirDemo } = require('./_demo');
   await p.click('#tTableau');
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#ongletsTableaux [role="tab"]')].map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? '*' : '')));
   await p.click('#ongletsTableaux [role="tab"]:nth-child(2)');
-  const vueJuillet = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.querySelector('.outils-tableau')).display,
+  const vueJuillet = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.getElementById('outilsOnglets')).display,
     texte: document.getElementById('tableauAutreTexte').textContent, ouvrir: !document.getElementById('tableauAutre').hidden }));
   await p.keyboard.press('ArrowLeft');
-  const retour = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.querySelector('.outils-tableau')).display, autre: !document.getElementById('tableauAutre').hidden }));
+  const retour = await p.evaluate(() => ({ lignes: document.querySelectorAll('#tableau tbody tr').length, outils: getComputedStyle(document.getElementById('outilsOnglets')).display, autre: !document.getElementById('tableauAutre').hidden }));
   await p.click('#tGraphes');
   A(tabs.length === 2 && /juin/.test(tabs[0]) && tabs[0].endsWith('*') && /juillet/.test(tabs[1]) && vueJuillet.lignes === 5 && vueJuillet.outils === 'none' && vueJuillet.ouvrir
     && /5 lignes · 2 colonnes/.test(vueJuillet.texte) && retour.lignes === 3 && retour.outils !== 'none' && !retour.autre,

@@ -70,7 +70,7 @@
   }
 
   function installer(ctx) {
-    var retourDer = null;
+    var retourDer = null, enEdition = null;   // enEdition : rang de la colonne dérivée modifiée (✏️), null pour une création
     // Colonnes de dates ou de mois : au moins 80 % des valeurs renseignées (sur 500) lisibles comme une date ou une période.
     function echantillon(col) {
       var v = []; ctx.courant().lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 500; }); return v;
@@ -118,7 +118,7 @@
         $('derBornes').value = p ? p.bornes.map(function (x) { return x.toLocaleString('fr-BE'); }).join(' ; ') : ''; $('derUnite').value = p ? p.unite : '';
       }
       if (changeNom && $('derCalcul').value) $('derNom').value = tr ? nomPropose('tranches', src).replace(/^tranche$/, 'tranche_' + src) : nomPropose($('derCalcul').value, src);
-      var d = derEnCours(), err = src ? DemoSpec.erreursDerivee(d, ctx.courant().colonnes) : ['Aucune colonne de dates, de nombres ou de pays dans ce jeu (ex. « 2025-03 », un âge, un code pays « BEL »).'];
+      var d = derEnCours(), err = src ? DemoSpec.erreursDerivee(d, colonnesLibres()) : ['Aucune colonne de dates, de nombres ou de pays dans ce jeu (ex. « 2025-03 », un âge, un code pays « BEL »).'];
       if (tr && !err.length && !d.classes) err = ['Bornes illisibles : des nombres séparés par « ; » (ex. 15 ; 25 ; 35).'];
       var etat = $('derEtat'); etat.classList.toggle('erreur', !!err.length);
       if (err.length) etat.textContent = err[0];
@@ -132,11 +132,33 @@
       }
       $('derOk').disabled = !!err.length;
     }
-    $('btnDerivee').addEventListener('click', function () {
-      var src = sourcesDerivee();
+    // Colonnes du jeu pour le contrôle du nom : en modification, sans la colonne modifiée elle-même
+    function colonnesLibres() {
+      var d = enEdition == null ? null : (ctx.courant().derivees || [])[enEdition];
+      return ctx.courant().colonnes.filter(function (c) { return !d || c !== d.nom; });
+    }
+    function sources(garder) {
+      var src = sourcesDerivee(); if (garder && src.indexOf(garder) < 0) src.unshift(garder);
       $('derSource').innerHTML = src.length ? src.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') : '<option value="">(aucune colonne utilisable)</option>';
-      retourDer = document.activeElement; majDerivee(true); $('dlgDerivee').showModal();
-    });
+    }
+    function ouvrirDerivee(i) {
+      var d = i == null ? null : (ctx.courant().derivees || [])[i];
+      enEdition = d ? i : null; retourDer = document.activeElement;
+      $('derTitre').textContent = d ? 'Modifier la colonne « ' + d.nom + ' »' : 'Créer une colonne dérivée';
+      $('derOk').textContent = d ? 'Enregistrer' : 'Créer';
+      sources(d && d.source);
+      if (!d) majDerivee(true);
+      else {   // fenêtre pré-remplie : source, calcul, bornes et unité des tranches, nom
+        $('derSource').value = d.source;
+        $('derCalcul').innerHTML = '<option value="' + esc(d.calcul) + '"></option>'; $('derCalcul').value = d.calcul;
+        var cl = Array.isArray(d.classes) ? d.classes : [], der = cl.length ? String(cl[cl.length - 1][2] || '') : '', u = /^[-\d\s.,\u202f\u00a0]+(.*?) et \+$/.exec(der);
+        $('derBornes').value = cl.filter(function (c) { return c[0] != null; }).map(function (c) { return Number(c[0]).toLocaleString('fr-BE'); }).join(' ; ');
+        $('derUnite').value = u ? u[1].trim() : '';
+        majDerivee(false); $('derNom').value = d.nom; majDerivee(false);
+      }
+      $('dlgDerivee').showModal();
+    }
+    $('btnDerivee').addEventListener('click', function () { ouvrirDerivee(null); });
     $('derSource').addEventListener('change', function () { majDerivee(true); });
     $('derCalcul').addEventListener('change', function () { majDerivee(true); });
     $('derNom').addEventListener('input', function () { majDerivee(false); });
@@ -145,12 +167,29 @@
     $('dlgDerivee').addEventListener('close', function () {
       if ($('dlgDerivee').returnValue !== 'oui') { if (retourDer && retourDer.isConnected) retourDer.focus(); return; }
       var d = derEnCours(), jeu = ctx.courant();
-      if (DemoSpec.erreursDerivee(d, jeu.colonnes).length) return;
+      if (DemoSpec.erreursDerivee(d, colonnesLibres()).length) return;
+      if (enEdition != null) { modifierDerivee(jeu, enEdition, d); return; }
       jeu.derivees = (jeu.derivees || []).concat([d]); appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu();
       ctx.message('Colonne « ' + d.nom + ' » créée (' + DemoSpec.resumeDerivee(d).replace(/^[^=]+= /, '') + ') : elle est proposée dans les tuiles (graphiques et KPI) et les sélecteurs.', 'ok',
         { libelle: 'Annuler', fn: function () { retirerDerivee(jeu, d.nom, true); } });
       $('btnDerivee').focus();
     });
+    // Modification (✏️) : la colonne est recalculée ; renommée, ses réglages du dictionnaire suivent, mais pas si une tuile, un sélecteur
+    // ou une autre colonne dérivée l'utilise sous son ancien nom.
+    function modifierDerivee(jeu, i, d) {
+      var avant = jeu.derivees, champsAvant = jeu.champs, ancien = avant[i], renomme = ancien.nom !== d.nom;
+      var us = renomme ? usagesColonne(jeu, ancien.nom, ctx.libSelecteur) : [];
+      if (us.length) { ctx.message('« ' + ancien.nom + ' » sert à : ' + us.join(', ') + '. Gardez son nom, ou retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
+      jeu.derivees = avant.slice(); jeu.derivees[i] = d;
+      if (renomme && jeu.champs && Object.prototype.hasOwnProperty.call(jeu.champs, ancien.nom)) {
+        jeu.champs = Object.assign({}, jeu.champs); jeu.champs[d.nom] = jeu.champs[ancien.nom]; delete jeu.champs[ancien.nom];
+      }
+      appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu();
+      ctx.message('Colonne « ' + d.nom + ' » modifiée (' + DemoSpec.resumeDerivee(d).replace(/^[^=]+= /, '') + ').', 'ok', { libelle: 'Annuler', fn: function () {
+        jeu.derivees = avant; jeu.champs = champsAvant; appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Modification annulée.', 'ok');
+      } });
+      var b = $('listeDerivees').querySelector('[data-der-mod="' + i + '"]'); if (b) b.focus();
+    }
     function retirerDerivee(jeu, nom, sansAnnuler) {
       var us = usagesColonne(jeu, nom, ctx.libSelecteur);
       if (us.length) { ctx.message('La colonne « ' + nom + ' » sert à : ' + us.join(', ') + '. Retirez-la de ' + (us.length > 1 ? 'ces éléments' : 'cet élément') + ' d’abord.', 'alerte'); return; }
@@ -164,20 +203,26 @@
         jeu.derivees = avant; jeu.champs = champsAvant; appliquerDerivees(jeu); ctx.reanalyser(jeu); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Colonne « ' + nom + ' » rétablie.', 'ok');
       } });
     }
+    // Une carte par colonne dérivée : nom, calcul et valeurs (ex. « age → 0 – 14 ans, 15 – 24 ans… »), ✏️ modifier, ✕ supprimer
+    function apercu(d) {
+      if (d.calcul === 'tranches' && Array.isArray(d.classes)) return d.source + ' → ' + d.classes.map(function (c) { return c[2]; }).join(', ');
+      return d.source + ' → ' + ((DemoSpec.DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase();
+    }
     function listeDerivees() {
       var l = ctx.courant().derivees || [];
-      $('listeDerivees').innerHTML = l.map(function (d, i) {
-        return '<li title="' + esc(DemoSpec.resumeDerivee(d)) + '">' + esc(d.nom) + ' <span class="g-derivee">← ' + esc(d.source) + '</span>'
-          + '<button type="button" class="der-x" data-der="' + i + '" aria-label="Supprimer la colonne dérivée ' + esc(d.nom) + '">✕</button></li>';
-      }).join('');
-      $('listeDerivees').hidden = !l.length;
+      $('listeDerivees').innerHTML = l.length ? l.map(function (d, i) {
+        return '<li class="outil-carte" title="' + esc(DemoSpec.resumeDerivee(d)) + '"><strong>' + esc(d.nom) + '</strong><small>' + esc(apercu(d)) + '</small>'
+          + '<button type="button" class="tuile-ico" data-der-mod="' + i + '" title="Modifier" aria-label="Modifier la colonne dérivée ' + esc(d.nom) + '">✏️</button>'
+          + '<button type="button" class="tuile-ico der-x" data-der="' + i + '" title="Supprimer" aria-label="Supprimer la colonne dérivée ' + esc(d.nom) + '">✕</button></li>';
+      }).join('') : '<li class="outil-vide">Aucune colonne dérivée. « + Ajouter » en crée une (tranches, année, continent…).</li>';
     }
     $('listeDerivees').addEventListener('click', function (e) {
+      var m = e.target.closest('[data-der-mod]'); if (m) { ouvrirDerivee(+m.dataset.derMod); return; }
       var b = e.target.closest('.der-x'); if (!b) return;
       var d = (ctx.courant().derivees || [])[+b.dataset.der]; if (d) retirerDerivee(ctx.courant(), d.nom);
       var reste = $('listeDerivees').querySelector('.der-x'); (reste || $('btnDerivee')).focus();
     });
-    return { listeDerivees: listeDerivees, retirerDerivee: retirerDerivee };
+    return { listeDerivees: listeDerivees, retirerDerivee: retirerDerivee, ouvrir: ouvrirDerivee };
   }
 
   root.DemoDerivees = { colonnesBase: colonnesBase, derivationsValides: derivationsValides, appliquer: appliquerDerivees, usages: usagesColonne, tranchesProposees: tranchesProposees, installer: installer };

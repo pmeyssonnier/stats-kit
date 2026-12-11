@@ -423,14 +423,17 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
-- **Colonnes dérivées** (onglet Tableau, « + Colonne dérivée ») : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
+- **Onglet Tableau** : sous-onglets Données, Colonnes dérivées, Libellés et couleurs, Colonnes et Qualité (compteur sur chacun,
+  sous-onglet retenu). **Menu ⋯** de chaque tuile : modifier, dupliquer, image PNG, données CSV, pleine / demi-largeur, supprimer.
+- **Colonnes dérivées** (onglet Tableau › Colonnes dérivées, « + Ajouter », ✏️ pour modifier) : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
   calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…) ; **tranches** d'une colonne de
   nombres (bornes « 15 ; 25 ; 35 », unité « ans » : « 0 – 14 ans » … « 75 ans et + », bornes d'âge proposées) ; **pays**,
   **sous-continent** ou **continent** d'après un code ISO3 / ISO2 ou un nom de pays. Avec aperçu. La colonne sert
   ensuite comme les autres (tuiles, sélecteurs), ses valeurs dans leur ordre naturel (tranches, sous-continents) ; elle est gardée avec la configuration et exportée dans la feuille
   `configuration` (ligne `colonne`), puis recalculée au réimport. ✕ la retire, sauf si une tuile ou un sélecteur s'en sert.
-- **Dictionnaire du jeu** (onglet Tableau, « 🏷 Libellés et couleurs ») : pour une colonne, un nom affiché (« Sexe »), un libellé
-  et une couleur par valeur (M → Hommes, BEL → Belgique) et un ordre (↑ ↓). Réglé une fois, il sert à toutes les tuiles
+- **Dictionnaire du jeu** (onglet Tableau › Libellés et couleurs, une pastille par colonne) : pour une colonne, un nom affiché (« Sexe »), un libellé
+  et une couleur par valeur (M → Hommes, BEL → Belgique) et un ordre (↑ ↓). Couleurs en un clic : Statbel, palette de la page
+  (de la valeur la plus fréquente à la plus rare) ou sans couleur. Réglé une fois, il sert à toutes les tuiles
   (dimension, séries, axes, infobulles), aux sélecteurs (noms, valeurs, recherche) ; une tuile peut encore remplacer un
   libellé ou une couleur. Une série sans `valeurs` prend celles des données (12 plus fréquentes au plus), avec les libellés et
   couleurs du dictionnaire. Gardé avec la configuration, exporté (ligne `champ` de la feuille `configuration`).
@@ -440,12 +443,12 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
   pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
   libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge. À accepter tous ou au choix (« Appliquer », puis
   « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
-- **Colonnes du jeu** (onglet Tableau, « ☰ Colonnes… ») : décocher les colonnes inutiles pour les retirer du jeu (tableau,
+- **Colonnes du jeu** (onglet Tableau › Colonnes, « ☰ Choisir les colonnes… ») : décocher les colonnes inutiles pour les retirer du jeu (tableau,
   formulaires, sélecteurs, analyse, export) ; recherche, « Décocher les colonnes vides ». Une colonne utilisée par une tuile,
   un sélecteur ou une colonne dérivée reste protégée (l'usage est cité). Retrait gardé avec la configuration (`retirees`),
   « Annuler » ; les puces « 🚫 colonne ↺ » la remettent avec ses valeurs et son dictionnaire. Le contrôle de qualité propose
   « Retirer la colonne » pour une colonne vide.
-- **Qualité des données** (onglet Tableau, panneau « 🩺 Qualité des données », liseré vert, orange ou rouge) : erreurs (texte
+- **Qualité des données** (onglet Tableau › Qualité, panneau « 🩺 Qualité des données », liseré vert, orange ou rouge) : erreurs (texte
   parmi des nombres, dates illisibles, âges impossibles), alertes (lignes en double, variantes d'écriture d'une même valeur
   — « Liège » / « liege » —, espaces en trop, codes pays inconnus, valeurs extrêmes, colonnes dérivées non calculées, colonne
   vide, valeurs manquantes nombreuses) et remarques (quelques valeurs manquantes, valeurs sans libellé dans le dictionnaire).
@@ -522,7 +525,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran, tactile (44 px), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
-| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs », tranches, export Excel du dictionnaire |
+| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |

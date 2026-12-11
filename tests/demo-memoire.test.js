@@ -6,7 +6,7 @@ const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ouvrirDemo, tuile } = require('./_demo');
+const { ouvrirDemo, tuile, outil } = require('./_demo');
 
 (async () => {
   const { b, errs, URL_DEMO, fin } = await ouvrirDemo();
@@ -100,7 +100,7 @@ const { ouvrirDemo, tuile } = require('./_demo');
       .map(v => ['annee', 'trimestre', 'semestre', 'mois'].map(c => DemoSpec.deriver(c, v)).join('/')).join(' | '));
     A(fmts === '2025/2025 T1/2025 S1/3 | 2025/2025 T4/2025 S2/11 | 2025/2025 T1/2025 S1/3 | 2025/2025 T3/2025 S2/ | 2025//2025 S2/ | 2024/// | 2024/// | /// | /// | ///',
       'colonne dérivée : formats lus (« 2025-03 », « 2025-11-30 », « 15/03/2025 », « 2025 T3 », « 2025-S2 », année seule) ; illisible ou mois 13 → vide → ' + fmts);
-    await pd.selectOption('#selJeu', 'C'); await pd.click('#tTableau');
+    await pd.selectOption('#selJeu', 'C'); await outil(pd, 'derivees');
     await pd.click('#btnDerivee');
     const dlg = await pd.evaluate(() => ({ sources: [...document.querySelectorAll('#derSource option')].map(o => o.value), calculs: [...document.querySelectorAll('#derCalcul option')].map(o => o.value),
       nom: document.getElementById('derNom').value, apercu: document.getElementById('derEtat').textContent, ok: !document.getElementById('derOk').disabled }));
@@ -109,6 +109,7 @@ const { ouvrirDemo, tuile } = require('./_demo');
     await pd.fill('#derNom', 'mois'); const pris = await pd.evaluate(() => ({ e: document.getElementById('derEtat').textContent, off: document.getElementById('derOk').disabled }));
     A(/existe déjà/.test(pris.e) && pris.off, 'colonne dérivée : un nom déjà pris est refusé (« Créer » inactif)');
     await pd.fill('#derNom', 'annee'); await pd.click('#derOk');
+    await pd.waitForFunction(() => (window.Demo.courant().derivees || []).length === 1);   // « close » de la fenêtre : asynchrone
     const cree = await pd.evaluate(() => { const j = window.Demo.courant(), i = j.colonnes.indexOf('annee');
       return { apres: j.colonnes[i - 1], ok: j.lignes.every(r => r.annee === Number(String(r.mois).slice(0, 4))), th: [...document.querySelectorAll('#tableau th')].map(t => t.textContent).find(t => /^annee/.test(t)),
         puce: document.getElementById('listeDerivees').textContent, msg: document.getElementById('message').textContent, garde: JSON.parse(localStorage.getItem('statskit-demo.config')).C.derivees }; });
@@ -118,7 +119,7 @@ const { ouvrirDemo, tuile } = require('./_demo');
     // une tuile qui s'en sert (heatmap province × année), puis rechargement : colonne et tuile reprises
     await pd.evaluate(() => { const j = window.Demo.courant(); j.tuiles.push({ type: 'heatmap', titre: 'Naissances par année', dimension: { champ: 'province' }, colonnes: { champ: 'annee' }, mesure: { type: 'somme', champ: 'naissances' } }); });
     await pd.click('#btnDerivee'); await pd.selectOption('#derCalcul', 'trimestre'); await pd.click('#derOk');   // déclenche garderConfig + rendu
-    await pd.reload(); await pd.waitForSelector('#tableau table'); await pd.selectOption('#selJeu', 'C');   // onglet Tableau gardé
+    await pd.reload(); await pd.waitForSelector('#listeDerivees li'); await pd.selectOption('#selJeu', 'C');   // onglet Tableau et sous-onglet gardés
     await pd.click('#tGraphes'); await pd.waitForSelector('#grille .carte:not(.carte-kpi)');
     const relu = await pd.evaluate(() => { const j = window.Demo.courant(), c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')].find(e => /Naissances par année/.test(e.textContent));
       return { cols: j.colonnes.filter(x => /annee|trimestre/.test(x)), cases: c ? c.querySelectorAll('rect.sk-case').length : 0, err: c ? !!c.querySelector('.sk-erreur, .erreur') : true, t: j.lignes[0].trimestre, attendu: new Set(j.lignes.map(r => r.province)).size * new Set(j.lignes.map(r => r.annee)).size }; });

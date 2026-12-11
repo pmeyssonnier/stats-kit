@@ -7,7 +7,7 @@
 const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
-const { ouvrirDemo, choisirJeu } = require('./_demo');
+const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
 
 (async () => {
   const { p, dir, fin } = await ouvrirDemo();
@@ -35,17 +35,32 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(await p.evaluate(() => document.getElementById('propositions').hidden && window.Demo.courant().ignorees.length === 2), 'après rechargement : toujours plus proposé (gardé avec la configuration)');
 
   // ── Fenêtre « Libellés et couleurs » : sexe (dictionnaire du jeu A), libellé modifié, ordre inversé ──
-  await p.click('#tTableau');
-  const puces = await p.evaluate(() => [...document.querySelectorAll('#listeChamps button')].map(b => b.textContent));
-  A(puces.join() === '🏷 Sexe,🏷 Nationalité,🏷 État civil,🏷 Âge,🏷 Taille du ménage', 'onglet Tableau : colonnes réglées listées (noms du dictionnaire) → ' + puces.join());
+  await outil(p, 'libelles');
+  const puces = await p.evaluate(() => { const b = [...document.querySelectorAll('#listeChamps button')], i = b.findIndex(x => !x.classList.contains('regle'));
+    return { regles: b.filter(x => x.classList.contains('regle')).map(x => x.firstChild.textContent).sort(), apres: b.slice(i).every(x => !x.classList.contains('regle')), n: b.length, nCols: window.Demo.courant().colonnes.length,
+      onglet: document.getElementById('nbLibelles').textContent }; });
+  A(puces.regles.join() === 'Nationalité,Sexe,Taille du ménage,Âge,État civil' && puces.apres && puces.n === puces.nCols && puces.onglet === '5',
+    'sous-onglet « Libellés et couleurs » : toutes les colonnes en pastilles, les 5 réglées d’abord (noms du dictionnaire), compteur 5 → ' + JSON.stringify(puces));
   await p.click('#listeChamps [data-champ="sexe"]');
   const d0 = await p.evaluate(() => ({ open: document.getElementById('dlgChamp').open, col: document.getElementById('chColonne').value, nom: document.getElementById('chNom').value,
-    vals: [...document.querySelectorAll('#chValeurs tr')].map(tr => tr.dataset.v + '=' + tr.querySelector('.ch-lib').value + (tr.querySelector('.ch-coul-on').checked ? tr.querySelector('.ch-coul-v').value : '')),
+    vals: [...document.querySelectorAll('#chValeurs li')].map(li => li.dataset.v + '=' + li.querySelector('.ch-lib').value + (li.dataset.coul || '')),
     ordre: document.getElementById('chOrdre').checked, pays: document.getElementById('chPays').hidden }));
   A(d0.open && d0.col === 'sexe' && d0.nom === 'Sexe' && d0.vals.join() === 'M=Hommes#1a237e,F=Femmes#c2185b' && d0.ordre && d0.pays,
     'fenêtre « Libellés et couleurs » : nom, libellés, couleurs et ordre du dictionnaire (pas de bouton « pays » pour le sexe) → ' + JSON.stringify(d0));
-  await p.fill('#chValeurs tr[data-v="F"] .ch-lib', 'Femmes (F)');
-  await p.click('#chValeurs tr[data-v="F"] [data-monter]');
+  // Palettes en un clic : Statbel (la plus fréquente reçoit la 1ʳᵉ couleur), « Sans couleur », puis Annuler n'enregistre rien
+  await p.click('#dlgChamp [data-pal="aucune"]');
+  const pal0 = await p.evaluate(() => ({ c: [...document.querySelectorAll('#chValeurs li')].map(li => li.dataset.coul || '-').join(), vides: document.querySelectorAll('#chValeurs .ch-pastille.vide').length }));
+  await p.click('#dlgChamp [data-pal="statbel"]');
+  const pal1 = await p.evaluate(() => { const l = [...document.querySelectorAll('#chValeurs li')].sort((a, b) => b.dataset.n - a.dataset.n);
+    return { c: l.map(li => li.dataset.coul), apercu: [...document.querySelectorAll('#chApercu i')].map(i => i.style.background).length, etat: document.getElementById('chEtat').textContent }; });
+  A(pal0.c === '-,-' && pal0.vides === 2 && pal1.c.join() === '#1a237e,#00897b' && pal1.apercu === 2 && /Statbel/.test(pal1.etat),
+    'palettes : « Sans couleur » retire les couleurs (pastilles hachurées), « Statbel » les donne de la valeur la plus fréquente à la plus rare, barre d’aperçu → ' + JSON.stringify({ pal0, pal1 }));
+  await p.click('#dlgChamp [data-pal="aucune"]');
+  await p.evaluate(() => { const i = document.querySelector('#chValeurs li[data-v="M"] .ch-coul-v'); i.value = '#1a237e'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.evaluate(() => { const i = document.querySelector('#chValeurs li[data-v="F"] .ch-coul-v'); i.value = '#c2185b'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  A(await p.evaluate(() => [...document.querySelectorAll('#chValeurs li')].map(li => li.dataset.coul).join()) === '#1a237e,#c2185b', 'pastille : choisir une couleur l’impose à la valeur');
+  await p.fill('#chValeurs li[data-v="F"] .ch-lib', 'Femmes (F)');
+  await p.click('#chValeurs li[data-v="F"] [data-monter]');
   await p.click('#chOk');
   await p.waitForFunction(() => { const e = window.Demo.courant().champs.sexe; return e && e.libelles && e.libelles.F === 'Femmes (F)'; }, null, { timeout: 5000 }).catch(() => {});   // « close » de la fenêtre : asynchrone
   const d1 = await p.evaluate(() => ({ e: Object.assign({ libelles: {}, ordre: [], couleurs: {} }, window.Demo.courant().champs.sexe), sel: document.activeElement.dataset.champ || document.activeElement.id }));
@@ -65,7 +80,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(x.n === 5 && /^sexe « Sexe » : 2 valeurs, ordre imposé$/.test(x.resume) && x.meme, 'export Excel : une ligne « champ » par colonne réglée, relue à l’identique → ' + JSON.stringify(x));
 
   // ── Colonne dérivée « tranches » : bornes proposées, aperçu, colonne ajoutée ──
-  await p.click('#tTableau'); await p.click('#btnDerivee');
+  await outil(p, 'derivees'); await p.click('#btnDerivee');
   await p.selectOption('#derSource', 'age'); await p.selectOption('#derCalcul', 'tranches');
   const t0 = await p.evaluate(() => ({ vu: !document.getElementById('derTranches').hidden, bornes: document.getElementById('derBornes').value, unite: document.getElementById('derUnite').value }));
   await p.fill('#derBornes', '18 ; 65'); await p.fill('#derNom', 'grand_age');
@@ -75,13 +90,32 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(t0.vu && /^15 ; 25 .*75$/.test(t0.bornes) && t0.unite === 'ans' && t1.d && t1.d.classes.length === 3 && t1.v.join() === '0 – 17 ans,18 – 64 ans,65 ans et +',
     'colonne dérivée « tranches » : bornes d’âge proposées (15 … 75 ans), bornes saisies → 3 tranches → ' + JSON.stringify({ t0, v: t1.v }));
 
+  // ── ✏️ Modifier une colonne dérivée : fenêtre pré-remplie, bornes changées, même nom ──
+  const iG = await p.evaluate(() => window.Demo.courant().derivees.findIndex(d => d.nom === 'grand_age'));
+  const carte = await p.evaluate(i => document.querySelector('#listeDerivees [data-der-mod="' + i + '"]').closest('li').textContent, iG);
+  await p.click('#listeDerivees [data-der-mod="' + iG + '"]');
+  const m0 = await p.evaluate(() => ({ titre: document.getElementById('derTitre').textContent, ok: document.getElementById('derOk').textContent, src: document.getElementById('derSource').value,
+    calc: document.getElementById('derCalcul').value, bornes: document.getElementById('derBornes').value, unite: document.getElementById('derUnite').value, nom: document.getElementById('derNom').value,
+    actif: !document.getElementById('derOk').disabled }));
+  A(/grand_age/.test(carte) && /0 – 17 ans/.test(carte) && m0.titre === 'Modifier la colonne « grand_age »' && m0.ok === 'Enregistrer' && m0.src === 'age' && m0.calc === 'tranches'
+    && m0.bornes === '18 ; 65' && m0.unite === 'ans' && m0.nom === 'grand_age' && m0.actif,
+  '✏️ colonne dérivée : carte avec aperçu des tranches, fenêtre pré-remplie (source, calcul, bornes, unité, nom), son propre nom accepté → ' + JSON.stringify(m0));
+  await p.fill('#derNom', 'age');
+  A(await p.evaluate(() => /existe déjà/.test(document.getElementById('derEtat').textContent) && document.getElementById('derOk').disabled), '✏️ : le nom d’une autre colonne est refusé');
+  await p.fill('#derNom', 'grand_age'); await p.fill('#derBornes', '18 ; 40 ; 65'); await p.click('#derOk');
+  await p.waitForFunction(() => { const d = window.Demo.courant().derivees.find(x => x.nom === 'grand_age'); return d && d.classes.length === 4; }, null, { timeout: 5000 }).catch(() => {});
+  const m1 = await p.evaluate(() => { const j = window.Demo.courant(); return { n: j.derivees.filter(d => d.nom === 'grand_age').length, v: [...new Set(j.lignes.map(l => l.grand_age))].sort(),
+    msg: document.getElementById('message').textContent }; });
+  A(m1.n === 1 && m1.v.join() === '0 – 17 ans,18 – 39 ans,40 – 64 ans,65 ans et +' && /modifiée/.test(m1.msg),
+    '✏️ Enregistrer : la même colonne recalculée sur chaque ligne (4 tranches), message → ' + JSON.stringify(m1));
+
   // ── Jeu D : sous-continent déduit de l'ISO3, bouton « noms des pays » pour la colonne ISO3 ──
   await choisirJeu(p, 'D');
   const dD = await p.evaluate(() => ({ cols: window.Demo.courant().colonnes.includes('sous_continent'), bandeau: document.getElementById('propositions').hidden }));
-  await p.click('#btnChamps'); await p.selectOption('#chColonne', 'iso3');
+  await outil(p, 'libelles'); await p.click('#btnChamps'); await p.selectOption('#chColonne', 'iso3');
   const dP = await p.evaluate(() => !document.getElementById('chPays').hidden);
   await p.click('#chPays');
-  const dL = await p.evaluate(() => document.querySelector('#chValeurs tr[data-v="BEL"] .ch-lib').value);
+  const dL = await p.evaluate(() => document.querySelector('#chValeurs li[data-v="BEL"] .ch-lib').value);
   await p.keyboard.press('Escape');
   A(dD.cols && dD.bandeau && dP && dL === 'Belgique', 'jeu D : colonne « sous_continent » déduite, rien à proposer ; codes ISO3 → « Remplir avec les noms des pays » (BEL → Belgique) → ' + JSON.stringify({ dD, dP, dL }));
   A(await p.evaluate(() => !window.Demo.courant().champs.iso3), 'Échap : fenêtre fermée sans rien enregistrer');

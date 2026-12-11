@@ -55,4 +55,10 @@ async function tuile(p, cible, action) {
   }
 }
 
-module.exports = { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile };
+// onglet Tableau → sous-onglet d'outil (donnees, derivees, libelles, colonnes, qualite)
+async function outil(p, nom) {
+  if (!(await p.isVisible('#outilsOnglets'))) await p.click('#tTableau');
+  await p.click('#outilsOnglets [data-outil="' + nom + '"]');
+}
+
+module.exports = { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile, outil };
