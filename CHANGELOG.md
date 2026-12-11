@@ -8,8 +8,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ### Interne (démo)
 - `demo/js/formulaire.js` : la partie propre à chaque type (libellés « Dimension » / « Série », colonnes lues et écrites,
   niveaux, messages d'un formulaire incomplet, clés retirées au changement de type) est décrite dans une table `FORMES`, une
-  entrée par type, au lieu de branches réparties dans `construire()`, `remplir()`, `selonType()` et `fusionner()`.
-  `construire()` passe de 129 à 39 lignes ; ajouter un type au formulaire tient en une entrée. Aucun changement visible :
+  entrée par type, au lieu de branches réparties dans `construire()`, `remplir()`, `selonType()` et `fusionner()`. La table
+  et les fonctions qui écrivent dimensions et séries sont dans un nouveau script, `demo/js/formes.js` (229 lignes) ;
+  `formulaire.js` passe de 942 à 826 lignes, `construire()` de 129 à 39. Ajouter un type au formulaire tient en une
+  entrée. Aucun changement visible :
   6 627 états du formulaire (types, colonnes, mesures, détail, tuiles des quatre jeux ouvertes en modification) relevés avant
   et après, identiques (JSON produit, messages, libellés, champs affichés).
 

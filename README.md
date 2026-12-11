@@ -500,7 +500,7 @@ Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque d
 Format JSON d'une tuile (graphique ou KPI), d'un sélecteur, d'une colonne dérivée et du dictionnaire : en tête de `demo/js/spec.js`.
 
 Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, validation), `auto.js`, `io.js`, `tableau.js`,
-`donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier » ; ce qui est propre à chaque type est décrit dans sa table `FORMES`), `selecteurs.js` (sélecteurs, hiérarchies),
+`donnees-demo.js`, ainsi que `formulaire.js` (fenêtre « Ajouter / Modifier »), `formes.js` (ce qui est propre à chaque type dans ce formulaire : table `FORMES`), `selecteurs.js` (sélecteurs, hiérarchies),
 `derivees.js` (colonnes dérivées), `stockage.js` (jeux importés gardés dans le navigateur), `dictionnaire.js` (libellés et couleurs, propositions), `qualite.js` (contrôle de qualité), `colonnes.js` (colonnes retirées), `pays.js` (référentiel des pays),
 `importer.js` (import CSV / Excel, export Excel, jeux importés rechargés), `tuiles.js` (menu ⋯ d'une tuile, déplacer, dupliquer, supprimer),
 `onglet-tableau.js` (sous-onglets des tableaux, onglets d'outils), `fonds.js` (fonds de carte à la demande) et `app.js` (état de la page, menu du jeu, rendu des tuiles ; installe les modules précédents).
