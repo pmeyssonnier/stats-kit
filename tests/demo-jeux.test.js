@@ -6,7 +6,7 @@ const { A } = require('./_harness');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ouvrirDemo, CSV } = require('./_demo');
+const { ouvrirDemo, CSV, tuile } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
@@ -97,6 +97,23 @@ const { ouvrirDemo, CSV } = require('./_demo');
       defil: !!document.querySelector('#grille .sk-gantt-defil') }; });
   A(ax.libs.length >= 6 && /^sept\. 2026$/.test(ax.libs[0]) && ax.libs.includes('janv. 2027') && ax.libs.includes('oct.') && !ax.coupe && !ax.defil,
     'Gantt (1 280 px) : axe en mois, année au premier mois et en janvier, aucun libellé coupé, sans défilement → ' + JSON.stringify(ax));
+
+  // Case « Trait aujourd'hui » sur une tuile existante : cochée → enregistrée et dessinée ; décochée → retirée (une case ne change
+  // pas de « value » : l'instantané du formulaire doit lire « checked »)
+  await p.selectOption('#selJeu', 'E'); await p.waitForFunction(() => Demo.courant().id === 'E');
+  const kR = await p.evaluate(() => Demo.courant().tuiles.findIndex(t => t.titre === 'Planning par responsable'));
+  const etatAuj = () => p.evaluate(k => { const t = Demo.courant().tuiles[k];
+    const c = [...document.querySelectorAll('#grille .carte')].find(x => /Planning par responsable/.test(x.textContent));
+    return { auj: t.aujourdhui, trait: !!(c && c.querySelector('.sk-gantt-auj')) }; }, kR);
+  const a0 = await etatAuj();
+  await tuile(p, kR, 'modifier'); await p.click('#tDonnees'); await p.check('#fAuj');
+  const jsonAuj = await p.evaluate(() => /"aujourdhui": true/.test(document.getElementById('fJson').value));
+  await p.click('#fValider'); await p.waitForTimeout(400);
+  const a1 = await etatAuj();
+  await tuile(p, kR, 'modifier'); await p.click('#tDonnees'); await p.uncheck('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const a2 = await etatAuj();
+  A(!a0.auj && !a0.trait && jsonAuj && a1.auj === true && a1.trait && a2.auj === undefined && !a2.trait,
+    'Gantt existant : « Trait aujourd’hui » coché → JSON et trait ; décoché → retiré → ' + JSON.stringify([a0, jsonAuj, a1, a2]));
 
   // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
   const renommerPar = async () => { await p.click('#btnMenuJeu'); await p.click('#mRenommer'); };

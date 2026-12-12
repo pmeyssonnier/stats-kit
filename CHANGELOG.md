@@ -5,6 +5,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Correction : cases à cocher du formulaire en modification
+- Cocher ou décocher une case (« Trait aujourd’hui » du Gantt) sur une tuile existante était ignoré :
+  le formulaire comparait la « valeur » des champs, toujours « on » pour une case, et rendait la tuile d’origine. Il compare
+  désormais l’état coché. Test : `demo-jeux`.
+
 ### Démo : titres des axes au formulaire
 - Nuage et bulles : « Titre de l’axe x », « Titre de l’axe y » et « Nom de la taille (infobulle) », à côté de leur colonne,
   préremplis depuis la tuile (`x.libelle`, `y.libelle`, `taille.libelle`) ; vide = nom de la colonne. Choisir une autre
