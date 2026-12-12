@@ -89,6 +89,15 @@ const { ouvrirDemo, CSV } = require('./_demo');
     && /\S/.test(fn.tip) && !/^phase/.test(fn.tip),
       'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour, nom de la tâche sur chaque barre) → ' + JSON.stringify(fn));
 
+  // Axe du temps sur grand écran : mois, année au premier et en janvier, aucun libellé hors du cadre, pas de défilement
+  await p.selectOption('#selJeu', 'E'); await p.waitForFunction(() => Demo.courant().id === 'E');
+  const ax = await p.evaluate(() => { const s = document.querySelector('#grille svg.sk-gantt'), W = s.viewBox.baseVal.width;
+    const t = [...s.querySelectorAll('text.sk-axe-txt:not(.sk-gantt-auj-txt)')];
+    return { libs: t.map(x => x.textContent), coupe: t.some(x => x.getBBox().x + x.getBBox().width > W),
+      defil: !!document.querySelector('#grille .sk-gantt-defil') }; });
+  A(ax.libs.length >= 6 && /^sept\. 2026$/.test(ax.libs[0]) && ax.libs.includes('janv. 2027') && ax.libs.includes('oct.') && !ax.coupe && !ax.defil,
+    'Gantt (1 280 px) : axe en mois, année au premier mois et en janvier, aucun libellé coupé, sans défilement → ' + JSON.stringify(ax));
+
   // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
   const renommerPar = async () => { await p.click('#btnMenuJeu'); await p.click('#mRenommer'); };
   await p.evaluate(async csv => { await window.Demo.importer(new File([csv], 'loyers.csv', { type: 'text/csv' })); }, CSV);

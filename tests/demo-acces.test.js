@@ -91,6 +91,24 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     A(!petits.length && Object.keys(vus).length === 5,
       'tactile (390 px, jeux A à E) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
       + (petits.length ? petits.join(', ') : JSON.stringify(vus)));
+    // Gantt sur téléphone (jeu E, dernier ouvert) : noms fixes, calendrier défilant gradué par mois, rangées alignées,
+    // aucun libellé de l'axe coupé ni chevauchant, fenêtre ouverte sur « aujourd'hui »
+    const gm = await pt.evaluate(() => {
+      const c = [...document.querySelectorAll('#grille .carte')].find(x => x.querySelector('.sk-gantt-defil')); if (!c) return null;
+      const f = c.querySelector('.sk-gantt-fen'), s = f.querySelector('svg.sk-gantt'), noms = c.querySelector('svg.sk-gantt-noms');
+      const W = s.viewBox.baseVal.width, txt = [...s.querySelectorAll('text.sk-axe-txt:not(.sk-gantt-an):not(.sk-gantt-auj-txt)')];
+      const b = txt.map(t => t.getBBox()), mois = txt.map(t => t.textContent);
+      const auj = s.querySelector('line.sk-gantt-auj'), xj = auj ? +auj.getAttribute('x1') : null;
+      return { mois, defile: f.scrollWidth > f.clientWidth + 20, pxMois: b.length > 1 ? Math.round(b[1].x - b[0].x) : 0,
+        coupe: b.some(r => r.x + r.width > W), chevauche: b.some((r, i) => i && r.x < b[i - 1].x + b[i - 1].width + 2),
+        hauteurs: [noms.getBoundingClientRect().height, s.getBoundingClientRect().height].map(Math.round),
+        ajVisible: xj == null || (xj >= f.scrollLeft && xj <= f.scrollLeft + f.clientWidth), focus: f.tabIndex === 0,
+        noms: noms.querySelectorAll('.sk-gantt-lib').length, bandes: noms.querySelectorAll('.sk-bande.sk-clic').length };
+    });
+    A(gm && gm.defile && gm.mois.length >= 6 && gm.mois.every(m => /^[a-zéû]+\.?$/i.test(m)) && gm.pxMois >= 44 && !gm.coupe && !gm.chevauche
+      && gm.hauteurs[0] === gm.hauteurs[1] && gm.ajVisible && gm.focus && gm.noms > 0 && gm.noms === gm.bandes,
+      'Gantt (390 px) : calendrier défilant gradué par mois (≥ 44 px par mois), années au-dessus, aucun libellé coupé ni chevauchant, '
+        + 'noms fixes alignés, ouvert sur aujourd’hui, atteignable au clavier → ' + JSON.stringify(gm));
     await pt.selectOption('#selJeu', 'A'); await pt.waitForFunction(() => Demo.courant().id === 'A');
     await pt.tap('#btnAjout');
     const mt = await pt.evaluate(() => [...document.querySelectorAll('#menuAjout [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();

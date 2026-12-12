@@ -57,6 +57,7 @@
  *                (nom de chaque barre dans son infobulle, ex. la tâche dans une rangée par responsable), series
  *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur dépasse 1,
  *                fixé au 1er dessin), aujourdhui: true | date ;
+ *                defilement: false (sinon, sous 48 px par mois : noms fixes et calendrier défilant, gradué par mois) ;
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la

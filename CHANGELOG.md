@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Gantt : axe du temps lisible sur téléphone
+- Sur un écran étroit, l'axe tombait en trimestres (« T4 2026 », « T1 2027 »…), avec le dernier libellé coupé. Désormais,
+  sous 48 px par mois, les noms des tâches restent fixes à gauche et le calendrier, gradué par mois, défile à l'horizontale
+  (au doigt, à la molette ou au clavier) ; il s'ouvre sur « aujourd'hui ». Option `defilement: false` pour l'ancien rendu tassé.
+- Graduations choisies selon la place réelle des libellés : mois avec l'année au premier et en janvier (« janv. 2027 ») ;
+  si la place manque, l'année passe sur une ligne au-dessus, puis un mois sur deux (graduations gardées), avant les trimestres.
+  Jours et semaines seulement pour une période d'un et quatre mois au plus. Un libellé qui dépasserait le bord droit
+  (« avr. » sur PC) n'est plus écrit.
+- Tests : `demo-acces` (390 px : défilement, mois, alignement, aujourd'hui visible), `demo-jeux` (1 280 px : mois, rien de coupé).
+
 ### Lignes de 160 caractères au plus
 - 1 009 lignes de plus de 160 caractères (bibliothèque, scripts de la démo, tests, outils) coupées entre deux éléments de
   code, sans changement de code : pour chaque fichier, l'arbre syntaxique est identique avant et après, et les commentaires

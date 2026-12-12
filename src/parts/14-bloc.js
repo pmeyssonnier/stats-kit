@@ -12,7 +12,8 @@
         it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
         it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
       });
-      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui })) };
+      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
+        defilement: x.cf.defilement })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
@@ -147,7 +148,10 @@
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
         var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
         if (d.refus) { api.items = []; refus(d.refus); return; }
-        api.items = d.items; corps.innerHTML = legende + d.html; return;
+        api.items = d.items; corps.innerHTML = legende + d.html;
+        // Gantt défilant : fenêtre placée d'abord sur aujourd'hui
+        [].forEach.call(corps.querySelectorAll('.sk-gantt-fen[data-sk-debut]'), function (f) { f.scrollLeft = +f.getAttribute('data-sk-debut'); });
+        return;
       }
       // couches empilées
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
