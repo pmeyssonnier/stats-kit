@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Démo : titres des axes au formulaire
+- Nuage et bulles : « Titre de l’axe x », « Titre de l’axe y » et « Nom de la taille (infobulle) », à côté de leur colonne,
+  préremplis depuis la tuile (`x.libelle`, `y.libelle`, `taille.libelle`) ; vide = nom de la colonne. Choisir une autre
+  colonne remet son titre à vide.
+- Barres + ligne : « Nom des barres » et « Nom de la ligne » (légende ; `libelleBarres`, `libelleLigne`).
+- Carte à points : « Nom de la taille (infobulle) » (`libelleTaille`) ; bulles regroupées par catégorie : même champ.
+- Plus besoin de passer par le JSON pour ces libellés. Tests : `demo-formulaire`.
+- Carte (zones et bulles) : l'infobulle affiche le nom de la mesure et son unité (« Inde / population (millions) : 1 448,9 »),
+  et non plus la valeur seule (« Inde : 1448,9 ») ; l'unité (`mesure.unite`) n'est pas répétée si le nom la contient déjà.
+
 ### Gantt : axe du temps lisible sur téléphone
 - Sur un écran étroit, l'axe tombait en trimestres (« T4 2026 », « T1 2027 »…), avec le dernier libellé coupé. Désormais,
   sous 48 px par mois, les noms des tâches restent fixes à gauche et le calendrier, gradué par mois, défile à l'horizontale

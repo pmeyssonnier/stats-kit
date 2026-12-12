@@ -187,8 +187,11 @@
         <label>Filtre : ne garder que <select id="fFiltreChamp"></select></label>
         <label class="si-filtre">… égale à <select id="fFiltreVal"></select></label>
         <label data-champ="xy" hidden>Axe x (nombre) <select id="fX"></select></label>
+        <label data-champ="xy" hidden>Titre de l’axe x <input id="fXLib" type="text" placeholder="(automatique : nom de la colonne)"></label>
         <label data-champ="xy" hidden>Axe y (nombre) <select id="fY"></select></label>
+        <label data-champ="xy" hidden>Titre de l’axe y <input id="fYLib" type="text" placeholder="(automatique : nom de la colonne)"></label>
         <label data-champ="taille" hidden>Taille des bulles <select id="fTaille"></select></label>
+        <label data-champ="taille" hidden>Nom de la taille (infobulle) <input id="fTailleLib" type="text" placeholder="(automatique : nom de la colonne)"></label>
         <label data-champ="etiquette" class="si-etiq" hidden><span id="lblEtiq">Nom de chaque point</span> <select id="fEtiq"></select></label>
         <label data-champ="dates" hidden>Début (date) <select id="fDebut"></select></label>
         <label data-champ="dates" hidden>Fin (date) <select id="fFin"></select></label>
@@ -198,10 +201,13 @@
         <label data-champ="carte" hidden>Relier aux zones par <select id="fCleFond"></select></label>
         <label data-champ="carte" class="si-points" hidden>Latitude <select id="fLat"></select></label>
         <label data-champ="carte" class="si-points" hidden>Longitude <select id="fLon"></select></label>
+        <label data-champ="carte" class="si-points" hidden>Nom de la taille (infobulle) <input id="fLibTaille" type="text" placeholder="(automatique : la mesure)"></label>
+        <label data-champ="ligne" hidden>Nom des barres (légende) <input id="fLibBarres" type="text" placeholder="(automatique : la mesure)"></label>
         <label data-champ="ligne" hidden>Ligne : mesure <select id="fMesureL">
           <option value="compte">Nombre de lignes</option><option value="somme">Somme</option><option value="moyenne">Moyenne</option>
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option></select></label>
         <label data-champ="ligne" hidden>… sur la colonne <select id="fChampL"></select></label>
+        <label data-champ="ligne" hidden>Nom de la ligne (légende) <input id="fLibLigne" type="text" placeholder="(automatique : la mesure de la ligne)"></label>
         <p class="aide">Barres : une valeur par catégorie (texte ou tranche), triées par valeur. Histogramme : la distribution d'une colonne numérique (âge, montant…) en intervalles de même largeur, tous affichés dans l'ordre, barres jointives. Barres empilées 100 % : la répartition de la série dans chaque catégorie ; Barres en % : la part de chaque catégorie dans le total. Une colonne numérique avec beaucoup de valeurs est découpée en tranches. Lignes, aires et barres + ligne : la dimension est l’axe horizontal (mois, années…) ; une série trace une courbe (ou une couche d’aire) par valeur. Nuage : un point par ligne, la dimension colore les points. Heatmap : un tableau croisé coloré (dimension en lignes, « Colonnes » en colonnes, couleur = mesure). Bulles : un nuage dont la surface suit une 3ᵉ colonne, ou une bulle par catégorie de la dimension (moyennes de x et y, taille = mesure). Carte : zones colorées selon la mesure (la dimension contient les codes des zones : pays ISO3, province, région) ou bulles placées par latitude / longitude. Table : une ligne par valeur de la dimension (et de la 2ᵉ dimension), une colonne par mesure, une ligne de total ; un clic sur un en-tête trie. Tableau croisé : la dimension en lignes, « Colonnes » en colonnes, la mesure dans chaque case, totaux de ligne et de colonne. Jauge : une valeur (la mesure sur toutes les lignes) entre un minimum et un maximum ; seuils : à partir de ces valeurs, la couleur change.</p>
       </div>
       <div id="sApparence" role="tabpanel" aria-labelledby="tApparence" class="champs" hidden>
@@ -373,7 +379,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=4fcbf0d8c3"></script>
+<script src="lib/stats-kit.js?v=225f855367"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -385,8 +391,8 @@
 <script src="js/auto.js?v=425375b377"></script>
 <script src="js/io.js?v=2faf17d180"></script>
 <script src="js/tableau.js?v=9f4d522b39"></script>
-<script src="js/formes.js?v=52dba3d661"></script>
-<script src="js/formulaire.js?v=c2d99fbb7d"></script>
+<script src="js/formes.js?v=c881f43754"></script>
+<script src="js/formulaire.js?v=21d89aa8a3"></script>
 <script src="js/selecteurs.js?v=dcfbcc7184"></script>
 <script src="js/dictionnaire.js?v=c7e63789ab"></script>
 <script src="js/colonnes.js?v=a0aa80a18f"></script>

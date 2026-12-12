@@ -250,6 +250,10 @@
   }
   function htmlCarte(d, o) {
     var choro = d.mode === 'zones', W = Math.max(240, Math.round(o.largeur || 520));
+    // infobulle d'une zone ou d'une bulle : « nom de la mesure : valeur unité » (libelleTaille, mesure.unite) ; l'unité n'est pas
+    // répétée si le nom la contient déjà (« Population (millions) »)
+    var valT = function (v) { var u = o.unite && String(o.libT).indexOf(o.unite) < 0 ? ' ' + o.unite : '';
+      return (o.libT ? o.libT + ' : ' : '') + o.fmt(v) + u; };
     var cleDe = function (f) { var v = f.properties && f.properties[d.cle]; return v == null ? null : String(v); };
     // Cadrage : étendue (en Mercator) des zones renseignées, des points, ou de tout le fond.
     var b = [Infinity, Infinity, -Infinity, -Infinity],
@@ -283,7 +287,7 @@
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
         + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
-          + attrTip(it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
+          + attrTip(it.libelle + '\n' + valT(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
             ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
       if (it) vus[c] = 1;
     });
@@ -297,7 +301,7 @@
         s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
           + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '')
-            + attrTip((it.libelle ? it.libelle + ' : ' : '') + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
+            + attrTip((it.libelle ? it.libelle + '\n' : '') + valT(it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
         eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
       });
       s += eti.svg();

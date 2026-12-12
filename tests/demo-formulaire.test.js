@@ -339,5 +339,52 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'tous les autres indicateurs retirés : KPI d’un chiffre (1ᵉʳ indicateur : minimum, en euros), rangé dans une bande → ' + JSON.stringify(un.t));
   await p.evaluate(([k, t]) => { const c = window.Demo.courant(); c.tuiles[k] = JSON.parse(t); window.Demo.choisir(c); }, [kPan, panAvant]);
 
+  // Titres des axes au formulaire (bulles du jeu D) : préremplis depuis la tuile, modifiés, vidés (= nom de la colonne) ; colonne changée
+  // → titre remis à vide ; barres + ligne : noms des barres et de la ligne
+  await choisirJeu(p, 'D');
+  const kB = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Richesse et santé en 2025'));
+  await tuile(p, kB, 'modifier'); await p.click('#tDonnees');
+  const lu = await p.evaluate(() => ['fXLib', 'fYLib', 'fTailleLib'].map(id => [document.getElementById(id).value,
+    document.getElementById(id).closest('label').offsetParent !== null]));
+  await p.fill('#fXLib', 'Richesse (PIB/hab., €)'); await p.fill('#fYLib', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const ab = await p.evaluate(k => { const t = window.Demo.courant().tuiles[k], c = document.querySelectorAll('#grille .carte:not(.carte-kpi)');
+    const carte = [...c].find(x => /Richesse et santé/.test(x.textContent));
+    return { x: t.x, y: t.y, taille: t.taille, axes: [...carte.querySelectorAll('.sk-axe-titre')].map(e => e.textContent) }; }, kB);
+  A(lu[0][0] === 'PIB par habitant (€)' && lu[1][0] === 'Espérance de vie (ans)' && lu[2][0] === 'population (millions)' && lu.every(l => l[1]),
+    'formulaire bulles : titres des axes x, y et nom de la taille affichés et préremplis depuis la tuile → ' + JSON.stringify(lu));
+  A(ab.x.champ === 'pib_hab' && ab.x.libelle === 'Richesse (PIB/hab., €)' && ab.y.champ === 'esperance_vie' && !('libelle' in ab.y)
+    && ab.taille.libelle === 'population (millions)' && ab.axes.some(a => a.includes('Richesse (PIB/hab., €)'))
+    && ab.axes.some(a => a.includes('esperance_vie')),
+    'formulaire bulles : titre x modifié (JSON et graphique), titre y vidé → nom de la colonne, taille gardée → ' + JSON.stringify(ab));
+  await tuile(p, kB, 'modifier'); await p.click('#tDonnees');
+  await p.selectOption('#fX', 'esperance_vie'); await p.selectOption('#fY', 'pib_hab');
+  const vide = await p.evaluate(() => [document.getElementById('fXLib').value, document.getElementById('fYLib').value]);
+  await p.click('#fAnnuler'); await p.waitForTimeout(300);
+  A(vide[0] === '' && vide[1] === '', 'formulaire bulles : autre colonne choisie → son titre repart du nom de la colonne → ' + JSON.stringify(vide));
+  // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
+  const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));
+  await tuile(p, kM, 'modifier'); await p.click('#tDonnees');
+  const lm = await p.evaluate(() => [document.getElementById('fLibTaille').value,
+    document.getElementById('fLibTaille').closest('label').offsetParent !== null]);
+  await p.fill('#fLibTaille', 'Habitants (millions)'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const am = await p.evaluate(k => { const t = window.Demo.courant().tuiles[k];
+    const c = [...document.querySelectorAll('#grille .carte')].find(x => /Population en 2025/.test(x.textContent));
+    return { lt: t.libelleTaille, note: (c.querySelector('.sk-note') || {}).textContent || '',
+      tip: c.querySelector('circle[data-sk-tip]').getAttribute('data-sk-tip') }; }, kM);
+  A(lm[0] === 'population (millions)' && lm[1] && am.lt === 'Habitants (millions)' && /Habitants \(millions\)/.test(am.note)
+    && /^[^\n]+\nHabitants \(millions\) : [\d\u202f ,]+$/.test(am.tip),
+    'formulaire carte à points : « Nom de la taille » prérempli, modifié (JSON, note sous la carte, infobulle « pays / nom : valeur ») → ' + JSON.stringify([lm, am]));
+  await choisirJeu(p, 'C');
+  const kC = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'combine'));
+  await tuile(p, kC, 'modifier'); await p.click('#tDonnees');
+  const lc = await p.evaluate(() => [document.getElementById('fLibBarres').value, document.getElementById('fLibLigne').value,
+    document.getElementById('fLibLigne').closest('label').offsetParent !== null]);
+  await p.fill('#fLibBarres', 'Bébés nés'); await p.fill('#fLibLigne', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const ac = await p.evaluate(k => { const t = window.Demo.courant().tuiles[k]; return { b: t.libelleBarres, l: t.libelleLigne,
+    leg: [...document.querySelectorAll('#grille .carte')].find(x => /Naissances et chômage/.test(x.textContent)).textContent }; }, kC);
+  A(lc[0] === 'Naissances' && lc[1] === 'Chômage moyen (%)' && lc[2] && ac.b === 'Bébés nés' && !('l' in ac && ac.l) && /Bébés nés/.test(ac.leg),
+    'formulaire barres + ligne : noms des barres et de la ligne préremplis, modifiés (légende), vidés (= automatique) → '
+      + JSON.stringify([lc, ac.b, ac.l]));
+
   await fin();
 })();

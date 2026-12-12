@@ -174,6 +174,10 @@
     function colonne(id, cle, vider) {   // colonne { champ } (x, y, latitude…), lue dans la branche de son type ; vider : '' si la tuile n'en a pas
       return { id: id, cle: cle, ecrire: function (t) { if (vider) $(id).value = ''; if (t[cle]) choisirValeur(id, t[cle].champ); } };
     }
+    function libAxe(id, cle) {   // libellé d'une colonne { champ, libelle } ; vide = nom de la colonne
+      return { id: id, vide: '', ecrire: function (t) { var l = t[cle] ? t[cle].libelle : cle === 'taille' ? t.libelleTaille : null;   // bulles par catégorie : libelleTaille
+        $(id).value = typeof l === 'string' ? l : ''; } };
+    }
     var CHAMPS = [
       { id: 'fTitre', vide: '', ecrire: function (t) { $('fTitre').value = t.titre || ''; } },   // lu par construire() : titre par défaut selon le type
       texte('fSousTitre', 'sousTitre', 'communs'),
@@ -220,6 +224,13 @@
         ecrire: function (t) { $('fAuj').checked = !!t.aujourdhui; } },
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
+      // titres des axes x, y et nom de la taille (nuage, bulles) : lus avec leur colonne (formes.js) ; libellés des barres et de la ligne
+      libAxe('fXLib', 'x'), libAxe('fYLib', 'y'), libAxe('fTailleLib', 'taille'),
+      // nom de la taille des bulles d'une carte à points (libelleTaille) ; bulles par catégorie : fTailleLib (formes.js)
+      { id: 'fLibTaille', cle: 'libelleTaille', groupe: 'carte', fusion: 'valeur', vide: '',
+        lire: function (t) { var v = $('fLibTaille').value.trim(); if (v && $('fCleFond').value === '') t.libelleTaille = v; },
+        ecrire: function (t) { $('fLibTaille').value = typeof t.libelleTaille === 'string' ? t.libelleTaille : ''; } },
+      texte('fLibBarres', 'libelleBarres', 'ligne'), texte('fLibLigne', 'libelleLigne', 'ligne'),
       // jauge : minimum, maximum, objectif, seuils des couleurs ; jauge et table : décimales, suffixe des chiffres
       nombre('fJMin', 'min', 'jauge'), nombre('fJMax', 'max', 'jauge'), nombre('fJCible', 'cible', 'jauge'), SEUILS,
       { id: 'fDecimales', cle: 'decimales', groupe: 'format', fusion: 'valeur', vide: '',
@@ -395,6 +406,11 @@
     function fusionner(orig, t) {
       var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
       formes.CLES_COLONNES.forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
+      // titres des axes (x, y, taille) : ceux du formulaire, même colonne ou non
+      ['x', 'y', 'taille'].forEach(function (a) {
+        if (!r[a] || !t[a] || r[a] === t[a]) return;
+        r[a] = Object.assign({}, r[a]); if (t[a].libelle) r[a].libelle = t[a].libelle; else delete r[a].libelle;
+      });
       formes.CLES_REGLAGES.forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
       if (t.mesureLigne) {
         var ol = orig.mesureLigne || {};
@@ -824,6 +840,10 @@
       // Évènements du formulaire et de la fenêtre
     $('fType').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
+    // autre colonne : son titre d'axe repart du nom de la colonne
+    [['fX', 'fXLib'], ['fY', 'fYLib'], ['fTaille', 'fTailleLib']].forEach(function (c) {
+      $(c[0]).addEventListener('change', function () { $(c[1]).value = ''; });
+    });
     $('fCleFond').addEventListener('change', selonType);
     $('fDetail').addEventListener('change', selonType);
     $('fSerie').addEventListener('change', selonType);

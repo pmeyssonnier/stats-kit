@@ -85,13 +85,15 @@
         },
         ecrire: function (t) { return { dim: (t.dimension || {}).champ, serie: (t.colonnes || {}).champ, detail: detailDeTuile(t) }; } };
     }
+    // colonne choisie (fX…) et son titre (fXLib…) : { champ, libelle? } ; titre vide = nom de la colonne
+    function axe(id) { var o = { champ: $(id).value }, l = $(id + 'Lib').value.trim(); if (l) o.libelle = l; return o; }
     var FORMES = {
       nuage: { points: true, colonnes: ['x', 'y'],   // un point par ligne : deux colonnes numériques ; la dimension colore les points
         dim: function (e) { return e.serie ? 'Catégorie (infobulle)' : 'Couleur des points'; },
         lire: function (t, v) {
           var x = $('fX').value, y = $('fY').value;
           if (!x || !y) return 'Nuage : choisissez deux colonnes numériques (axes x et y).';
-          t.x = { champ: x }; t.y = { champ: y }; if (sansTitre(v)) t.titre = y + ' selon ' + x;
+          t.x = axe('fX'); t.y = axe('fY'); if (sansTitre(v)) t.titre = y + ' selon ' + x;
           if (v.dim) t.dimension = { champ: v.dim };
           // série : couleur et légende (cliquable) des points ; la dimension reste dans l'infobulle
           var pb = autreQue('Nuage', v); if (pb) return pb;
@@ -104,9 +106,12 @@
         lire: function (t, v) {
           var x = $('fX').value, y = $('fY').value, ta = $('fTaille').value;
           if (!x || !y) return 'Bulles : choisissez deux colonnes numériques (axes x et y).';
-          t.x = { champ: x }; t.y = { champ: y }; if (sansTitre(v)) t.titre = y + ' selon ' + x;
-          if (ta) { t.taille = { champ: ta }; if (v.dim) t.dimension = { champ: v.dim }; v.det = ''; v.mes = 'compte'; }
-          else { t.regrouper = true; t.dimension = dimPour(v.dim, 30); }
+          t.x = axe('fX'); t.y = axe('fY'); if (sansTitre(v)) t.titre = y + ' selon ' + x;
+          if (ta) { t.taille = axe('fTaille'); if (v.dim) t.dimension = { champ: v.dim }; v.det = ''; v.mes = 'compte'; }
+          else {   // une bulle par catégorie : taille = la mesure, nommée par libelleTaille
+            t.regrouper = true; t.dimension = dimPour(v.dim, 30);
+            var lt = $('fTailleLib').value.trim(); if (lt) t.libelleTaille = lt;
+          }
           // série : couleur et légende (cliquable) ; regroupées, une bulle par catégorie ET par valeur de la série
           var pb = autreQue('Bulles', v); if (pb) return pb;
           if (v.serie) t.series = toutesSeries(v.serie);
@@ -186,6 +191,7 @@
         var mL = $('fMesureL').value, cL = $('fChampL').value;
         if (mL !== 'compte' && !cL) return 'Barres + ligne : la mesure de la ligne porte sur une colonne, choisissez-la.';
         t.mesureLigne = mL === 'compte' ? { type: 'compte' } : { type: mL, champ: cL };
+        lireGroupe(t, t.type, 'ligne');   // noms des barres et de la ligne (légende)
         return '';
       }),
       histogramme: {   // distribution d'une colonne numérique : intervalles automatiques (StatsKit), série = empilement
