@@ -10,7 +10,7 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   code, sans changement de code : pour chaque fichier, l'arbre syntaxique est identique avant et après, et les commentaires
   gardent les mêmes mots. Restent 48 lignes longues à cause d'une longue chaîne (message, gabarit HTML), qu'on ne coupe pas.
 - ESLint signale désormais une ligne de plus de 160 caractères (`max-len`, chaînes exclues).
-- `.git-blame-ignore-revs` : ce commit de mise en forme est ignoré par `git blame` et la vue « Blame » de GitHub (en local :
+- `.git-blame-ignore-revs` (identifiant corrigé après la fusion de la #50 en un seul commit, e41232f) : ce commit de mise en forme est ignoré par `git blame` et la vue « Blame » de GitHub (en local :
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 
 ### Gantt : infobulle par barre, nom de chaque barre
