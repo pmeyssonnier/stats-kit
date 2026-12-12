@@ -1,0 +1,6 @@
+# Commits de pure mise en forme, ignorés par « git blame » et par la vue « Blame » de GitHub : ils déplacent du code sans le
+# changer, ce fichier rend chaque ligne à la modification qui l'a vraiment écrite.
+# En local : git config blame.ignoreRevsFile .git-blame-ignore-revs (une fois par copie du dépôt).
+
+# Lignes de 160 caractères au plus (PR #50) : retours à la ligne seulement, arbre syntaxique identique
+92aab8780e7ca6dc57e953b2b79ef562a85a4596

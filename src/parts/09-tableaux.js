@@ -25,7 +25,8 @@
     var dims = Array.isArray(cf.niveaux) && cf.niveaux.length ? cf.niveaux : [cf.dimension || {}], M = colonnesMesures(cf, C);
     var niv = dims.map(function (dim) {
       var idx = new Map();
-      agreger(lignes, { dimension: dim, mesure: M[0].mesure }, C).forEach(function (it, i) { it.rang = i; it.lignes.forEach(function (r) { idx.set(r, it); }); });
+      agreger(lignes, { dimension: dim, mesure: M[0].mesure }, C)
+        .forEach(function (it, i) { it.rang = i; it.lignes.forEach(function (r) { idx.set(r, it); }); });
       return idx;
     });
     var map = new Map(), rangs = [], toutes = [];
@@ -63,13 +64,15 @@
       + '<button type="button" class="sk-tri" data-sk-tri="' + i + '" title="' + esc(o.T('trier', { c: lib })) + '">' + esc(lib)
       + '<span aria-hidden="true">' + (actif ? (tri.desc ? ' ▾' : ' ▴') : '') + '</span></button></th>';
   }
-  function zoneTable(o, aria, html) { return '<div class="sk-table-zone" tabindex="0" role="region" aria-label="' + esc(aria) + '"><table class="sk-table">' + html + '</table></div>'; }
+  function zoneTable(o, aria, html) { return '<div class="sk-table-zone" tabindex="0" role="region" aria-label="' + esc(aria)
+    + '"><table class="sk-table">' + html + '</table></div>'; }
   function htmlTable(d, o, tri) {
     if (!d.rangs.length) return htmlVide(o);
     var nd = d.dims.length, max = o.maxLignes || MAX_LIGNES_TABLE, parDefaut = !tri || tri.col == null, prec = null;
     var tete = '<thead><tr>' + d.dims.map(function (dim, i) { return enteteTri(nomDim(dim, i), i, tri, o); }).join('')
       + d.mesures.map(function (m, j) { return enteteTri(m.libelle, nd + j, tri, o, true); }).join('') + '</tr></thead>';
-    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + esc(m.couleur) + '"' : '') + '>' + esc(m.txt(v)) + '</td>'; };
+    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + esc(m.couleur) + '"' : '')
+      + '>' + esc(m.txt(v)) + '</td>'; };
     var corps = d.rangs.slice(0, max).map(function (g) {
       var cel = g.cellules.map(function (c, i) {
         // dans l'ordre des dimensions, une valeur qui répète celle de la ligne du dessus (même groupe) est estompée
@@ -78,7 +81,8 @@
         return (i === 0 ? '<th scope="row"' : '<td') + (rep ? ' class="sk-repete"' : '') + '>' + txt + (i === 0 ? '</th>' : '</td>');
       }).join('');
       prec = g;
-      return '<tr' + (o.clic ? ' class="sk-clic"' + attrClicSouris(o, g) : '') + (g.info ? attrTip(g.libelle + '\n' + g.info) : '') + '>' + cel + g.valeurs.map(nombre).join('') + '</tr>';
+      return '<tr' + (o.clic ? ' class="sk-clic"' + attrClicSouris(o, g) : '') + (g.info ? attrTip(g.libelle + '\n' + g.info) : '') + '>' + cel
+        + g.valeurs.map(nombre).join('') + '</tr>';
     }).join('');
     var pied = o.totaux === false ? '' : '<tfoot><tr><th scope="row"' + (nd > 1 ? ' colspan="' + nd + '"' : '') + '>' + esc(o.T('totalTable')) + '</th>'
       + d.total.map(nombre).join('') + '</tr></tfoot>';
@@ -111,18 +115,21 @@
       var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
       var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
       var tip = it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '');
-      return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : '')) + '"' + style
+      return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
+        + '"' + style
         + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
         + (vide ? '' : o.clic ? '<span class="sk-table-cle"' + attrClic(o, it) + '>' + esc(o.fmt(it.valeur)) + '</span>' : esc(o.fmt(it.valeur))) + '</td>';
     };
     var T = esc(o.T('totalTable'));
     var tete = '<thead><tr><th scope="col" class="sk-coin">' + esc([o.libDim, o.libCol].filter(Boolean).join(' × ')) + '</th>'
-      + K.map(function (k) { return '<th scope="col" class="sk-num">' + esc(k.libelle) + '</th>'; }).join('') + (tot ? '<th scope="col" class="sk-num sk-total">' + T + '</th>' : '') + '</tr></thead>';
+      + K.map(function (k) { return '<th scope="col" class="sk-num">' + esc(k.libelle) + '</th>'; }).join('')
+        + (tot ? '<th scope="col" class="sk-num sk-total">' + T + '</th>' : '') + '</tr></thead>';
     var n = K.length, corps = L.map(function (l, i) {
       return '<tr><th scope="row">' + esc(l.libelle) + '</th>' + cases.slice(i * n, i * n + n).map(function (c) { return cellule(c); }).join('')
         + (tot ? cellule(cases.totL[i], 'sk-total') : '') + '</tr>';
     }).join('');
-    var pied = tot ? '<tfoot><tr><th scope="row">' + T + '</th>' + cases.totK.map(function (c) { return cellule(c, 'sk-total'); }).join('') + cellule(cases.total, 'sk-total') + '</tr></tfoot>' : '';
+    var pied = tot ? '<tfoot><tr><th scope="row">' + T + '</th>' + cases.totK.map(function (c) { return cellule(c, 'sk-total'); }).join('')
+      + cellule(cases.total, 'sk-total') + '</tr></tfoot>' : '';
     return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '');
   }
 

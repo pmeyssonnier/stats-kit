@@ -32,11 +32,13 @@
       var tete = jeu.colonnes.map(function (c) {
         var fl = etat.col === c ? (etat.sens > 0 ? ' ▲' : ' ▼') : '';
         return '<th scope="col"><button type="button" data-col="' + esc(c) + '" aria-label="Trier par ' + esc(c) + '">' + esc(c) + fl + '</button>'
-          + '<span class="genre g-' + esc(genre[c] || '') + (derivee[c] ? ' g-derivee' : '') + '"' + (derivee[c] ? ' title="' + esc(root.DemoSpec ? root.DemoSpec.resumeDerivee(derivee[c]) : '') + '"' : '') + '>'
+          + '<span class="genre g-' + esc(genre[c] || '') + (derivee[c] ? ' g-derivee' : '') + '"'
+            + (derivee[c] ? ' title="' + esc(root.DemoSpec ? root.DemoSpec.resumeDerivee(derivee[c]) : '') + '"' : '') + '>'
           + esc((GENRES[genre[c]] || '') + (derivee[c] ? ' · dérivée de ' + derivee[c].source : '')) + '</span></th>';
       }).join('');
       var corps = vues.map(function (r) {
-        return '<tr>' + jeu.colonnes.map(function (c) { var v = r[c]; return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
+        return '<tr>' + jeu.colonnes.map(function (c) { var v = r[c]; return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + esc(v)
+          + '</td>'; }).join('') + '</tr>';
       }).join('');
       el.innerHTML = '<p class="tab-info">' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + jeu.colonnes.length + ' colonnes'
         + (pages > 1 ? ' — lignes ' + (debut + 1).toLocaleString('fr-BE') + ' à ' + (debut + vues.length).toLocaleString('fr-BE')

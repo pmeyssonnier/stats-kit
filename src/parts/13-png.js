@@ -13,7 +13,8 @@
     var a = doc.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
     doc.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
-  function nomSur(s) { return String(s || 'bloc').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'bloc'; }
+  function nomSur(s) { return String(s || 'bloc').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '')
+    .slice(0, 60) || 'bloc'; }
   // options.auRepli(nomSvg) : appelé quand le navigateur refuse le canvas et que le bloc part en SVG.
   function exporterPng(el, nomFichier, options) {
     el = elem(el); if (!el) return;
@@ -45,7 +46,8 @@
       }
     }
     var xml = new XMLSerializer().serializeToString(clone);
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="100%" height="100%">' + xml + '</foreignObject></svg>';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="100%" height="100%">'
+      + xml + '</foreignObject></svg>';
     var replierSvg = function () {
       telechargerBlob(new Blob([svg], { type: 'image/svg+xml' }), nom + '.svg');
       if (typeof options.auRepli === 'function') options.auRepli(nom + '.svg');

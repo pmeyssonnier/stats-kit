@@ -310,10 +310,12 @@ StatsKit.bloc('plan', lignes, { type: 'gantt', dimension: { champ: 'tache' }, de
 ```
 
 - Plusieurs lignes pour une même valeur (un comité mensuel, ou `dimension: { champ: 'responsable' }` pour le plan de charge
-  de chacun) se suivent sur la même rangée.
+  de chacun) se suivent sur la même rangée. `etiquette: { champ: 'tache' }` donne le nom de chaque barre dans son infobulle
+  (la tâche d'un responsable).
 - Rangées triées par date de début, ou selon `dimension.ordre` (liste, `'libelle'`, `'cle'`, fonction).
-- Axe du temps adapté à la durée (jours, semaines, mois, trimestres, années). Infobulle : série, dates, durée en jours,
-  avancement, puis les mesures de `infobulle`. Clic sur une rangée → détail sur ses lignes.
+- Axe du temps adapté à la durée (jours, semaines, mois, trimestres, années). Infobulle d'une barre : son étiquette, la série, les dates, la
+  durée en jours, l'avancement, puis les mesures de `infobulle` calculées sur SA ligne (une réunion du comité : sa charge, pas
+  celle de la rangée). Clic sur une rangée → détail sur toutes ses lignes.
 - Lignes sans dates lisibles, ou finissant avant de commencer : ignorées et signalées sous le graphique.
 
 ## Table, tableau croisé, jauge
@@ -522,7 +524,7 @@ Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, v
 
 ```sh
 npm install
-npm run lint                     # ESLint, 0 erreur / 0 avertissement
+npm run lint                     # ESLint, 0 erreur / 0 avertissement (lignes de 160 caractères au plus, chaînes exclues)
 npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
 npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
 node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
@@ -530,6 +532,9 @@ npm run demo                     # après une modification de src/ ou de la dém
 npm run assembler                # seulement l'assemblage : src/parts/*.js → src/stats-kit.js
 node scripts/assembler.js --carte  # lignes de src/stats-kit.js de chaque fragment (retrouver le fragment d'une erreur)
 ```
+
+Pour que `git blame` ignore les commits de pure mise en forme (listés dans `.git-blame-ignore-revs`, déjà lu par la vue
+« Blame » de GitHub) : `git config blame.ignoreRevsFile .git-blame-ignore-revs`, une fois par copie du dépôt.
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.
 

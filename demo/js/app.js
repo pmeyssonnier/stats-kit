@@ -16,7 +16,8 @@
  * Script CLASSIQUE ; dépend aussi de StatsKit (lib/stats-kit.js), DemoSpec, DemoAuto, DemoDonnees, DemoStockage (js/stockage.js),
  *   DemoCartes (js/fonds.js : fonds de carte chargés à la demande).
  */
-/* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoCartes, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire, DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau */
+/* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoCartes, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire,
+   DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau */
 (function () {
   'use strict';
 
@@ -24,8 +25,12 @@
   var derivationsValides = DemoDerivees.derivationsValides, appliquerDerivees = DemoDerivees.appliquer;   // js/derivees.js
   // Préférences d'affichage : confort propre à ce navigateur, sans effet si le stockage est refusé (navigation privée, file://…).
   var CLE_PREFS = 'statskit-demo.prefs';
-  function lireStockage(cle) { try { var p = JSON.parse(localStorage.getItem(cle) || '{}'); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (_e) { return {}; } }
-  function ecrireStockage(cle, o) { try { if (Object.keys(o).length) localStorage.setItem(cle, JSON.stringify(o)); else localStorage.removeItem(cle); } catch (_e) { /* stockage refusé : rien n'est gardé */ } }
+  function lireStockage(cle) { try { var p = JSON.parse(localStorage.getItem(cle) || '{}');
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch (_e) { return {}; } }
+  function ecrireStockage(cle, o) {
+    try { if (Object.keys(o).length) localStorage.setItem(cle, JSON.stringify(o)); else localStorage.removeItem(cle); }
+    catch (_e) { /* stockage refusé : rien n'est gardé */ }
+  }
   var prefs = lireStockage(CLE_PREFS), jeuVoulu = prefs.jeu;   // jeu voulu : peut être un jeu importé, chargé après coup
   function retenir(cle, val) { prefs[cle] = val; ecrireStockage(CLE_PREFS, prefs); }
   // Configuration des jeux A / B / C (tuiles, KPI compris) : gardée telle que modifiée ; { id: { tuiles, … } }, seulement si elle diffère
@@ -43,22 +48,27 @@
   // au lieu de refuser toute la configuration du tableau de bord (et de la remplacer par les tuiles d'origine).
   function tuileGardeeValide(t, jeu) {
     if (!t || typeof t !== 'object' || Array.isArray(t)) return false;
-    if (t.jeu != null && t.jeu !== jeu.id) return typeof t.jeu === 'string' && t.jeu !== '' && !DemoSpec.erreurs(Object.assign({}, t, { jeu: undefined })).length;
+    if (t.jeu != null && t.jeu !== jeu.id) return typeof t.jeu === 'string' && t.jeu !== ''
+      && !DemoSpec.erreurs(Object.assign({}, t, { jeu: undefined })).length;
     return !DemoSpec.erreurs(t, jeu.colonnes).length;
   }
   function trouverJeu(id) { return (jeux || []).concat(masques || []).find(function (j) { return j.id === id; }) || null; }
   var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
-    ORIGINE[j.id] = JSON.stringify({ tuiles: jeu.tuiles, selecteurs: j.selecteurs || [], derivees: j.derivees || [], champs: j.champs || {}, retirees: j.retirees || [] });
+    ORIGINE[j.id] = JSON.stringify({ tuiles: jeu.tuiles, selecteurs: j.selecteurs || [], derivees: j.derivees || [], champs: j.champs || {},
+      retirees: j.retirees || [] });
     var o = JSON.parse(ORIGINE[j.id]), c = DemoSpec.migrer(configs[j.id]);   // copies : les modifications ne touchent pas DemoDonnees
     // colonnes dérivées d'abord : les tuiles gardées peuvent s'en servir
     var okDer = c && (c.derivees == null || (Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)))
-      && (c.retirees == null || (Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !(c.derivees || o.derivees).some(function (d) { return d.source === x; }); })));
+      && (c.retirees == null || (Array.isArray(c.retirees)
+        && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !(c.derivees || o.derivees)
+          .some(function (d) { return d.source === x; }); })));
     jeu.derivees = okDer && c.derivees ? c.derivees : o.derivees; jeu.retirees = okDer && c.retirees ? c.retirees : o.retirees; appliquerDerivees(jeu);
     var ok = okDer && Array.isArray(c.tuiles)
       && c.tuiles.every(function (t) { return tuileGardeeValide(t, jeu); })
-      && (c.selecteurs == null || (Array.isArray(c.selecteurs) && c.selecteurs.every(function (s) { return !DemoSpec.erreursSelecteur(s, jeu.colonnes).length; })))
+      && (c.selecteurs == null || (Array.isArray(c.selecteurs)
+        && c.selecteurs.every(function (s) { return !DemoSpec.erreursSelecteur(s, jeu.colonnes).length; })))
       && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;   // dictionnaire : colonnes retirées comprises
     if (c && !ok) { delete configs[j.id]; jeu.derivees = o.derivees; jeu.retirees = o.retirees; appliquerDerivees(jeu); }
     if (ok && c !== configs[j.id]) configs[j.id] = c;   // ancien format converti : réécrit tel quel
@@ -67,7 +77,8 @@
     return jeu;
   });
   ecrireStockage(CLE_CONFIG, configs);   // une configuration refusée est effacée
-  function etat(jeu) { return { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [], champs: jeu.champs || {}, retirees: jeu.retirees || [] }; }
+  function etat(jeu) { return { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [], champs: jeu.champs || {},
+    retirees: jeu.retirees || [] }; }
   function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify(etat(jeu)) !== ORIGINE[jeu.id]; }
   // À appeler après chaque changement de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
   // Propositions ignorées (« ignorees », js/dictionnaire.js) : gardées avec la configuration, sans compter comme une modification.
@@ -86,7 +97,8 @@
   jeux.forEach(function (j) { nomsOrigine[j.id] = j.nom; });
   if (prefs.noms && typeof prefs.noms === 'object') jeux.forEach(function (j) {
     var n = prefs.noms[j.id];
-    if (typeof n === 'string' && n.trim() && n.length <= 80 && !jeux.some(function (x) { return x !== j && x.nom.toLocaleLowerCase('fr') === n.toLocaleLowerCase('fr'); })) { j.nom = n; j.renomme = true; }
+    if (typeof n === 'string' && n.trim() && n.length <= 80
+      && !jeux.some(function (x) { return x !== j && x.nom.toLocaleLowerCase('fr') === n.toLocaleLowerCase('fr'); })) { j.nom = n; j.renomme = true; }
   });
   if (Array.isArray(prefs.masques)) {
     var retires = jeux.filter(function (j) { return prefs.masques.indexOf(j.id) >= 0; });
@@ -95,7 +107,8 @@
   var courant = jeux[0], onglet = 'graphes', analyse = [];
   var palettePage = '', garderDico = true;   // palette de la page ; garder les couleurs du dictionnaire du jeu
   // Tuile sans ses propres couleurs (détail compris) : la palette de la page les remplace, le dictionnaire du jeu les remet ensuite
-  function sansCouleursTuile(t) { var r = StatsKit.sansCouleurs(t); if (t.detail && typeof t.detail === 'object') r.detail = StatsKit.sansCouleurs(t.detail); return r; }
+  function sansCouleursTuile(t) { var r = StatsKit.sansCouleurs(t);
+    if (t.detail && typeof t.detail === 'object') r.detail = StatsKit.sansCouleurs(t.detail); return r; }
 
   var esc = StatsKit.esc;   // échappement HTML : celui de la bibliothèque (une seule définition)
   // Message sous le bandeau ; action facultative = bouton (ex. « Annuler » après une suppression).
@@ -109,7 +122,8 @@
 
   // ── Sélecteur de jeu ─────────────────────────────────────────────────────────
   function majSelecteur() {
-    $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>' + esc(j.nom) + '</option>'; }).join('');
+    $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>'
+      + esc(j.nom) + '</option>'; }).join('');
     fermerMenu(false); fermerNom();
   }
   function importe(jeu) { return !Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id); }
@@ -187,7 +201,8 @@
   }
   // Renommer n'importe quel jeu : nom non vide, unique (casse ignorée) parmi les jeux, retirés compris. Jeu livré : nom gardé
   // dans le navigateur ; tout jeu renommé : nom écrit dans l'export Excel (repris au réimport).
-  function nomPris(nom, sauf) { var n = nom.toLocaleLowerCase('fr'); return jeux.concat(masques).some(function (j) { return j !== sauf && j.nom.toLocaleLowerCase('fr') === n; }); }
+  function nomPris(nom, sauf) { var n = nom.toLocaleLowerCase('fr'); return jeux.concat(masques)
+    .some(function (j) { return j !== sauf && j.nom.toLocaleLowerCase('fr') === n; }); }
   function nomUnique(nom) { var n = nom, k = 2; while (nomPris(n)) n = nom + ' (' + (k++) + ')'; return n; }
   function ouvrirNom() {
     $('selJeu').parentNode.hidden = true; $('formNom').hidden = false;
@@ -204,7 +219,8 @@
     if (nom !== avant) message('Jeu renommé : « ' + nom + ' »' + (importe(courant) ? ' (gardé dans l’export Excel).' : '.'), 'ok'); else message('');
     return true;
   }
-  function choisir(jeu) { courant = jeu; fondsEchec = {}; tab.oublier(); jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier(); analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
+  function choisir(jeu) { courant = jeu; fondsEchec = {}; tab.oublier(); jeuVoulu = null; retenir('jeu', jeu.id); form.oublier(); sel.replier();
+    analyse = DemoAuto.colonnes(jeu.lignes); majSelecteur(); rendu(); }
 
   // ── Onglets ──────────────────────────────────────────────────────────────────
   function majOnglets() {
@@ -240,7 +256,8 @@
     sel.viderCache();
     var page = sel.lignesPour(null), nf = page.length !== courant.lignes.length || sel.actifs().length;
     $('description').textContent = courant.description || '';
-    $('resume').textContent = (nf ? page.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '') + courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
+    $('resume').textContent = (nf ? page.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
+      + courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     majOnglets(); sel.barre(); dico.bandeau();
     $('btnOrigine').hidden = !modifie(courant);
@@ -256,7 +273,8 @@
       if (!chiffre) bande = null;
       var nom = esc(t.titre || t.type);
       // KPI : tuile compacte (dans sa bande) ; une liste de chiffres (dimension) prend la place d'un graphique
-      carte.className = 'carte' + (t.type === 'kpi' ? ' carte-kpi' + (chiffre ? '' : ' kpi-liste') : '') + (t.large ? ' large' : '') + (form.enEdition(k) ? ' en-edition' : '');
+      carte.className = 'carte' + (t.type === 'kpi' ? ' carte-kpi' + (chiffre ? '' : ' kpi-liste') : '') + (t.large ? ' large' : '')
+        + (form.enEdition(k) ? ' en-edition' : '');
       carte.innerHTML = '<div class="bloc"></div>';
       (chiffre ? bande : grille).appendChild(carte);
       if (t.type === 'kpi' && t.couleur) carte.style.setProperty('--sk-kpi', t.couleur);   // liseré du KPI
@@ -264,10 +282,12 @@
       if (t.largeurLibelles) bloc.style.setProperty('--sk-lbl', t.largeurLibelles + 'px');
       // Données de la tuile : celles du jeu courant, ou d'un autre jeu (t.jeu : tuiles de plusieurs jeux dans un même tableau de bord)
       var src = t.jeu && t.jeu !== courant.id ? trouverJeu(t.jeu) : courant, autre = src !== courant, f = [], pb = '';
-      if (!src) pb = imp.charges() ? 'Jeu de données « ' + t.jeu + ' » introuvable (supprimé ?). Modifiez la tuile pour choisir un autre jeu, ou supprimez-la.' : 'Chargement du jeu de données…';
+      if (!src) pb = imp.charges() ? 'Jeu de données « ' + t.jeu
+        + ' » introuvable (supprimé ?). Modifiez la tuile pour choisir un autre jeu, ou supprimez-la.' : 'Chargement du jeu de données…';
       else if (autre) { var ej = DemoSpec.erreurs(t, src.colonnes); if (ej.length) pb = 'Tuile impossible à dessiner avec « ' + src.nom + ' » : ' + ej[0]; }
       var attente = !pb && attendreFonds(t);   // carte dont le fond n'est pas encore là : dessinée à son arrivée
-      if (attente) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="' + (attente.erreur ? 'erreur' : 'vide attente-fond') + '">' + esc(attente.texte) + '</p>';
+      if (attente) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="'
+        + (attente.erreur ? 'erreur' : 'vide attente-fond') + '">' + esc(attente.texte) + '</p>';
       else if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
       else {
         var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
@@ -280,7 +300,8 @@
         // Gantt sans « avancement.sur » : échelle (0–1 ou 0–100) lue sur TOUTES les lignes du jeu, pas sur les lignes filtrées
         var av = conf.type === 'gantt' && conf.avancement;
         if (av && av.champ && av.sur !== 1 && av.sur !== 100) {
-          conf.avancement = Object.assign({}, av, { sur: DemoSpec.lignesDe(t, src.lignes).some(function (r) { var n = DemoSpec.nombre(r[av.champ]); return n != null && n > 1; }) ? 100 : 1 });
+          conf.avancement = Object.assign({}, av,
+            { sur: DemoSpec.lignesDe(t, src.lignes).some(function (r) { var n = DemoSpec.nombre(r[av.champ]); return n != null && n > 1; }) ? 100 : 1 });
         }
         // Sélecteurs qui filtrent cette tuile (valeurs retenues) ; une carte filtrée se cadre sur la sélection (pas sur tout le fond)
         f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
@@ -290,21 +311,27 @@
         try { apis[k] = { api: StatsKit.bloc(bloc, lignesT, conf), lignes: lignesT, conf: conf }; }
         catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
       }
-      // « ⋯ » en haut à droite : menu des actions (data-sk-hors-image : absent de l'image exportée) ; le ⬇ PNG de StatsKit est masqué (CSS), le menu le déclenche
+      // « ⋯ » en haut à droite : menu des actions (data-sk-hors-image : absent de l'image exportée) ; le ⬇ PNG de StatsKit est masqué (CSS), le menu le
+      // déclenche
       var tete = bloc.querySelector('.sk-entete');
-      if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>'; bloc.insertBefore(tete, bloc.firstChild); }
+      if (!tete) { tete = document.createElement('div'); tete.className = 'sk-entete'; tete.innerHTML = '<div class="sk-titre">' + nom + '</div>';
+        bloc.insertBefore(tete, bloc.firstChild); }
       var act = document.createElement('span'); act.className = 'tuile-actions'; act.setAttribute('data-sk-hors-image', '');
       // ⠿ poignée (à gauche du titre) : glisser (souris ou doigt) pour déplacer la tuile, ou flèches du clavier ; ⧉ dupliquer
       carte.dataset.k = k;
       var poi = document.createElement('span'); poi.className = 'tuile-poignee-zone'; poi.setAttribute('data-sk-hors-image', '');
-      poi.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur ' + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>';
+      poi.innerHTML = '<button type="button" class="tuile-ico tuile-poignee" data-deplacer="' + k
+        + '" title="Déplacer (glisser, ou flèches ← → du clavier)" aria-label="Déplacer la tuile « ' + nom + ' » (position ' + (k + 1) + ' sur '
+          + courant.tuiles.length + ', flèches pour la déplacer)">⠿</button>';
       tete.insertBefore(poi, tete.firstChild);   // poignée à gauche, devant le titre
       // Un seul « ⋯ » pour toutes les tuiles (KPI et graphiques) : Modifier, Dupliquer, Image, Données (CSV), Largeur, Supprimer
-      act.innerHTML = '<button type="button" class="tuile-ico tuile-menu-btn" data-menu-tuile="' + k + '" aria-haspopup="menu" aria-expanded="false" title="Actions" aria-label="Actions de la tuile « ' + nom + ' »">⋯</button>';
+      act.innerHTML = '<button type="button" class="tuile-ico tuile-menu-btn" data-menu-tuile="' + k
+        + '" aria-haspopup="menu" aria-expanded="false" title="Actions" aria-label="Actions de la tuile « ' + nom + ' »">⋯</button>';
       tete.appendChild(act);
       // Tuile d'un autre jeu : son nom sous le titre (aussi dans l'image exportée)
       if (autre && src) {
-        var srcNote = document.createElement('p'); srcNote.className = 'tuile-source'; srcNote.textContent = '📂 ' + src.nom; srcNote.title = 'Données du jeu « ' + src.nom + ' »';
+        var srcNote = document.createElement('p'); srcNote.className = 'tuile-source'; srcNote.textContent = '📂 ' + src.nom;
+          srcNote.title = 'Données du jeu « ' + src.nom + ' »';
         tete.parentNode.insertBefore(srcNote, tete.nextSibling);
       }
       // Sélecteurs qui filtrent cette tuile : rappelés sous le titre (pas dans un KPI d'un chiffre : la barre des sélecteurs suffit)
@@ -325,7 +352,8 @@
     var d = $('dlgConfirmer'); $('confTitre').textContent = titre; $('confTexte').textContent = texte; $('confOk').textContent = ok;
     aConfirmer = fn; retourConfirmer = document.activeElement; d.returnValue = ''; d.showModal(); $('confNon').focus();
   }
-  $('confOk').addEventListener('click', function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); });
+  $('confOk').addEventListener('click',
+    function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); });
   $('dlgConfirmer').addEventListener('close', function () {
     if (aConfirmer) { aConfirmer = null; if (retourConfirmer && retourConfirmer.isConnected) retourConfirmer.focus(); }
   });
@@ -345,7 +373,8 @@
     jeuVoulu: function () { return jeuVoulu; }, tuileGardeeValide: tuileGardeeValide,
     confirmer: function (titre, texte, ok, fn) { confirmer(titre, texte, ok, fn); }, apis: function () { return apis; },
   };
-  var form = DemoFormulaire.installer(ctx), sel = DemoSelecteurs.installer(ctx), derivees = DemoDerivees.installer(ctx), dico = DemoDictionnaire.installer(ctx), qual = DemoQualite.installer(ctx), cols = DemoColonnes.installer(ctx);
+  var form = DemoFormulaire.installer(ctx), sel = DemoSelecteurs.installer(ctx), derivees = DemoDerivees.installer(ctx),
+    dico = DemoDictionnaire.installer(ctx), qual = DemoQualite.installer(ctx), cols = DemoColonnes.installer(ctx);
   ctx.retirerColonnes = function (noms) { return cols.retirer(noms); };   // contrôle de qualité : « Retirer la colonne » (vide)
   // Modules qui se servent des précédents : import / export, actions sur les tuiles, onglet Tableau.
   ctx.modules = { form: form, sel: sel, derivees: derivees, dico: dico, qual: qual, cols: cols };
@@ -373,15 +402,19 @@
   $('selJeu').addEventListener('change', function () { choisir(jeux.find(function (j) { return j.id === $('selJeu').value; })); message(''); });
   // Bouton (et non <label for>) : atteignable au clavier, il ouvre le choix du fichier.
   $('btnAuto').addEventListener('click', function () {
-    var p = DemoAuto.proposer(courant.lignes); courant.tuiles = p.tuiles; garderConfig(courant); message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
+    var p = DemoAuto.proposer(courant.lignes); courant.tuiles = p.tuiles; garderConfig(courant);
+      message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
   });
   // Retour aux tuiles d'origine du jeu (A / B / C), avec « Annuler ».
   $('btnOrigine').addEventListener('click', function () {
-    var jeu = courant, avant = { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs, derivees: jeu.derivees, champs: jeu.champs, retirees: jeu.retirees }, o = JSON.parse(ORIGINE[jeu.id]);
-    jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; jeu.derivees = o.derivees; jeu.champs = o.champs; jeu.retirees = o.retirees; appliquerDerivees(jeu); analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu();
+    var jeu = courant, avant = { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs, derivees: jeu.derivees, champs: jeu.champs,
+      retirees: jeu.retirees }, o = JSON.parse(ORIGINE[jeu.id]);
+    jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; jeu.derivees = o.derivees; jeu.champs = o.champs; jeu.retirees = o.retirees;
+      appliquerDerivees(jeu); analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu();
     message('Tuiles d’origine rétablies.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
-      jeu.tuiles = avant.tuiles; jeu.selecteurs = avant.selecteurs; jeu.derivees = avant.derivees; jeu.champs = avant.champs; jeu.retirees = avant.retirees; appliquerDerivees(jeu);
+      jeu.tuiles = avant.tuiles; jeu.selecteurs = avant.selecteurs; jeu.derivees = avant.derivees; jeu.champs = avant.champs;
+        jeu.retirees = avant.retirees; appliquerDerivees(jeu);
       if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
     } });
   });
@@ -393,7 +426,8 @@
   $('ongletsPage').addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); fondsEchec = {}; rendu(); document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
+    onglet = onglet === 'graphes' ? 'tableau' : 'graphes'; retenir('onglet', onglet); fondsEchec = {}; rendu();
+      document.querySelector('#ongletsPage [role="tab"][aria-selected="true"]').focus();
   });
   // Thème : celui choisi (bouton, gardé) ; sinon celui du système, suivi en direct tant qu'aucun choix n'est gardé.
   var themeSysteme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -414,7 +448,8 @@
     });
   }
   $('selPalette').innerHTML = form.optionsPalette('Couleurs des tuiles');
-  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage; form.apercu($('apercuPalette'), palettePage); $('lblDico').hidden = !palettePage; }
+  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage;
+    form.apercu($('apercuPalette'), palettePage); $('lblDico').hidden = !palettePage; }
   $('selPalette').addEventListener('change', function () { palette(this.value); retenir('palette', palettePage); rendu(); });
   $('chkDico').addEventListener('change', function () { garderDico = this.checked; retenir('couleursDico', garderDico); rendu(); });
   $('choixCols').addEventListener('click', function (e) {
@@ -425,7 +460,8 @@
   // Reprise des préférences (valeurs inconnues ignorées)
   if (prefs.theme === 'dark' || prefs.theme === 'light') theme(prefs.theme);
   else if (themeSysteme) theme(themeSysteme.matches ? 'dark' : 'light');
-  if (themeSysteme && themeSysteme.addEventListener) themeSysteme.addEventListener('change', function (e) { if (prefs.theme !== 'dark' && prefs.theme !== 'light') theme(e.matches ? 'dark' : 'light'); });
+  if (themeSysteme && themeSysteme.addEventListener) themeSysteme.addEventListener('change',
+    function (e) { if (prefs.theme !== 'dark' && prefs.theme !== 'light') theme(e.matches ? 'dark' : 'light'); });
   if (['1', '2', '3'].indexOf(String(prefs.cols)) >= 0) colonnes(prefs.cols);
   if (typeof prefs.palette === 'string') palette(prefs.palette);
   if (prefs.couleursDico === false) { garderDico = false; $('chkDico').checked = false; }

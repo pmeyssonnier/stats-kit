@@ -87,7 +87,8 @@
       else l += ch;
     }
     if (l.trim() && echant.length < 20) echant.push(l);
-    function compte(ligne, c) { var n = 1, g = false; for (var k = 0; k < ligne.length; k++) { if (ligne[k] === '"') g = !g; else if (!g && ligne[k] === c) n++; } return n; }
+    function compte(ligne, c) { var n = 1, g = false;
+      for (var k = 0; k < ligne.length; k++) { if (ligne[k] === '"') g = !g; else if (!g && ligne[k] === c) n++; } return n; }
     var choix = [';', '\t', ','].map(function (c, rang) {
       var n = echant.map(function (x) { return compte(x, c); }), tete = n[0] || 1;
       var regulier = n.filter(function (x) { return x === tete; }).length;
@@ -127,7 +128,8 @@
     rangs.forEach(function (x) {
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
-      if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80); else ignorees++; return; }
+      if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80);
+        else ignorees++; return; }
       if (genre === 'champ') {   // dictionnaire du jeu : une ligne par colonne réglée
         var e = obj && typeof obj === 'object' && typeof obj.champ === 'string' ? Object.assign({}, obj) : null, un = {};
         if (e) { delete e.champ; un[obj.champ] = e; }
@@ -151,9 +153,11 @@
       if (k.charAt(0) === '!') return;
       var c = ws[k], p = null;
       if (c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) p = XLSX.SSF.parse_date_code(c.v, { date1904: date1904 });
-      else if (c.t === 'd' && c.v instanceof Date && !isNaN(c.v)) p = { y: c.v.getFullYear(), m: c.v.getMonth() + 1, d: c.v.getDate(), H: c.v.getHours(), M: c.v.getMinutes() };
+      else if (c.t === 'd' && c.v instanceof Date && !isNaN(c.v)) p = { y: c.v.getFullYear(), m: c.v.getMonth() + 1, d: c.v.getDate(),
+        H: c.v.getHours(), M: c.v.getMinutes() };
       if (!p || !p.y) return;
-      c.t = 's'; c.v = p.y + '-' + deux(p.m) + '-' + deux(p.d) + (p.H || p.M ? ' ' + deux(p.H) + ':' + deux(p.M) : ''); delete c.w; delete c.z;   // sans format : lue comme texte
+      // sans format : lue comme texte
+      c.t = 's'; c.v = p.y + '-' + deux(p.m) + '-' + deux(p.d) + (p.H || p.M ? ' ' + deux(p.H) + ':' + deux(p.M) : ''); delete c.w; delete c.z;
     });
   }
 
@@ -228,7 +232,8 @@
         if (!noms.length) return [];
         if (noms.length === 1 || !choix.reunir) {
           return noms.map(function (n) {
-            var f = lues[n], r = { nom: noms.length === 1 && n === c.principale ? nom : nom + ' — ' + n, colonnes: f.colonnes, lignes: f.lignes, ignorees: 0, feuille: n };
+            var f = lues[n], r = { nom: noms.length === 1 && n === c.principale ? nom : nom + ' — ' + n, colonnes: f.colonnes, lignes: f.lignes,
+              ignorees: 0, feuille: n };
             return n === c.principale ? appliquerConfig(c.wb, r) : r;   // la configuration vaut pour la feuille principale, seule ou avec d'autres
           });
         }
@@ -242,7 +247,8 @@
             var o = {}; o[colF] = n; cols.forEach(function (h) { o[h] = Object.prototype.hasOwnProperty.call(l, h) ? l[h] : ''; }); lignes.push(o);
           });
         });
-        return [{ nom: nom + ' — ' + (noms.length <= 3 ? noms.join(' + ') : noms.length + ' feuilles'), colonnes: [colF].concat(cols), lignes: lignes, ignorees: 0, feuilles: noms }];
+        return [{ nom: nom + ' — ' + (noms.length <= 3 ? noms.join(' + ') : noms.length + ' feuilles'), colonnes: [colF].concat(cols),
+          lignes: lignes, ignorees: 0, feuilles: noms }];
       });
     });
   }
@@ -289,10 +295,12 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
     var conf = [['genre', 'json', 'resume']]
       .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
-      .concat(tuilesPropres(jeu).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))   // pas celles d'un autre jeu
+      // pas celles d'un autre jeu
+      .concat(tuilesPropres(jeu).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
-      .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; }).map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
+      .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; })
+        .map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
     var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
     var h = feuilleHier(jeu);
@@ -312,5 +320,6 @@
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
   }
 
-  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv, separateur: separateur, exporterXlsx: exporterXlsx, tuilesPropres: tuilesPropres, chargerXlsx: chargerXlsx };
+  root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv,
+    separateur: separateur, exporterXlsx: exporterXlsx, tuilesPropres: tuilesPropres, chargerXlsx: chargerXlsx };
 })(typeof window !== 'undefined' ? window : globalThis);

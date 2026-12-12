@@ -53,7 +53,8 @@
     //   niveauDetail : le champ « Détail » est un niveau du graphique (Sankey), pas un détail au clic ;
     //   colonnes / reglages : clés propres au type, colonnes { champ } (gardées à la modification si la colonne ne change pas) ou
     //     valeurs simples (celles du formulaire) ; les clés des autres types sont retirées de la tuile.
-    function autreQue(nom, v) { return v.serie && v.serie === v.dim ? nom + ' : la série doit être une autre colonne que la dimension (« ' + v.dim + ' »).' : ''; }
+    function autreQue(nom, v) { return v.serie && v.serie === v.dim ? nom + ' : la série doit être une autre colonne que la dimension (« ' + v.dim
+      + ' »).' : ''; }
     function sansTitre(v) { return !v.titre; }
     function axes(extra) {   // axe horizontal : toutes les valeurs (pas de « top N »), triées ; série = une courbe / couche par valeur
       return { dim: 'Axe horizontal',
@@ -170,13 +171,15 @@
         },
         ecrire: function (t) {
           var niv = t.niveaux || [];
-          return { dim: niv.length ? (niv[0] || {}).champ : (t.dimension || {}).champ, dim2: niv[1] ? niv[1].champ : '', serie: t.series ? t.series.champ : '', detail: detailDeTuile(t) };
+          return { dim: niv.length ? (niv[0] || {}).champ : (t.dimension || {}).champ, dim2: niv[1] ? niv[1].champ : '',
+            serie: t.series ? t.series.champ : '', detail: detailDeTuile(t) };
         } },
       heatmap: croise('Heatmap'),
       croise: croise('Tableau croisé'),
       lignes: axes(),
       aires: axes(function (t, v) {
-        if (t.series && v.mes !== 'compte' && v.mes !== 'somme') return 'Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.';
+        if (t.series && v.mes !== 'compte'
+          && v.mes !== 'somme') return 'Aires empilées : les couches s’additionnent — choisissez « Nombre de lignes » ou « Somme », ou retirez la série.';
         return '';
       }),
       combine: axes(function (t) {
@@ -201,7 +204,8 @@
           v.det = '';   // le détail est le 3ᵉ niveau, pas un détail au clic
           return '';
         },
-        ecrire: function (t) { var niv = t.niveaux || []; return { dim: (niv[0] || {}).champ, serie: (niv[1] || {}).champ || '', detail: (niv[2] || {}).champ || '' }; } },
+        ecrire: function (t) { var niv = t.niveaux || [];
+          return { dim: (niv[0] || {}).champ, serie: (niv[1] || {}).champ || '', detail: (niv[2] || {}).champ || '' }; } },
       barres: categories(12, 'toutes'),
       'barres-empilees': categories(12, 'toutes', true),
       barres100: categories(12, 'toutes'),   // barres en % : chaque barre se partage entre les valeurs de la série
@@ -212,7 +216,8 @@
     };
     function detailDeTuile(t) { return t.detail && t.detail.dimension ? t.detail.dimension.champ : ''; }
     // Colonnes à montrer dans Dimension, Série, Détail (et 2ᵉ dimension) pour une tuile : selon son type.
-    function colonnesDe(t) { var F = forme(t.type); return F.ecrire ? F.ecrire(t) : { dim: (t.dimension || {}).champ, serie: t.series ? t.series.champ : '', detail: detailDeTuile(t) }; }
+    function colonnesDe(t) { var F = forme(t.type);
+      return F.ecrire ? F.ecrire(t) : { dim: (t.dimension || {}).champ, serie: t.series ? t.series.champ : '', detail: detailDeTuile(t) }; }
     function forme(type) { return Object.prototype.hasOwnProperty.call(FORMES, type) ? FORMES[type] : categories(12); }
     function libelle(x, e, defaut) { return typeof x === 'function' ? x(e) : x || defaut; }
     // Clés propres à un type (union de toutes les formes) : retirées d'une tuile dont le nouveau type ne les écrit pas.

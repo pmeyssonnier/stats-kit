@@ -3,7 +3,8 @@
  *     const { ouvrirDemo, choisirJeu, importerCsv, CSV, tuile } = require('./_demo');
  *     const { b, ctx, p, srv, errs, etat, URL_DEMO, dir, fin } = await ouvrirDemo();
  * Page neuve (1280 × 900, téléchargements acceptés) sur demo/index.html, tuiles du jeu A dessinées, fonds de carte chargés ; erreurs JS et console
- * collectées dans errs ; choisirJeu(p, 'C') et importerCsv(p) : état de départ d'une suite (un jeu livré, ou le CSV importé) ; dir : dossier temporaire (fichiers exportés). fin() vérifie « aucune erreur JS », ferme le navigateur et le serveur, puis affiche le bilan.
+ * collectées dans errs ; choisirJeu(p, 'C') et importerCsv(p) : état de départ d'une suite (un jeu livré, ou le CSV importé) ; dir : dossier temporaire
+ * (fichiers exportés). fin() vérifie « aucune erreur JS », ferme le navigateur et le serveur, puis affiche le bilan.
  */
 const { chromium, serve, EXEC, A, bilan } = require('./_harness');
 const fs = require('fs');
@@ -12,7 +13,8 @@ const os = require('os');
 
 // CSV fictif (60 logements) pour l'import : nombres « 12,5 », codes « 0470… » à garder en texte
 const CSV = 'ville;type;surface;loyer;chambres;code\n' + Array.from({ length: 60 }, (_, i) =>
-  [['Liège', 'Namur', 'Gand', 'Mons'][i % 4], ['Appartement', 'Maison'][i % 2], 30 + (i * 37) % 160, (450 + (i * 53) % 1400) + ',5', 1 + i % 4, '0470' + (100 + i)].join(';')).join('\n');
+  [['Liège', 'Namur', 'Gand', 'Mons'][i % 4], ['Appartement', 'Maison'][i % 2], 30 + (i * 37) % 160, (450 + (i * 53) % 1400) + ',5', 1 + i % 4,
+    '0470' + (100 + i)].join(';')).join('\n');
 
 async function choisirJeu(p, id) {
   await p.selectOption('#selJeu', id);
@@ -38,9 +40,12 @@ async function ouvrirDemo(opts) {
     await p.evaluate(() => Promise.all(Object.keys(DemoCartes.CATALOGUE).map(DemoCartes.charger)));
     await p.waitForFunction(() => !document.querySelector('#grille .attente-fond'));
   }
-  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length, kpis: document.querySelectorAll('#grille .carte-kpi').length,   // graphiques, tuiles KPI
+  // graphiques, tuiles KPI
+  const etat = () => p.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length,
+    kpis: document.querySelectorAll('#grille .carte-kpi').length,
    
-    resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value, msg: document.getElementById('message').textContent }));
+    resume: document.getElementById('resume').textContent, jeu: document.getElementById('selJeu').value,
+      msg: document.getElementById('message').textContent }));
   const fin = async () => {
     A(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' → ' + errs.join(' | ') : ''));
     await b.close(); if (srv.close) srv.close();

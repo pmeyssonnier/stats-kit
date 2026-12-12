@@ -25,7 +25,8 @@
     if (type === 'moyenne') return vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
     if (type === 'min') return minListe(vals);
     if (type === 'max') return maxListe(vals);
-    if (type === 'mediane') { vals.sort(function (a, b) { return a - b; }); var k = vals.length >> 1; return vals.length % 2 ? vals[k] : (vals[k - 1] + vals[k]) / 2; }
+    if (type === 'mediane') { vals.sort(function (a, b) { return a - b; }); var k = vals.length >> 1;
+      return vals.length % 2 ? vals[k] : (vals[k - 1] + vals[k]) / 2; }
     return null;
   }
 
@@ -229,6 +230,7 @@
       }
       flux.push(f);
     }
-    return { colonnes: colonnes, flux: flux, total: gardees.reduce(function (t, r) { return t + poids(r); }, 0), negatif: gardees.some(function (r) { return poids(r) < 0; }) };
+    return { colonnes: colonnes, flux: flux, total: gardees.reduce(function (t, r) { return t + poids(r); }, 0),
+      negatif: gardees.some(function (r) { return poids(r) < 0; }) };
   }
 

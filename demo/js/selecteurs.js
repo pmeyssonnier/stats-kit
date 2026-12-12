@@ -62,12 +62,15 @@
       var cle = '\u0002' + jeu.id + SEP + a.map(cleSel).join(SEP);
       return cacheFiltre[cle] || (cacheFiltre[cle] = filtrer(jeu.lignes, a));
     }
-    function resumeValeurs(v, n) { return !v || !v.length ? 'toutes' : v.length <= n ? v.join(', ') : v.slice(0, n - 1).join(', ') + ' + ' + (v.length - n + 1) + ' autres'; }
-    function resumeSel(s, n) { var ch = champs(), nv = niveaux(s); return resumeValeurs(chemins(s).map(function (c) { return libVal(ch, nv[c.length - 1], c[c.length - 1]); }), n); }
+    function resumeValeurs(v, n) { return !v || !v.length ? 'toutes' : v.length <= n ? v.join(', ') : v.slice(0, n - 1).join(', ') + ' + '
+      + (v.length - n + 1) + ' autres'; }
+    function resumeSel(s, n) { var ch = champs(), nv = niveaux(s);
+      return resumeValeurs(chemins(s).map(function (c) { return libVal(ch, nv[c.length - 1], c[c.length - 1]); }), n); }
     // Arbre des valeurs (toutes les lignes) ; n = nombre de lignes une fois appliqués les AUTRES sélecteurs (0 : grisée).
     function trier(a, b) { return a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'fr', { numeric: true }); }
     function arbre(s) {
-      var nv = niveaux(s), autres = actifs().filter(function (x) { return x !== s; }), base = autres.length ? filtrer(ctx.courant().lignes, autres) : ctx.courant().lignes;
+      var nv = niveaux(s), autres = actifs().filter(function (x) { return x !== s; }),
+        base = autres.length ? filtrer(ctx.courant().lignes, autres) : ctx.courant().lignes;
       var racine = { enfants: new Map() }, compter = function (r, plus) {
         var nd = racine; nv.forEach(function (c) {
           var v = cleValeur(r[c]), e = nd.enfants.get(v); if (!e) { e = { v: v, n: 0, enfants: new Map() }; nd.enfants.set(v, e); }
@@ -88,10 +91,12 @@
     }
     // Liste (arbre) d'un sélecteur : nœuds dépliés seulement ; avec une recherche, les nœuds qui y répondent et leurs parents.
     function htmlListe(s, i, q) {
-      var nv = niveaux(s), choisis = new Set(chemins(s).map(function (c) { return c.join(SEP); })), ouverts = deplies[i] || new Set(), html = [], nb = 0, ch = champs();
+      var nv = niveaux(s), choisis = new Set(chemins(s).map(function (c) { return c.join(SEP); })), ouverts = deplies[i] || new Set(), html = [],
+        nb = 0, ch = champs();
       var sans = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
       var repond = function (nd, prof) {
-        return sans(nd.v).indexOf(q) >= 0 || sans(libVal(ch, nv[prof], nd.v)).indexOf(q) >= 0 || Array.from(nd.enfants.values()).some(function (e) { return repond(e, prof + 1); });
+        return sans(nd.v).indexOf(q) >= 0 || sans(libVal(ch, nv[prof], nd.v)).indexOf(q) >= 0
+          || Array.from(nd.enfants.values()).some(function (e) { return repond(e, prof + 1); });
       };
       var noeud = function (nd, chemin, prof, couvert) {
         if (nb >= MAX_VALEURS * 2 || (q && !repond(nd, prof))) return;
@@ -100,8 +105,10 @@
         var mixte = !coche && Array.from(choisis).some(function (k) { return k.indexOf(cle + SEP) === 0; });
         var ouvert = !feuille && (ouverts.has(cle) || (!!q && Array.from(nd.enfants.values()).some(function (e) { return repond(e, prof + 1); })));
         html.push('<div class="sel-noeud" style="--niv:' + prof + '">'
-          + (feuille ? '<span class="sel-pli"></span>' : '<button type="button" class="sel-pli" data-pli="' + esc(cle) + '" aria-expanded="' + ouvert + '" aria-label="' + (ouvert ? 'Replier' : 'Déplier') + ' ' + esc(libVal(ch, nv[prof], nd.v)) + '">' + (ouvert ? '▾' : '▸') + '</button>')
-          + '<label class="sel-v' + (nd.n ? '' : ' sel-zero') + '"><input type="checkbox" data-v="' + esc(nd.v) + '" data-chemin="' + esc(JSON.stringify(chemin)) + '"' + (coche ? ' checked' : '') + (mixte ? ' data-mixte' : '') + '> <span>'
+          + (feuille ? '<span class="sel-pli"></span>' : '<button type="button" class="sel-pli" data-pli="' + esc(cle) + '" aria-expanded="' + ouvert
+            + '" aria-label="' + (ouvert ? 'Replier' : 'Déplier') + ' ' + esc(libVal(ch, nv[prof], nd.v)) + '">' + (ouvert ? '▾' : '▸') + '</button>')
+          + '<label class="sel-v' + (nd.n ? '' : ' sel-zero') + '"><input type="checkbox" data-v="' + esc(nd.v) + '" data-chemin="'
+            + esc(JSON.stringify(chemin)) + '"' + (coche ? ' checked' : '') + (mixte ? ' data-mixte' : '') + '> <span>'
           + esc(libVal(ch, nv[prof], nd.v)) + '</span> <small>' + nd.n.toLocaleString('fr-BE') + '</small></label></div>');
         if (ouvert) enfantsTries(nd, nv[prof + 1]).forEach(function (e) { noeud(e, chemin.concat([e.v]), prof + 1, coche); });
       };
@@ -134,7 +141,8 @@
     // (pays / iso3 / capitale : une valeur de l'une = une de l'autre) comptées une fois.
     function colonnesSel() {
       var pris = (ctx.courant().selecteurs || []).map(cleSel);
-      return ctx.analyse().filter(function (c) { return pris.indexOf(c.nom) < 0 && c.genre !== 'vide' && c.distincts <= MAX_VALEURS && (c.genre !== 'nombre' || c.distincts <= 60); });
+      return ctx.analyse().filter(function (c) { return pris.indexOf(c.nom) < 0 && c.genre !== 'vide' && c.distincts <= MAX_VALEURS
+        && (c.genre !== 'nombre' || c.distincts <= 60); });
     }
     var cacheHier = new WeakMap();
     function hierarchies() {
@@ -149,7 +157,8 @@
       var L = ctx.courant().lignes.length > 50000 ? ctx.courant().lignes.slice(0, 50000) : ctx.courant().lignes;
       var depend = function (enf, par) {   // chaque valeur de « enf » a une seule valeur de « par »
         var m = new Map();
-        return L.every(function (r) { var e = cleValeur(r[enf]), p = cleValeur(r[par]), v = m.get(e); if (v === undefined) { m.set(e, p); return true; } return v === p; });
+        return L.every(function (r) { var e = cleValeur(r[enf]), p = cleValeur(r[par]), v = m.get(e);
+          if (v === undefined) { m.set(e, p); return true; } return v === p; });
       };
       var jumelle = {}, long = function (c) { var t = 0; L.slice(0, 200).forEach(function (r) { t += cleValeur(r[c.nom]).length; }); return t; };
       cols.forEach(function (a, i) { cols.slice(0, i).forEach(function (b) {
@@ -175,36 +184,47 @@
       // état à garder d'un rendu à l'autre : sélecteur ouvert, recherche, défilement de la liste, élément sous le focus
       var ouv = b.querySelector('details[open]'), io = ouv ? ouv.dataset.i : null, rech = ouv ? ouv.querySelector('.sel-cherche').value : '';
       var defil = ouv ? ouv.querySelector('.sel-liste').scrollTop : 0, ae = document.activeElement, foc = null;
-      if (ae && b.contains(ae)) foc = ae.dataset.chemin != null ? '[data-chemin="' + CSS.escape(ae.dataset.chemin) + '"]' : ae.dataset.pli != null ? '[data-pli="' + CSS.escape(ae.dataset.pli) + '"]'
+      if (ae && b.contains(ae)) foc = ae.dataset.chemin != null ? '[data-chemin="' + CSS.escape(ae.dataset.chemin) + '"]' : ae.dataset.pli != null
+        ? '[data-pli="' + CSS.escape(ae.dataset.pli) + '"]'
         : ae.dataset.cible ? '[data-cible="' + ae.dataset.cible + '"]'
-        : ae.name ? '[name="' + ae.name + '"][value="' + ae.value + '"]' : ae.id ? '#' + ae.id : ae.matches('summary') ? 'summary' : ae.className ? '.' + ae.className.split(' ').join('.') : null;
+        : ae.name ? '[name="' + ae.name + '"][value="' + ae.value + '"]' : ae.id ? '#' + ae.id : ae.matches('summary') ? 'summary' : ae.className
+          ? '.' + ae.className.split(' ').join('.') : null;
       if (aOuvrir != null) { io = String(aOuvrir); rech = ''; defil = 0; foc = '.sel-cherche'; aOuvrir = null; }   // sélecteur qu'on vient d'ajouter
       var html = sels.map(function (s, i) {
         var nom = nomSel(s), n = chemins(s).length, choix = s.portee === 'choix', ici = String(i) === io;
         var cibles = function (genre, liste) {
           return liste.map(function (o, k) {
             var dedans = !(o.horsSelecteurs || []).includes(cleSel(s));
-            return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> ' + (o.type === 'kpi' ? 'KPI ' : '') + esc(o.titre || o.type) + '</label>';
+            return '<label><input type="checkbox" data-cible="' + genre + ':' + k + '"' + (dedans ? ' checked' : '') + '> '
+              + (o.type === 'kpi' ? 'KPI ' : '') + esc(o.titre || o.type) + '</label>';
           }).join('');
         };
         return '<details class="sel' + (n ? ' sel-actif' : '') + (s.niveaux ? ' sel-hier' : '') + '" data-i="' + i + '"' + (ici ? ' open' : '') + '>'
-          + '<summary aria-label="Sélecteur ' + esc(nom) + ' : ' + esc(resumeSel(s, 3)) + (choix ? ' (tuiles choisies)' : '') + '"><span class="sel-nom">' + esc(nom) + '</span> <span class="sel-val">'
-          + esc(n ? resumeSel(s, 2) : 'Toutes') + '</span>' + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles choisies">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
+          + '<summary aria-label="Sélecteur ' + esc(nom) + ' : ' + esc(resumeSel(s, 3)) + (choix ? ' (tuiles choisies)' : '')
+            + '"><span class="sel-nom">' + esc(nom) + '</span> <span class="sel-val">'
+          + esc(n ? resumeSel(s, 2) : 'Toutes') + '</span>'
+            + (choix ? ' <span class="sel-portee" title="S’applique aux tuiles choisies">◧</span>' : '') + ' <span aria-hidden="true">▾</span></summary>'
           + '<div class="sel-pop" role="group" aria-label="Valeurs de ' + esc(nom) + '">'
-          + '<div class="sel-outils"><input type="search" class="sel-cherche" placeholder="Rechercher…" aria-label="Rechercher une valeur de ' + esc(nom) + '" value="' + (ici ? esc(rech) : '') + '">'
+          + '<div class="sel-outils"><input type="search" class="sel-cherche" placeholder="Rechercher…" aria-label="Rechercher une valeur de '
+            + esc(nom) + '" value="' + (ici ? esc(rech) : '') + '">'
           + '<button type="button" class="lien sel-effacer" data-sel-effacer' + (n ? '' : ' disabled') + '>Tout effacer</button></div>'
           + '<div class="sel-liste">' + (ici ? htmlListe(s, i, rech) : '') + '</div>'
           + '<fieldset class="sel-portee-choix"><legend>S’applique à</legend>'
           + '<label><input type="radio" name="portee' + i + '" value="page"' + (choix ? '' : ' checked') + '> toute la page</label>'
           + '<label><input type="radio" name="portee' + i + '" value="choix"' + (choix ? ' checked' : '') + '> des tuiles choisies</label>'
           + (choix ? '<div class="sel-cibles">' + cibles('tuile', ctx.courant().tuiles) + '</div>' : '') + '</fieldset>'
-          + '<div class="sel-pied"><button type="button" class="lien" data-sel-niveaux>' + (s.niveaux ? '🌳 Niveaux…' : '🌳 En faire une hiérarchie…') + '</button>'
+          + '<div class="sel-pied"><button type="button" class="lien" data-sel-niveaux>' + (s.niveaux ? '🌳 Niveaux…' : '🌳 En faire une hiérarchie…')
+            + '</button>'
           + '<button type="button" class="lien sel-retirer" data-sel-retirer>✕ Retirer le sélecteur</button></div></div></details>';
       }).join('');
       var cols = colonnesSel(), hier = hierarchies();
       html += '<select id="selAjout" class="sel-ajout" aria-label="Ajouter un sélecteur"><option value="">Ajouter un sélecteur…</option><option value="__hier">Créer une hiérarchie…</option>'
-        + (hier.length ? '<optgroup label="Hiérarchies">' + hier.map(function (h) { return '<option value="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</option>'; }).join('') + '</optgroup>' : '')
-        + (cols.length ? '<optgroup label="Colonnes">' + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; }).join('') + '</optgroup>' : '') + '</select>';
+        + (hier.length ? '<optgroup label="Hiérarchies">'
+          + hier.map(function (h) { return '<option value="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</option>'; }).join('')
+            + '</optgroup>' : '')
+        + (cols.length ? '<optgroup label="Colonnes">'
+          + cols.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + ' (' + c.distincts + ' valeurs)</option>'; })
+            .join('') + '</optgroup>' : '') + '</select>';
       b.innerHTML = html;
       marquerMixtes(b);
       var nouv = io != null ? b.querySelector('details[data-i="' + io + '"]') : null;
@@ -228,7 +248,8 @@
         if (el.value === '__hier') { el.value = ''; ouvrirHier(null); return; }
         var nouveau = el.value.charAt(0) === '[' ? { niveaux: JSON.parse(el.value), chemins: [] } : { champ: el.value, valeurs: [] };
         ctx.courant().selecteurs = (ctx.courant().selecteurs || []).concat([nouveau]); ctx.garderConfig(ctx.courant());
-        aOuvrir = ctx.courant().selecteurs.length - 1; ctx.rendu(); majListe($('selecteurs').querySelector('details[data-i="' + (ctx.courant().selecteurs.length - 1) + '"]')); return;
+        aOuvrir = ctx.courant().selecteurs.length - 1; ctx.rendu();
+          majListe($('selecteurs').querySelector('details[data-i="' + (ctx.courant().selecteurs.length - 1) + '"]')); return;
       }
       if (!s) return;
       var nom = cleSel(s);
@@ -243,13 +264,15 @@
         apresSel();
       }
     });
-    function retirerHors(o, champ) { if (!o.horsSelecteurs) return; o.horsSelecteurs = o.horsSelecteurs.filter(function (c) { return c !== champ; }); if (!o.horsSelecteurs.length) delete o.horsSelecteurs; }
+    function retirerHors(o, champ) { if (!o.horsSelecteurs) return; o.horsSelecteurs = o.horsSelecteurs.filter(function (c) { return c !== champ; });
+      if (!o.horsSelecteurs.length) delete o.horsSelecteurs; }
     $('selecteurs').addEventListener('input', function (e) { if (e.target.classList.contains('sel-cherche')) majListe(e.target.closest('details')); });
     $('selecteurs').addEventListener('click', function (e) {
       var el = e.target.closest('button'), s = el && selDe(el); if (!s) return;
       if (el.dataset.pli != null) {   // ▸ / ▾ : déplier ou replier un nœud de l'arbre
         var d = el.closest('details'), i = +d.dataset.i, o = deplies[i] || (deplies[i] = new Set()), k = el.dataset.pli;
-        if (el.getAttribute('aria-expanded') === 'true') { o.delete(k); Array.from(o).forEach(function (x) { if (x.indexOf(k + SEP) === 0) o.delete(x); }); } else o.add(k);
+        if (el.getAttribute('aria-expanded') === 'true') { o.delete(k); Array.from(o)
+          .forEach(function (x) { if (x.indexOf(k + SEP) === 0) o.delete(x); }); } else o.add(k);
         majListe(d); var b2 = d.querySelector('[data-pli="' + CSS.escape(k) + '"]'); if (b2) b2.focus();
       } else if (el.hasAttribute('data-sel-niveaux')) ouvrirHier(s);
       else if (el.hasAttribute('data-sel-effacer')) { fixerChemins(s, []); apresSel(); }
@@ -257,7 +280,8 @@
         var i2 = ctx.courant().selecteurs.indexOf(s), jeu = ctx.courant(), nom = cleSel(s);
         ctx.courant().selecteurs.splice(i2, 1); deplies = {}; ctx.courant().tuiles.forEach(function (o2) { retirerHors(o2, nom); }); apresSel();
         ctx.message('Sélecteur « ' + nom + ' » retiré.', 'ok', { libelle: 'Annuler', fn: function () {
-          if (ctx.courant() !== jeu) ctx.choisir(jeu); jeu.selecteurs.splice(i2, 0, s); ctx.garderConfig(jeu); ctx.rendu(); ctx.message('Sélecteur rétabli.', 'ok');
+          if (ctx.courant() !== jeu) ctx.choisir(jeu); jeu.selecteurs.splice(i2, 0, s); ctx.garderConfig(jeu); ctx.rendu();
+            ctx.message('Sélecteur rétabli.', 'ok');
         } });
       }
     });
@@ -267,7 +291,9 @@
       $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { if (d !== e.target) d.open = false; });
       if (!e.target.querySelector('.sel-liste').children.length) majListe(e.target);
     }, true);
-    document.addEventListener('click', function (e) { if (e.target.isConnected && !e.target.closest('#selecteurs, #dlgHier')) $('selecteurs').querySelectorAll('details[open]').forEach(function (d) { d.open = false; }); });
+    document.addEventListener('click',
+      function (e) { if (e.target.isConnected && !e.target.closest('#selecteurs, #dlgHier')) $('selecteurs').querySelectorAll('details[open]')
+        .forEach(function (d) { d.open = false; }); });
     $('selecteurs').addEventListener('keydown', function (e) {
       var d = e.target.closest('details[open]'); if (e.key !== 'Escape' || !d) return;
       e.preventDefault(); d.open = false; d.querySelector('summary').focus();
@@ -278,13 +304,15 @@
     // Aperçu et avertissements : niveau plus détaillé au-dessus d'un plus large ; valeurs rangées sous plusieurs parents (permis :
     // elles apparaissent sous chacun). Modifier garde les choix des niveaux inchangés en tête ; un seul niveau = sélecteur simple.
     var hierEdite = null, hierNiv = [], retourHier = null;
-    function colonnesHier() { return ctx.analyse().filter(function (c) { return c.genre !== 'vide' && c.distincts <= MAX_VALEURS && (c.genre !== 'nombre' || c.distincts <= 60); }); }
+    function colonnesHier() { return ctx.analyse()
+      .filter(function (c) { return c.genre !== 'vide' && c.distincts <= MAX_VALEURS && (c.genre !== 'nombre' || c.distincts <= 60); }); }
     function ouvrirHier(s) {
       hierEdite = s || null; hierNiv = s ? niveaux(s).slice() : ['', ''];
       if (s && hierNiv.length < 2) hierNiv.push('');   // sélecteur d'une colonne : on lui propose un niveau en dessous
       $('hierTitre').textContent = s ? 'Niveaux du sélecteur' : 'Créer une hiérarchie'; $('hierOk').textContent = s ? 'Appliquer' : 'Créer';
       retourHier = document.activeElement; dessinerHier(); $('dlgHier').showModal();
-      var vide = $('hierNiveaux').querySelector('select:not([data-plein])'); ($('hierNiveaux').querySelector('select') && (vide || $('hierNiveaux').querySelector('select'))).focus();
+      var vide = $('hierNiveaux').querySelector('select:not([data-plein])');
+        ($('hierNiveaux').querySelector('select') && (vide || $('hierNiveaux').querySelector('select'))).focus();
     }
     function minNiveaux() { return hierEdite ? 1 : 2; }
     function verifierHier() {
@@ -293,38 +321,50 @@
       if (nv.some(function (n) { return !n; })) return { ok: false, texte: 'Choisissez une colonne pour chaque niveau (ou retirez-le avec ✕).' };
       if (nv.length < minNiveaux()) return { ok: false, texte: 'Une hiérarchie a au moins deux niveaux.' };
       var cle = nv.join(' › ');
-      if ((ctx.courant().selecteurs || []).some(function (s) { return s !== hierEdite && cleSel(s) === cle; })) return { ok: false, texte: 'Ce sélecteur existe déjà.' };
+      if ((ctx.courant().selecteurs || []).some(function (s) { return s !== hierEdite && cleSel(s) === cle; })) return { ok: false,
+        texte: 'Ce sélecteur existe déjà.' };
       var L = ctx.courant().lignes.length > 50000 ? ctx.courant().lignes.slice(0, 50000) : ctx.courant().lignes;
       for (var k = 1; k < nv.length; k++) {
-        if (info[nv[k]].distincts < info[nv[k - 1]].distincts) avert.push('« ' + nv[k] + ' » (' + info[nv[k]].distincts + ' valeurs) est moins détaillé que « ' + nv[k - 1] + ' » (' + info[nv[k - 1]].distincts + ') : à mettre au-dessus ?');
+        if (info[nv[k]].distincts < info[nv[k - 1]].distincts) avert.push('« ' + nv[k] + ' » (' + info[nv[k]].distincts
+          + ' valeurs) est moins détaillé que « ' + nv[k - 1] + ' » (' + info[nv[k - 1]].distincts + ') : à mettre au-dessus ?');
         var m = new Map(), multi = new Set();
         L.forEach(function (r) {   // parent = chemin complet au-dessus (continent + niveau…), pas seulement le niveau juste au-dessus
           var e = cleValeur(r[nv[k]]), p = nv.slice(0, k).map(function (c) { return cleValeur(r[c]); }).join(SEP), v = m.get(e);
           if (v === undefined) m.set(e, p); else if (v !== p) multi.add(e);
         });
-        if (multi.size) avert.push(multi.size + ' valeur' + (multi.size > 1 ? 's' : '') + ' de « ' + nv[k] + ' » (ex. ' + Array.from(multi).slice(0, 2).join(', ') + ') sous plusieurs « ' + nv[k - 1] + ' » : elles apparaîtront sous chacun.');
+        if (multi.size) avert.push(multi.size + ' valeur' + (multi.size > 1 ? 's' : '') + ' de « ' + nv[k] + ' » (ex. '
+          + Array.from(multi).slice(0, 2).join(', ') + ') sous plusieurs « ' + nv[k - 1] + ' » : elles apparaîtront sous chacun.');
       }
       return { ok: true, texte: 'Aperçu : ' + nv.map(function (n) { return n + ' (' + info[n].distincts + ')'; }).join(' › '), avert: avert };
     }
     function dessinerHier() {
       var cols = colonnesHier(), n = hierNiv.length;
       $('hierNiveaux').innerHTML = hierNiv.map(function (v, k) {
-        return '<li class="hier-niv"><label><span class="hier-num">Niveau ' + (k + 1) + '</span><select data-k="' + k + '"' + (v ? ' data-plein' : '') + ' aria-label="Colonne du niveau ' + (k + 1) + '"><option value="">— colonne —</option>'
-          + cols.map(function (c) { return '<option value="' + esc(c.nom) + '"' + (c.nom === v ? ' selected' : '') + (c.nom !== v && hierNiv.indexOf(c.nom) >= 0 ? ' disabled' : '') + '>' + esc(c.nom) + ' (' + c.distincts + ')</option>'; }).join('') + '</select></label>'
+        return '<li class="hier-niv"><label><span class="hier-num">Niveau ' + (k + 1) + '</span><select data-k="' + k + '"'
+          + (v ? ' data-plein' : '') + ' aria-label="Colonne du niveau ' + (k + 1) + '"><option value="">— colonne —</option>'
+          + cols.map(function (c) { return '<option value="' + esc(c.nom) + '"' + (c.nom === v ? ' selected' : '')
+            + (c.nom !== v && hierNiv.indexOf(c.nom) >= 0 ? ' disabled' : '') + '>' + esc(c.nom) + ' (' + c.distincts + ')</option>'; }).join('')
+              + '</select></label>'
           + '<button type="button" class="hier-b" data-haut="' + k + '" aria-label="Monter le niveau ' + (k + 1) + '"' + (k ? '' : ' disabled') + '>↑</button>'
-          + '<button type="button" class="hier-b" data-bas="' + k + '" aria-label="Descendre le niveau ' + (k + 1) + '"' + (k < n - 1 ? '' : ' disabled') + '>↓</button>'
-          + '<button type="button" class="hier-b" data-suppr="' + k + '" aria-label="Retirer le niveau ' + (k + 1) + '"' + (n > minNiveaux() ? '' : ' disabled') + '>✕</button></li>';
+          + '<button type="button" class="hier-b" data-bas="' + k + '" aria-label="Descendre le niveau ' + (k + 1) + '"'
+            + (k < n - 1 ? '' : ' disabled') + '>↓</button>'
+          + '<button type="button" class="hier-b" data-suppr="' + k + '" aria-label="Retirer le niveau ' + (k + 1) + '"'
+            + (n > minNiveaux() ? '' : ' disabled') + '>✕</button></li>';
       }).join('');
       $('hierPlus').disabled = n >= 5;
       var sugg = hierEdite ? [] : hierarchies();
-      $('hierSugg').innerHTML = sugg.length ? 'Détectées dans les données : ' + sugg.map(function (h) { return '<button type="button" class="puce" data-sugg="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › ')) + '</button>'; }).join(' ') : '';
+      $('hierSugg').innerHTML = sugg.length ? 'Détectées dans les données : '
+        + sugg.map(function (h) { return '<button type="button" class="puce" data-sugg="' + esc(JSON.stringify(h)) + '">' + esc(h.join(' › '))
+          + '</button>'; }).join(' ') : '';
       $('hierSugg').hidden = !sugg.length;
       var v = verifierHier();
-      $('hierEtat').innerHTML = esc(v.texte) + (v.avert && v.avert.length ? '<ul class="hier-avert">' + v.avert.map(function (a) { return '<li>⚠ ' + esc(a) + '</li>'; }).join('') + '</ul>' : '');
+      $('hierEtat').innerHTML = esc(v.texte)
+        + (v.avert && v.avert.length ? '<ul class="hier-avert">' + v.avert.map(function (a) { return '<li>⚠ ' + esc(a) + '</li>'; }).join('') + '</ul>' : '');
       $('hierEtat').classList.toggle('erreur', !v.ok); $('hierOk').disabled = !v.ok;
     }
     function focusHier(sel) { var el = $('dlgHier').querySelector(sel); if (el && !el.disabled) el.focus(); }
-    $('hierNiveaux').addEventListener('change', function (e) { var k = +e.target.dataset.k; hierNiv[k] = e.target.value; dessinerHier(); focusHier('select[data-k="' + k + '"]'); });
+    $('hierNiveaux').addEventListener('change',
+      function (e) { var k = +e.target.dataset.k; hierNiv[k] = e.target.value; dessinerHier(); focusHier('select[data-k="' + k + '"]'); });
     $('dlgHier').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var d = b.dataset, k, t;
@@ -349,10 +389,12 @@
         delete s.champ; delete s.valeurs; delete s.niveaux; delete s.chemins;
         if (nv.length === 1) { s.champ = nv[0]; fixerChemins(s, garde); } else { s.niveaux = nv; s.chemins = garde; }
         var cle = cleSel(s);
-        ctx.courant().tuiles.forEach(function (o) { if (o.horsSelecteurs) o.horsSelecteurs = o.horsSelecteurs.map(function (h) { return h === vieux ? cle : h; }); });
+        ctx.courant().tuiles.forEach(function (o) { if (o.horsSelecteurs) o.horsSelecteurs = o.horsSelecteurs.map(function (h) { return h === vieux
+          ? cle : h; }); });
         i = ctx.courant().selecteurs.indexOf(s); deplies[i] = new Set(); aOuvrir = i;
       } else {
-        ctx.courant().selecteurs = (ctx.courant().selecteurs || []).concat([{ niveaux: nv, chemins: [] }]); i = ctx.courant().selecteurs.length - 1; aOuvrir = i;
+        ctx.courant().selecteurs = (ctx.courant().selecteurs || []).concat([{ niveaux: nv, chemins: [] }]); i = ctx.courant().selecteurs.length - 1;
+          aOuvrir = i;
       }
       $('dlgHier').close('oui'); ctx.garderConfig(ctx.courant()); ctx.rendu();
       majListe($('selecteurs').querySelector('details[data-i="' + i + '"]'));

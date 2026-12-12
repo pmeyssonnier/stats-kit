@@ -25,7 +25,8 @@
 
     // Suffixe aléatoire (8 caractères base 36) des identifiants de jeu et de lot
     function suffixe() {
-      var c = root.crypto && root.crypto.getRandomValues ? root.crypto.getRandomValues(new Uint32Array(2)) : [Math.random() * 4294967296, Math.random() * 4294967296];
+      var c = root.crypto && root.crypto.getRandomValues
+        ? root.crypto.getRandomValues(new Uint32Array(2)) : [Math.random() * 4294967296, Math.random() * 4294967296];
       return Array.prototype.map.call(c, function (x) { return ('000000' + (x >>> 0).toString(36)).slice(-4); }).join('');
     }
     // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
@@ -34,8 +35,11 @@
       ctx.retenir('nImport', ++nImport);
       do id = 'imp' + nImport + '-' + suffixe(); while (pris(id));
       var jeu = { id: id, n: nImport, nom: ctx.nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
-        lot: lot || null, description: 'Importé de « ' + fichier.name + ' »' + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.', lignes: r.lignes, colonnes: r.colonnes,
-        tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],   // feuille « configuration » présente : elle fait foi, même vide
+        lot: lot || null, description: 'Importé de « ' + fichier.name + ' »'
+          + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.',
+            lignes: r.lignes, colonnes: r.colonnes,
+        // feuille « configuration » présente : elle fait foi, même vide
+        tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],
         derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
       ctx.appliquerDerivees(jeu); ctx.jeux().push(jeu);
       return jeu;
@@ -46,7 +50,8 @@
         var d = $('dlgFeuilles'), retour = document.activeElement;
         $('feuListe').innerHTML = infos.map(function (f) {
           return '<li><label><input type="checkbox" value="' + esc(f.nom) + '"' + (f.nom === principale ? ' checked' : '') + (f.lignes ? '' : ' disabled') + '>'
-            + '<span>' + esc(f.nom) + '</span><span class="col-info">' + f.lignes.toLocaleString('fr-BE') + ' ligne' + (f.lignes > 1 ? 's' : '') + ' · ' + f.colonnes + ' colonne' + (f.colonnes > 1 ? 's' : '') + '</span></label></li>';
+            + '<span>' + esc(f.nom) + '</span><span class="col-info">' + f.lignes.toLocaleString('fr-BE') + ' ligne' + (f.lignes > 1 ? 's' : '')
+              + ' · ' + f.colonnes + ' colonne' + (f.colonnes > 1 ? 's' : '') + '</span></label></li>';
         }).join('');
         var cases = function () { return Array.prototype.slice.call($('feuListe').querySelectorAll('input:not(:disabled)')); };
         var etat = function () {
@@ -74,8 +79,11 @@
       var filtres = ctx.courant() === jeu ? sel.actifs() : [];
       if (!filtres.length) return { texte: '', action: null };
       return { texte: ' Filtre repris du fichier (' + filtres.map(function (s) { return sel.nom(s) + ' : ' + sel.resume(s, 3); }).join(' ; ') + ') : '
-          + sel.lignesPour(null).length.toLocaleString('fr-BE') + ' lignes affichées sur ' + jeu.lignes.length.toLocaleString('fr-BE') + ' dans « ' + jeu.nom + ' ».',
-        action: { libelle: 'Afficher toutes les lignes', fn: function () { if (ctx.courant() !== jeu) ctx.choisir(jeu); sel.toutAfficher(); message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } };
+          + sel.lignesPour(null).length.toLocaleString('fr-BE') + ' lignes affichées sur ' + jeu.lignes.length.toLocaleString('fr-BE') + ' dans « '
+            + jeu.nom + ' ».',
+        action: { libelle: 'Afficher toutes les lignes',
+          fn: function () { if (ctx.courant() !== jeu) ctx.choisir(jeu); sel.toutAfficher();
+            message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } };
     }
     function importer(fichier) {
       message('Lecture de « ' + fichier.name + ' »…');
@@ -88,8 +96,11 @@
           var vu = crees[Math.max(0, pleins.findIndex(function (x) { return x.config; }))];
           ctx.choisir(vu); crees.forEach(function (j) { garder(j, true, true); });
           var av = avisFiltre(vu);   // jeu affiché : sa sélection reprise est signalée comme pour une seule feuille, quel que soit l'ordre des feuilles
-          message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length + ' jeux : '
-            + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles ' + (pleins.some(function (x) { return x.config; }) ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.'
+          message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length
+            + ' jeux : '
+            + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles '
+              + (pleins.some(function (x) { return x.config; })
+                ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.'
             + av.texte, av.action ? 'alerte' : 'ok', av.action);
           return;
         }
@@ -98,7 +109,10 @@
         garder(jeu, true, true);
         var avis = avisFiltre(jeu);
         message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
-          + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '') + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '') + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '') + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.'
+          + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '')
+            + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '')
+              + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '')
+                + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.'
           + avis.texte, avis.action ? 'alerte' : 'ok', avis.action);
       }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
     }
@@ -120,18 +134,21 @@
         var jeux = ctx.jeux();
         liste.forEach(function (g) {
           if (jeux.concat(ctx.masques()).some(function (j) { return j.id === g.id; })) return;
-          var c = g.config, jeu = { id: g.id, n: g.n, nom: ctx.nomPris(g.nom) ? ctx.nomUnique(g.nom) : g.nom, renomme: g.renomme, lot: g.lot || null, description: g.description,
+          var c = g.config, jeu = { id: g.id, n: g.n, nom: ctx.nomPris(g.nom) ? ctx.nomUnique(g.nom) : g.nom, renomme: g.renomme, lot: g.lot || null,
+            description: g.description,
             lignes: g.lignes, colonnes: g.colonnes.slice(), selecteurs: [], derivees: [], champs: {}, ignorees: [], retirees: [] };
           if ((g.n || 0) > nImport) ctx.retenir('nImport', nImport = g.n);
           var okDer = Array.isArray(c.derivees) && DemoDerivees.derivationsValides(c.derivees, jeu.colonnes)
-            && Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !c.derivees.some(function (d) { return d.source === x; }); });
+            && Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0
+              && !c.derivees.some(function (d) { return d.source === x; }); });
           if (okDer) { jeu.derivees = c.derivees; jeu.retirees = c.retirees; }
           ctx.appliquerDerivees(jeu);
           var ok = okDer && Array.isArray(c.tuiles) && c.tuiles.every(function (t) { return ctx.tuileGardeeValide(t, jeu); })
             && Array.isArray(c.selecteurs) && c.selecteurs.every(function (x) { return !DemoSpec.erreursSelecteur(x, jeu.colonnes).length; })
             && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;
           if (!ok) { jeu.derivees = []; jeu.retirees = []; ctx.appliquerDerivees(jeu); jeu.tuiles = DemoAuto.proposer(jeu.lignes).tuiles; garder(jeu, false); }
-          else { jeu.tuiles = c.tuiles; jeu.selecteurs = c.selecteurs; jeu.champs = c.champs || {}; jeu.ignorees = Array.isArray(c.ignorees) ? c.ignorees : []; }
+          else { jeu.tuiles = c.tuiles; jeu.selecteurs = c.selecteurs; jeu.champs = c.champs || {};
+            jeu.ignorees = Array.isArray(c.ignorees) ? c.ignorees : []; }
           jeux.push(jeu);
           if (ctx.jeuVoulu() === jeu.id) ctx.choisir(jeu);
         });

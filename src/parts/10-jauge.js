@@ -8,11 +8,13 @@
     if (min == null) min = 0;
     if (max == null) max = m.type === 'part' && min < 100 ? 100 : v != null && v > min ? min + pasRond(v - min) : min + 1;
     if (!(max > min)) return { refus: C.T('jaugeBornes') };
-    var seuils = (Array.isArray(cf.seuils) ? cf.seuils : []).map(function (s) { return { valeur: num(s && s.valeur), couleur: s && s.couleur, libelle: s && s.libelle }; })
+    var seuils = (Array.isArray(cf.seuils) ? cf.seuils : [])
+      .map(function (s) { return { valeur: num(s && s.valeur), couleur: s && s.couleur, libelle: s && s.libelle }; })
       .filter(function (s) { return s.valeur != null && s.couleur; }).sort(function (a, b) { return a.valeur - b.valeur; });
     var it = { cle: 'jauge', libelle: cf.titre || nomMesure(m, C), valeur: v, lignes: x.lignes };
     if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
-    return { items: [it], html: htmlJauge(it, { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), txtB: texteBorne(cf, C), info: cf.info }, x.o) };
+    return { items: [it], html: htmlJauge(it,
+      { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), txtB: texteBorne(cf, C), info: cf.info }, x.o) };
   }
   // Bornes et objectif d'une jauge : un entier s'écrit sans décimales (« 50 ans » et non « 50,0 ans »), la valeur garde les siennes.
   function texteBorne(cf, C) {
@@ -43,8 +45,10 @@
       + txtX(cx - R, cy + 16, j.txtB(j.min), 'middle') + txtX(cx + R, cy + 16, j.txtB(j.max), 'middle');
     var tip = [it.libelle + ' : ' + t + ' (' + j.txtB(j.min) + ' – ' + j.txtB(j.max) + ')', zone && zone.libelle ? zone.libelle : '',
       j.cible != null ? o.T('cible', { v: j.txtB(j.cible) }) : '', j.info, it.info].filter(Boolean).join('\n');
-    var corps = '<g' + (o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip(tip) + '><rect x="0" y="0" width="' + W + '" height="' + H + '" class="sk-bande"/>' + s + '</g>';
-    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txtB(j.min), max: j.txtB(j.max) })) + corps + '</svg></div>';
+    var corps = '<g' + (o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip(tip) + '><rect x="0" y="0" width="' + W + '" height="' + H
+      + '" class="sk-bande"/>' + s + '</g>';
+    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txtB(j.min), max: j.txtB(j.max) })) + corps
+      + '</svg></div>';
   }
 
 
@@ -74,17 +78,21 @@
     // Treemap et Sankey sont dessinés dans un repère de 100 de large : à l'échelle 1, texte et hauteur sont réglés pour un bloc
     // d'environ 520 px. Bloc plus étroit (téléphone) → plus haut, texte plus grand ; bloc plus large → plus plat. adaptatif: false = échelle 1.
     var echelle = cfg.adaptatif !== false && l > 0 ? Math.max(0.45, Math.min(1.45, 520 / l)) : 1;
-    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative, legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles, infobulleRubans: cfg.infobulleRubans,
+    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
+      legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
+        infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,
       echelle: echelle, largeur: l,
-      orientation: cfg.orientation === 'verticale' || cfg.orientation === 'horizontale' ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
+      orientation: cfg.orientation === 'verticale' || cfg.orientation === 'horizontale'
+        ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
       totaux: cfg.totaux, chaleur: !!cfg.chaleur, maxLignes: positif(cfg.maxLignes),   // table, tableau croisé
-      libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',   // nom de la catégorie (couleur) d'un nuage / de bulles
+      // nom de la catégorie (couleur) d'un nuage / de bulles
+      libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };

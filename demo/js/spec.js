@@ -5,7 +5,8 @@
  *     palette?: 'defaut' | 'daltonisme' | … (StatsKit.PALETTES) | [couleurs], imposerPalette?: false   (une palette choisie remplace
  *       les couleurs fixées dans la tuile, sauf imposerPalette: false)
  *     orientation?: 'horizontale' | 'verticale',                    (barres, barres empilées, barres empilées 100 %, barres en %, histogramme)
- *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur },
+ *     dimension: { champ, top?, autres?, classes?: [[min, max|null, libellé]], libelles?: { valeur: libellé }, ordre?: [valeurs], couleurs?: { valeur: couleur
+ *     },
  *                  intervalles?: N, pas?: largeur },              (histogramme : intervalles automatiques si ni classes, ni N, ni pas)
  *     series?: { champ, valeurs?: { valeur: { libelle, couleur } } },   (sans valeurs : celles des données et du dictionnaire)
  *     mesure?: { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct', champ?, distinct?, unite? },
@@ -13,7 +14,7 @@
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur, ou series)
- *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays)
+ *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays ; Gantt : nom de chaque barre)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
  *     colonnes?: dimension,                                        (heatmap, croise : lignes = dimension, colonnes = cette dimension ;
@@ -103,7 +104,8 @@
     if (typeof t.fond === 'string') c.fond = fond(t.fond) ? fond(t.fond).geo : null;
     if (format(t.format)) c.format = format(t.format);
     if (format(t.formatLigne)) c.formatLigne = format(t.formatLigne);
-    if (Array.isArray(t.mesures)) c.mesures = t.mesures.map(function (d) { var r = Object.assign({}, d); if (format(d.format)) r.format = format(d.format); else delete r.format; return r; });
+    if (Array.isArray(t.mesures)) c.mesures = t.mesures.map(function (d) { var r = Object.assign({}, d);
+      if (format(d.format)) r.format = format(d.format); else delete r.format; return r; });
     if (t.detail) c.detail = versDetail(t.detail, t);
     return c;
   }
@@ -190,7 +192,8 @@
     return r;
   }
   // Libellé d'une valeur et nom d'une colonne d'après le dictionnaire (sélecteurs, tableau).
-  function libelleValeur(champs, c, v) { var E = entreeChamp(champs, c); return E && objet(E.libelles) && propre(E.libelles, String(v)) && E.libelles[String(v)] != null ? String(E.libelles[String(v)]) : String(v); }
+  function libelleValeur(champs, c, v) { var E = entreeChamp(champs, c); return E && objet(E.libelles) && propre(E.libelles, String(v))
+    && E.libelles[String(v)] != null ? String(E.libelles[String(v)]) : String(v); }
   function nomColonne(champs, c) { var E = entreeChamp(champs, c); return E && texte(E.nom) ? E.nom : c; }
   // Dictionnaire : liste des erreurs (vide = valide). `cols` (facultatif) : chaque entrée doit être une colonne du jeu.
   function erreursChamps(champs, cols) {
@@ -209,7 +212,8 @@
       }
       if (E.valeurs != null) {
         if (!objet(E.valeurs)) e.push(ou + ' : « valeurs », un objet { valeur: { libelle, couleur } }.');
-        else Object.keys(E.valeurs).forEach(function (k) { var v = E.valeurs[k]; if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
+        else Object.keys(E.valeurs).forEach(function (k) { var v = E.valeurs[k];
+          if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
       }
       if (E.ordre != null && !Array.isArray(E.ordre)) e.push(ou + ' : « ordre », une liste de valeurs.');
     });
@@ -217,7 +221,8 @@
   }
   function resumeChamp(c, E) {
     var n = objet(E) ? Object.keys(Object.assign({}, E.libelles, E.couleurs, E.valeurs)).length : 0;
-    return c + (objet(E) && texte(E.nom) ? ' « ' + E.nom + ' »' : '') + (n ? ' : ' + n + ' valeur' + (n > 1 ? 's' : '') : '') + (objet(E) && Array.isArray(E.ordre) ? ', ordre imposé' : '');
+    return c + (objet(E) && texte(E.nom) ? ' « ' + E.nom + ' »' : '') + (n ? ' : ' + n + ' valeur' + (n > 1 ? 's' : '') : '')
+      + (objet(E) && Array.isArray(E.ordre) ? ', ordre imposé' : '');
   }
 
   // Lignes d'une tuile : toutes, ou seulement celles du filtre (ex. un référent par ménage).
@@ -263,7 +268,8 @@
   }
   // Liste « mesures » d'une tuile (KPI : indicateurs côte à côte ; table : une colonne par mesure), à la place de « mesure ».
   function erreursMesures(t, nom, quoi, e, cols) {
-    if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push(nom + ' : « mesures » est une liste de 1 à ' + MAX_MESURES + ' ' + quoi + ' { libelle, mesure }.');
+    if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push(nom + ' : « mesures » est une liste de 1 à '
+      + MAX_MESURES + ' ' + quoi + ' { libelle, mesure }.');
     else t.mesures.forEach(function (d, i) { erreursIndicateur(d, (quoi === 'indicateurs' ? 'Indicateur ' : 'Mesure ') + (i + 1), e, cols); });
     if (t.mesure != null) e.push(nom + ' : « mesure » ou « mesures », pas les deux.');
   }
@@ -272,7 +278,8 @@
     colonne(d.champ, ou, e, cols);
     if (d.top != null && !(Number.isInteger(d.top) && d.top > 0)) e.push(ou + ' : « top » doit être un entier positif.');
     if (d.libelles != null && !objet(d.libelles)) e.push(ou + ' : « libelles » doit être un objet { valeur: libellé }.');
-    if (d.ordre != null && !Array.isArray(d.ordre) && ['valeur', 'cle', 'libelle'].indexOf(d.ordre) < 0) e.push(ou + ' : « ordre » : une liste de valeurs, ou « valeur », « cle », « libelle ».');
+    if (d.ordre != null && !Array.isArray(d.ordre) && ['valeur', 'cle', 'libelle'].indexOf(d.ordre) < 0) e.push(ou
+      + ' : « ordre » : une liste de valeurs, ou « valeur », « cle », « libelle ».');
     if (d.couleurs != null) {
       if (!objet(d.couleurs)) e.push(ou + ' : « couleurs » doit être un objet { valeur: couleur }.');
       else Object.keys(d.couleurs).forEach(function (k) { if (!couleur(d.couleurs[k])) e.push(ou + ' : couleur illisible pour « ' + k + ' ».'); });
@@ -283,7 +290,8 @@
     if (!Array.isArray(classes) || !classes.length) { e.push(ou + ' : « classes » doit être une liste de [min, max, libellé].'); return; }
     classes.forEach(function (c, i) {
       var mn = Array.isArray(c) ? c[0] : objet(c) ? c.min : undefined, mx = Array.isArray(c) ? c[1] : objet(c) ? c.max : undefined;
-      if ((!Array.isArray(c) && !objet(c)) || !nombreOuNul(mn) || !nombreOuNul(mx)) e.push(ou + ' : tranche ' + (i + 1) + ' illisible (attendu [min, max, libellé], null = sans borne).');
+      if ((!Array.isArray(c) && !objet(c)) || !nombreOuNul(mn) || !nombreOuNul(mx)) e.push(ou + ' : tranche ' + (i + 1)
+        + ' illisible (attendu [min, max, libellé], null = sans borne).');
       else if (mn != null && mx != null && mn > mx) e.push(ou + ' : tranche ' + (i + 1) + ' : min (' + mn + ') plus grand que max (' + mx + ').');
     });
   }
@@ -292,8 +300,10 @@
     if (!objet(s) || !texte(s.champ)) { e.push('Série : la colonne (champ) manque.'); return; }
     colonne(s.champ, 'Série', e, cols);
     if (s.valeurs == null) return;   // valeurs des données (et libellés, couleurs du dictionnaire du jeu)
-    if (!objet(s.valeurs) || !Object.keys(s.valeurs).length) e.push('Série : « valeurs » doit lister les valeurs { valeur: { libelle, couleur } } (ou être retiré).');
-    else Object.keys(s.valeurs).forEach(function (k) { var v = s.valeurs[k]; if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push('Série : couleur illisible pour « ' + k + ' ».'); });
+    if (!objet(s.valeurs) || !Object.keys(s.valeurs)
+      .length) e.push('Série : « valeurs » doit lister les valeurs { valeur: { libelle, couleur } } (ou être retiré).');
+    else Object.keys(s.valeurs).forEach(function (k) { var v = s.valeurs[k];
+      if (objet(v) && v.couleur != null && !couleur(v.couleur)) e.push('Série : couleur illisible pour « ' + k + ' ».'); });
   }
   function erreursInfobulle(l, e, cols) {
     if (l == null) return;
@@ -313,11 +323,13 @@
     }
     if (TYPES.indexOf(t.type) < 0) return ['Type inconnu « ' + t.type + ' » (' + TYPES.join(', ') + ').'];
     ['hauteur', 'ratio'].forEach(function (k) {   // dimensions du dessin : un nombre > 0 (jamais un texte, qui entrerait dans le SVG)
-      if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]) && t[k] > 0 && t[k] <= 10000)) e.push('« ' + k + ' » : un nombre plus grand que 0 (10 000 au plus).');
+      if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]) && t[k] > 0 && t[k] <= 10000)) e.push('« ' + k
+        + ' » : un nombre plus grand que 0 (10 000 au plus).');
     });
     ['intervalles', 'pas'].forEach(function (k) {
       var v = (t.dimension || {})[k];
-      if (t.type === 'histogramme' && v != null && !(typeof v === 'number' && isFinite(v) && v > 0)) e.push('Histogramme : « ' + k + ' » doit être un nombre plus grand que 0.');
+      if (t.type === 'histogramme' && v != null && !(typeof v === 'number' && isFinite(v) && v > 0)) e.push('Histogramme : « ' + k
+        + ' » doit être un nombre plus grand que 0.');
     });
     if (t.type === 'sankey') {
       if (!Array.isArray(t.niveaux) || t.niveaux.length < 2) e.push('Sankey : au moins deux niveaux (niveaux: [dimension, dimension]).');
@@ -351,7 +363,8 @@
       } else {
         erreursDimension(t.dimension, 'Dimension (valeurs des zones)', e, cols);
         if (!texte(t.cleFond)) e.push('Carte : la propriété des zones à relier (cleFond) manque' + (f ? ' (' + Object.keys(f.cles).join(', ') + ').' : '.'));
-        else if (f && !propre(f.cles, t.cleFond)) e.push('Carte : « ' + t.cleFond + ' » n’est pas une propriété du fond (' + Object.keys(f.cles).join(', ') + ').');
+        else if (f && !propre(f.cles, t.cleFond)) e.push('Carte : « ' + t.cleFond + ' » n’est pas une propriété du fond ('
+          + Object.keys(f.cles).join(', ') + ').');
       }
       if (t.cadrage != null && t.cadrage !== 'donnees' && t.cadrage !== 'fond') e.push('« cadrage » : « donnees » ou « fond ».');
     } else if (t.type === 'gantt') {   // une rangée par valeur de la dimension, une barre par ligne de debut à fin
@@ -380,12 +393,15 @@
         if (t.dimension != null) e.push('Table : « dimension » ou « niveaux », pas les deux.');
       } else erreursDimension(t.dimension, 'Dimension', e, cols);
       if (t.mesures != null) erreursMesures(t, 'Table', 'mesures', e, cols);
-      if (t.maxLignes != null && !(Number.isInteger(t.maxLignes) && t.maxLignes > 0 && t.maxLignes <= 5000)) e.push('Table : « maxLignes », un entier de 1 à 5 000.');
+      if (t.maxLignes != null && !(Number.isInteger(t.maxLignes) && t.maxLignes > 0
+        && t.maxLignes <= 5000)) e.push('Table : « maxLignes », un entier de 1 à 5 000.');
     } else if (t.type === 'jauge') {   // une valeur entre min et max, zones de couleur (seuils), objectif (cible)
       if (t.mesure == null) e.push('Jauge : la mesure manque (mesure: { type, champ }).');
       if (t.dimension != null) e.push('Jauge : une seule valeur, sans dimension.');
-      ['min', 'max', 'cible'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Jauge : « ' + k + ' », un nombre.'); });
-      if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Jauge : « max » doit être plus grand que « min » (0 par défaut).');
+      ['min', 'max', 'cible'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Jauge : « ' + k
+        + ' », un nombre.'); });
+      if (typeof t.max === 'number'
+        && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Jauge : « max » doit être plus grand que « min » (0 par défaut).');
       if (t.seuils != null) {
         if (!Array.isArray(t.seuils) || !t.seuils.length || t.seuils.length > 8) e.push('Jauge : « seuils » est une liste de 1 à 8 { valeur, couleur }.');
         else t.seuils.forEach(function (x, i) {
@@ -419,10 +435,13 @@
     }
     if (t.type === 'histogramme' && objet(t.dimension)) {
       var dh = t.dimension;
-      if (dh.intervalles != null && !(Number.isInteger(dh.intervalles) && dh.intervalles >= 1 && dh.intervalles <= 100)) e.push('Histogramme : « intervalles » doit être un entier de 1 à 100.');
-      if (dh.pas != null && !(typeof dh.pas === 'number' && isFinite(dh.pas) && dh.pas > 0)) e.push('Histogramme : « pas » (largeur des intervalles) doit être un nombre positif.');
+      if (dh.intervalles != null && !(Number.isInteger(dh.intervalles) && dh.intervalles >= 1
+        && dh.intervalles <= 100)) e.push('Histogramme : « intervalles » doit être un entier de 1 à 100.');
+      if (dh.pas != null && !(typeof dh.pas === 'number' && isFinite(dh.pas)
+        && dh.pas > 0)) e.push('Histogramme : « pas » (largeur des intervalles) doit être un nombre positif.');
     }
-    if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide') && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
+    if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide')
+      && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
     erreursMesure(t.mesure, 'Mesure', e, cols);
     if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure, t.series)) {
@@ -433,13 +452,17 @@
     if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
     if (t.palette != null) {
       var noms = root.StatsKit ? Object.keys(root.StatsKit.PALETTES) : [];
-      if (Array.isArray(t.palette)) { if (!t.palette.length || !t.palette.every(couleur)) e.push('Palette : une liste de couleurs lisibles (ex. ["#1a237e", "#00897b"]).'); }
+      if (Array.isArray(t.palette)) { if (!t.palette.length
+        || !t.palette.every(couleur)) e.push('Palette : une liste de couleurs lisibles (ex. ["#1a237e", "#00897b"]).'); }
       else if (noms.indexOf(t.palette) < 0) e.push('Palette inconnue « ' + t.palette + ' » (' + noms.join(', ') + ').');
     }
     if (t.imposerPalette != null && typeof t.imposerPalette !== 'boolean') e.push('imposerPalette : true ou false.');
     if (t.format != null && !format(t.format)) e.push('Format inconnu « ' + t.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
-    if (t.largeurLibelles != null && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30 && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
-    if (t.etiquette != null) { if (!(objet(t.etiquette) && texte(t.etiquette.champ))) e.push('Étiquette : { champ } attendu.'); else colonne(t.etiquette.champ, 'Étiquette', e, cols); }
+    if (t.largeurLibelles != null
+      && !(typeof t.largeurLibelles === 'number' && t.largeurLibelles >= 30
+        && t.largeurLibelles <= 400)) e.push('largeurLibelles : un nombre de pixels entre 30 et 400.');
+    if (t.etiquette != null) { if (!(objet(t.etiquette) && texte(t.etiquette.champ))) e.push('Étiquette : { champ } attendu.');
+      else colonne(t.etiquette.champ, 'Étiquette', e, cols); }
     if (t.filtre != null && !(objet(t.filtre) && texte(t.filtre.champ))) e.push('Filtre : { champ, valeur } attendu.');
     else if (t.filtre != null) colonne(t.filtre.champ, 'Filtre', e, cols);
     if (t.detail != null) {
@@ -476,7 +499,8 @@
     if (s.niveaux != null) {   // hiérarchie : continent › pays, région › province › commune
       if (!Array.isArray(s.niveaux) || s.niveaux.length < 2 || !s.niveaux.every(texte)) e.push('Sélecteur : « niveaux » doit lister au moins deux colonnes.');
       else s.niveaux.forEach(absente);
-      if (s.chemins != null && (!Array.isArray(s.chemins) || !s.chemins.every(function (c) { return Array.isArray(c) && c.length >= 1 && c.length <= (s.niveaux || []).length; })))
+      if (s.chemins != null && (!Array.isArray(s.chemins)
+        || !s.chemins.every(function (c) { return Array.isArray(c) && c.length >= 1 && c.length <= (s.niveaux || []).length; })))
         e.push('Sélecteur : « chemins » doit être une liste de chemins, ex. [["Europe"], ["Asie", "Japon"]].');
       if (s.champ != null || s.valeurs != null) e.push('Sélecteur : « niveaux » et « champ » ne vont pas ensemble.');
     } else {
@@ -512,7 +536,8 @@
     for (var i = 0; i < classes.length; i++) {
       var c = classes[i], mn = Array.isArray(c) ? c[0] : c.min, mx = Array.isArray(c) ? c[1] : c.max, lib = Array.isArray(c) ? c[2] : c.libelle;
       var suiv = classes[i + 1], mnS = suiv ? (Array.isArray(suiv) ? suiv[0] : suiv.min) : null;
-      if ((mn == null || n >= mn) && (mx == null || n <= mx || (mnS != null && n < mnS))) return lib != null ? String(lib) : (mn != null ? mn : '') + ' – ' + (mx != null ? mx : '');
+      if ((mn == null || n >= mn) && (mx == null || n <= mx || (mnS != null && n < mnS))) return lib != null ? String(lib) : (mn != null ? mn : '')
+        + ' – ' + (mx != null ? mx : '');
     }
     return '';
   }
@@ -565,7 +590,8 @@
   // référentiel ; null sinon (ordre des valeurs ou de la mesure, comme toute colonne).
   function ordreDerivee(d) {
     if (!d) return null;
-    if (d.calcul === 'tranches' && Array.isArray(d.classes)) return d.classes.map(function (c) { return tranche(Array.isArray(c) ? (c[0] != null ? c[0] : c[1]) : (c.min != null ? c.min : c.max), d.classes); });
+    if (d.calcul === 'tranches' && Array.isArray(d.classes)) return d.classes.map(function (c) { return tranche(Array.isArray(c)
+      ? (c[0] != null ? c[0] : c[1]) : (c.min != null ? c.min : c.max), d.classes); });
     if (d.calcul === 'sous_continent' && root.DemoPays) return root.DemoPays.SOUS_CONTINENTS.map(function (x) { return x.nom; });
     if (d.calcul === 'continent' && root.DemoPays) return root.DemoPays.CONTINENTS.slice();
     return null;
@@ -576,7 +602,8 @@
     var b = bornes.slice().sort(function (x, y) { return x - y; }).filter(function (x, i, l) { return i === 0 || x !== l[i - 1]; });
     var u = unite ? ' ' + String(unite).trim() : '', f = function (n) { return Number(n.toFixed(6)).toLocaleString('fr-BE'); }, out = [];
     var bas = debut != null && (!b.length || debut < b[0]) ? debut : null;
-    if (bas != null || !b.length) out.push([null, b.length ? (entiers ? b[0] - 1 : b[0]) : null, b.length ? f(bas) + ' – ' + f(entiers ? b[0] - 1 : b[0]) + u : 'Toutes']);
+    if (bas != null || !b.length) out.push([null, b.length ? (entiers ? b[0] - 1 : b[0]) : null,
+      b.length ? f(bas) + ' – ' + f(entiers ? b[0] - 1 : b[0]) + u : 'Toutes']);
     b.forEach(function (x, i) {
       var fin = b[i + 1];
       out.push(fin == null ? [x, null, f(x) + u + ' et +'] : [x, entiers ? fin - 1 : fin, f(x) + ' – ' + f(entiers ? fin - 1 : fin) + u]);
@@ -584,5 +611,10 @@
     return out;
   }
 
-  root.DemoSpec = { entreeChamp: entreeChamp, champsDuJeu: champsDuJeu, avecChamps: avecChamps, libelleValeur: libelleValeur, nomColonne: nomColonne, erreursChamps: erreursChamps, resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche, nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee, resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig, lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur, format: format, fond: fond };
+  root.DemoSpec = { entreeChamp: entreeChamp, champsDuJeu: champsDuJeu, avecChamps: avecChamps, libelleValeur: libelleValeur, nomColonne: nomColonne,
+    erreursChamps: erreursChamps, resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche,
+      nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee,
+        resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig,
+          lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur,
+            format: format, fond: fond };
 })(typeof window !== 'undefined' ? window : globalThis);

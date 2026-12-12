@@ -37,7 +37,8 @@
     var l = liste.map(function (x) { return x.toLowerCase(); });
     return jeu.colonnes.find(function (c) {
       if (c === sauf) return false;
-      var d = distinctes(echantillon(jeu, c)); return d.length >= 2 && d.filter(function (x) { return l.indexOf(x.toLowerCase()) >= 0; }).length >= d.length * 0.9;
+      var d = distinctes(echantillon(jeu, c)); return d.length >= 2 && d.filter(function (x) { return l.indexOf(x.toLowerCase()) >= 0; })
+        .length >= d.length * 0.9;
     }) || null;
   }
   function nomLibre(jeu, voulu, autre) { return jeu.colonnes.indexOf(voulu) < 0 ? voulu : jeu.colonnes.indexOf(autre) < 0 ? autre : null; }
@@ -50,8 +51,10 @@
     // celle que montre la hiérarchie.
     var genres = {};
     if (root.DemoPays) base.forEach(function (c) { var g = DemoPays.reconnaitre(echantillon(jeu, c)); if (g) genres[c] = g; });
-    var codes = Object.keys(genres).filter(function (c) { return genres[c] !== 'nom'; }), noms = Object.keys(genres).filter(function (c) { return genres[c] === 'nom'; });
-    var P = root.DemoPays, contExistant = colonneDe(jeu, P ? P.CONTINENTS : []), scExistant = colonneDe(jeu, P ? P.SOUS_CONTINENTS.map(function (s) { return s.nom; }) : []);
+    var codes = Object.keys(genres).filter(function (c) { return genres[c] !== 'nom'; }),
+      noms = Object.keys(genres).filter(function (c) { return genres[c] === 'nom'; });
+    var P = root.DemoPays, contExistant = colonneDe(jeu, P ? P.CONTINENTS : []),
+      scExistant = colonneDe(jeu, P ? P.SOUS_CONTINENTS.map(function (s) { return s.nom; }) : []);
     var source = codes[0] || noms[0];   // UNE colonne de pays donne la géographie (la première : les autres pays du jeu ont la leur à la main)
     codes.forEach(function (c) {
       var E = DemoSpec.entreeChamp(champs, c);
@@ -73,10 +76,12 @@
       if (!sc && nomSc) manque.push({ nom: nomSc, source: source, calcul: 'sous_continent' });
       if (!ct && nomCt) manque.push({ nom: nomCt, source: source, calcul: 'continent' });
       var creer = function (j) {
-        manque.forEach(function (d) { if (!(j.derivees || []).some(function (x) { return x.nom === d.nom; })) j.derivees = (j.derivees || []).concat([Object.assign({}, d)]); });
+        manque.forEach(function (d) { if (!(j.derivees || []).some(function (x) { return x.nom === d.nom; })) j.derivees = (j.derivees || [])
+          .concat([Object.assign({}, d)]); });
       };
       if (manque.length) {
-        ajouter({ id: 'pays-regions:' + source, texte: 'Colonne' + (manque.length > 1 ? 's' : '') + ' ' + manque.map(function (d) { return '« ' + d.nom + ' »'; }).join(' et ')
+        ajouter({ id: 'pays-regions:' + source, texte: 'Colonne' + (manque.length > 1 ? 's' : '') + ' '
+          + manque.map(function (d) { return '« ' + d.nom + ' »'; }).join(' et ')
           + ' d’après « ' + source + ' » (ex. Europe de l’Ouest, Europe)', appliquer: creer });
       }
       var feuille = codes.length && noms.length ? noms[0] : source, niv = [nomCt, nomSc, feuille];
@@ -97,22 +102,26 @@
       if (d.length < 2 || d.length > 3 || (E && E.libelles && Object.keys(E.libelles).length)) return;
       var g = d.map(function (v) { return SEXES[v.toLowerCase()]; });
       if (g.indexOf('H') < 0 || g.indexOf('F') < 0 || g.some(function (x) { return !x; })) return;
-      ajouter({ id: 'sexe:' + c, texte: 'Libellés et couleurs de « ' + c + ' » : ' + d.map(function (v) { return v + ' → ' + GENRE_SEXE[SEXES[v.toLowerCase()]].libelle; }).join(', '),
+      ajouter({ id: 'sexe:' + c, texte: 'Libellés et couleurs de « ' + c + ' » : '
+        + d.map(function (v) { return v + ' → ' + GENRE_SEXE[SEXES[v.toLowerCase()]].libelle; }).join(', '),
         appliquer: function (j) {
           var e = Object.assign({}, (j.champs || {})[c]); e.libelles = Object.assign({}, e.libelles); e.couleurs = Object.assign({}, e.couleurs);
           if (!e.nom) e.nom = 'Sexe';
-          d.forEach(function (v) { var x = GENRE_SEXE[SEXES[v.toLowerCase()]]; if (!propre(e.libelles, v)) e.libelles[v] = x.libelle; if (!propre(e.couleurs, v)) e.couleurs[v] = x.couleur; });
+          d.forEach(function (v) { var x = GENRE_SEXE[SEXES[v.toLowerCase()]]; if (!propre(e.libelles, v)) e.libelles[v] = x.libelle;
+            if (!propre(e.couleurs, v)) e.couleurs[v] = x.couleur; });
           j.champs = Object.assign({}, j.champs); j.champs[c] = e;
         } });
     });
     // Âge : nombres entiers de 0 à 120, assez de valeurs différentes, pas encore de tranches
     base.filter(function (c) { return NOM_AGE.test(c); }).forEach(function (c) {
       var v = echantillon(jeu, c).map(DemoSpec.nombre).filter(function (x) { return x != null; });
-      if (v.length < 10 || !v.every(function (x) { return Number.isInteger(x) && x >= 0 && x <= 120; }) || new Set(v).size < 8 || derivee(jeu, c, 'tranches')) return;
+      if (v.length < 10 || !v.every(function (x) { return Number.isInteger(x) && x >= 0 && x <= 120; }) || new Set(v).size < 8
+        || derivee(jeu, c, 'tranches')) return;
       var nom = nomLibre(jeu, 'tranche_' + c, 'tranches_' + c); if (!nom) return;
       var classes = DemoSpec.classesDepuisBornes([15, 25, 35, 45, 55, 65, 75], 0, true, 'ans');
       ajouter({ id: 'age:' + c, texte: 'Colonne « ' + nom + ' » : tranches de « ' + c + ' » (' + classes.map(function (k) { return k[2]; }).join(', ') + ')',
-        appliquer: function (j) { if (!(j.derivees || []).some(function (x) { return x.nom === nom; })) j.derivees = (j.derivees || []).concat([{ nom: nom, source: c, calcul: 'tranches', classes: classes }]); } });
+        appliquer: function (j) { if (!(j.derivees || []).some(function (x) { return x.nom === nom; })) j.derivees = (j.derivees || [])
+          .concat([{ nom: nom, source: c, calcul: 'tranches', classes: classes }]); } });
     });
     return out;
   }
@@ -133,13 +142,15 @@
       $('propTitre').textContent = p.length + ' réglage' + (p.length > 1 ? 's proposés' : ' proposé') + ' d’après les colonnes de ce jeu';
       var coches = {}; $('propListe').querySelectorAll('input').forEach(function (i) { coches[i.value] = i.checked; });
       $('propListe').innerHTML = p.map(function (x) {
-        return '<li><label><input type="checkbox" value="' + esc(x.id) + '"' + (coches[x.id] === false ? '' : ' checked') + '> ' + esc(x.texte) + '</label></li>';
+        return '<li><label><input type="checkbox" value="' + esc(x.id) + '"' + (coches[x.id] === false ? '' : ' checked') + '> ' + esc(x.texte)
+          + '</label></li>';
       }).join('');
       majOk();
     }
     function majOk() { $('propOk').disabled = !$('propListe').querySelector('input:checked'); }
     function instantane(j) { return { champs: j.champs, derivees: j.derivees, selecteurs: j.selecteurs, ignorees: j.ignorees }; }
-    function retablir(j, a) { j.champs = a.champs; j.derivees = a.derivees; j.selecteurs = a.selecteurs; j.ignorees = a.ignorees; ctx.appliquerDerivees(j); ctx.reanalyser(j); ctx.garderConfig(j); ctx.rendu(); }
+    function retablir(j, a) { j.champs = a.champs; j.derivees = a.derivees; j.selecteurs = a.selecteurs; j.ignorees = a.ignorees;
+      ctx.appliquerDerivees(j); ctx.reanalyser(j); ctx.garderConfig(j); ctx.rendu(); }
     $('propListe').addEventListener('change', majOk);
     $('propOk').addEventListener('click', function () {
       var j = ctx.courant(), avant = instantane(j), ids = Array.from($('propListe').querySelectorAll('input:checked')).map(function (i) { return i.value; });
@@ -147,24 +158,29 @@
       if (!choisies.length) return;
       choisies.forEach(function (x) { x.appliquer(j); });
       ctx.appliquerDerivees(j); ctx.reanalyser(j); ctx.garderConfig(j); $('propositions').open = false; ctx.rendu();
-      ctx.message(choisies.length + ' réglage' + (choisies.length > 1 ? 's appliqués' : ' appliqué') + ' : ' + choisies.map(function (x) { return x.texte.replace(/ \(.*$/, ''); }).join(' ; ') + '.', 'ok',
+      ctx.message(choisies.length + ' réglage' + (choisies.length > 1 ? 's appliqués' : ' appliqué') + ' : '
+        + choisies.map(function (x) { return x.texte.replace(/ \(.*$/, ''); }).join(' ; ') + '.', 'ok',
         { libelle: 'Annuler', fn: function () { retablir(j, avant); ctx.message('Réglages retirés.', 'ok'); } });
     });
     $('propIgnorer').addEventListener('click', function () {
       var j = ctx.courant(), avant = instantane(j);
       j.ignorees = (j.ignorees || []).concat(lesPropositions().map(function (x) { return x.id; }));
       ctx.garderConfig(j); ctx.rendu();
-      ctx.message('Ces réglages ne seront plus proposés pour ce jeu.', 'ok', { libelle: 'Annuler', fn: function () { retablir(j, avant); ctx.message('Réglages proposés de nouveau.', 'ok'); } });
+      ctx.message('Ces réglages ne seront plus proposés pour ce jeu.', 'ok',
+        { libelle: 'Annuler', fn: function () { retablir(j, avant); ctx.message('Réglages proposés de nouveau.', 'ok'); } });
     });
 
     // ── Fenêtre « Libellés et couleurs » d'une colonne ──
     var MAX_LIGNES = 200, retour = null;
     // Couleurs des enquêtes Statbel (relevées dans l'application d'enquêtes), données aux valeurs les plus fréquentes d'abord
-    var STATBEL = ['#1a237e', '#00897b', '#f9a825', '#6a1b9a', '#c62828', '#2e7d32', '#0277bd', '#ef6c00', '#5d4037', '#c2185b', '#9e9d24', '#4527a0', '#00838f', '#e64a19', '#283593', '#afb42b'];
-    function palettePage() { var s = $('selPalette'), p = StatsKit.PALETTES[(s && s.value) || 'defaut'] || StatsKit.PALETTES.defaut; return p.length ? p : STATBEL; }
+    var STATBEL = ['#1a237e', '#00897b', '#f9a825', '#6a1b9a', '#c62828', '#2e7d32', '#0277bd', '#ef6c00', '#5d4037', '#c2185b', '#9e9d24',
+      '#4527a0', '#00838f', '#e64a19', '#283593', '#afb42b'];
+    function palettePage() { var s = $('selPalette'), p = StatsKit.PALETTES[(s && s.value) || 'defaut'] || StatsKit.PALETTES.defaut;
+      return p.length ? p : STATBEL; }
     function mini(pal) { return pal.slice(0, 6).map(function (c) { return '<b style="background:' + esc(c) + '"></b>'; }).join(''); }
     function valeursDe(c) {   // [valeur, nombre de lignes], les plus fréquentes d'abord
-      var n = new Map(); ctx.courant().lignes.forEach(function (r) { var v = r[c]; if (v == null || v === '') return; v = String(v); n.set(v, (n.get(v) || 0) + 1); });
+      var n = new Map(); ctx.courant()
+        .lignes.forEach(function (r) { var v = r[c]; if (v == null || v === '') return; v = String(v); n.set(v, (n.get(v) || 0) + 1); });
       return Array.from(n.entries()).sort(function (a, b) { return b[1] - a[1]; });
     }
     function ouvrir(c) {
@@ -178,7 +194,8 @@
       $('dlgChamp').querySelector('[data-pal="page"] i').innerHTML = mini(palettePage());
       retour = document.activeElement; remplir(); $('dlgChamp').showModal();
     }
-    function couleurHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? '#' + c.slice(1).split('').map(function (x) { return x + x; }).join('') : '#888888'; }
+    function couleurHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? '#'
+      + c.slice(1).split('').map(function (x) { return x + x; }).join('') : '#888888'; }
     function remplir() {
       var c = $('chColonne').value, E = DemoSpec.entreeChamp(ctx.courant().champs, c) || {}, lib = E.libelles || {}, cou = E.couleurs || {};
       var vals = valeursDe(c), ordre = Array.isArray(E.ordre) ? E.ordre.map(String) : null, trop = vals.length > MAX_LIGNES;
@@ -187,19 +204,23 @@
       vals.sort(function (a, b) { return rang(a) - rang(b); });   // ordre imposé, sinon les plus fréquentes d'abord (tri stable)
       $('chNom').value = E.nom || ''; $('chNom').placeholder = c;
       $('chOrdre').checked = !!ordre;
-      $('chPays').hidden = !(root.DemoPays && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; })) && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; })) !== 'nom');
+      $('chPays').hidden = !(root.DemoPays && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; }))
+        && DemoPays.reconnaitre(vals.map(function (v) { return v[0]; })) !== 'nom');
       // Une ligne par valeur : pastille de couleur (hachurée : pas de couleur imposée), libellé, valeur · effectif, ↑ ↓
       $('chValeurs').innerHTML = vals.map(function (v) {
         var k = v[0], a = esc(k), aCoul = propre(cou, k), hex = couleurHex(cou[k]);
         return '<li class="ch-valeur" data-v="' + a + '" data-n="' + v[1] + '"' + (aCoul ? ' data-coul="' + hex + '"' : '') + '>'
           + '<label class="ch-pastille' + (aCoul ? '' : ' vide') + '"' + (aCoul ? ' style="background:' + hex + '"' : '') + ' title="Couleur de ' + a + '">'
           + '<input type="color" class="ch-coul-v" value="' + hex + '" aria-label="Couleur de ' + a + (aCoul ? '' : ' (aucune imposée)') + '"></label>'
-          + '<div class="ch-texte"><input type="text" class="ch-lib" value="' + esc(propre(lib, k) ? lib[k] : '') + '" placeholder="' + a + '" aria-label="Libellé de ' + a + '">'
+          + '<div class="ch-texte"><input type="text" class="ch-lib" value="' + esc(propre(lib, k) ? lib[k] : '') + '" placeholder="' + a
+            + '" aria-label="Libellé de ' + a + '">'
           + '<small>' + a + ' · ' + v[1].toLocaleString('fr-BE') + '</small></div>'
-          + '<div class="ch-deplacer"><button type="button" data-monter aria-label="Monter ' + a + '">↑</button><button type="button" data-descendre aria-label="Descendre ' + a + '">↓</button></div></li>';
+          + '<div class="ch-deplacer"><button type="button" data-monter aria-label="Monter ' + a
+            + '">↑</button><button type="button" data-descendre aria-label="Descendre ' + a + '">↓</button></div></li>';
       }).join('');
       apercuCouleurs();
-      $('chEtat').textContent = !vals.length ? 'Cette colonne est vide.' : trop ? 'Seules les ' + MAX_LIGNES + ' valeurs les plus fréquentes sont listées ; les réglages des autres sont gardés.' : vals.length + ' valeur' + (vals.length > 1 ? 's' : '') + '.';
+      $('chEtat').textContent = !vals.length ? 'Cette colonne est vide.' : trop ? 'Seules les ' + MAX_LIGNES
+        + ' valeurs les plus fréquentes sont listées ; les réglages des autres sont gardés.' : vals.length + ' valeur' + (vals.length > 1 ? 's' : '') + '.';
       $('chEffacer').disabled = !propre(ctx.courant().champs, c);
     }
     $('chColonne').addEventListener('change', remplir);
@@ -211,7 +232,8 @@
     }
     function apercuCouleurs() {
       var l = Array.from($('chValeurs').children);
-      $('chApercu').innerHTML = l.map(function (li) { return '<i style="flex:' + (+li.dataset.n || 1) + (li.dataset.coul ? ';background:' + li.dataset.coul : '') + '"></i>'; }).join('');
+      $('chApercu').innerHTML = l.map(function (li) { return '<i style="flex:' + (+li.dataset.n || 1)
+        + (li.dataset.coul ? ';background:' + li.dataset.coul : '') + '"></i>'; }).join('');
       $('chApercu').hidden = !l.length;
     }
     $('chValeurs').addEventListener('input', function (e) {   // choisir une couleur l'impose
@@ -224,7 +246,8 @@
       var l = Array.from($('chValeurs').children).sort(function (x, y) { return (+y.dataset.n) - (+x.dataset.n); });
       l.forEach(function (li, i) { couleur(li, pal ? couleurHex(pal[i % pal.length]) : null); });
       apercuCouleurs();
-      $('chEtat').textContent = pal ? 'Couleurs « ' + b.textContent.trim() + ' » données aux ' + l.length + ' valeurs, de la plus fréquente à la plus rare.' : 'Plus aucune couleur imposée.';
+      $('chEtat').textContent = pal ? 'Couleurs « ' + b.textContent.trim() + ' » données aux ' + l.length
+        + ' valeurs, de la plus fréquente à la plus rare.' : 'Plus aucune couleur imposée.';
     });
     $('chTri').addEventListener('click', function () {
       var ul = $('chValeurs');
@@ -263,8 +286,10 @@
       var j = ctx.courant(), avant = j.champs;
       j.champs = Object.assign({}, j.champs); if (e) j.champs[c] = e; else delete j.champs[c];
       ctx.garderConfig(j); ctx.rendu(); listeChamps();
-      ctx.message(e ? 'Colonne « ' + c + ' » : libellés et couleurs enregistrés, utilisés par toutes les tuiles et les sélecteurs.' : 'Réglages de « ' + c + ' » effacés.', 'ok',
-        { libelle: 'Annuler', fn: function () { j.champs = avant; ctx.garderConfig(j); ctx.rendu(); listeChamps(); ctx.message('Réglages de « ' + c + ' » rétablis.', 'ok'); } });
+      ctx.message(e ? 'Colonne « ' + c
+        + ' » : libellés et couleurs enregistrés, utilisés par toutes les tuiles et les sélecteurs.' : 'Réglages de « ' + c + ' » effacés.', 'ok',
+        { libelle: 'Annuler', fn: function () { j.champs = avant; ctx.garderConfig(j); ctx.rendu(); listeChamps();
+          ctx.message('Réglages de « ' + c + ' » rétablis.', 'ok'); } });
     }
     $('chEffacer').addEventListener('click', function () { var c = $('chColonne').value; $('dlgChamp').close('non'); enregistrer(c, null); });
     $('dlgChamp').addEventListener('close', function () {
@@ -279,7 +304,8 @@
       var l = cols.filter(regle).concat(cols.filter(function (c) { return !regle(c); }));
       $('listeChamps').innerHTML = l.map(function (c) {
         var r = regle(c);
-        return '<li><button type="button" class="ch-ouvrir' + (r ? ' regle' : '') + '" data-champ="' + esc(c) + '" title="' + esc(r ? DemoSpec.resumeChamp(c, ch[c]) : c + ' : pas encore réglée') + '">'
+        return '<li><button type="button" class="ch-ouvrir' + (r ? ' regle' : '') + '" data-champ="' + esc(c) + '" title="'
+          + esc(r ? DemoSpec.resumeChamp(c, ch[c]) : c + ' : pas encore réglée') + '">'
           + esc(DemoSpec.nomColonne(ch, c)) + (r ? '<span class="sr-only"> (réglée)</span>' : '') + '</button></li>';
       }).join('');
     }
