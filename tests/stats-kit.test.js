@@ -1,11 +1,17 @@
 /*
- * tests/stats-kit.test.js — StatsKit (src/stats-kit.js) : calculs PURS, sans navigateur.
+ * tests/stats-kit.test.js — StatsKit (src/stats-kit.js, assemblé à partir de src/parts/) : calculs PURS, sans navigateur.
  * La démonstration (demo/) en charge une copie (demo/lib/stats-kit.js), contrôlée par tests/demo-base.test.js (calculs de la démo : tests/demo-calculs.test.js).
  * Mesures (compte, somme, moyenne, médiane, distinct, part, « une fois par clé »), agrégation (classes, séries, tri,
  * « top N + Autres »), préparation du Sankey, échappement des rendus. Données fictives.
  */
 const { A, bilan } = require('./_harness');
 const { StatsKit: SK } = require('../src/stats-kit.js');
+
+// La bibliothèque se modifie dans src/parts/ : src/stats-kit.js doit être leur assemblage exact (« npm run assembler »).
+{
+  const asm = require('../scripts/assembler.js'), f = asm.fragments();
+  A(asm.aJour() && f.length >= 10 && f[0] === '00-entete.js', 'src/stats-kit.js = assemblage exact des ' + f.length + ' fragments de src/parts/ (« npm run assembler » après une modification)');
+}
 
 const L = [
   { hh: 'a', taille: 3, sexe: 'M', age: 40, pays: 'BEL', montant: '12,5' },

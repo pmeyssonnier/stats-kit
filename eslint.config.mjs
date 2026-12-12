@@ -3,7 +3,8 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', 'demo/lib/**'] },
+  // src/parts/ : fragments de la bibliothèque, pas des scripts autonomes → le lint porte sur src/stats-kit.js assemblé.
+  { ignores: ['node_modules/**', 'demo/lib/**', 'src/parts/**'] },
   js.configs.recommended,
   {
     rules: {

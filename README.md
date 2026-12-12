@@ -15,7 +15,8 @@ hiérarchiques, import CSV ou Excel, export Excel, tuiles ajoutées au formulair
 
 | Fichier | Rôle |
 |---|---|
-| `src/stats-kit.js` | la bibliothèque (`window.StatsKit`, ou `require('./src/stats-kit.js').StatsKit` sous Node) |
+| `src/stats-kit.js` | la bibliothèque, en un seul fichier (`window.StatsKit`, ou `require('./src/stats-kit.js').StatsKit` sous Node) |
+| `src/parts/` | ses fragments, un par section (calcul, rendus, axes, Gantt, tableaux, bloc…) : on les modifie, `npm run assembler` (ou `npm run demo`) les recolle dans `src/stats-kit.js` |
 | `src/stats-kit.css` | ses styles (classes `.sk-*`, variables `--sk-*`) |
 | `demo/` | l'application de démonstration, autonome (`demo/lib/` = copies de `src/` + SheetJS pour l'Excel de la démo seulement) |
 | `tests/` | calculs (sans navigateur) et démonstration (Playwright) |
@@ -27,7 +28,7 @@ Ce dépôt est la **référence** de StatsKit. Chaque version est publiée (éti
 publiée sans la modifier** et vérifie l'empreinte par un test (« non-dérive »). Une évolution se fait ici, puis se recopie.
 `StatsKit.version` donne la version chargée. Pas de version de développement : `main` garde le numéro de la dernière
 version publiée ; les évolutions s'inscrivent sous « Non publié » dans `CHANGELOG.md`, et le numéro ne change qu'au moment
-de publier (`StatsKit.version`, `package.json`, `package-lock.json`, puis `npm run demo`). Seuls les fichiers de la
+de publier (`VERSION` dans `src/parts/01-constantes.js`, `package.json`, `package-lock.json`, puis `npm run demo`). Seuls les fichiers de la
 *release*, vérifiés par leur empreinte, font foi : une copie prise sur `main` entre deux versions peut porter le même numéro
 qu'eux sans leur être identique.
 
@@ -406,7 +407,7 @@ Jetons de la démo (`demo/app.css`, en tête) : couleurs `--c-*` (deux thèmes),
 (20 px, pictogrammes des boutons de menu), ombres `--ombre-*`, couleurs du bandeau d'accueil `--intro-*` (toujours foncé). Les rares
 valeurs hors échelle (pictogramme du logo, pastilles de palette) sont des réglages optiques laissés en clair.
 
-Après une modification de `src/`, **`npm run demo`** recopie la bibliothèque dans `demo/lib/` et met à jour les empreintes
+Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js` à partir de `src/parts/`, recopie la bibliothèque dans `demo/lib/` et met à jour les empreintes
 `?v=…` de `demo/index.html` ; `npm run demo:verifier` signale une copie ou une empreinte périmée sans rien modifier.
 
 ## Accessibilité
@@ -525,7 +526,9 @@ npm run lint                     # ESLint, 0 erreur / 0 avertissement
 npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
 npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
 node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
-npm run demo                     # après une modification de src/ ou de la démo : copie dans demo/lib/ + empreintes ?v=…
+npm run demo                     # après une modification de src/ ou de la démo : assemblage de src/parts/, copie dans demo/lib/ + empreintes ?v=…
+npm run assembler                # seulement l'assemblage : src/parts/*.js → src/stats-kit.js
+node scripts/assembler.js --carte  # lignes de src/stats-kit.js de chaque fragment (retrouver le fragment d'une erreur)
 ```
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.

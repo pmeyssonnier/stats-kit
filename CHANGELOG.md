@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Bibliothèque découpée en fragments
+- `src/stats-kit.js` (2 099 lignes) est découpé en 17 fragments dans `src/parts/`, un par section : en-tête, constantes,
+  utilitaires, registre des types, calcul, rendus, axes, heatmap / bulles / carte, Gantt, tableaux, jauge, alternative
+  textuelle, infobulle, export PNG, bloc, indicateurs, API. Le plus long fait 287 lignes.
+- `src/stats-kit.js` reste le fichier unique distribué (démo, versions publiées). `npm run assembler` le recolle à partir des
+  fragments ; `npm run demo` le fait d'abord, `npm run demo:verifier` et la suite `stats-kit` vérifient qu'il est à jour.
+  `node scripts/assembler.js --carte` donne le fragment d'un numéro de ligne.
+- Sans changement de code : l'assemblage redonne le fichier d'avant à l'octet près, sauf trois lignes de commentaire ajoutées
+  en tête. Le lint porte sur le fichier assemblé.
+
 ### Accessibilité : cibles tactiles de 44 px
 - Écran tactile (`pointer: coarse`) : la bibliothèque porte à 44 px de haut les lignes cliquables (barres, pyramide, légende
   en liste ; 32 px jusqu'ici, réglés par la démo), les cases de heatmap cliquables (35 px) et les rangées de Gantt cliquables
