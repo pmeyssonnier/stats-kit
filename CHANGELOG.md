@@ -12,8 +12,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Barres + ligne : « Nom des barres » et « Nom de la ligne » (légende ; `libelleBarres`, `libelleLigne`).
 - Carte à points : « Nom de la taille (infobulle) » (`libelleTaille`) ; bulles regroupées par catégorie : même champ.
 - Plus besoin de passer par le JSON pour ces libellés. Tests : `demo-formulaire`.
-- Carte (zones et bulles) : l'infobulle affiche le nom de la mesure et son unité (« Inde / population (millions) : 1 448,9 »),
-  et non plus la valeur seule (« Inde : 1448,9 ») ; l'unité (`mesure.unite`) n'est pas répétée si le nom la contient déjà.
+- Unité de la mesure (`mesure.unite`) : désormais écrite après la valeur dans les infobulles de tous les graphiques
+  (« Russie : 72 ans »), plus seulement dans l'en-tête du détail ; jamais sur les axes. Formulaire : champ « Unité (après la
+  valeur) » sous la mesure, prérempli, vidé = retirée. Les mesures ajoutées à l'infobulle gardent leur unité dans leur
+  libellé (« PIB / hab. moyen : {n} € »).
+- Carte à points avec un nom de taille (`libelleTaille`) : l'infobulle affiche le lieu, puis « population (millions) :
+  1 449,8 » (l'unité n'est pas répétée si ce nom la contient déjà), et non plus la valeur seule (« Inde : 1448,9 »).
 
 ### Gantt : axe du temps lisible sur téléphone
 - Sur un écran étroit, l'axe tombait en trimestres (« T4 2026 », « T1 2027 »…), avec le dernier libellé coupé. Désormais,

@@ -9,8 +9,8 @@
   function couleurDe(it, i, o) { return it.couleur || o.palette[i % o.palette.length]; }
   // Texte d'infobulle d'un élément : « libellé : valeur (part) — série A n / série B n » + lignes de mesures.
   function texteTip(it, total, o) {
-    var s = it.libelle + ' : ' + o.fmt(it.valeur) + (o.additif && total && !o.negatifs ? ' (' + pctTxt(it.valeur, total) + ')' : '');
-    if (o.series && it.series) s += ' — ' + o.series.map(function (S) { return S.libelle + ' ' + o.fmt(it.series[S.cle] || 0); }).join(' / ');
+    var s = it.libelle + ' : ' + o.fmtV(it.valeur) + (o.additif && total && !o.negatifs ? ' (' + pctTxt(it.valeur, total) + ')' : '');
+    if (o.series && it.series) s += ' — ' + o.series.map(function (S) { return S.libelle + ' ' + o.fmtV(it.series[S.cle] || 0); }).join(' / ');
     return it.info ? s + '\n' + it.info : s;
   }
   function sommeItems(items) { return items.reduce(function (s, i) { return s + (i.valeur || 0); }, 0); }
@@ -27,12 +27,12 @@
   function partSerie(it, S) { return it.valeur ? (it.series[S.cle] || 0) / it.valeur * 100 : 0; }
   function pct1(p) { return (Math.round(p * 10) / 10).toString().replace('.', ',') + ' %'; }
   function texteTip100(it, o) {
-    return it.libelle + ' : ' + o.fmt(it.valeur) + ' — '
-      + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ')'; }).join(' / ')
+    return it.libelle + ' : ' + o.fmtV(it.valeur) + ' — '
+      + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmtV(it.series[S.cle] || 0) + ')'; }).join(' / ')
       + (it.info ? '\n' + it.info : '');
   }
-  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0)
-    + ' sur ' + o.fmt(it.valeur) + ')'; }
+  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmtV(it.series[S.cle] || 0)
+    + ' sur ' + o.fmtV(it.valeur) + ')'; }
   function pileSignee(it, series) {
     var min = 0, max = 0;
     var segments = series.map(function (s) {
@@ -79,7 +79,7 @@
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
         val = pct.toFixed(0) + '%';
-        tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
+        tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
           + esc(it.couleur || o.couleur || o.palette[0]) + '"></div>';
@@ -155,7 +155,7 @@
     var cum = 0, segs = '', leg = '';
     data.forEach(function (it, k) {
       var pct = it.valeur / total * 100, col = couleurDe(it, k, o);
-      var tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
+      var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
       segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + esc(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
@@ -255,7 +255,7 @@
             + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a))
               + '" fill-opacity="0.35"'
             + (o.infobulleRubans === false
-              ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmt(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
+              ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmtV(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
         }
       }
     }

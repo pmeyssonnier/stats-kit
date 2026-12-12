@@ -374,6 +374,22 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   A(lm[0] === 'population (millions)' && lm[1] && am.lt === 'Habitants (millions)' && /Habitants \(millions\)/.test(am.note)
     && /^[^\n]+\nHabitants \(millions\) : [\d\u202f ,]+$/.test(am.tip),
     'formulaire carte à points : « Nom de la taille » prérempli, modifié (JSON, note sous la carte, infobulle « pays / nom : valeur ») → ' + JSON.stringify([lm, am]));
+  // Unité de la mesure : infobulle « Russie : 72,3 ans » (carte à zones), champ « Unité » prérempli, modifié, vidé
+  const kE = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Espérance de vie' && t.type === 'carte'));
+  const tipE = () => p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')].find(x => x.querySelector('.sk-carte')
+    && /Espérance de vie/.test(x.querySelector('.sk-titre').textContent));
+    return (c.querySelector('[data-sk-tip^="Russie"]') || {}).getAttribute('data-sk-tip'); });
+  const u0 = await tipE();
+  await tuile(p, kE, 'modifier'); await p.click('#tDonnees');
+  const uf = await p.evaluate(() => document.getElementById('fUnite').value);
+  await p.fill('#fUnite', 'années'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const u1 = await tipE(), m1 = await p.evaluate(k => window.Demo.courant().tuiles[k].mesure, kE);
+  await tuile(p, kE, 'modifier'); await p.click('#tDonnees'); await p.fill('#fUnite', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const u2 = await tipE(), m2 = await p.evaluate(k => window.Demo.courant().tuiles[k].mesure, kE);
+  A(/^Russie : [\d,]+ ans(\n|$)/.test(u0) && uf === 'ans' && /^Russie : [\d,]+ années/.test(u1) && m1.unite === 'années' && m1.type === 'moyenne'
+    && /^Russie : [\d,]+(\n|$)/.test(u2) && !('unite' in m2) && m2.champ === 'esperance_vie',
+    'unité de la mesure : infobulle « Russie : 72 ans », champ « Unité » prérempli, modifié (JSON, infobulle), vidé → retirée → '
+      + JSON.stringify([u0, uf, u1, m1, u2, m2]));
   await choisirJeu(p, 'C');
   const kC = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'combine'));
   await tuile(p, kC, 'modifier'); await p.click('#tDonnees');

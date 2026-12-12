@@ -153,7 +153,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 `distinct: 'menage'` (sur toute mesure sauf `distinct`) : chaque ménage n'est compté **qu'une fois** — par exemple le
 nombre de ménages (`{ type: 'compte', distinct: 'menage' }`) ou la taille moyenne des ménages sur des lignes « personnes ».
-`unite` : texte ajouté à la valeur dans l'en-tête du détail.
+`unite` : texte ajouté après la valeur de la mesure dans les infobulles (« Russie : 72 ans ») et l'en-tête du détail ; pas sur les axes. Les mesures ajoutées par `infobulle` placent leur unité dans leur libellé (`'PIB / hab. : {n} €'`).
 
 **Valeur absente** : une moyenne, une médiane, un minimum, un maximum ou une part sans aucune donnée vaut `null` ; elle
 s'affiche « — », sans barre, en fin de liste — jamais 0.

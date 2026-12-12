@@ -244,7 +244,7 @@
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
     function lireGroupe(t, type, groupe) { CHAMPS.forEach(function (c) { if (c.groupe === groupe) c.lire(t, type); }); }
-    function viderChamps() { CHAMPS.forEach(function (c) { if (typeof c.vide === 'function') c.vide(); else if (c.vide != null) $(c.id).value = c.vide; }); }
+    function viderChamps() { $('fUnite').value = ''; CHAMPS.forEach(function (c) { if (typeof c.vide === 'function') c.vide(); else if (c.vide != null) $(c.id).value = c.vide; }); }
     // KPI : titre (lu par construireKpi : titre par défaut), filtre, décimales, suffixe, format, couleur. Mesure et dimension :
     // construireKpi.
     var CHAMPS_KPI = [
@@ -327,6 +327,9 @@
         if (mes === 'part') { var vp = $('fValeur').value.trim(); if (!vp) return refus('Une part (%) demande la valeur comptée (ex. Web).');
           t.mesure.valeur = vp; }
       }
+      // unité de la mesure (« 72 ans ») : écrite après la valeur dans les infobulles et le détail
+      var uni = $('fUnite').value.trim();
+      if (uni && !$('fUnite').closest('label').hidden) { t.mesure = t.mesure || { type: 'compte' }; t.mesure.unite = uni; }
       if (F.apres) { pb = F.apres(t, v); if (pb) return refus(pb); }   // titre de la jauge, mesures de la table
       if (det) {
         // Mesure du détail : « Celle de la tuile » (défaut, elle la suit) ou une autre (ex. tuile en somme, détail en moyenne)
@@ -468,6 +471,12 @@
       if (memeM(om, tm)) { if (orig.mesure) r.mesure = orig.mesure; else delete r.mesure; }
       else if (tm.type === 'compte' && !t.mesure && !Object.keys(om).some(function (k) { return k !== 'type' && k !== 'champ'; })) delete r.mesure;
       else { r.mesure = Object.assign({}, om, tm); if (tm.type === 'compte') delete r.mesure.champ; if (tm.type !== 'part') delete r.mesure.valeur; }
+      // unité : celle du formulaire (champ affiché) ; vidée → retirée (une unité calculée, fonction du JSON, est gardée)
+      if (!$('fUnite').closest('label').hidden && !t.mesures && (tm.unite || (r.mesure && typeof r.mesure.unite === 'string'))) {
+        r.mesure = Object.assign({}, r.mesure || { type: 'compte' });
+        if (tm.unite) r.mesure.unite = tm.unite; else delete r.mesure.unite;
+        if (r.mesure.type === 'compte' && Object.keys(r.mesure).length === 1) delete r.mesure;
+      }
       // table à plusieurs mesures : la 1ʳᵉ garde ses réglages d'origine (libellé, couleur…) si elle est la même ; les suivantes, ceux de leur ligne
       if (t.mesures) {
         var o0 = Array.isArray(orig.mesures) && orig.mesures[0], p0 = t.mesures[0];
@@ -834,6 +843,7 @@
       $('fMesure').value = 'compte'; val('fMesure', m.type || 'compte');
       $('fChamp').value = ''; val('fChamp', m.champ || '');
       $('fValeur').value = m.valeur != null ? m.valeur : '';
+      $('fUnite').value = typeof m.unite === 'string' ? m.unite : '';
       selonType();
     }
 

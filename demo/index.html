@@ -171,6 +171,7 @@
           <option value="mediane">Médiane</option><option value="distinct">Valeurs distinctes</option><option value="part">Part d’une valeur (%)</option>
           <option value="min">Minimum</option><option value="max">Maximum</option></select></label>
         <label data-champ="mesure" class="si-mesure">… sur la colonne <select id="fChamp"></select></label>
+        <label data-champ="mesure" class="si-mesure">Unité (après la valeur) <input id="fUnite" type="text" placeholder="(ex. ans, personnes, €)"></label>
         <label data-champ="mesure" class="si-mesure si-part">Valeur comptée (part) <input id="fValeur" type="text" placeholder="(ex. Web)"></label>
         <label data-champ="top" class="si-top">Premières valeurs (top N) <input id="fTop" type="number" min="1" max="200" step="1" placeholder="auto"></label>
         <label data-champ="table" hidden>2ᵉ dimension (facultative) <select id="fDim2"></select></label>
@@ -379,7 +380,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=225f855367"></script>
+<script src="lib/stats-kit.js?v=a3a965a459"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -392,7 +393,7 @@
 <script src="js/io.js?v=2faf17d180"></script>
 <script src="js/tableau.js?v=9f4d522b39"></script>
 <script src="js/formes.js?v=c881f43754"></script>
-<script src="js/formulaire.js?v=21d89aa8a3"></script>
+<script src="js/formulaire.js?v=5c58bd7ef5"></script>
 <script src="js/selecteurs.js?v=dcfbcc7184"></script>
 <script src="js/dictionnaire.js?v=c7e63789ab"></script>
 <script src="js/colonnes.js?v=a0aa80a18f"></script>

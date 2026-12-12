@@ -114,7 +114,7 @@
     var cellule = function (it, cls) {
       var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
       var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
-      var tip = it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '');
+      var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + (it.info ? '\n' + it.info : '');
       return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
         + '"' + style
         + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
