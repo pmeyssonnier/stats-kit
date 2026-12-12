@@ -53,7 +53,8 @@
       if (serieDe) { var k = serieDe(r); if (k == null) return; pts.push({ x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) }); return; }
       pts.push({ x: x, y: y, t: t, g: d, nom: estVide(n) ? '' : String(n) });
     });
-    var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+    var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null;
+      return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
     if (S) {
       var presentes = new Set(pts.map(function (p) { return p.g; }));
       var gs = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; })
@@ -74,20 +75,23 @@
     if (total > max) { var pas = total / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }
     return { points: pts, total: total, groupes: groupes, libDim: lib };
   }
-  function txtX(x, y, t, ancre, cls) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + ancre + '" class="' + (cls || 'sk-axe-txt') + '">' + esc(t) + '</text>'; }
+  function txtX(x, y, t, ancre, cls) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + ancre + '" class="'
+    + (cls || 'sk-axe-txt') + '">' + esc(t) + '</text>'; }
   // Cadre commun : marges, grille horizontale et graduations de l'axe des y (gauche ; droite pour la ligne d'un combine).
   function cadre(o, eG, eD, marges) {
     var W = Math.max(240, Math.round(o.largeur || 520)), H = o.hauteur || Math.round(Math.max(190, Math.min(320, W * 0.55)));
     var fmtA = function (v) { var s = o.fmt(v); return s.length > 9 ? String(Math.round(v)) : s; };
     // Axe de droite (ligne d'un combine) : au format de la ligne (pourcentage…), pas à celui des barres (euros…).
     var fmtD = o.fmtLigne ? function (v) { var s = o.fmtLigne(v); return s.length > 9 ? String(Math.round(v)) : s; } : fmtA;
-    var lg = Math.max.apply(null, eG.ticks.map(function (t) { return fmtA(t).length; })), ld = eD ? Math.max.apply(null, eD.ticks.map(function (t) { return fmtD(t).length; })) : 0;
+    var lg = Math.max.apply(null, eG.ticks.map(function (t) { return fmtA(t).length; })),
+      ld = eD ? Math.max.apply(null, eD.ticks.map(function (t) { return fmtD(t).length; })) : 0;
     var m = { g: 10 + lg * 6.5, d: eD ? 10 + ld * 6.5 : 12, h: (marges || {}).h || 10, b: (marges || {}).b || 26 };
     var r = { W: W, H: H, x0: m.g, x1: W - m.d, y0: H - m.b, y1: m.h, fmtA: fmtA };
     r.y = function (v) { return r.y0 - (v - eG.min) / (eG.max - eG.min) * (r.y0 - r.y1); };
     r.yD = eD ? function (v) { return r.y0 - (v - eD.min) / (eD.max - eD.min) * (r.y0 - r.y1); } : null;
     var s = '';
-    eG.ticks.forEach(function (t) { var y = r.y(t); s += '<line x1="' + r.x0 + '" x2="' + r.x1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
+    eG.ticks.forEach(function (t) { var y = r.y(t); s += '<line x1="' + r.x0 + '" x2="' + r.x1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1)
+      + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(r.x0 - 5, y + 3.5, fmtA(t), 'end'); });
     if (eD) eD.ticks.forEach(function (t) { s += txtX(r.x1 + 5, r.yD(t) + 3.5, fmtD(t), 'start', 'sk-axe-txt sk-axe-droit'); });
     r.svg = s;
@@ -103,17 +107,22 @@
   // Colonnes cliquables (détail au clic) et infobulle d'une catégorie : une bande invisible par catégorie, sur toute la hauteur.
   function bandes(items, r, xc, larg, o, tip) {
     return items.map(function (it, i) {
-      return '<rect x="' + (xc(i) - larg / 2).toFixed(1) + '" y="' + r.y1 + '" width="' + larg.toFixed(1) + '" height="' + (r.y0 - r.y1).toFixed(1) + '" class="sk-bande' + (o.clic ? ' sk-clic' : '') + '"'
+      return '<rect x="' + (xc(i) - larg / 2).toFixed(1) + '" y="' + r.y1 + '" width="' + larg.toFixed(1) + '" height="' + (r.y0 - r.y1).toFixed(1)
+        + '" class="sk-bande' + (o.clic ? ' sk-clic' : '') + '"'
         + attrClic(o, it) + attrTip(tip(it)) + (o.clic ? ' aria-label="' + esc(tip(it).split('\n')[0]) + '"' : '') + '/>';
     }).join('');
   }
-  function chemin(pts) { var d = '', ouvert = false; pts.forEach(function (p) { if (!p) { ouvert = false; return; } d += (ouvert ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); ouvert = true; }); return d; }
+  function chemin(pts) { var d = '', ouvert = false;
+    pts.forEach(function (p) { if (!p) { ouvert = false; return; } d += (ouvert ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+      ouvert = true; }); return d; }
   // Racine SVG commune : classes, repère en pixels, rôle (« group » si des éléments sont cliquables, sinon « img ») et nom accessible.
-  function svgRacine(classes, W, H, clic, aria) { return '<svg class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="' + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
+  function svgRacine(classes, W, H, clic, aria) { return '<svg class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="'
+    + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
   function svgAxes(r, corps, aria) { return svgRacine('sk-svg sk-axes', r.W, r.H, aria.clic, aria.label) + r.svg + corps + '</svg>'; }
   // Graduations verticales d'un axe x numérique (nuage, bulles) : grille, trait du zéro, valeur sous l'axe.
   function grilleX(ex, X, r) {
-    return ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
+    return ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0
+      + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
   }
 
@@ -123,7 +132,8 @@
     var S = o.series, empile = aires && S;
     var val = function (it, s) { return s ? it.series[s.cle] : it.valeur; };
     var cumul = items.map(function () { return 0; }), couches = (S || [null]).map(function (s) {
-      return items.map(function (it, i) { var v = val(it, s); if (v == null) return empile ? [cumul[i], cumul[i]] : null; var b = empile ? cumul[i] : 0; if (empile) cumul[i] += v; return [b, empile ? cumul[i] : v]; });
+      return items.map(function (it, i) { var v = val(it, s); if (v == null) return empile ? [cumul[i], cumul[i]] : null;
+        var b = empile ? cumul[i] : 0; if (empile) cumul[i] += v; return [b, empile ? cumul[i] : v]; });
     });
     // Bornes de l'axe : les valeurs tracées ; la base (0 ou couche du dessous) ne compte que pour des aires — des lignes de 11 à 15 %
     // gardent un axe resserré au lieu d'être écrasées en haut d'un axe 0 – 15.
@@ -139,16 +149,19 @@
         var tron = [], cour = [];
         c.forEach(function (p, i) { if (p) cour.push(i); else if (cour.length) { tron.push(cour); cour = []; } }); if (cour.length) tron.push(cour);
         tron.forEach(function (t) {
-          var d = chemin(t.map(function (i) { return [xc(i), r.y(c[i][1])]; })) + t.slice().reverse().map(function (i) { return 'L' + xc(i).toFixed(1) + ' ' + r.y(empile ? c[i][0] : 0).toFixed(1); }).join('') + 'Z';
+          var d = chemin(t.map(function (i) { return [xc(i), r.y(c[i][1])]; }))
+            + t.slice().reverse().map(function (i) { return 'L' + xc(i).toFixed(1) + ' ' + r.y(empile ? c[i][0] : 0).toFixed(1); }).join('') + 'Z';
           corps += '<path d="' + d + '" fill="' + esc(coul(k)) + '" fill-opacity="' + (empile ? 0.85 : 0.3) + '" stroke="none"/>';
         });
       }
       corps += '<path d="' + chemin(haut) + '" fill="none" stroke="' + esc(coul(k)) + '" stroke-width="2" stroke-linejoin="round"/>';
-      if (!aires || n <= 40) haut.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
+      if (!aires || n <= 40) haut.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
+        + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
     });
     var tip = function (it) {
       var s = it.libelle + (S ? '' : ' : ' + o.fmt(it.valeur));
-      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmt(it.series[se.cle]); }).join('') + (empile ? '\n' + o.T('total') + ' : ' + o.fmt(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
+      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmt(it.series[se.cle]); }).join('')
+        + (empile ? '\n' + o.T('total') + ' : ' + o.fmt(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
       return it.info ? s + '\n' + it.info : s;
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
@@ -188,7 +201,8 @@
           var w = part(it, s); if (!w) return;
           var y1 = r.y(cum + w), h = r.y(cum) - y1, coul = s.couleur || o.palette[j % o.palette.length];
           corps += rect(x, y1, h, coul);
-          if (c100 && h >= 14 && bw >= 30) corps += '<text x="' + xc(i).toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1) + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(coul) + '">' + Math.round(w) + ' %</text>';
+          if (c100 && h >= 14 && bw >= 30) corps += '<text x="' + xc(i).toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1)
+            + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(coul) + '">' + Math.round(w) + ' %</text>';
           cum += w;
         });
       } else {
@@ -196,19 +210,22 @@
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
       var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
-      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle', 'sk-axe-txt sk-col-val');
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
+        'sk-axe-txt sk-col-val');
     });
     var axe = '';
     if (bornes) {   // graduations aux bornes : 0, 10, 20… (un libellé sur k pour qu'ils ne se chevauchent pas)
       var f = function (x) { try { return x.toLocaleString(o.langue || 'fr', { maximumFractionDigits: 6 }); } catch (e) { return String(x); } };
       var ed = items.map(function (it) { return it.classe.min; }).concat([items[n - 1].classe.max]);
       var lmax = maxListe(ed.map(function (x) { return f(x).length; })) * 6.2 + 8, k = Math.max(1, Math.ceil(lmax / larg));
-      ed.forEach(function (x, i) { if (i % k === 0 || i === n) axe += '<line x1="' + (r.x0 + larg * i).toFixed(1) + '" x2="' + (r.x0 + larg * i).toFixed(1) + '" y1="' + r.y0 + '" y2="' + (r.y0 + 4) + '" class="sk-axe-zero"/>'
+      ed.forEach(function (x, i) { if (i % k === 0 || i === n) axe += '<line x1="' + (r.x0 + larg * i).toFixed(1) + '" x2="'
+        + (r.x0 + larg * i).toFixed(1) + '" y1="' + r.y0 + '" y2="' + (r.y0 + 4) + '" class="sk-axe-zero"/>'
         + (i % k === 0 ? txtX(r.x0 + larg * i, r.y0 + 16, f(x), 'middle') : ''); });
     } else axe = axeX(items, r, xc);
     var tip = function (it) {
       if (c100) return texteTip100(it, o);
-      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + p.toFixed(1) + '%)' + (it.info ? '\n' + it.info : ''); }
+      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + p.toFixed(1) + '%)'
+        + (it.info ? '\n' + it.info : ''); }
       return texteTip(it, tot, oN);
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
@@ -236,7 +253,8 @@
         if (v == null || (S && v === 0)) return;
         var y = r.y(v), x = xc(i) + (j - (traces.length - 1) / 2) * pas - bw / 2;
         var coul = S ? t.couleur : v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cb;
-        corps += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
+        corps += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="'
+          + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
           + esc(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
       });
     });
@@ -244,7 +262,8 @@
       var pts = t.ligne.map(function (v, i) { return v == null ? null : [xc(i), r.yD(v)]; });
       if (!pts.some(Boolean)) return;
       corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + esc(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
-      pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
+      pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
+        + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
     });
     var fL = function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); };
     var tip = function (it) {
@@ -279,9 +298,11 @@
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
         + (pts.length <= 1500 ? attrTip(entete(p) + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
     });
-    s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');   // titres hors de la zone des points
+    // titres hors de la zone des points
+    s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
       + svgAxes(r, s, { clic: false, label: o.T('ariaNuage') })
-      + (d.total > pts.length ? '<p class="sk-note">' + esc(o.T('echantillon').replace('{n}', o.fmt(pts.length)).replace('{total}', o.fmt(d.total))) + '</p>' : '');
+      + (d.total > pts.length ? '<p class="sk-note">' + esc(o.T('echantillon').replace('{n}', o.fmt(pts.length)).replace('{total}', o.fmt(d.total)))
+        + '</p>' : '');
   }
 

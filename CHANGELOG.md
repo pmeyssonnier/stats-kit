@@ -5,6 +5,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Lignes de 160 caractères au plus
+- 1 009 lignes de plus de 160 caractères (bibliothèque, scripts de la démo, tests, outils) coupées entre deux éléments de
+  code, sans changement de code : pour chaque fichier, l'arbre syntaxique est identique avant et après, et les commentaires
+  gardent les mêmes mots. Restent 48 lignes longues à cause d'une longue chaîne (message, gabarit HTML), qu'on ne coupe pas.
+- ESLint signale désormais une ligne de plus de 160 caractères (`max-len`, chaînes exclues).
+
 ### Gantt : infobulle par barre, nom de chaque barre
 - L'infobulle d'une barre calcule les mesures de `infobulle` sur SA ligne : chaque réunion du comité de pilotage affichait
   « Charge : 7 j », le total des 7 réunions de la rangée ; elle affiche maintenant sa propre charge. Le total de la rangée

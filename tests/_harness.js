@@ -16,7 +16,8 @@ function playwright() {
   }
 }
 const chromium = { launch: (o = {}) => playwright().chromium.launch(Object.assign({}, o, { executablePath: EXEC })).catch(e => {
-  if (/executable doesn't exist|ENOENT/i.test(e.message)) { console.log('✗ Navigateur introuvable' + (EXEC ? ' (CHROMIUM_PATH=' + EXEC + ')' : '') + ' : ' + AIDE); process.exit(1); }
+  if (/executable doesn't exist|ENOENT/i.test(e.message)) { console.log('✗ Navigateur introuvable' + (EXEC ? ' (CHROMIUM_PATH=' + EXEC + ')' : '')
+    + ' : ' + AIDE); process.exit(1); }
   throw e;
 }) };
 let fails = 0;

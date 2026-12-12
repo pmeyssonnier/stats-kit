@@ -4,13 +4,15 @@
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
  *   C. des indicateurs communaux mensuels (valeurs négatives, séries dans le temps) ;
  *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps).
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, tuiles } (les KPI sont des tuiles de type « kpi »).
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, tuiles } (les KPI sont des tuiles de type
+ * « kpi »).
  */
 (function (root) {
   'use strict';
 
   var graine = 20261205;
-  function alea() { graine = (graine + 0x6D2B79F5) | 0; var t = Math.imul(graine ^ (graine >>> 15), 1 | graine); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  function alea() { graine = (graine + 0x6D2B79F5) | 0; var t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   function tirer(poids) {   // { valeur: poids } → une valeur
     var tot = 0, k; for (k in poids) tot += poids[k];
     var x = alea() * tot; for (k in poids) { x -= poids[k]; if (x <= 0) return k; }
@@ -33,14 +35,16 @@
         nr_hh: 'M' + h, referent: m === 0 ? '1' : '0', taille_menage: taille,
         sexe: tirer({ M: 49, F: 51 }), age: age,
         nationalite: alea() < 0.9 ? nat : tirer(POIDS_PAYS),
-        etat_civil: age < 18 ? 'celibataire' : tirer(age < 35 ? { celibataire: 60, marie: 30, divorce: 6, cohabitant: 14 } : { celibataire: 14, marie: 52, divorce: 16, veuf: age > 65 ? 22 : 3, cohabitant: 8 }),
+        etat_civil: age < 18 ? 'celibataire' : tirer(age < 35
+          ? { celibataire: 60, marie: 30, divorce: 6, cohabitant: 14 } : { celibataire: 14, marie: 52, divorce: 16, veuf: age > 65 ? 22 : 3, cohabitant: 8 }),
       });
     }
   }
 
   // Dictionnaire du jeu (js/spec.js, « champs ») : libellés, couleurs, ordre et nom affiché réglés UNE fois pour toutes les tuiles,
   // les sélecteurs et les infobulles ; tranches d'âge et de taille de ménage en colonnes dérivées (« tranches »), qui gardent leur ordre.
-  var TRANCHES = [[0, 14, '0 – 14 ans'], [15, 24, '15 – 24 ans'], [25, 34, '25 – 34 ans'], [35, 44, '35 – 44 ans'], [45, 54, '45 – 54 ans'], [55, 64, '55 – 64 ans'], [65, 74, '65 – 74 ans'], [75, null, '75 ans et +']];
+  var TRANCHES = [[0, 14, '0 – 14 ans'], [15, 24, '15 – 24 ans'], [25, 34, '25 – 34 ans'], [35, 44, '35 – 44 ans'], [45, 54, '45 – 54 ans'],
+    [55, 64, '55 – 64 ans'], [65, 74, '65 – 74 ans'], [75, null, '75 ans et +']];
   var MESURES_POP = [
     { type: 'part', champ: 'sexe', valeur: 'M', decimales: 0, libelle: 'Part des hommes : {n} %' },
     { type: 'moyenne', champ: 'age', decimales: 0, libelle: 'Âge moyen : {n} ans' },
@@ -54,7 +58,8 @@
     lignes: personnes,
     derivees: [
       { nom: 'tranche_age', source: 'age', calcul: 'tranches', classes: TRANCHES },
-      { nom: 'tranche_taille', source: 'taille_menage', calcul: 'tranches', classes: [[1, 1, '1 membre'], [2, 2, '2 membres'], [3, 3, '3 membres'], [4, null, '4 membres et +']] },
+      { nom: 'tranche_taille', source: 'taille_menage', calcul: 'tranches',
+        classes: [[1, 1, '1 membre'], [2, 2, '2 membres'], [3, 3, '3 membres'], [4, null, '4 membres et +']] },
     ],
     champs: {
       sexe: { nom: 'Sexe', valeurs: { M: { libelle: 'Hommes', couleur: '#1a237e' }, F: { libelle: 'Femmes', couleur: '#c2185b' } }, ordre: ['M', 'F'] },
@@ -89,7 +94,8 @@
       { type: 'carte', titre: 'Nationalités dans le monde', sousTitre: 'Pays colorés selon le nombre de personnes ; cliquer un pays : état civil', large: true,
         fond: 'monde', cleFond: 'iso3', dimension: { champ: 'nationalite' }, mesure: { type: 'compte', unite: 'personnes' }, infobulle: MESURES_POP,
         detail: { type: 'barres', titre: 'par état civil', dimension: { champ: 'etat_civil' } } },
-      { type: 'table', titre: 'Profil par nationalité', sousTitre: 'Cliquer un en-tête : trier ; une ligne : pyramide des âges', dimension: { champ: 'nationalite' },
+      { type: 'table', titre: 'Profil par nationalité', sousTitre: 'Cliquer un en-tête : trier ; une ligne : pyramide des âges',
+        dimension: { champ: 'nationalite' },
         mesures: [{ libelle: 'Personnes', mesure: { type: 'compte' } }, { libelle: 'Ménages', mesure: { type: 'distinct', champ: 'nr_hh' } },
           { libelle: 'Âge moyen', mesure: { type: 'moyenne', champ: 'age' }, decimales: 0, suffixe: ' ans' },
           { libelle: 'Âge médian', mesure: { type: 'mediane', champ: 'age' }, decimales: 0, suffixe: ' ans' },
@@ -105,8 +111,10 @@
   };
 
   // ── Jeu B : ventes fictives (aucun champ d'enquête) ──────────────────────────
-  var CATEGORIES = { 'Vélos': 16, 'Casques': 9, 'Éclairage': 8, 'Antivols': 7, 'Sacoches': 6, 'Pneus': 6, 'Vêtements': 5, 'Outils': 3, 'Sonnettes': 2, 'Remorques': 1.5 };
-  var PRIX = { 'Vélos': [380, 2400], 'Casques': [35, 160], 'Éclairage': [12, 90], 'Antivols': [20, 140], 'Sacoches': [30, 180], 'Pneus': [18, 75], 'Vêtements': [25, 220], 'Outils': [8, 60], 'Sonnettes': [5, 25], 'Remorques': [250, 800] };
+  var CATEGORIES = { 'Vélos': 16, 'Casques': 9, 'Éclairage': 8, 'Antivols': 7, 'Sacoches': 6, 'Pneus': 6, 'Vêtements': 5, 'Outils': 3,
+    'Sonnettes': 2, 'Remorques': 1.5 };
+  var PRIX = { 'Vélos': [380, 2400], 'Casques': [35, 160], 'Éclairage': [12, 90], 'Antivols': [20, 140], 'Sacoches': [30, 180], 'Pneus': [18, 75],
+    'Vêtements': [25, 220], 'Outils': [8, 60], 'Sonnettes': [5, 25], 'Remorques': [250, 800] };
   var ventes = [];
   for (var v = 1; v <= 460; v++) {
     var cat = tirer(CATEGORIES), region = tirer({ Nord: 30, Sud: 22, Est: 16, Ouest: 20, Centre: 12 });
@@ -142,7 +150,8 @@
       ] },
       // Graphiques
       { type: 'barres', titre: "Chiffre d'affaires par catégorie", sousTitre: 'Cliquer une catégorie : répartition par région', couleur: '#00897b',
-        dimension: { champ: 'categorie', top: 6, autres: 'Autres catégories' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros', infobulle: MESURES_VENTES,
+        dimension: { champ: 'categorie', top: 6, autres: 'Autres catégories' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros',
+          infobulle: MESURES_VENTES,
         detail: { type: 'treemap', titre: 'par région', dimension: { champ: 'region' }, mesure: { type: 'somme', champ: 'montant' }, ratio: 34 } },
       { type: 'donut', titre: 'Commandes par canal', sousTitre: 'Cliquer un canal : ses 5 premières catégories',
         dimension: { champ: 'canal', couleurs: { Web: '#00897b', Boutique: '#1a237e', 'Téléphone': '#f9a825', Salon: '#6a1b9a' } },
@@ -150,22 +159,31 @@
         detail: { type: 'barres100', titre: '5 premières catégories', dimension: { champ: 'categorie', top: 5, autres: false } } },
       { type: 'barres', titre: 'Panier moyen par région', couleur: '#6a1b9a', dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] },
         mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros',
-        infobulle: [{ type: 'mediane', champ: 'montant', decimales: 0, libelle: 'Médiane : {n} €' }, { type: 'somme', champ: 'quantite', libelle: 'Articles vendus : {n}' }] },
+        infobulle: [{ type: 'mediane', champ: 'montant', decimales: 0, libelle: 'Médiane : {n} €' },
+          { type: 'somme', champ: 'quantite', libelle: 'Articles vendus : {n}' }] },
       { type: 'barres', titre: 'Clients distincts par catégorie', sousTitre: 'Un client achète dans plusieurs catégories : barres (pas de parts d’un total)',
         dimension: { champ: 'categorie' }, mesure: { type: 'distinct', champ: 'client' }, infobulle: MESURES_VENTES },
       { type: 'sankey', titre: 'Région → Canal → Tranche de montant', large: true, niveaux: [
         { champ: 'region' }, { champ: 'canal' },
-        { champ: 'montant', classes: [[0, 49, '< 50 €'], [50, 199, '50 – 199 €'], [200, 999, '200 – 999 €'], [1000, null, '1 000 € et +']], couleur: '#90a4ae' }] },
+        { champ: 'montant', classes: [[0, 49, '< 50 €'], [50, 199, '50 – 199 €'], [200, 999, '200 – 999 €'], [1000, null, '1 000 € et +']],
+          couleur: '#90a4ae' }] },
       // table : une colonne par mesure, total, tri au clic sur un en-tête
-      { type: 'table', titre: 'Ventes par catégorie', sousTitre: 'Cliquer un en-tête : trier ; une ligne : répartition par région', dimension: { champ: 'categorie' },
-        mesures: [{ libelle: 'Commandes', mesure: { type: 'compte' } }, { libelle: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
-          { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros', couleur: '#6a1b9a' }, { libelle: 'Articles', mesure: { type: 'somme', champ: 'quantite' } }],
+      { type: 'table', titre: 'Ventes par catégorie', sousTitre: 'Cliquer un en-tête : trier ; une ligne : répartition par région',
+        dimension: { champ: 'categorie' },
+        mesures: [{ libelle: 'Commandes', mesure: { type: 'compte' } },
+          { libelle: "Chiffre d'affaires", mesure: { type: 'somme', champ: 'montant' }, format: 'euros' },
+          { libelle: 'Panier moyen', mesure: { type: 'moyenne', champ: 'montant' }, format: 'euros', couleur: '#6a1b9a' },
+            { libelle: 'Articles', mesure: { type: 'somme', champ: 'quantite' } }],
         detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
-      { type: 'croise', titre: "Chiffre d'affaires : région × canal", sousTitre: 'Totaux de ligne et de colonne ; cliquer une case : ses catégories', chaleur: true,
-        dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] }, colonnes: { champ: 'canal' }, mesure: { type: 'somme', champ: 'montant' }, format: 'euros',
+      { type: 'croise', titre: "Chiffre d'affaires : région × canal", sousTitre: 'Totaux de ligne et de colonne ; cliquer une case : ses catégories',
+        chaleur: true,
+        dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] }, colonnes: { champ: 'canal' },
+          mesure: { type: 'somme', champ: 'montant' }, format: 'euros',
         detail: { type: 'treemap', titre: 'par catégorie', dimension: { champ: 'categorie' }, ratio: 34 } },
-      { type: 'jauge', titre: 'Part des commandes Web', sousTitre: 'Objectif : 50 %', mesure: { type: 'part', champ: 'canal', valeur: 'Web' }, decimales: 0, suffixe: ' %',
-        seuils: [{ valeur: 0, couleur: '#c62828', libelle: 'Sous 30 % : à relancer' }, { valeur: 30, couleur: '#f9a825' }, { valeur: 45, couleur: '#2e7d32', libelle: 'Proche de l’objectif' }], cible: 50,
+      { type: 'jauge', titre: 'Part des commandes Web', sousTitre: 'Objectif : 50 %', mesure: { type: 'part', champ: 'canal', valeur: 'Web' },
+        decimales: 0, suffixe: ' %',
+        seuils: [{ valeur: 0, couleur: '#c62828', libelle: 'Sous 30 % : à relancer' }, { valeur: 30, couleur: '#f9a825' },
+          { valeur: 45, couleur: '#2e7d32', libelle: 'Proche de l’objectif' }], cible: 50,
         detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
     ],
   };
@@ -193,7 +211,8 @@
     ['Braine-l\'Alleud', 'Wallonie', 40, 50.683, 4.368, 'Brabant wallon'], ['Wavre', 'Wallonie', 35, 50.717, 4.601, 'Brabant wallon']];
   var indic = [];
   COMMUNES.forEach(function (c) {
-    var pop = c[2] * 1000, tendance = (alea() - 0.55) * 0.004, chom0 = c[1] === 'Wallonie' ? 11 : c[1] === 'Bruxelles' ? 13 : 5.5, rev0 = c[1] === 'Flandre' ? 2650 : c[1] === 'Bruxelles' ? 2250 : 2350;
+    var pop = c[2] * 1000, tendance = (alea() - 0.55) * 0.004, chom0 = c[1] === 'Wallonie' ? 11 : c[1] === 'Bruxelles' ? 13 : 5.5,
+      rev0 = c[1] === 'Flandre' ? 2650 : c[1] === 'Bruxelles' ? 2250 : 2350;
     // niveau propre à la commune (± 30 % de chômage, ± 250 € de revenu) : les communes d'une même région ne se superposent pas
     var ecart = alea() - 0.5; chom0 *= 1 + ecart * 0.6; rev0 -= ecart * 500;
     for (var m = 0; m < 24; m++) {
@@ -201,19 +220,22 @@
       var nais = Math.round(pop / 1000 * (0.85 + 0.12 * saison + alea() * 0.15)), dec = Math.round(pop / 1000 * (0.82 - 0.15 * saison + alea() * 0.2));
       var arr = Math.round(pop / 1000 * (1.2 + alea() * 0.6)), dep = Math.round(pop / 1000 * (1.2 + alea() * 0.6) * (1 - tendance * 60));
       var chom = Math.round((chom0 + 1.2 * Math.cos(m / 24 * 2 * Math.PI) + (alea() - 0.5) * 1.5) * 10) / 10;
-      indic.push({ mois: mois, commune: c[0], region: c[1], province: c[5], lat: c[3], lon: c[4], population: pop, naissances: nais, deces: dec, solde_naturel: nais - dec,
+      indic.push({ mois: mois, commune: c[0], region: c[1], province: c[5], lat: c[3], lon: c[4], population: pop, naissances: nais, deces: dec,
+        solde_naturel: nais - dec,
         arrivees: arr, departs: dep, solde_migratoire: arr - dep, chomage_pct: chom,
         revenu_median: Math.round(rev0 - chom * 25 + (alea() - 0.5) * 300) });
       pop += nais - dec + arr - dep;
     }
   });
   // Bleu moyen pour la Flandre : lisible sur fond clair ET sombre (le bleu nuit de la palette se perd en thème sombre).
-  var REGIONS_C = { Bruxelles: { libelle: 'Bruxelles', couleur: '#f9a825' }, Flandre: { libelle: 'Flandre', couleur: '#1e88e5' }, Wallonie: { libelle: 'Wallonie', couleur: '#c62828' } };
+  var REGIONS_C = { Bruxelles: { libelle: 'Bruxelles', couleur: '#f9a825' }, Flandre: { libelle: 'Flandre', couleur: '#1e88e5' },
+    Wallonie: { libelle: 'Wallonie', couleur: '#c62828' } };
   // Réglages communs des tuiles hiérarchiques (région → province → commune)
   var X_CHOMAGE = { champ: 'chomage_pct', libelle: 'Chômage (%)' }, Y_REVENU = { champ: 'revenu_median', libelle: 'Revenu médian (€)' };
   var NAISSANCES = { type: 'somme', champ: 'naissances' }, CHOMAGE = { type: 'moyenne', champ: 'chomage_pct' };
   var C = {
-    id: 'C', nom: 'C — indicateurs mensuels fictifs', description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 31 communes belges : les plus grandes villes de chaque province (11 provinces et Bruxelles-Capitale).',
+    id: 'C', nom: 'C — indicateurs mensuels fictifs',
+      description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 31 communes belges : les plus grandes villes de chaque province (11 provinces et Bruxelles-Capitale).',
     lignes: indic,
     selecteurs: [{ niveaux: ['region', 'province', 'commune'], chemins: [] }],   // région › province › commune (ville)
     tuiles: [
@@ -234,7 +256,8 @@
         dimension: { champ: 'mois' }, series: { champ: 'region', valeurs: REGIONS_C }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal' },
       { type: 'aires', titre: 'Naissances par mois', sousTitre: 'Aires empilées par région (des naissances s’additionnent)', large: true,
         dimension: { champ: 'mois' }, series: { champ: 'region', valeurs: REGIONS_C }, mesure: { type: 'somme', champ: 'naissances' }, format: 'entier' },
-      { type: 'combine', titre: 'Naissances et chômage', sousTitre: 'Barres : naissances (axe de gauche) · ligne : chômage moyen en % (axe de droite)', large: true,
+      { type: 'combine', titre: 'Naissances et chômage',
+        sousTitre: 'Barres : naissances (axe de gauche) · ligne : chômage moyen en % (axe de droite)', large: true,
         dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' }, libelleBarres: 'Naissances', format: 'entier',
         mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleLigne: 'Chômage moyen (%)', formatLigne: 'decimal', couleurLigne: '#c62828' },
       { type: 'aires', titre: 'Solde migratoire mensuel', sousTitre: 'Aire simple : les mois négatifs passent sous l’axe zéro', couleur: '#6a1b9a',
@@ -242,14 +265,19 @@
       { type: 'nuage', titre: 'Chômage et revenu médian', sousTitre: 'Un point par commune et par mois, couleur = région',
         x: { champ: 'revenu_median', libelle: 'Revenu médian (€)' }, y: { champ: 'chomage_pct', libelle: 'Chômage (%)' },
         dimension: { champ: 'region', couleurs: { Bruxelles: '#f9a825', Flandre: '#1e88e5', Wallonie: '#c62828' } }, format: 'entier' },
-      { type: 'heatmap', titre: 'Chômage par province et par mois', sousTitre: 'Taux moyen (%) : plus la case est foncée, plus le chômage est élevé ; cliquer une case : les communes', large: true,
+      { type: 'heatmap', titre: 'Chômage par province et par mois',
+        sousTitre: 'Taux moyen (%) : plus la case est foncée, plus le chômage est élevé ; cliquer une case : les communes', large: true,
         dimension: { champ: 'province' }, colonnes: { champ: 'mois' }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal', palette: 'chaude',
         detail: { type: 'barres', titre: 'par commune', dimension: { champ: 'commune' }, mesure: { type: 'moyenne', champ: 'chomage_pct' } } },
-      { type: 'bulles', titre: 'Chômage, revenu et naissances : région → province → commune', sousTitre: 'Moyennes sur 24 mois ; surface = naissances ; cliquer une région : ses provinces, puis une province : ses communes',
+      { type: 'bulles', titre: 'Chômage, revenu et naissances : région → province → commune',
+        sousTitre: 'Moyennes sur 24 mois ; surface = naissances ; cliquer une région : ses provinces, puis une province : ses communes',
         regrouper: true, dimension: { champ: 'region' }, x: X_CHOMAGE, y: Y_REVENU, mesure: NAISSANCES, format: 'entier',
-        detail: { type: 'bulles', titre: 'provinces de la région', regrouper: true, dimension: { champ: 'province' }, x: X_CHOMAGE, y: Y_REVENU, mesure: NAISSANCES,
-          detail: { type: 'bulles', titre: 'communes de la province', regrouper: true, dimension: { champ: 'commune' }, x: X_CHOMAGE, y: Y_REVENU, mesure: NAISSANCES } } },
-      { type: 'barres', titre: 'Naissances : région → province → commune', sousTitre: 'Somme sur 24 mois ; cliquer une région : ses provinces, puis une province : ses communes',
+        detail: { type: 'bulles', titre: 'provinces de la région', regrouper: true, dimension: { champ: 'province' }, x: X_CHOMAGE, y: Y_REVENU,
+          mesure: NAISSANCES,
+          detail: { type: 'bulles', titre: 'communes de la province', regrouper: true, dimension: { champ: 'commune' }, x: X_CHOMAGE, y: Y_REVENU,
+            mesure: NAISSANCES } } },
+      { type: 'barres', titre: 'Naissances : région → province → commune',
+        sousTitre: 'Somme sur 24 mois ; cliquer une région : ses provinces, puis une province : ses communes',
         dimension: { champ: 'region' }, mesure: NAISSANCES, format: 'entier', couleur: '#00897b',
         detail: { type: 'barres', titre: 'par province', dimension: { champ: 'province' }, mesure: NAISSANCES,
           detail: { type: 'barres', titre: 'par commune', dimension: { champ: 'commune' }, mesure: NAISSANCES } } },
@@ -257,13 +285,16 @@
         fond: 'belgique', lat: { champ: 'lat' }, lon: { champ: 'lon' }, cadrage: 'fond', dimension: { champ: 'commune' },
         mesure: { type: 'somme', champ: 'naissances' }, format: 'entier',
         detail: { type: 'lignes', titre: 'mois par mois', dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' } } },
-      { type: 'carte', titre: 'Chômage moyen : région → province → commune', sousTitre: 'Taux moyen (%) ; cliquer une région : ses provinces, puis une province : ses communes',
+      { type: 'carte', titre: 'Chômage moyen : région → province → commune',
+        sousTitre: 'Taux moyen (%) ; cliquer une région : ses provinces, puis une province : ses communes',
         fond: 'belgique', cleFond: 'region', dimension: { champ: 'region' }, mesure: CHOMAGE, format: 'decimal',
         detail: { type: 'carte', titre: 'provinces de la région', fond: 'belgique', cleFond: 'province', dimension: { champ: 'province' }, mesure: CHOMAGE,
           detail: { type: 'carte', titre: 'communes de la province', fond: 'belgique', lat: { champ: 'lat' }, lon: { champ: 'lon' },
             dimension: { champ: 'commune' }, mesure: CHOMAGE, libelleTaille: 'chômage moyen (%)' } } },
-      { type: 'carte', titre: 'Naissances par province', sousTitre: 'Somme des communes de la province sur 24 mois (Brabant wallon : aucune commune) ; cliquer : les communes',
-        fond: 'belgique', cleFond: 'province', dimension: { champ: 'province' }, mesure: { type: 'somme', champ: 'naissances' }, format: 'entier', palette: 'bleus',
+      { type: 'carte', titre: 'Naissances par province',
+        sousTitre: 'Somme des communes de la province sur 24 mois (Brabant wallon : aucune commune) ; cliquer : les communes',
+        fond: 'belgique', cleFond: 'province', dimension: { champ: 'province' }, mesure: { type: 'somme', champ: 'naissances' }, format: 'entier',
+          palette: 'bleus',
         detail: { type: 'carte', titre: 'communes de la province', fond: 'belgique', lat: { champ: 'lat' }, lon: { champ: 'lon' },
           dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'naissances' } } },
     ],
@@ -469,7 +500,8 @@
     }
   });
   var CONTINENTS = { Europe: '#1a237e', Afrique: '#f9a825', Asie: '#c2185b', 'Amériques': '#00897b', 'Océanie': '#6a1b9a' };
-  var NIVEAUX = { champ: 'niveau_revenu', libelles: { faible: 'Revenu faible', intermediaire: 'Revenu intermédiaire', eleve: 'Revenu élevé' }, ordre: ['faible', 'intermediaire', 'eleve'] };
+  var NIVEAUX = { champ: 'niveau_revenu', libelles: { faible: 'Revenu faible', intermediaire: 'Revenu intermédiaire', eleve: 'Revenu élevé' },
+    ordre: ['faible', 'intermediaire', 'eleve'] };
   var EN_2025 = { champ: 'annee', valeur: '2025' };
   var D = {
     id: 'D', nom: 'D — indicateurs par pays (fictifs)',
@@ -494,23 +526,28 @@
       { type: 'kpi', titre: 'Accès à internet (moyenne)', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
       // Graphiques
       { type: 'carte', titre: 'Espérance de vie', sousTitre: 'Moyenne 2016 – 2025 par pays ; cliquer un pays : année par année', large: true,
-        fond: 'monde', cleFond: 'iso3', dimension: { champ: 'iso3', libelles: {} }, mesure: { type: 'moyenne', champ: 'esperance_vie', unite: 'ans' }, format: 'decimal',
+        fond: 'monde', cleFond: 'iso3', dimension: { champ: 'iso3', libelles: {} },
+          mesure: { type: 'moyenne', champ: 'esperance_vie', unite: 'ans' }, format: 'decimal',
         palette: 'verts', infobulle: [{ type: 'moyenne', champ: 'pib_hab', decimales: 0, libelle: 'PIB / hab. moyen : {n} €' }],
         detail: { type: 'lignes', titre: 'année par année', dimension: { champ: 'annee' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
       { type: 'bulles', titre: 'Richesse et santé en 2025', sousTitre: 'Un pays par bulle ; surface = population ; couleur = continent',
         filtre: EN_2025, x: { champ: 'pib_hab', libelle: 'PIB par habitant (€)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
-        taille: { champ: 'population_m', libelle: 'population (millions)' }, dimension: { champ: 'continent', couleurs: CONTINENTS }, etiquette: { champ: 'pays' }, format: 'entier' },
+        taille: { champ: 'population_m', libelle: 'population (millions)' }, dimension: { champ: 'continent', couleurs: CONTINENTS },
+          etiquette: { champ: 'pays' }, format: 'entier' },
       { type: 'bulles', titre: 'Continents en 2025', sousTitre: 'Moyennes des pays ; surface = population totale ; cliquer : les pays du continent',
         filtre: EN_2025, regrouper: true, dimension: { champ: 'continent', couleurs: CONTINENTS },
         x: { champ: 'internet_pct', libelle: 'Accès à internet (%)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
         mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, libelleTaille: 'population (millions)', format: 'entier',
-        detail: { type: 'barres', titre: '15 pays les plus peuplés (millions)', dimension: { champ: 'pays', top: 15, autres: 'Autres pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
+        detail: { type: 'barres', titre: '15 pays les plus peuplés (millions)', dimension: { champ: 'pays', top: 15, autres: 'Autres pays' },
+          mesure: { type: 'somme', champ: 'population_m' } } },
       { type: 'heatmap', titre: 'Accès à internet par continent et par année', sousTitre: 'Part moyenne de la population (%) ; cliquer une case : les pays',
         dimension: { champ: 'continent', ordre: ['Europe', 'Amériques', 'Océanie', 'Asie', 'Afrique'] }, colonnes: { champ: 'annee' },
         mesure: { type: 'moyenne', champ: 'internet_pct' }, format: 'entier', palette: 'bleus',
         detail: { type: 'barres', titre: 'par pays', dimension: { champ: 'pays' }, mesure: { type: 'moyenne', champ: 'internet_pct' } } },
-      { type: 'heatmap', titre: 'CO₂ par habitant : les 15 premiers pays', sousTitre: 'Tonnes par habitant et par année (le recul de 2020 se voit dans chaque ligne)', large: true,
-        dimension: { champ: 'pays', top: 15, autres: false }, colonnes: { champ: 'annee' }, mesure: { type: 'moyenne', champ: 'co2_hab' }, format: 'decimal', palette: 'chaude' },
+      { type: 'heatmap', titre: 'CO₂ par habitant : les 15 premiers pays',
+        sousTitre: 'Tonnes par habitant et par année (le recul de 2020 se voit dans chaque ligne)', large: true,
+        dimension: { champ: 'pays', top: 15, autres: false }, colonnes: { champ: 'annee' }, mesure: { type: 'moyenne', champ: 'co2_hab' },
+          format: 'decimal', palette: 'chaude' },
       { type: 'carte', titre: 'Population en 2025', sousTitre: 'Une bulle par capitale ; surface = population du pays', large: true,
         filtre: EN_2025, fond: 'monde', cadrage: 'fond', lat: { champ: 'lat' }, lon: { champ: 'lon' }, dimension: { champ: 'pays' },
         mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, libelleTaille: 'population (millions)', format: 'decimal', couleur: '#c2185b' },
@@ -522,9 +559,11 @@
           'Amériques': { libelle: 'Amériques', couleur: CONTINENTS['Amériques'] }, 'Océanie': { libelle: 'Océanie', couleur: CONTINENTS['Océanie'] },
           Asie: { libelle: 'Asie', couleur: CONTINENTS.Asie }, Afrique: { libelle: 'Afrique', couleur: CONTINENTS.Afrique } } },
         mesure: { type: 'moyenne', champ: 'esperance_vie' }, format: 'decimal' },
-      { type: 'bulles', titre: 'Continents par niveau de revenu en 2025', sousTitre: 'Une bulle par continent et par niveau ; surface = population ; cliquer la légende pour comparer un niveau',
+      { type: 'bulles', titre: 'Continents par niveau de revenu en 2025',
+        sousTitre: 'Une bulle par continent et par niveau ; surface = population ; cliquer la légende pour comparer un niveau',
         filtre: EN_2025, regrouper: true, dimension: { champ: 'continent' },
-        series: { champ: 'niveau_revenu', valeurs: { faible: { libelle: 'Revenu faible', couleur: '#e65100' }, intermediaire: { libelle: 'Revenu intermédiaire', couleur: '#f9a825' },
+        series: { champ: 'niveau_revenu',
+          valeurs: { faible: { libelle: 'Revenu faible', couleur: '#e65100' }, intermediaire: { libelle: 'Revenu intermédiaire', couleur: '#f9a825' },
           eleve: { libelle: 'Revenu élevé', couleur: '#2e7d32' } } },
         x: { champ: 'pib_hab', libelle: 'PIB par habitant (€)' }, y: { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
         mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, libelleTaille: 'population (millions)', format: 'entier',
@@ -536,15 +575,19 @@
           { libelle: 'PIB / hab. moyen', mesure: { type: 'moyenne', champ: 'pib_hab' }, format: 'euros' },
           { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans', couleur: '#2e7d32' },
           { libelle: 'Internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %' }],
-        detail: { type: 'barres', titre: '15 pays les plus peuplés (millions)', dimension: { champ: 'pays', top: 15, autres: 'Autres pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
-      { type: 'croise', titre: 'Population en 2025 : continent × niveau de revenu', sousTitre: 'Millions d’habitants ; totaux de ligne et de colonne ; cliquer une case : les pays',
+        detail: { type: 'barres', titre: '15 pays les plus peuplés (millions)', dimension: { champ: 'pays', top: 15, autres: 'Autres pays' },
+          mesure: { type: 'somme', champ: 'population_m' } } },
+      { type: 'croise', titre: 'Population en 2025 : continent × niveau de revenu',
+        sousTitre: 'Millions d’habitants ; totaux de ligne et de colonne ; cliquer une case : les pays',
         filtre: EN_2025, chaleur: true, palette: 'verts',
-        dimension: { champ: 'continent', ordre: ['Europe', 'Amériques', 'Océanie', 'Asie', 'Afrique'], nom: 'Continent' }, colonnes: Object.assign({ nom: 'Niveau de revenu' }, NIVEAUX),
+        dimension: { champ: 'continent', ordre: ['Europe', 'Amériques', 'Océanie', 'Asie', 'Afrique'], nom: 'Continent' },
+          colonnes: Object.assign({ nom: 'Niveau de revenu' }, NIVEAUX),
         mesure: { type: 'somme', champ: 'population_m', unite: 'millions' }, format: 'entier',
         detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
       { type: 'jauge', titre: 'Espérance de vie moyenne en 2025', sousTitre: 'Moyenne des pays ; objectif : 75 ans ; cliquer : par continent', filtre: EN_2025,
         mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans', min: 50, max: 90, cible: 75, seuils: [
-          { valeur: 50, couleur: '#c62828', libelle: 'Faible' }, { valeur: 65, couleur: '#f9a825', libelle: 'Moyenne' }, { valeur: 75, couleur: '#2e7d32', libelle: 'Élevée' }],
+          { valeur: 50, couleur: '#c62828', libelle: 'Faible' }, { valeur: 65, couleur: '#f9a825', libelle: 'Moyenne' },
+            { valeur: 75, couleur: '#2e7d32', libelle: 'Élevée' }],
         detail: { type: 'barres', titre: 'par continent', dimension: { champ: 'continent' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
     ],
   };
@@ -594,7 +637,8 @@
       { type: 'kpi', titre: 'Avancement moyen', mesure: { type: 'moyenne', champ: 'avancement' }, decimales: 0, suffixe: ' %', couleur: '#2e7d32' },
       { type: 'kpi', titre: 'Durée médiane d’une tâche', mesure: { type: 'mediane', champ: 'duree_j' }, suffixe: ' j' },
       // Graphiques
-      { type: 'gantt', titre: 'Planning du projet', sousTitre: 'Une barre par tâche, couleur = phase, partie foncée = avancement ; cliquer une tâche : sa charge par responsable', large: true,
+      { type: 'gantt', titre: 'Planning du projet',
+        sousTitre: 'Une barre par tâche, couleur = phase, partie foncée = avancement ; cliquer une tâche : sa charge par responsable', large: true,
         dimension: { champ: 'tache' }, debut: { champ: 'debut' }, fin: { champ: 'fin' }, avancement: { champ: 'avancement' }, aujourdhui: true,
         series: { champ: 'phase', valeurs: PHASES.valeurs },
         infobulle: [{ type: 'somme', champ: 'charge_j', libelle: 'Charge : {n} j' }],

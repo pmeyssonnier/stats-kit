@@ -1,7 +1,8 @@
   // ── Rendus (items préparés → HTML / SVG) ─────────────────────────────────────
   function htmlVide(o) { return '<div class="sk-vide">' + esc(o.T('aucun')) + '</div>'; }
   // Élément cliquable : bouton au clavier (Tab, Entrée / Espace) ; avec un détail, aria-expanded dit s'il est ouvert (cf. marquer()).
-  function attrClic(o, it) { return o.clic ? ' data-sk-cle="' + esc(it.cle) + '" role="button" tabindex="0"' + (o.detail ? ' aria-expanded="false"' : '') : ''; }
+  function attrClic(o, it) { return o.clic ? ' data-sk-cle="' + esc(it.cle) + '" role="button" tabindex="0"'
+    + (o.detail ? ' aria-expanded="false"' : '') : ''; }
   // Même clé, cliquable à la souris seulement (le clavier passe par la légende : un seul arrêt de tabulation par élément).
   function attrClicSouris(o, it) { return o.clic ? ' data-sk-cle="' + esc(it.cle) + '"' : ''; }
   function attrTip(txt) { return ' data-sk-tip="' + esc(txt) + '"'; }
@@ -26,10 +27,12 @@
   function partSerie(it, S) { return it.valeur ? (it.series[S.cle] || 0) / it.valeur * 100 : 0; }
   function pct1(p) { return (Math.round(p * 10) / 10).toString().replace('.', ',') + ' %'; }
   function texteTip100(it, o) {
-    return it.libelle + ' : ' + o.fmt(it.valeur) + ' — ' + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ')'; }).join(' / ')
+    return it.libelle + ' : ' + o.fmt(it.valeur) + ' — '
+      + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ')'; }).join(' / ')
       + (it.info ? '\n' + it.info : '');
   }
-  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ' sur ' + o.fmt(it.valeur) + ')'; }
+  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0)
+    + ' sur ' + o.fmt(it.valeur) + ')'; }
   function pileSignee(it, series) {
     var min = 0, max = 0;
     var segments = series.map(function (s) {
@@ -70,8 +73,10 @@
         // avec une série : la barre (part de la catégorie dans le total) se partage entre ses valeurs, chacune en % du total
         segs = o.series && it.series ? o.series.map(function (S, j) {
           var w = tot ? (it.series[S.cle] || 0) / tot * 100 : 0; if (!w) return '';
-          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + esc(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"'
-            + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S)) + ' de « ' + it.libelle + ' »)') + '></div>';
+          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + esc(S.couleur || o.palette[j % o.palette.length])
+            + ';border-radius:0"'
+            + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
+              + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
         val = pct.toFixed(0) + '%';
         tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
@@ -96,7 +101,8 @@
     var etendue = (pos - neg) || 1, zero = -neg / etendue * 100;
     var oN = Object.assign({}, o, { negatifs: true });
     function segment(gauche, largeur, couleur, tip) {
-      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + esc(couleur) + '"' + (tip ? attrTip(tip) : '') + '></div>';
+      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + esc(couleur) + '"'
+        + (tip ? attrTip(tip) : '') + '></div>';
     }
     return (series && o.legende !== false ? htmlLegende(series, o) : '') + '<div class="sk-divergentes">' + items.map(function (it, k) {
       var v = it.valeur, l = v == null ? 0 : Math.abs(v) / etendue * 100;
@@ -158,7 +164,8 @@
       cum += pct;
     });
     return '<div class="sk-donut"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(o.T('ariaDonut', { n: o.fmt(total) })) + '">' + segs
-      + '<text x="21" y="20" text-anchor="middle" font-size="' + (String(o.fmt(total)).length > 5 ? 4.2 : 6) + '" font-weight="bold" fill="currentColor">' + esc(o.fmt(total)) + '</text>'
+      + '<text x="21" y="20" text-anchor="middle" font-size="' + (String(o.fmt(total)).length > 5 ? 4.2 : 6)
+        + '" font-weight="bold" fill="currentColor">' + esc(o.fmt(total)) + '</text>'
       + '<text x="21" y="26" text-anchor="middle" font-size="2.6" class="sk-svg-2">' + esc(o.unite || o.T('total')) + '</text></svg>'
       + '<div class="sk-leg">' + leg + '</div></div>';
   }
@@ -202,15 +209,19 @@
       // police adaptée à la tuile ; largeur de texte estimée ≈ 0,5·fs·nbCar
       var fs = Math.max(1.1 * e, Math.min(2.1 * e, Math.min(r.h * 0.3, r.w * 1.4 / Math.max(name.length, 4))));
       if ((name.length * fs * 0.5) <= r.w * 0.92 && r.h >= fs * 2.3) {   // nom + valeur (2 lignes)
-        txt = '<text x="' + cx + '" y="' + (cy - fs * 0.45).toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink + '" font-size="' + fs.toFixed(2) + '">' + esc(name) + '</text>'
-          + '<text x="' + cx + '" y="' + (cy + fs * 0.75).toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink + '" font-size="' + (fs * 0.85).toFixed(2) + '" opacity="0.9">(' + esc(num2) + ')</text>';
+        txt = '<text x="' + cx + '" y="' + (cy - fs * 0.45).toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink
+          + '" font-size="' + fs.toFixed(2) + '">' + esc(name) + '</text>'
+          + '<text x="' + cx + '" y="' + (cy + fs * 0.75).toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink
+            + '" font-size="' + (fs * 0.85).toFixed(2) + '" opacity="0.9">(' + esc(num2) + ')</text>';
       } else {   // tuile trop petite : au moins la valeur (léger débordement accepté)
         var fsv = Math.max(1, Math.min(fs, r.w * 1.7 / num2.length));
-        txt = '<text x="' + cx + '" y="' + cy.toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink + '" font-size="' + fsv.toFixed(2) + '" style="paint-order:stroke" stroke="' + inkStroke + '" stroke-width="0.15">' + esc(num2) + '</text>';
+        txt = '<text x="' + cx + '" y="' + cy.toFixed(2) + '" text-anchor="middle" dominant-baseline="middle" fill="' + ink + '" font-size="'
+          + fsv.toFixed(2) + '" style="paint-order:stroke" stroke="' + inkStroke + '" stroke-width="0.15">' + esc(num2) + '</text>';
       }
       var tip = texteTip(r.d, total, o);
       return '<g' + (o.clic ? ' class="sk-clic"' : '') + attrClic(o, r.d) + attrTip(tip) + ' aria-label="' + esc(tip) + '">'
-        + '<rect x="' + r.x.toFixed(2) + '" y="' + r.y.toFixed(2) + '" width="' + r.w.toFixed(2) + '" height="' + r.h.toFixed(2) + '" fill="' + esc(col) + '" class="sk-tuile"/>' + txt + '</g>';
+        + '<rect x="' + r.x.toFixed(2) + '" y="' + r.y.toFixed(2) + '" width="' + r.w.toFixed(2) + '" height="' + r.h.toFixed(2) + '" fill="'
+          + esc(col) + '" class="sk-tuile"/>' + txt + '</g>';
     }).join('');
     // Tuiles cliquables : role="group" (sous role="img", les boutons seraient invisibles des lecteurs d'écran).
     return svgRacine('sk-svg', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
@@ -241,8 +252,10 @@
           var ht2 = v / (pb[kb].count || 1) * pb[kb].h, y2 = pb[kb].y + (usedB[kb] || 0); usedB[kb] = (usedB[kb] || 0) + ht2;
           var x1 = colX[i] + NW, x2 = colX[i + 1], xm = (x1 + x2) / 2;
           flows += '<path d="M' + x1 + ',' + y1 + ' C' + xm + ',' + y1 + ' ' + xm + ',' + y2 + ' ' + x2 + ',' + y2 + ' L' + x2 + ',' + (y2 + ht)
-            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a)) + '" fill-opacity="0.35"'
-            + (o.infobulleRubans === false ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmt(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
+            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a))
+              + '" fill-opacity="0.35"'
+            + (o.infobulleRubans === false
+              ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmt(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
         }
       }
     }
@@ -253,9 +266,11 @@
       var tx = ancre === 'end' ? x - 0.6 : (ancre === 'start' ? x + NW + 0.6 : x + NW / 2);
       return c.ordre.map(function (k, j) {
         var p = pos[i].p[k], tip = c.libelles[k] + ' : ' + o.fmt(p.count) + ' (' + pctTxt(p.count, pos[i].tot) + ')';
-        return '<rect x="' + x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + NW + '" height="' + Math.max(0.4, p.h).toFixed(2) + '" fill="' + esc(coul(c, k, j)) + '"'
+        return '<rect x="' + x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + NW + '" height="' + Math.max(0.4, p.h).toFixed(2) + '" fill="'
+          + esc(coul(c, k, j)) + '"'
           + attrTip(tip) + ' aria-label="' + esc(tip) + '"></rect>'
-          + '<text x="' + tx.toFixed(2) + '" y="' + (p.y + p.h / 2).toFixed(2) + '" text-anchor="' + ancre + '" dominant-baseline="middle" font-size="' + FS.toFixed(2) + '" fill="currentColor"' + (classique ? '' : ' class="sk-sankey-txt"')
+          + '<text x="' + tx.toFixed(2) + '" y="' + (p.y + p.h / 2).toFixed(2) + '" text-anchor="' + ancre
+            + '" dominant-baseline="middle" font-size="' + FS.toFixed(2) + '" fill="currentColor"' + (classique ? '' : ' class="sk-sankey-txt"')
           + attrTip(tip) + '>' + esc(c.libelles[k]) + '</text>';
       }).join('');
     }).join('');

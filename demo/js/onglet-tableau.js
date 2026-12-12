@@ -33,10 +33,12 @@
       o.innerHTML = liste.length < 2 ? '' : liste.map(function (j) {
         var a = j === vu;
         return '<button type="button" role="tab" data-jeu="' + esc(j.id) + '" aria-selected="' + a + '" tabindex="' + (a ? 0 : -1) + '" aria-controls="tableau"'
-          + ' title="' + esc(j.nom) + ' — ' + j.lignes.length.toLocaleString('fr-BE') + ' lignes">' + (j === courant ? '' : '<span aria-hidden="true">📂 </span>') + esc(j.nom) + '</button>';
+          + ' title="' + esc(j.nom) + ' — ' + j.lignes.length.toLocaleString('fr-BE') + ' lignes">'
+            + (j === courant ? '' : '<span aria-hidden="true">📂 </span>') + esc(j.nom) + '</button>';
       }).join('');
     }
-    function voirTableau(id) { tableauVu = id === ctx.courant().id ? null : id; ctx.rendu(); var b = document.querySelector('#ongletsTableaux [aria-selected="true"]'); if (b) b.focus(); }
+    function voirTableau(id) { tableauVu = id === ctx.courant().id ? null : id; ctx.rendu();
+      var b = document.querySelector('#ongletsTableaux [aria-selected="true"]'); if (b) b.focus(); }
 
     // ── Onglets d'outils (Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité) : un seul panneau visible ; gardé ──
     var OUTILS = ['donnees', 'derivees', 'libelles', 'colonnes', 'qualite'], outil = OUTILS.indexOf(ctx.prefs.outil) >= 0 ? ctx.prefs.outil : 'donnees';
@@ -63,7 +65,8 @@
       $('pTableau').classList.toggle('autre-tableau', vu !== courant); $('tableauAutre').hidden = vu === courant;
       if (vu !== courant) {   // tableau d'un autre jeu du tableau de bord : lecture seule, sélecteurs de la page appliqués si ses colonnes y sont
         var lv = sel.lignesJeu(vu, null), fa = sel.actifsPour(vu, null);
-        $('tableauAutreTexte').textContent = '« ' + vu.nom + ' » : ' + (lv.length !== vu.lignes.length ? lv.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
+        $('tableauAutreTexte').textContent = '« ' + vu.nom + ' » : '
+          + (lv.length !== vu.lignes.length ? lv.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
           + vu.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + vu.colonnes.length + ' colonnes'
           + (fa.length ? ' (sélecteurs de la page appliqués : ' + fa.map(function (s) { return sel.nom(s); }).join(', ') + ')' : '') + '.';
         if (!anaAutres.has(vu)) anaAutres.set(vu, DemoAuto.colonnes(vu.lignes));
@@ -80,7 +83,8 @@
       $('nbQualite').textContent = nAl || (qr.n.info ? qr.n.info : '✓');
       $('oQualite').classList.toggle('alerte', nAl > 0);
       $('oQualite').title = 'Qualité des données : ' + qr.texte;
-      $('colResume').textContent = courant.colonnes.length + ' colonne' + (courant.colonnes.length > 1 ? 's' : '') + ' dans le jeu' + (ret ? ', ' + ret + ' retirée' + (ret > 1 ? 's' : '') + ' (↺ pour la remettre)' : '') + '.';
+      $('colResume').textContent = courant.colonnes.length + ' colonne' + (courant.colonnes.length > 1 ? 's' : '') + ' dans le jeu'
+        + (ret ? ', ' + ret + ' retirée' + (ret > 1 ? 's' : '') + ' (↺ pour la remettre)' : '') + '.';
       majOutils(outil);
       DemoTableau.dessiner($('tableau'), page === courant.lignes ? courant : Object.assign({}, courant, { lignes: page }), ctx.analyse());
     }

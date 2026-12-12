@@ -22,7 +22,8 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     return p.evaluate(() => window.Demo.courant().id);
   };
   const recharger = async () => {
-    await p.reload(); await p.waitForFunction(() => window.Demo && window.Demo.charges); await p.evaluate(() => window.Demo.charges); await p.waitForTimeout(200);
+    await p.reload(); await p.waitForFunction(() => window.Demo && window.Demo.charges); await p.evaluate(() => window.Demo.charges);
+      await p.waitForTimeout(200);
   };
   // KPI ajouté par le formulaire (enregistré) : jeu lu (facultatif), mesure et colonne (facultatives)
   const kpi = async (titre, jeu, mesure, champ) => {
@@ -75,11 +76,14 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     'colonne lue par le KPI d’un autre tableau de bord : retrait impossible, usage cité → ' + JSON.stringify({ k0, col }));
   // Colonne retirée malgré tout (configuration gardée d'avant le correctif) : au rechargement, le tableau de bord hôte garde ses
   // tuiles ; seule celle qui lit « montant » est en erreur
-  await p.evaluate(async id => { const j = window.Demo.jeux.find(x => x.id === id); j.retirees = ['montant']; j.tuiles = j.tuiles.filter(t => !/montant/.test(JSON.stringify(t))); await DemoStockage.garder(j, false); }, src);
+  await p.evaluate(async id => { const j = window.Demo.jeux.find(x => x.id === id); j.retirees = ['montant'];
+    j.tuiles = j.tuiles.filter(t => !/montant/.test(JSON.stringify(t))); await DemoStockage.garder(j, false); }, src);
   await recharger();
   await choisirJeu(p, hote); await p.click('#tGraphes');   // l'onglet Tableau (ouvert plus haut) est retenu
-  const k1 = { local: await carte('Local'), ext: await carte('Montant source'), titres: await p.evaluate(() => window.Demo.courant().tuiles.map(t => t.titre)) };
-  A(k1.local && k1.local.val === '3' && k1.ext && k1.ext.val === null && /montant/.test(k1.ext.err || '') && k1.titres.includes('Local') && k1.titres.includes('Montant source'),
+  const k1 = { local: await carte('Local'), ext: await carte('Montant source'),
+    titres: await p.evaluate(() => window.Demo.courant().tuiles.map(t => t.titre)) };
+  A(k1.local && k1.local.val === '3' && k1.ext && k1.ext.val === null && /montant/.test(k1.ext.err || '') && k1.titres.includes('Local')
+    && k1.titres.includes('Montant source'),
     'rechargement avec la colonne retirée : configuration du tableau de bord gardée, erreur sur la seule tuile concernée → ' + JSON.stringify(k1));
 
   // ── P3 : classeur filtré importé en un jeu par feuille : filtre repris signalé, « Afficher toutes les lignes » ──
@@ -95,7 +99,8 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
   });
   await p.waitForSelector('#dlgFeuilles[open]'); await p.click('#feuTout'); await p.click('#feuOk'); await lancer; await p.waitForTimeout(200);
   const mf = await p.evaluate(() => { const m = document.getElementById('message');
-    return { msg: m.textContent, alerte: m.classList.contains('alerte'), bouton: (m.querySelector('button') || {}).textContent, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }; });
+    return { msg: m.textContent, alerte: m.classList.contains('alerte'), bouton: (m.querySelector('button') || {}).textContent,
+      kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }; });
   await p.click('#message button'); await p.waitForTimeout(200);
   const mf2 = await p.evaluate(() => document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent);
   A(/3 lignes importées en 2 jeux/.test(mf.msg) && /Filtre repris du fichier \(ville : Liège\) : 1 lignes? affichées? sur 2/.test(mf.msg) && mf.alerte
@@ -114,14 +119,17 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
   });
   await p.waitForSelector('#dlgFeuilles[open]'); await p.click('#feuTout'); await p.click('#feuOk'); await lancer2; await p.waitForTimeout(200);
   const mo = await p.evaluate(() => { const m = document.getElementById('message');
-    return { msg: m.textContent, bouton: (m.querySelector('button') || {}).textContent, jeu: window.Demo.courant().description, kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }; });
+    return { msg: m.textContent, bouton: (m.querySelector('button') || {}).textContent, jeu: window.Demo.courant().description,
+      kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent }; });
   await p.click('#message button'); await p.waitForTimeout(200);
   const mo2 = await p.evaluate(() => document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent);
-  A(/feuille « donnees »/.test(mo.jeu) && /Filtre repris du fichier \(ville : Liège\) : 1 lignes? affichées? sur 2/.test(mo.msg) && mo.bouton === 'Afficher toutes les lignes' && mo.kpi === '1' && mo2 === '2',
+  A(/feuille « donnees »/.test(mo.jeu) && /Filtre repris du fichier \(ville : Liège\) : 1 lignes? affichées? sur 2/.test(mo.msg)
+    && mo.bouton === 'Afficher toutes les lignes' && mo.kpi === '1' && mo2 === '2',
     'feuille « autre » avant « donnees » : jeu de la feuille principale affiché, filtre signalé et annulable → ' + JSON.stringify({ mo, mo2 }));
 
   // ── Suivi P1 : deux onglets ouverts ensemble importent chacun un fichier : identifiants distincts, les deux gardés ──
-  const p2 = await ctx.newPage(); await p2.goto(URL_DEMO); await p2.waitForFunction(() => window.Demo && window.Demo.charges); await p2.evaluate(() => window.Demo.charges);
+  const p2 = await ctx.newPage(); await p2.goto(URL_DEMO); await p2.waitForFunction(() => window.Demo && window.Demo.charges);
+    await p2.evaluate(() => window.Demo.charges);
   const imp = async (pg, nom, csv) => { await pg.setInputFiles('#fichier', { name: nom, mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await pg.waitForFunction(n => window.Demo.courant().description.includes(n), nom); await pg.waitForTimeout(200);
     return pg.evaluate(() => { const j = window.Demo.courant(); return { id: j.id, n: j.n }; }); };
@@ -144,7 +152,8 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
   await choisirJeu(p, 'A');
   const vieux = await carte('Lignes importées');
   A(idNeuf !== 'imp1' && /^imp\d+-[0-9a-z]{8}$/.test(idNeuf) && vieux && vieux.val === null && /« imp1 » introuvable/.test(vieux.err || ''),
-    'ancien identifiant « imp1 » (jeu supprimé, compteur absent) : le nouvel import reçoit un autre identifiant, la tuile reste « introuvable » → ' + JSON.stringify({ idNeuf, vieux }));
+    'ancien identifiant « imp1 » (jeu supprimé, compteur absent) : le nouvel import reçoit un autre identifiant, la tuile reste « introuvable » → '
+      + JSON.stringify({ idNeuf, vieux }));
 
   // ── P2 : dates Excel au calendrier 1900 et 1904 (même jour : 1er février 2026) ──
   await p.evaluate(() => DemoIO.chargerXlsx());   // page rechargée plus haut
@@ -157,7 +166,8 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     };
     return { d1900: await lire(46054, false), d1904: await lire(44592, true) };
   });
-  A(dates.d1900 === '2026-02-01' && dates.d1904 === '2026-02-01', 'dates Excel : calendrier 1900 (46054) et 1904 (44592) → 2026-02-01 → ' + JSON.stringify(dates));
+  A(dates.d1900 === '2026-02-01' && dates.d1904 === '2026-02-01', 'dates Excel : calendrier 1900 (46054) et 1904 (44592) → 2026-02-01 → '
+    + JSON.stringify(dates));
 
   // ── P2 : Gantt sans « sur » : l'échelle reste celle du premier dessin quand les lignes changent (bloc.maj) ;
   //    histogramme automatique : une valeur juste sous une borne est comptée ──
@@ -165,12 +175,15 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     const div = () => { const e = document.createElement('div'); e.style.width = '600px'; document.body.appendChild(e); return e; };
     const pc = e => [...e.querySelectorAll('[data-sk-tip]')].map(x => (x.dataset.skTip.match(/Avancement : (\d+) %/) || [])[1]).filter(Boolean).join();
     const L = [{ t: 'A', d: '2025-01-01', f: '2025-02-01', av: 1 }, { t: 'B', d: '2025-01-10', f: '2025-03-01', av: 25 }];
-    const e = div(), b = StatsKit.bloc(e, L, { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' }, avancement: { champ: 'av' } });
+    const e = div(), b = StatsKit.bloc(e, L,
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' }, avancement: { champ: 'av' } });
     const tous = pc(e); b.maj([L[0]]); const filtre = pc(e);
-    const h = StatsKit.bloc(div(), [{ v: 0.9999999999 }, { v: 1 }, { v: 2 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } });
+    const h = StatsKit.bloc(div(), [{ v: 0.9999999999 }, { v: 1 }, { v: 2 }],
+      { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } });
     return { tous, filtre, total: h.items.reduce((s, i) => s + i.valeur, 0), hors: !!h.el.querySelector('.sk-hors') };
   });
-  A(lib.tous === '1,25' && lib.filtre === '1', 'Gantt : avancement 1 → 1 % avant et après bloc.maj (une seule tâche gardée) → ' + lib.tous + ' | ' + lib.filtre);
+  A(lib.tous === '1,25' && lib.filtre === '1', 'Gantt : avancement 1 → 1 % avant et après bloc.maj (une seule tâche gardée) → ' + lib.tous + ' | '
+    + lib.filtre);
   A(lib.total === 3 && !lib.hors, 'histogramme automatique : 0,9999999999, 1 et 2 → 3 observations comptées, aucune hors intervalle → ' + JSON.stringify(lib));
 
   await fin();

@@ -16,7 +16,8 @@
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
-    sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
+    sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif
+      ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
     kpi: dessinKpi, jauge: dessinJauge,
     table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
     croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },
@@ -44,7 +45,8 @@
         if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
         return it;
       });
-      return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>' + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i])); }).join('') + '</div>' };
+      return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>'
+        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i])); }).join('') + '</div>' };
     }
     if (!cf.dimension) {
       var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
@@ -53,7 +55,8 @@
     }
     var items = agreger(x.lignes, cf, C);
     if (!items.length) return { items: [], html: htmlVide(o) };
-    return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>' + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
+    return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>'
+      + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
   }
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
@@ -68,12 +71,14 @@
       // Gantt sans avancement.sur : échelle fixée sur les lignes reçues ici (toutes, en général) ; les mises à jour (maj, lignes
       // filtrées) la gardent, sans quoi la même tâche à 1 passerait de 1 % à 100 % selon les autres lignes visibles.
       var av = cfg.type === 'gantt' && cfg.avancement;
-      if (av && av.champ && av.sur !== 1 && av.sur !== 100) cfg = api.config = Object.assign({}, cfg, { avancement: Object.assign({}, av, { sur: echelleAvancement(lignes, av.champ) }) });
+      if (av && av.champ && av.sur !== 1 && av.sur !== 100) cfg = api.config = Object.assign({}, cfg,
+        { avancement: Object.assign({}, av, { sur: echelleAvancement(lignes, av.champ) }) });
       C = contexte(cfg);
       var png = cfg.exportPng != null ? cfg.exportPng : !!cfg.titre;
       el.classList.add('sk-bloc');
       el.innerHTML = (cfg.titre || png ? '<div class="sk-entete"><div class="sk-titre">' + esc(cfg.titre || '') + '</div>'
-          + (png ? '<button type="button" class="sk-png" title="' + esc(C.T('exporter')) + '" aria-label="' + esc(C.T('exporter')) + '">⬇</button>' : '') + '</div>' : '')
+          + (png ? '<button type="button" class="sk-png" title="' + esc(C.T('exporter')) + '" aria-label="' + esc(C.T('exporter'))
+            + '">⬇</button>' : '') + '</div>' : '')
         + (cfg.sousTitre ? '<div class="sk-sous-titre">' + esc(cfg.sousTitre) + '</div>' : '')
         + '<div class="sk-corps"></div><div class="sk-detail"></div>';
       corps = el.querySelector('.sk-corps'); zoneDetail = el.querySelector('.sk-detail');
@@ -135,7 +140,8 @@
       // Couple graphique / mesure impossible, ou valeurs négatives dans un graphique de parts : message à la place du graphique,
       // rien de faux n'est dessiné (cf. compatible()).
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
-      if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
+      if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif')
+        .replace('{m}', (cf.mesure || {}).type)); return; }
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
       // agreger / preparerAxes puis rendre().
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
@@ -143,11 +149,13 @@
         if (d.refus) { api.items = []; refus(d.refus); return; }
         api.items = d.items; corps.innerHTML = legende + d.html; return;
       }
-      if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }   // couches empilées
+      // couches empilées
+      if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
       var hi = cf.type === 'histogramme' && !cf.preparer ? cfgHistogramme(lignes, cf, C) : null, trop = hi && hi.dimension.classes.trop;
       if (trop) {
         var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
-        refus(C.T('tropIntervalles').replace('{pas}', nb(trop.pas)).replace('{n}', nb(trop.n)).replace('{max}', MAX_INTERVALLES).replace('{conseil}', nb(trop.conseil))); return;
+        refus(C.T('tropIntervalles').replace('{pas}', nb(trop.pas)).replace('{n}', nb(trop.n)).replace('{max}', MAX_INTERVALLES)
+          .replace('{conseil}', nb(trop.conseil))); return;
       }
       cf = hi || cf;
       if (o.series && !cf.preparer && LEGENDE_FILTRE[cf.type]) {
@@ -171,7 +179,8 @@
       }
       // Les barres simples ou empilées, les lignes, le combiné et l'aire seule acceptent les négatifs.
       var neg = (typeDe(cf.type) || {}).negatif, negOk = neg === true || (neg === 'sans-serie' && !cf.series);
-      if (!negOk && api.items.some(function (i) { return i.valeur < 0 || (i.series && Object.keys(i.series).some(function (k) { return i.series[k] < 0; })); })) {
+      if (!negOk && api.items.some(function (i) { return i.valeur < 0
+        || (i.series && Object.keys(i.series).some(function (k) { return i.series[k] < 0; })); })) {
         refus(C.T('negatif')); return;
       }
       corps.innerHTML = legende + rendre(cf.type, api.items, o);
@@ -193,7 +202,8 @@
       var unite = typeof m.unite === 'function' ? m.unite(it.valeur) : (m.unite || (cfg.type === 'gantt' ? C.T('jours').replace('{n} ', '') : ''));
       var titre = typeof d.titre === 'function' ? d.titre(it) : (d.titre || '');
       zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b> — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : '')
-        + (titre ? ' · ' + esc(titre) : '') + '</span><button type="button" class="sk-x" title="' + esc(C.T('fermer')) + '" aria-label="' + esc(C.T('fermer')) + '">✕</button></div>'
+        + (titre ? ' · ' + esc(titre) : '') + '</span><button type="button" class="sk-x" title="' + esc(C.T('fermer')) + '" aria-label="'
+          + esc(C.T('fermer')) + '">✕</button></div>'
         + '<div class="sk-detail-corps"></div>';
       zoneDetail.querySelector('.sk-x').addEventListener('click', api.fermerDetail);
       var herite = {}; HERITE.forEach(function (k) { if (cfg[k] != null) herite[k] = cfg[k]; });

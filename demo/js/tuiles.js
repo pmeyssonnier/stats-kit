@@ -50,7 +50,8 @@
       if (de === vers || !l[de]) return;
       var t = l.splice(de, 1)[0]; l.splice(vers, 0, t); ctx.garderConfig(jeu); rendu();
       if (garderFocus) focusTuile(vers, 'deplacer');
-      message('Tuile « ' + (t.titre || t.type) + ' » déplacée en position ' + (vers + 1) + ' sur ' + l.length + '.', 'ok', { libelle: 'Annuler', fn: function () {
+      message('Tuile « ' + (t.titre || t.type) + ' » déplacée en position ' + (vers + 1) + ' sur ' + l.length + '.', 'ok',
+        { libelle: 'Annuler', fn: function () {
         if (courant() !== jeu) ctx.choisir(jeu);
         var i = l.indexOf(t); if (i >= 0) { l.splice(i, 1); l.splice(de, 0, t); ctx.garderConfig(jeu); rendu(); } message('Déplacement annulé.', 'ok');
       } });
@@ -62,11 +63,13 @@
     function cibleSous(x, y) {
       var el = document.elementFromPoint(x, y), c = el && el.closest('#grille .carte'); if (!c || !glisse || +c.dataset.k === glisse.de) return null;
       // tuile seule sur sa ligne (large, ou grille d'une colonne) : avant = au-dessus, après = au-dessous ; sinon gauche / droite
-      var r = c.getBoundingClientRect(), g = $('grille').getBoundingClientRect(), v = r.width > g.width * 0.75, apres = v ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
+      var r = c.getBoundingClientRect(), g = $('grille').getBoundingClientRect(), v = r.width > g.width * 0.75,
+        apres = v ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
       return { carte: c, k: +c.dataset.k, apres: apres, v: v };
     }
     function marquer(c) {
-      document.querySelectorAll('#grille .cible-avant, #grille .cible-apres').forEach(function (e) { e.classList.remove('cible-avant', 'cible-apres', 'cible-v'); });
+      document.querySelectorAll('#grille .cible-avant, #grille .cible-apres')
+        .forEach(function (e) { e.classList.remove('cible-avant', 'cible-apres', 'cible-v'); });
       if (c) { c.carte.classList.add(c.apres ? 'cible-apres' : 'cible-avant'); c.carte.classList.toggle('cible-v', c.v); }
     }
     $('grille').addEventListener('pointerdown', function (e) {
@@ -113,20 +116,25 @@
     // une colonne par série), ou, pour les tuiles sans catégories (nuage, Gantt, table…), ses lignes filtrées.
     function csvTuile(k) {
       var jeu = courant(), t = jeu.tuiles[k], a = ctx.apis()[k]; if (!t || !a) return;
-      var cel = function (v) { v = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      var cel = function (v) { v = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+        return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       var its = (a.api && a.api.items) || [], lignes, tete;
       if (its.length && its.every(function (i) { return i && i.cle != null && typeof i.valeur === 'number'; })) {
         var ser = a.conf.series && a.conf.series.valeurs, cles = [];
         if (ser) its.forEach(function (i) { Object.keys(i.series || {}).forEach(function (c) { if (cles.indexOf(c) < 0) cles.push(c); }); });
-        var dch = (t.dimension || {}).champ, dn = dch && DemoSpec.entreeChamp(DemoSpec.champsDuJeu(jeu), dch); tete = [(dn && dn.nom) || dch || 'catégorie'].concat(cles.length ? cles.map(function (c) { return (ser[c] && ser[c].libelle) || c; }) : []).concat(['total']);
-        lignes = its.map(function (i) { return [i.libelle != null ? i.libelle : i.cle].concat(cles.map(function (c) { return (i.series || {})[c] || 0; })).concat([i.valeur]); });
+        var dch = (t.dimension || {}).champ, dn = dch && DemoSpec.entreeChamp(DemoSpec.champsDuJeu(jeu), dch);
+          tete = [(dn && dn.nom) || dch || 'catégorie'].concat(cles.length ? cles.map(function (c) { return (ser[c] && ser[c].libelle) || c; }) : [])
+            .concat(['total']);
+        lignes = its.map(function (i) { return [i.libelle != null
+          ? i.libelle : i.cle].concat(cles.map(function (c) { return (i.series || {})[c] || 0; })).concat([i.valeur]); });
       } else {
         var cols = jeu.colonnes.slice(); tete = cols;
         lignes = a.lignes.map(function (r) { return cols.map(function (c) { return r[c]; }); });
       }
       var txt = '﻿' + [tete].concat(lignes).map(function (l) { return l.map(cel).join(';'); }).join('\r\n');
       // nom de fichier sûr partout (comme l'image PNG de StatsKit) : sans accents ni ponctuation
-      var nomF = String(t.titre || t.type).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'tuile', u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+      var nomF = String(t.titre || t.type).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
+        || 'tuile', u = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
       var l = document.createElement('a'); l.href = u; l.download = nomF + '.csv'; document.body.appendChild(l); l.click(); l.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
       message('Données de « ' + (t.titre || t.type) + ' » enregistrées (« ' + nomF + '.csv », ' + lignes.length + ' lignes).', 'ok');
@@ -155,8 +163,10 @@
       m.innerHTML = '<button type="button" role="menuitem" data-modifier="' + k + '"><span aria-hidden="true">✏️</span> Modifier</button>'
         + '<button type="button" role="menuitem" data-dupliquer="' + k + '"><span aria-hidden="true">⧉</span> Dupliquer</button>'
         + (png ? '<button type="button" role="menuitem" data-png="' + k + '"><span aria-hidden="true">⬇</span> Image (PNG)</button>' : '')
-        + (chiffre || !ctx.apis()[+k] ? '' : '<button type="button" role="menuitem" data-csv="' + k + '"><span aria-hidden="true">⬇</span> Données (CSV)</button>')
-        + (chiffre ? '' : '<button type="button" role="menuitem" data-largeur="' + k + '"><span aria-hidden="true">' + (t.large ? '⇥' : '⤢') + '</span> ' + (t.large ? 'Demi-largeur' : 'Pleine largeur') + '</button>')
+        + (chiffre || !ctx.apis()[+k] ? '' : '<button type="button" role="menuitem" data-csv="' + k
+          + '"><span aria-hidden="true">⬇</span> Données (CSV)</button>')
+        + (chiffre ? '' : '<button type="button" role="menuitem" data-largeur="' + k + '"><span aria-hidden="true">' + (t.large ? '⇥' : '⤢')
+          + '</span> ' + (t.large ? 'Demi-largeur' : 'Pleine largeur') + '</button>')
         + '<hr role="separator">'
         + '<button type="button" role="menuitem" data-supprimer="' + k + '" class="menu-suppr"><span aria-hidden="true">✕</span> Supprimer</button>';
       m.hidden = false; menuDe = b; b.setAttribute('aria-expanded', 'true');
@@ -179,7 +189,8 @@
       else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
       else if (e.key === 'Tab') fermerMenuTuile(false);
     });
-    document.addEventListener('pointerdown', function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });
+    document.addEventListener('pointerdown',
+      function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });
     window.addEventListener('resize', function () { fermerMenuTuile(false); });
     window.addEventListener('scroll', function () { fermerMenuTuile(false); }, { passive: true });
 

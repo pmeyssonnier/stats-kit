@@ -1,6 +1,7 @@
 /*
  * tests/stats-kit.test.js — StatsKit (src/stats-kit.js, assemblé à partir de src/parts/) : calculs PURS, sans navigateur.
- * La démonstration (demo/) en charge une copie (demo/lib/stats-kit.js), contrôlée par tests/demo-base.test.js (calculs de la démo : tests/demo-calculs.test.js).
+ * La démonstration (demo/) en charge une copie (demo/lib/stats-kit.js), contrôlée par tests/demo-base.test.js (calculs de la démo :
+ * tests/demo-calculs.test.js).
  * Mesures (compte, somme, moyenne, médiane, distinct, part, « une fois par clé »), agrégation (classes, séries, tri,
  * « top N + Autres »), préparation du Sankey, échappement des rendus. Données fictives.
  */
@@ -10,7 +11,8 @@ const { StatsKit: SK } = require('../src/stats-kit.js');
 // La bibliothèque se modifie dans src/parts/ : src/stats-kit.js doit être leur assemblage exact (« npm run assembler »).
 {
   const asm = require('../scripts/assembler.js'), f = asm.fragments();
-  A(asm.aJour() && f.length >= 10 && f[0] === '00-entete.js', 'src/stats-kit.js = assemblage exact des ' + f.length + ' fragments de src/parts/ (« npm run assembler » après une modification)');
+  A(asm.aJour() && f.length >= 10 && f[0] === '00-entete.js', 'src/stats-kit.js = assemblage exact des ' + f.length
+    + ' fragments de src/parts/ (« npm run assembler » après une modification)');
 }
 
 const L = [
@@ -54,12 +56,14 @@ A(it[1].series.M === 2 && it[1].series.F === 2 && it[1].valeur === 4, 'séries :
 A(it[0].series.M === 0 && it[0].valeur === 1, 'classe sans ligne pour une série : 0');
 
 // Ordres
-A(SK.agreger(L, { dimension: { champ: 'pays', ordre: ['ITA', 'FRA'], ignorerVides: true } }).map(i => i.cle).join() === 'ITA,FRA,BEL', 'ordre imposé (liste), le reste ensuite');
+A(SK.agreger(L, { dimension: { champ: 'pays', ordre: ['ITA', 'FRA'], ignorerVides: true } }).map(i => i.cle).join() === 'ITA,FRA,BEL',
+  'ordre imposé (liste), le reste ensuite');
 A(SK.agreger(L, { dimension: { champ: 'taille', ordre: 'cle' } }).map(i => i.cle).join() === '1,2,3', 'ordre par clé (numérique)');
 
 // Mesure et infobulle par élément
 it = SK.agreger(L, { dimension: { champ: 'hh', ordre: 'cle' }, mesure: { type: 'somme', champ: 'montant' },
-  infobulle: [{ type: 'moyenne', champ: 'age', decimales: 0, libelle: 'Âge moyen : {n}' }, { type: 'part', champ: 'sexe', valeur: 'F', libelle: n => 'F ' + Math.round(n) + ' %' }] });
+  infobulle: [{ type: 'moyenne', champ: 'age', decimales: 0, libelle: 'Âge moyen : {n}' },
+    { type: 'part', champ: 'sexe', valeur: 'F', libelle: n => 'F ' + Math.round(n) + ' %' }] });
 A(it[0].valeur === 22.5 && it[0].info === 'Âge moyen : 29\nF 67 %', 'mesure somme + lignes d\'infobulle');
 
 // Sankey
@@ -75,29 +79,35 @@ A(SK.version === require('../package.json').version, 'version de la bibliothèqu
 
 // ── Exactitude (v0.2.1) ──
 A(SK.nombre('12abc') === null && SK.nombre('abc') === null && SK.nombre('12,5,3') === null, 'nombre : texte non numérique → null (plus de « 12abc » lu 12)');
-A(SK.nombre('1.234,56') === 1234.56 && SK.nombre('1,234.56') === 1234.56 && SK.nombre('1\u00a0234,5') === 1234.5 && SK.nombre('-12,5') === -12.5 && SK.nombre(' 7 ') === 7,
+A(SK.nombre('1.234,56') === 1234.56 && SK.nombre('1,234.56') === 1234.56 && SK.nombre('1\u00a0234,5') === 1234.5 && SK.nombre('-12,5') === -12.5
+  && SK.nombre(' 7 ') === 7,
   'nombre : milliers (point, virgule, espace insécable) et décimales');
 A(SK.calculer([{ x: '12abc' }, { x: '3' }], { type: 'somme', champ: 'x' }) === 3, 'somme : la cellule illisible est ignorée');
 const GROS = Array.from({ length: 200000 }, (_, i) => ({ v: i }));
 let okGros;
-try { okGros = SK.calculer(GROS, { type: 'max', champ: 'v' }) === 199999 && SK.calculer(GROS, { type: 'min', champ: 'v' }) === 0; } catch (_e) { okGros = false; }
+try { okGros = SK.calculer(GROS, { type: 'max', champ: 'v' }) === 199999 && SK.calculer(GROS, { type: 'min', champ: 'v' }) === 0;
+  } catch (_e) { okGros = false; }
 A(okGros, 'min / max sur 200 000 valeurs sans dépassement de pile');
 const tr = SK.agreger([{ a: 49.5 }, { a: 10 }, { a: 99.9 }, { a: 120 }], { dimension: { champ: 'a', classes: [[0, 49], [50, 99], [100, null]] } });
-A(tr.map(i => i.valeur).join() === '2,1,1', 'tranches sans trou : 49,5 → « 0–49 », 99,9 → « 50–99 » (' + tr.map(i => i.libelle + '=' + i.valeur).join(' ') + ')');
+A(tr.map(i => i.valeur).join() === '2,1,1', 'tranches sans trou : 49,5 → « 0–49 », 99,9 → « 50–99 » ('
+  + tr.map(i => i.libelle + '=' + i.valeur).join(' ') + ')');
 A(SK.additive({ type: 'compte' }) && SK.additive({ type: 'somme', champ: 'x' }) && SK.additive(undefined)
   && !['moyenne', 'mediane', 'min', 'max', 'distinct', 'part'].some(t => SK.additive({ type: t })), 'mesures additives : compte et somme seulement');
 
 // ── v0.2.2 : tranches contiguës, couples graphique / mesure ──
 const tr2 = SK.agreger([{ a: 0 }, { a: 2.5 }, { a: 2.49 }, { a: 5 }, { a: 7.5 }], { dimension: { champ: 'a', classes: [[0, 2.5], [2.5, 5], [5, null]] } });
-A(tr2.map(i => i.valeur).join() === '2,1,2', 'tranches [0, 2.5] puis [2.5, 5] : 2,5 compté UNE fois, dans la 2ᵉ (' + tr2.map(i => i.libelle + '=' + i.valeur).join(' ') + ')');
+A(tr2.map(i => i.valeur).join() === '2,1,2', 'tranches [0, 2.5] puis [2.5, 5] : 2,5 compté UNE fois, dans la 2ᵉ ('
+  + tr2.map(i => i.libelle + '=' + i.valeur).join(' ') + ')');
 const tr3 = SK.agreger([{ a: 5 }, { a: 10 }], { dimension: { champ: 'a', classes: [[0, 10], [5, 20]] } });
 A(tr3[0].valeur === 2 && tr3[1].valeur === 0, 'tranches qui se chevauchent : la première qui contient la valeur l’emporte');
 A(SK.compatible('barres', { type: 'moyenne' }) && SK.compatible('sankey', { type: 'compte' }) && SK.compatible('treemap', { type: 'distinct', champ: 'hh' }),
   'compatible : barres (toute mesure), treemap de valeurs distinctes (vérifié au dessin)');
-A(['donut', 'barres100', 'barres-empilees', 'pyramide', 'treemap'].every(t => !SK.compatible(t, { type: 'moyenne' }) && !SK.compatible(t, { type: 'mediane' }) && SK.compatible(t, { type: 'somme' })),
+A(['donut', 'barres100', 'barres-empilees', 'pyramide', 'treemap'].every(t => !SK.compatible(t, { type: 'moyenne' })
+  && !SK.compatible(t, { type: 'mediane' }) && SK.compatible(t, { type: 'somme' })),
   'compatible : parts / segments / surfaces refusent moyenne et médiane, acceptent somme');
 // Mesure dédoublonnée (« une fois par ménage ») : additive seulement si chaque ménage tombe dans UNE catégorie — vérifié sur les données.
-A(!SK.additive({ type: 'compte', distinct: 'hh' }) && !SK.additive({ type: 'somme', champ: 'x', distinct: 'hh' }) && SK.compatible('donut', { type: 'compte', distinct: 'hh' }),
+A(!SK.additive({ type: 'compte', distinct: 'hh' }) && !SK.additive({ type: 'somme', champ: 'x', distinct: 'hh' })
+  && SK.compatible('donut', { type: 'compte', distinct: 'hh' }),
   'compte « une fois par ménage » : pas additif d’office, accepté par la configuration (contrôle au dessin)');
 const mTaille = SK.agreger(L, { dimension: { champ: 'taille', ordre: 'cle' }, mesure: { type: 'compte', distinct: 'hh' } });
 A(mTaille.doublons === 0 && mTaille.map(i => i.cle + ':' + i.valeur).join(' ') === '1:1 2:1 3:1',
@@ -105,7 +115,8 @@ A(mTaille.doublons === 0 && mTaille.map(i => i.cle + ':' + i.valeur).join(' ') =
 const mPays = SK.agreger(L, { dimension: { champ: 'pays' }, mesure: { type: 'compte', distinct: 'hh' } });
 A(mPays.doublons === 1 && SK.calculer(L, { type: 'compte', distinct: 'hh' }) === 3 && mPays.reduce((t, i) => t + i.valeur, 0) === 4,
   'ménages par pays des membres : le ménage c (ITA + vide) est dans deux catégories → doublons = 1 (somme 4 ≠ 3 ménages)');
-const mSexe = SK.agreger(L, { dimension: { champ: 'taille' }, series: { champ: 'sexe', valeurs: { M: {}, F: {} } }, mesure: { type: 'compte', distinct: 'hh' } });
+const mSexe = SK.agreger(L, { dimension: { champ: 'taille' }, series: { champ: 'sexe', valeurs: { M: {}, F: {} } },
+  mesure: { type: 'compte', distinct: 'hh' } });
 A(mSexe.doublons === 2, 'séries : un ménage avec un homme ET une femme compte dans deux segments → doublons = 2 (ménages a et c)');
 A(SK.agreger(L, { dimension: { champ: 'pays' } }).doublons === undefined, 'mesure sans dédoublonnage : pas de contrôle (toujours additive)');
 
@@ -142,19 +153,22 @@ A(SK.compatible('sankey', { type: 'compte' }) && SK.compatible('sankey', { type:
   && !SK.compatible('sankey', { type: 'compte', distinct: 'hh' }), 'Sankey : nombre de lignes ou somme seulement (ni moyenne, ni « une fois par »)');
 const skS = SK.preparerSankey(L, { niveaux: [{ champ: 'hh' }, { champ: 'sexe' }], mesure: { type: 'somme', champ: 'montant' } });
 const fluxA = skS.flux[0]['a\u0001M'] + skS.flux[0]['a\u0001F'];
-A(skS.total === 50 && fluxA === 22.5 && skS.colonnes[0].comptes.a === 22.5, 'Sankey « somme » : flux et total pondérés par la colonne (total 50, ménage a = 12,5 + 10) → total ' + skS.total);
+A(skS.total === 50 && fluxA === 22.5 && skS.colonnes[0].comptes.a === 22.5,
+  'Sankey « somme » : flux et total pondérés par la colonne (total 50, ménage a = 12,5 + 10) → total ' + skS.total);
 A(SK.preparerSankey(L, { niveaux: [{ champ: 'hh' }, { champ: 'sexe' }] }).total === 6, 'Sankey « compte » : total = nombre de lignes');
 
 // ── Valeur absente ≠ 0 ──
 const abs = SK.agreger([{ g: 'x', v: 5 }, { g: 'y', v: '' }, { g: 'z', v: -2 }], { dimension: { champ: 'g' }, mesure: { type: 'moyenne', champ: 'v' } });
-A(abs.map(i => i.cle + ':' + i.valeur).join(' ') === 'x:5 z:-2 y:null', 'moyenne d’un groupe sans nombre : null (pas 0), classée en dernier → ' + abs.map(i => i.cle + ':' + i.valeur).join(' '));
+A(abs.map(i => i.cle + ':' + i.valeur).join(' ') === 'x:5 z:-2 y:null', 'moyenne d’un groupe sans nombre : null (pas 0), classée en dernier → '
+  + abs.map(i => i.cle + ':' + i.valeur).join(' '));
 
 // ── Valeurs de cellule « constructor », « __proto__ », « toString » : des catégories comme les autres ──
 const proto = [{ c: 'constructor' }, { c: 'constructor' }, { c: '__proto__' }, { c: 'toString' }];
 const pr = SK.agreger(proto, { dimension: { champ: 'c', couleurs: {} } }).map(i => i.cle + ':' + i.valeur + (i.couleur ? '!' : '')).join(' ');
 A(pr === 'constructor:2 __proto__:1 toString:1', 'catégories « constructor » / « __proto__ » comptées, aucune couleur héritée → ' + pr);
 const skP = SK.preparerSankey(proto.map(r => ({ c: r.c, d: 'x' })), { niveaux: [{ champ: 'c' }, { champ: 'd' }] });
-A(skP.colonnes[0].comptes.constructor === 2 && skP.flux[0]['constructor\u0001x'] === 2, 'Sankey : valeur « constructor » comptée (2), pas ajoutée à Object.prototype.constructor');
+A(skP.colonnes[0].comptes.constructor === 2 && skP.flux[0]['constructor\u0001x'] === 2,
+  'Sankey : valeur « constructor » comptée (2), pas ajoutée à Object.prototype.constructor');
 
 // ── Histogramme : intervalles contigus de même largeur, bornes « rondes » ──
 const iv = SK.intervalles([0, 5, 12, 37, 89, 90]).map(c => c.libelle).join(' ');
@@ -162,7 +176,8 @@ A(iv === '[0 ; 20[ [20 ; 40[ [40 ; 60[ [60 ; 80[ [80 ; 100]', 'intervalles autom
 // Bornes décimales à toutes les échelles : chaque observation tombe dans un intervalle (1e-7 s'écrivait « 1e-7 » : bornes à 0)
 [[1e-7, 1.5e-7, 2e-7], [0.0001, 0.00012, 0.00015], [0.1, 0.2, 0.3], [0.3, 0.6, 0.9, 1.2], [0.000123, 0.000456, 0.000789, 0.001], [12, 250, 1999]].forEach(v => {
   const I = SK.intervalles(v), dedans = v.filter(x => I.some((c, j) => x >= c.min && (x < c.max || (j === I.length - 1 && x <= c.max)))).length;
-  A(I.length >= 2 && I.length <= 20 && dedans === v.length && I.every(c => c.max > c.min), 'intervalles de ' + v.join(', ') + ' : ' + dedans + ' / ' + v.length + ' observations comptées → ' + I.map(c => c.libelle).join(' '));
+  A(I.length >= 2 && I.length <= 20 && dedans === v.length && I.every(c => c.max > c.min),
+    'intervalles de ' + v.join(', ') + ' : ' + dedans + ' / ' + v.length + ' observations comptées → ' + I.map(c => c.libelle).join(' '));
 });
 const ivP = SK.intervalles([-3, 14], { pas: 5 }).map(c => c.min + '…' + c.max).join(' ');
 A(ivP === '-5…0 0…5 5…10 10…15', 'intervalles au pas imposé (5), du multiple sous le minimum → ' + ivP);
@@ -177,38 +192,49 @@ const mille = Array.from({ length: 1001 }, (_x, i) => ({ v: i }));
 const ivT = SK.intervalles(mille.map(r => r.v), { pas: 1 });
 const ivC = SK.intervalles(mille.map(r => r.v), { pas: ivT.trop && ivT.trop.conseil });
 A(ivT.length === 0 && ivT.trop && ivT.trop.n === 1000 && ivT.trop.pas === 1 && ivC.length > 0 && ivC.length <= 200 && !ivC.trop,
-  'intervalles : pas 1 sur 0 … 1 000 → refus (1 000 intervalles, 200 au plus), pas conseillé ' + (ivT.trop || {}).conseil + ' → ' + ivC.length + ' intervalles');
-const tot = (pas, n) => SK.agreger(mille, { dimension: { champ: 'v', classes: SK.intervalles(mille.map(r => r.v), { pas: pas, intervalles: n }) } }).reduce((a, i) => a + i.valeur, 0);
+  'intervalles : pas 1 sur 0 … 1 000 → refus (1 000 intervalles, 200 au plus), pas conseillé ' + (ivT.trop || {}).conseil + ' → ' + ivC.length
+    + ' intervalles');
+const tot = (pas, n) => SK.agreger(mille, { dimension: { champ: 'v', classes: SK.intervalles(mille.map(r => r.v), { pas: pas, intervalles: n }) } })
+  .reduce((a, i) => a + i.valeur, 0);
 A(tot(5) === 1001 && tot(undefined, 200) === 1001 && tot(undefined) === 1001 && tot(0.5) === 0,
   'histogramme : la somme des intervalles = le nombre d’observations (pas 5 → 200 intervalles, 200 demandés, automatique) ; pas trop fin → rien plutôt qu’un total faux');
 const hi = SK.agreger([{ a: 0 }, { a: 10 }, { a: 19.9 }, { a: 20 }, { a: 40 }], { dimension: { champ: 'a', classes: SK.intervalles([0, 50], { pas: 10 }) } });
-A(hi.map(i => i.valeur).join(' ') === '1 2 1 0 1', 'histogramme : [a ; b[ (20 dans le 3ᵉ), intervalle vide [30 ; 40[ gardé (0) → ' + hi.map(i => i.libelle + '=' + i.valeur).join(' '));
-A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme', { type: 'somme', champ: 'x' }) && !SK.compatible('histogramme', { type: 'moyenne', champ: 'x' }),
+A(hi.map(i => i.valeur).join(' ') === '1 2 1 0 1', 'histogramme : [a ; b[ (20 dans le 3ᵉ), intervalle vide [30 ; 40[ gardé (0) → '
+  + hi.map(i => i.libelle + '=' + i.valeur).join(' '));
+A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme', { type: 'somme', champ: 'x' })
+  && !SK.compatible('histogramme', { type: 'moyenne', champ: 'x' }),
   'histogramme : compte et somme acceptés, moyenne refusée (elle ne s’additionne pas)');
 
 // ── Registre des types (StatsKit.types) ──
 {
-  const T = SK.types, noms = Object.keys(T), CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format'];
+  const T = SK.types, noms = Object.keys(T),
+    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format'];
   const FAMILLES = ['categories', 'axes', 'points', 'flux', 'grille', 'carte', 'temps', 'chiffres', 'tableau'];
   A(noms.length === 21 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,bulles,heatmap,carte,gantt,kpi,jauge,table,croise',
     'registre : les 21 types, dans l’ordre de présentation → ' + noms.join());
-  A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs) && T[k].champs.every(c => CHAMPS.includes(c))),
+  A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs)
+    && T[k].champs.every(c => CHAMPS.includes(c))),
     'registre : chaque type a un libellé, une famille connue et des champs du vocabulaire');
   let gele = Object.isFrozen(T) && noms.every(k => Object.isFrozen(T[k]) && Object.isFrozen(T[k].champs));
   try { T.barres.libelle = 'x'; T.inconnu = {}; } catch (e) { /* mode strict : refus */ }
   A(gele && T.barres.libelle === 'Barres' && !('inconnu' in T), 'registre : en lecture seule (gelé)');
   // Règles dérivées : parts d'un total → mesure additive ; flux (Sankey) → additive seulement ; sinon toute mesure
   const moy = { type: 'moyenne', champ: 'x' };
-  A(noms.every(k => SK.compatible(k, moy) === !(T[k].parts || T[k].famille === 'flux')), 'registre : compatible() suit « parts » et la famille « flux » (moyenne refusée là seulement)');
+  A(noms.every(k => SK.compatible(k, moy) === !(T[k].parts || T[k].famille === 'flux')),
+    'registre : compatible() suit « parts » et la famille « flux » (moyenne refusée là seulement)');
   A(SK.compatible('barres', moy) && !SK.compatible('barres', moy, [{ cle: 'a' }]), 'registre : barres avec séries = parts (moyenne refusée)');
-  A(['table', 'croise', 'jauge'].every(k => SK.compatible(k, moy) && T[k].negatif === true) && T.croise.famille === 'grille' && T.jauge.famille === 'chiffres' && T.table.famille === 'tableau',
+  A(['table', 'croise', 'jauge'].every(k => SK.compatible(k, moy) && T[k].negatif === true) && T.croise.famille === 'grille'
+    && T.jauge.famille === 'chiffres' && T.table.famille === 'tableau',
     'registre : table, tableau croisé, jauge acceptent toute mesure et les valeurs négatives ; familles tableau / grille / chiffres');
-  A(['lignes', 'aires', 'combine'].every(k => T[k].famille === 'axes') && noms.filter(k => T[k].famille === 'axes').length === 3, 'registre : famille « axes » = lignes, aires, combine');
+  A(['lignes', 'aires', 'combine'].every(k => T[k].famille === 'axes') && noms.filter(k => T[k].famille === 'axes').length === 3,
+    'registre : famille « axes » = lignes, aires, combine');
   A(T.kpi.famille === 'chiffres' && !T.kpi.parts && SK.compatible('kpi', { type: 'part', champ: 'sexe', valeur: 'M' }) && SK.compatible('kpi', moy),
     'registre : kpi (famille « chiffres ») accepte toute mesure (part, moyenne…)');
-  A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine,kpi,jauge,table,croise' && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
+  A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine,kpi,jauge,table,croise'
+    && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
 }
 
-A(SK.esc('<a href="x">l\'&</a>') === '&lt;a href=&quot;x&quot;&gt;l&#39;&amp;&lt;/a&gt;' && SK.esc(null) === '' && SK.esc(0) === '0', 'esc : & < > " \' échappés, null → chaîne vide');
+A(SK.esc('<a href="x">l\'&</a>') === '&lt;a href=&quot;x&quot;&gt;l&#39;&amp;&lt;/a&gt;' && SK.esc(null) === '' && SK.esc(0) === '0',
+  'esc : & < > " \' échappés, null → chaîne vide');
 
 bilan();

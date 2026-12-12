@@ -15,14 +15,16 @@ const { ouvrirDemo, outil } = require('./_demo');
   const etat = () => p.evaluate(() => {
     const j = window.Demo.courant();
     return { id: j.id, nom: j.nom, n: j.lignes.length, cols: j.colonnes.join(), tuiles: j.tuiles.map(t => t.type + ':' + (t.titre || '')).join('|'),
-      derivees: (j.derivees || []).map(d => d.nom).join(), retirees: (j.retirees || []).join(), liste: [...document.getElementById('selJeu').options].map(o => o.textContent),
+      derivees: (j.derivees || []).map(d => d.nom).join(), retirees: (j.retirees || []).join(),
+        liste: [...document.getElementById('selJeu').options].map(o => o.textContent),
       cartes: document.querySelectorAll('#grille .carte').length, l0: JSON.stringify(j.lignes[0]) };
   });
 
   // Import d'un classeur Excel (feuille « donnees » seule : tuiles proposées), puis rechargement : le jeu est toujours là, choisi
   await p.addScriptTag({ url: '/demo/lib/xlsx.full.min.js' });
   await p.evaluate(async () => {
-    const lignes = Array.from({ length: 40 }, (_, i) => ({ ville: ['Liège', 'Namur', 'Mons'][i % 3], date: '2026-0' + (1 + i % 9) + '-15', loyer: 500 + i * 7, vide: '' }));
+    const lignes = Array.from({ length: 40 },
+      (_, i) => ({ ville: ['Liège', 'Namur', 'Mons'][i % 3], date: '2026-0' + (1 + i % 9) + '-15', loyer: 500 + i * 7, vide: '' }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lignes), 'donnees');
     await window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'loyers.xlsx'));
   });
@@ -33,7 +35,8 @@ const { ouvrirDemo, outil } = require('./_demo');
   const e1 = await etat();
   A(/^imp1-[0-9a-z]{8}$/.test(e0.id) && e1.id === e0.id && e1.nom === e0.nom && e1.n === 40 && e1.cols === e0.cols && e1.tuiles === e0.tuiles && e1.l0 === e0.l0
     && e1.cartes > 0 && e1.liste.includes(e0.nom),
-    'jeu XLSX importé : retrouvé après rechargement (données, tuiles, nom), et toujours choisi → ' + JSON.stringify({ e0: e0.nom, e1: [e1.id, e1.n, e1.cartes] }));
+    'jeu XLSX importé : retrouvé après rechargement (données, tuiles, nom), et toujours choisi → '
+      + JSON.stringify({ e0: e0.nom, e1: [e1.id, e1.n, e1.cartes] }));
 
   // Modifications gardées : tuile retirée, nouveau nom
   // passe par les mêmes chemins que l'interface : modules (garderConfig) et renommage
@@ -67,7 +70,8 @@ const { ouvrirDemo, outil } = require('./_demo');
   await recharger();
   const e4 = await etat();
   const ids = await p.evaluate(() => window.Demo.jeux.map(j => j.id).join());
-  A(/^imp2-[0-9a-z]{8}$/.test(e4.id) && ids.endsWith(e0.id + ',' + e4.id), 'deux jeux importés : gardés tous les deux, dans l’ordre, jeu courant repris → ' + ids);
+  A(/^imp2-[0-9a-z]{8}$/.test(e4.id) && ids.endsWith(e0.id + ',' + e4.id),
+    'deux jeux importés : gardés tous les deux, dans l’ordre, jeu courant repris → ' + ids);
 
   // Choix d'un jeu livré : gardé (le jeu importé n'est pas imposé au rechargement)
   await p.selectOption('#selJeu', 'B'); await recharger();

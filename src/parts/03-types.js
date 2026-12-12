@@ -19,7 +19,8 @@
     'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES },
     'barres-empilees100': { libelle: 'Barres empilées 100 % (répartition de la série)', famille: 'categories', parts: true, champs: BARRES },
     barres100: { libelle: 'Barres en % (part du total)', famille: 'categories', parts: true, champs: BARRES },
-    histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true, champs: ['serie', 'mesure', 'orientation', 'detail'] },
+    histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true,
+      champs: ['serie', 'mesure', 'orientation', 'detail'] },
     donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: SANS_SERIE },   // une part par catégorie : pas de série
     treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: SANS_SERIE },
     pyramide: { libelle: 'Pyramide (série à 2 valeurs)', famille: 'categories', parts: true, champs: PARTS_CH },
@@ -33,7 +34,8 @@
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
     gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates', 'etiquette'] },
     kpi: { libelle: 'Indicateur (KPI) : un chiffre, ou un par valeur', famille: 'chiffres', negatif: true, champs: ['mesure', 'top', 'detail', 'kpi'] },
-    jauge: { libelle: 'Jauge (une valeur entre un minimum et un maximum)', famille: 'chiffres', negatif: true, champs: ['mesure', 'detail', 'jauge', 'format'] },
+    jauge: { libelle: 'Jauge (une valeur entre un minimum et un maximum)', famille: 'chiffres', negatif: true,
+      champs: ['mesure', 'detail', 'jauge', 'format'] },
     table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },
     croise: { libelle: 'Tableau croisé (lignes × colonnes, totaux)', famille: 'grille', negatif: true, large: true, champs: PARTS_CH },
   });
@@ -82,7 +84,8 @@
       },
       fmtDec: fmtDec, langue: langue,
       // Valeur absente (moyenne d'un groupe sans nombre…) → « — », jamais « 0 », même avec un format de l'appelant (euros…).
-      fmt: typeof cfg.format === 'function' ? function (n) { return n == null ? fmtDec(null) : cfg.format(n); } : function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
+      fmt: typeof cfg.format === 'function'
+        ? function (n) { return n == null ? fmtDec(null) : cfg.format(n); } : function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
       // nombre sans le format de l'appelant : axes x / y des bulles (moyennes de colonnes, pas la mesure du bloc)
       fmtNum: function (n) { return fmtDec(n, n != null && n % 1 ? 1 : 0); },
     };

@@ -41,7 +41,8 @@
 
   // 6 tranches de largeur « ronde » (1, 2, 5 × 10ⁿ) couvrant [min, max] ; la dernière est ouverte (« et + »).
   function classesNombre(min, max) {
-    var brut = (max - min) / 6 || 1, p = Math.pow(10, Math.floor(Math.log10(brut))), pas = [1, 2, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; });
+    var brut = (max - min) / 6 || 1, p = Math.pow(10, Math.floor(Math.log10(brut))),
+      pas = [1, 2, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; });
     // Bornes calculées par multiplication et arrondies au pas (une addition répétée de 0,1 donnerait 0,30000000000000004).
     // Pas entier : tranches [a, b − 1] (« 0 – 49 », « 50 – 99 ») ; pas décimal : [a, b] — StatsKit en fait [a, b[, b allant à la suivante.
     var dec = Math.max(0, -Math.floor(Math.log10(pas))), rond = function (x) { return Number(x.toFixed(dec)); };
@@ -65,8 +66,10 @@
     var serie = cats.find(function (c) { return c.distincts === 2; });
     var tuiles = [{ type: 'kpi', titre: 'Lignes', mesure: { type: 'compte' } }];
     ids.slice(0, 1).forEach(function (c) { tuiles.push({ type: 'kpi', titre: c.nom + ' distincts', mesure: { type: 'distinct', champ: c.nom } }); });
-    nums.slice(0, 3).forEach(function (c) { tuiles.push({ type: 'kpi', titre: c.nom + ' (moyenne)', mesure: { type: 'moyenne', champ: c.nom }, format: 'decimal' }); });
-    if (serie) tuiles.push({ type: 'kpi', titre: '% ' + firstVal(lignes, serie.nom), mesure: { type: 'part', champ: serie.nom, valeur: firstVal(lignes, serie.nom) }, suffixe: ' %', decimales: 0 });
+    nums.slice(0, 3).forEach(function (c) { tuiles.push({ type: 'kpi', titre: c.nom + ' (moyenne)', mesure: { type: 'moyenne', champ: c.nom },
+      format: 'decimal' }); });
+    if (serie) tuiles.push({ type: 'kpi', titre: '% ' + firstVal(lignes, serie.nom),
+      mesure: { type: 'part', champ: serie.nom, valeur: firstVal(lignes, serie.nom) }, suffixe: ' %', decimales: 0 });
 
     var autresCats = cats.filter(function (c) { return c !== serie; });
     function detailPour(c) {

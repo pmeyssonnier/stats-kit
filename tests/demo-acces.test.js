@@ -16,21 +16,27 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     const bar = document.querySelector('#grille .sk-ligne.sk-clic');
     return { imp: document.activeElement === imp && imp.tagName === 'BUTTON', exp: bar.getAttribute('aria-expanded'),
       ...(() => { const d = document.createElement('div'); document.body.appendChild(d);   // anneau cliquable (celui du jeu B a été changé en barres plus haut)
-        StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }, { a: 'y' }], { type: 'donut', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
-        const r = { cercles: d.querySelectorAll('circle[tabindex]').length, cerclesCle: d.querySelectorAll('circle[data-sk-cle]').length, legende: d.querySelectorAll('.sk-leg-ligne[tabindex="0"]').length };
+        StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }, { a: 'y' }],
+          { type: 'donut', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+        const r = { cercles: d.querySelectorAll('circle[tabindex]').length, cerclesCle: d.querySelectorAll('circle[data-sk-cle]').length,
+          legende: d.querySelectorAll('.sk-leg-ligne[tabindex="0"]').length };
         d.remove(); return r; })() };
   });
   await p.focus('#grille .sk-ligne.sk-clic'); await p.keyboard.press('Enter');
-  const kb2 = await p.evaluate(() => ({ exp: document.querySelector('#grille .sk-ligne.sk-actif').getAttribute('aria-expanded'), det: !!document.querySelector('#grille .sk-detail-tete') }));
+  const kb2 = await p.evaluate(() => ({ exp: document.querySelector('#grille .sk-ligne.sk-actif').getAttribute('aria-expanded'),
+    det: !!document.querySelector('#grille .sk-detail-tete') }));
   A(kb.imp && kb.exp === 'false' && kb2.exp === 'true' && kb2.det && kb.cercles === 0 && kb.cerclesCle === 2 && kb.legende === 2,
-    'clavier : « Importer » est un bouton ; Entrée ouvre le détail, aria-expanded false → true ; anneau : un seul arrêt par part (légende) → ' + JSON.stringify(Object.assign(kb, { apres: kb2.exp })));
+    'clavier : « Importer » est un bouton ; Entrée ouvre le détail, aria-expanded false → true ; anneau : un seul arrêt par part (légende) → '
+      + JSON.stringify(Object.assign(kb, { apres: kb2.exp })));
   A(await p.evaluate(() => { const d = document.createElement('div'); document.body.appendChild(d);
-    StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }], { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
+    StatsKit.bloc(d, [{ a: 'x' }, { a: 'y' }],
+      { type: 'treemap', titre: 't', dimension: { champ: 'a' }, detail: { type: 'barres', dimension: { champ: 'a' } } });
     const r = d.querySelector('svg').getAttribute('role') === 'group' && d.querySelectorAll('g[role="button"]').length === 2; d.remove(); return r; }),
     'treemap cliquable : svg role="group" (boutons exposés aux lecteurs d’écran)');
   // Bouton « + Ajouter une tuile » : menu Indicateur (KPI) / Graphique (clavier, Échap, clic à côté ; la fenêtre rend le focus au bouton)
   {
-    const m = () => p.evaluate(() => ({ ouvert: !document.getElementById('menuAjout').hidden, exp: document.getElementById('btnAjout').getAttribute('aria-expanded'),
+    const m = () => p.evaluate(() => ({ ouvert: !document.getElementById('menuAjout').hidden,
+      exp: document.getElementById('btnAjout').getAttribute('aria-expanded'),
       focus: document.activeElement.id, dlg: document.getElementById('dlgTuile').open, titre: document.getElementById('dlgTitre').textContent }));
     await p.click('#btnAjout'); const m1 = await m();
     await p.keyboard.press('ArrowDown'); const m2 = await m();
@@ -39,7 +45,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await p.keyboard.press('Escape'); const m5 = await m();
     A(m1.ouvert && m1.exp === 'true' && m1.focus === 'mAjoutKpi' && m2.focus === 'mAjoutTuile' && m3.focus === 'mAjoutKpi' && m4.focus === 'mAjoutTuile'
       && !m5.ouvert && m5.exp === 'false' && m5.focus === 'btnAjout',
-      '« + Ajouter une tuile » : menu ouvert sur « Indicateur (KPI) », flèches en boucle, Fin, Échap → fermé, focus au bouton → ' + JSON.stringify([m1.focus, m2.focus, m3.focus, m4.focus, m5.focus]));
+      '« + Ajouter une tuile » : menu ouvert sur « Indicateur (KPI) », flèches en boucle, Fin, Échap → fermé, focus au bouton → '
+        + JSON.stringify([m1.focus, m2.focus, m3.focus, m4.focus, m5.focus]));
     await p.focus('#btnAjout'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); const t1 = await m();
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.getElementById('dlgTuile').open); const t2 = await m();
     A(t1.dlg && /Ajouter un graphique/.test(t1.titre) && t1.focus === 'fTitre' && !t1.ouvert && t2.focus === 'btnAjout',
@@ -48,7 +55,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await p.click('#dlgFermer'); const k2 = await m();
     await p.click('#btnAjout'); await p.click('h1'); const k3 = await m();
     A(k1.dlg && /Ajouter un indicateur/.test(k1.titre) && k1.focus === 'kTitre' && !k2.dlg && !k3.ouvert && k3.exp === 'false',
-      '« + Ajouter une tuile » › « Indicateur (KPI) » → fenêtre « Ajouter un indicateur » (focus au titre) ; clic à côté → menu fermé → ' + JSON.stringify([k1.titre, k1.focus, k3.ouvert]));
+      '« + Ajouter une tuile » › « Indicateur (KPI) » → fenêtre « Ajouter un indicateur » (focus au titre) ; clic à côté → menu fermé → '
+        + JSON.stringify([k1.titre, k1.focus, k3.ouvert]));
   }
   // Export sans tuile (ni KPI) puis réimport : rien ne réapparaît (pas de tuiles automatiques)
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.length = 0; window.Demo.choisir(c); });
@@ -61,7 +69,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
   // Tactile : cibles d'au moins 44 px, sur les cinq jeux livrés
   {
-    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true }); const pt = await ct.newPage();
+    const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
+      const pt = await ct.newPage();
     await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte:not(.carte-kpi)');
     await pt.evaluate(() => Promise.all(Object.keys(DemoCartes.CATALOGUE).map(DemoCartes.charger)));
     const petits = [], vus = {};
@@ -71,42 +80,52 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
         // Zones d'une carte, bulles et éléments d'un treemap : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8),
         // la liste reste au clavier. Lignes de barres, cases de heatmap, rangées de Gantt : 44 px de haut, largeur selon la donnée.
         if (!r.width || e.matches('.sk-zone, circle, .sk-treemap *')) return false;
-        const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case, .sk-bande'); return ligne ? r.height < 44 : (r.width < 44 || r.height < 44); })
-        .map(e => j + ' ' + (e.id || e.getAttribute('class')) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)), j));
-      Object.assign(vus, await pt.evaluate(j => Object.fromEntries(['.sk-ligne.sk-clic', '.sk-pyr-ligne.sk-clic', '.sk-leg-ligne.sk-clic', '.sk-case.sk-clic', '.sk-bande.sk-clic']
+        const ligne = e.matches('.sk-ligne, .sk-pyr-ligne, .sk-leg-ligne, .sk-case, .sk-bande');
+          return ligne ? r.height < 44 : (r.width < 44 || r.height < 44); })
+        .map(e => j + ' ' + (e.id || e.getAttribute('class')) + ' ' + Math.round(e.getBoundingClientRect().width) + '×'
+          + Math.round(e.getBoundingClientRect().height)), j));
+      Object.assign(vus, await pt.evaluate(j => Object.fromEntries(['.sk-ligne.sk-clic', '.sk-pyr-ligne.sk-clic', '.sk-leg-ligne.sk-clic',
+        '.sk-case.sk-clic', '.sk-bande.sk-clic']
         .filter(c => document.querySelector('#grille ' + c)).map(c => [c, j])), j));
     }
-    A(!petits.length && Object.keys(vus).length === 5, 'tactile (390 px, jeux A à E) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
+    A(!petits.length && Object.keys(vus).length === 5,
+      'tactile (390 px, jeux A à E) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
       + (petits.length ? petits.join(', ') : JSON.stringify(vus)));
     await pt.selectOption('#selJeu', 'A'); await pt.waitForFunction(() => Demo.courant().id === 'A');
     await pt.tap('#btnAjout');
     const mt = await pt.evaluate(() => [...document.querySelectorAll('#menuAjout [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
       return { h: Math.round(r.height), dedans: r.left >= 0 && r.right <= innerWidth }; }));
-    A(mt.length === 2 && mt.every(x => x.h >= 44 && x.dedans), 'tactile (390 px) : entrées du menu « + Ajouter » ≥ 44 px, dans l’écran → ' + JSON.stringify(mt));
+    A(mt.length === 2 && mt.every(x => x.h >= 44 && x.dedans), 'tactile (390 px) : entrées du menu « + Ajouter » ≥ 44 px, dans l’écran → '
+      + JSON.stringify(mt));
     await pt.keyboard.press('Escape');
     // Tuiles KPI : un seul « ⋯ » (au lieu de ⬇ ⧉ ✏️ ✕) → en-tête sur une ligne, tuile compacte ; menu Modifier / Dupliquer / Image / Supprimer
     const kp = await pt.evaluate(() => { const k = document.querySelector('.bande-kpi .carte-kpi'), vis = e => e.getBoundingClientRect().width > 0;
-      return { h: k.offsetHeight, tete: k.querySelector('.sk-entete').offsetHeight, boutons: [...k.querySelectorAll('button')].filter(vis).map(b => b.textContent.trim()) }; });
+      return { h: k.offsetHeight, tete: k.querySelector('.sk-entete').offsetHeight,
+        boutons: [...k.querySelectorAll('button')].filter(vis).map(b => b.textContent.trim()) }; });
     A(kp.boutons.join() === '⠿,⋯' && kp.h <= 130, 'tactile : tuile KPI compacte (⠿ et ⋯ seulement, en-tête sur une ligne) → ' + JSON.stringify(kp));
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
     const mk = await pt.evaluate(() => ({ items: [...document.querySelectorAll('#menuTuile [role=menuitem]')].map(e => { const r = e.getBoundingClientRect();
-      return e.textContent.trim() + ':' + (r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); }), focus: document.activeElement.dataset.modifier,
+      return e.textContent.trim() + ':' + (r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); }),
+        focus: document.activeElement.dataset.modifier,
       exp: document.querySelector('.bande-kpi .carte-kpi [data-menu-tuile]').getAttribute('aria-expanded') }));
     A(mk.items.join() === '✏️ Modifier:true,⧉ Dupliquer:true,⬇ Image (PNG):true,✕ Supprimer:true' && mk.focus === '0' && mk.exp === 'true',
       'tactile : « ⋯ » d’un KPI → menu (4 actions ≥ 44 px, dans l’écran), focus sur « Modifier » → ' + JSON.stringify(mk));
     await pt.keyboard.press('ArrowDown');
     const fk = await pt.evaluate(() => document.activeElement.dataset.dupliquer);
     await pt.keyboard.press('Escape');
-    A(fk === '0' && await pt.evaluate(() => document.getElementById('menuTuile').hidden && document.activeElement.matches('[data-menu-tuile]')), 'menu « ⋯ » : ↓ suivant, Échap ferme et rend le focus');
+    A(fk === '0' && await pt.evaluate(() => document.getElementById('menuTuile').hidden && document.activeElement.matches('[data-menu-tuile]')),
+      'menu « ⋯ » : ↓ suivant, Échap ferme et rend le focus');
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]'); await pt.tap('#menuTuile [data-modifier]');
-    A(await pt.evaluate(() => document.getElementById('dlgTuile').open && document.getElementById('menuTuile').hidden), 'menu « ⋯ » › Modifier : formulaire de la tuile ouvert');
+    A(await pt.evaluate(() => document.getElementById('dlgTuile').open && document.getElementById('menuTuile').hidden),
+      'menu « ⋯ » › Modifier : formulaire de la tuile ouvert');
     await pt.keyboard.press('Escape');
     // Image PNG d'un KPI : hauteur de la tuile SANS ses boutons (pas de vide entre le titre et le chiffre)
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
     const [dk] = await Promise.all([pt.waitForEvent('download'), pt.tap('#menuTuile [data-png]')]);
     const png = fs.readFileSync(await dk.path()), hImg = png.readUInt32BE(20) / 2;
     const hKpi = await pt.evaluate(() => document.querySelector('.bande-kpi .carte-kpi .bloc').offsetHeight);
-    A(hImg <= hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (valeur et libellé ; à l’écran ' + hKpi + ' px, les boutons sont dans la marge de la carte) : pas de vide à la place des boutons');
+    A(hImg <= hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (valeur et libellé ; à l’écran ' + hKpi
+      + ' px, les boutons sont dans la marge de la carte) : pas de vide à la place des boutons');
     await ct.close();
   }
 
@@ -114,10 +133,12 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   for (const n of [10000, 100000, 200000]) {
     const r = await p.evaluate(async n => {
       const nats = ['BE', 'FR', 'NL', 'IT', 'MA', 'RO', 'ES', 'PL']; const l = ['hh;sexe;age;nationalite;revenu;commune'];
-      for (let i = 0; i < n; i++) l.push((i >> 1) + ';' + (i % 2 ? 'M' : 'F') + ';' + (i * 7 % 95) + ';' + nats[i % 8] + ';' + ((i * 37) % 5000 + 800) + ',5;C' + (i % 40));
+      for (let i = 0; i < n; i++) l.push((i >> 1) + ';' + (i % 2 ? 'M' : 'F') + ';' + (i * 7 % 95) + ';' + nats[i % 8] + ';'
+        + ((i * 37) % 5000 + 800) + ',5;C' + (i % 40));
       const f = new File([l.join('\n')], 'perf' + n + '.csv'); const msg = document.getElementById('message');
       const t0 = performance.now();
-      await new Promise(res => { const o = new MutationObserver(() => { if (/importées/.test(msg.textContent)) { o.disconnect(); res(); } }); o.observe(msg, { childList: true, subtree: true, characterData: true }); window.Demo.importer(f); });
+      await new Promise(res => { const o = new MutationObserver(() => { if (/importées/.test(msg.textContent)) { o.disconnect(); res(); } });
+        o.observe(msg, { childList: true, subtree: true, characterData: true }); window.Demo.importer(f); });
       const t1 = performance.now(); document.getElementById('tTableau').click();
       const t2 = performance.now(); document.querySelector('#tableau [data-page="1"]').click();
       const t3 = performance.now(); document.querySelectorAll('#tableau th button')[2].click();
@@ -127,7 +148,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     }, n);
     // plafonds larges (CI à 2 cœurs) : mesuré en local ≈ 0,1 / 0,6 / 1,2 s pour l'import, < 50 ms pour le tableau
     A(r.lignes === n && r.tuiles >= 3 && r.importer < 20000 && r.tableau < 3000 && r.page < 3000 && r.tri < 5000 && /page 1 \//.test(r.info),
-      n.toLocaleString('fr-BE') + ' lignes : import + tuiles ' + r.importer + ' ms, tableau ' + r.tableau + ' ms, page suivante ' + r.page + ' ms, tri ' + r.tri + ' ms');
+      n.toLocaleString('fr-BE') + ' lignes : import + tuiles ' + r.importer + ' ms, tableau ' + r.tableau + ' ms, page suivante ' + r.page
+        + ' ms, tri ' + r.tri + ' ms');
   }
 
   // Écrans 360 / 412 / 768 / 1280 px : aucun défilement horizontal (graphiques A et B, tableau, fenêtre), valeurs des KPI entières
@@ -136,26 +158,32 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     pv.on('pageerror', e => errs.push(w + ' px : ' + e.message));
     await pv.goto(URL_DEMO); await pv.waitForSelector('#grille .carte:not(.carte-kpi)');
     const deborde = () => pv.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#grille .carte-kpi .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent));
+    const coupes = () => pv.evaluate(() => [...document.querySelectorAll('#grille .carte-kpi .sk-kpi-val')].filter(v => v.scrollWidth > v.clientWidth
+      + 1).map(v => v.textContent));
     const r = { A: await deborde(), kA: await coupes() };
     await pv.selectOption('#selJeu', 'B'); r.B = await deborde(); r.kB = await coupes();
     await pv.selectOption('#selJeu', 'D'); r.D = await deborde(); r.kD = await coupes();
     await pv.selectOption('#selJeu', 'C'); r.C = await deborde(); r.kC = await coupes();
-    r.xC = await pv.evaluate(() => { const t = [...document.querySelectorAll('#grille .sk-axes')][0]; if (!t) return 'aucun axe';   // libellés de l'axe x sans chevauchement
-      const b = [...t.querySelectorAll('text.sk-axe-txt[text-anchor="middle"]')].map(e => e.getBBox()); return b.some((x, i) => i && x.x < b[i - 1].x + b[i - 1].width) ? 'chevauchement' : b.length; });
+    // libellés de l'axe x sans chevauchement
+    r.xC = await pv.evaluate(() => { const t = [...document.querySelectorAll('#grille .sk-axes')][0]; if (!t) return 'aucun axe';
+      const b = [...t.querySelectorAll('text.sk-axe-txt[text-anchor="middle"]')].map(e => e.getBBox());
+        return b.some((x, i) => i && x.x < b[i - 1].x + b[i - 1].width) ? 'chevauchement' : b.length; });
     await pv.selectOption('#selJeu', 'B');
     await pv.click('#tTableau'); r.tab = await deborde(); await pv.click('#tGraphes');
     await pv.click('#btnAjout'); await pv.click('#mAjoutTuile'); r.dlg = await deborde();
-    r.dlgDedans = await pv.evaluate(() => { const x = document.getElementById('dlgTuile').getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth; });
+    r.dlgDedans = await pv.evaluate(() => { const x = document.getElementById('dlgTuile').getBoundingClientRect();
+      return x.left >= 0 && x.right <= innerWidth; });
     await pv.click('#dlgFermer'); await pv.click('#btnAjout');
-    r.menuDedans = await pv.evaluate(() => { const x = document.getElementById('menuAjout').getBoundingClientRect(); return x.width > 0 && x.left >= 0 && x.right <= document.documentElement.clientWidth; });
+    r.menuDedans = await pv.evaluate(() => { const x = document.getElementById('menuAjout').getBoundingClientRect();
+      return x.width > 0 && x.left >= 0 && x.right <= document.documentElement.clientWidth; });
     await pv.keyboard.press('Escape');
     // fichier au nom très long (sans espace) : la description passe à la ligne, la liste des jeux le coupe, rien ne déborde
     const NOM = 'Indicateurs_mensuels_des_communes_belges_2025_version_definitive_corrigee_v3.csv';
     await pv.setInputFiles('#fichier', { name: NOM, mimeType: 'text/csv', buffer: Buffer.from('\ufeffville;n\nLiège;3\nNamur;4\n') });
     await pv.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
     r.nom = await deborde(); r.nomEntier = await pv.evaluate(n => document.getElementById('description').textContent.includes(n), NOM);
-    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && r.menuDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4 && r.nom <= 0 && r.nomEntier,
+    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && r.menuDedans && !r.kA.length
+      && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4 && r.nom <= 0 && r.nomEntier,
       w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre, fichier au nom très long), menu « + Ajouter » dans l’écran, aucune valeur de KPI coupée → ' + JSON.stringify(r));
     await cv.close();
   }
@@ -166,11 +194,13 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     const r = {};
     // dans la démo : chaque SVG « image » (hors anneau et jauge) est suivi de sa liste ; les SVG cliquables n'en ont pas
     const svgs = [...document.querySelectorAll('#grille svg[role="img"], #grille svg[role="group"]')];
-    r.sansListe = svgs.filter(s => s.getAttribute('role') === 'img' && !s.closest('.sk-donut, .sk-jauge') && !(s.nextElementSibling && s.nextElementSibling.matches('.sk-sr'))).length;
+    r.sansListe = svgs.filter(s => s.getAttribute('role') === 'img' && !s.closest('.sk-donut, .sk-jauge')
+      && !(s.nextElementSibling && s.nextElementSibling.matches('.sk-sr'))).length;
     r.groupeAvecListe = svgs.filter(s => s.getAttribute('role') === 'group' && s.nextElementSibling && s.nextElementSibling.matches('.sk-sr')).length;
     const sk = document.querySelector('#grille svg[aria-label="Diagramme de flux"] + .sk-sr');
     const box = sk.getBoundingClientRect();
-    r.sankey = { intro: sk.querySelector('p').textContent, n: sk.querySelectorAll('li').length, flux: [...sk.querySelectorAll('li')].some(l => /^Belgique → Hommes : \d+/.test(l.textContent)), taille: box.width * box.height };
+    r.sankey = { intro: sk.querySelector('p').textContent, n: sk.querySelectorAll('li').length,
+      flux: [...sk.querySelectorAll('li')].some(l => /^Belgique → Hommes : \d+/.test(l.textContent)), taille: box.width * box.height };
     // bibliothèque seule : Sankey non cliquable, treemap cliquable (pas de liste), plus de 100 éléments (plafond et mention), mise à jour
     const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
     const L = [];
@@ -189,8 +219,10 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     d.remove();
     return r;
   });
-  A(alt.sansListe === 0 && alt.groupeAvecListe === 0 && alt.sankey.intro === 'Données du graphique « Diagramme de flux » :' && alt.sankey.n > 10 && alt.sankey.flux && alt.sankey.taille <= 1
-    && alt.lib.length === 11 && alt.lib.indexOf('A0 → B0 : 25 (17\u202f%)') >= 0 && alt.lib.indexOf('A0 : 50 (33\u202f%)') >= 0 && alt.apresMaj === 1 && alt.clic === 0
+  A(alt.sansListe === 0 && alt.groupeAvecListe === 0 && alt.sankey.intro === 'Données du graphique « Diagramme de flux » :' && alt.sankey.n > 10
+    && alt.sankey.flux && alt.sankey.taille <= 1
+    && alt.lib.length === 11 && alt.lib.indexOf('A0 → B0 : 25 (17\u202f%)') >= 0 && alt.lib.indexOf('A0 : 50 (33\u202f%)') >= 0 && alt.apresMaj === 1
+      && alt.clic === 0
     && alt.nuage.n === 101 && /^… et 50 autres éléments/.test(alt.nuage.fin) && alt.texte === 'Data of « Nuage de points »:'
     && alt.dessiner.join('|') === 'Alpha : 3 (75\u202f%)|Bêta : 1 (25\u202f%)',
   'lecteurs d\'écran : chaque graphique dessiné en image a sa liste masquée des valeurs (flux du Sankey, nœuds…), au plus 100 + mention ; pas de liste pour un graphique cliquable ; textes traduisibles → ' + JSON.stringify(alt));
@@ -200,7 +232,8 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     XMLSerializer.prototype.serializeToString = function (n) { const x = orig.call(this, n); vus.push(x); return x; };
     const bloc = document.querySelector('#grille svg[aria-label="Diagramme de flux"]').closest('.sk-bloc');
     try { StatsKit.exporterPng(bloc, 'essai'); } finally { XMLSerializer.prototype.serializeToString = orig; }
-    return { page: !!bloc.querySelector('.sk-sr'), xml: vus.length, dansImage: vus.some(x => /sk-sr/.test(x)), sankey: vus.some(x => /Diagramme de flux/.test(x)) };
+    return { page: !!bloc.querySelector('.sk-sr'), xml: vus.length, dansImage: vus.some(x => /sk-sr/.test(x)),
+      sankey: vus.some(x => /Diagramme de flux/.test(x)) };
   });
   A(png.page && png.xml === 1 && png.sankey && !png.dansImage, 'image PNG : sans la liste des valeurs (gardée dans la page) → ' + JSON.stringify(png));
 

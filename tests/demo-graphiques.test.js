@@ -1,5 +1,6 @@
 /*
- * tests/demo-graphiques.test.js — démonstration de StatsKit : graphiques dans la page : audit, légende cliquable, orientation, palettes, divergentes, validation, CSV, tableau paginé.
+ * tests/demo-graphiques.test.js — démonstration de StatsKit : graphiques dans la page : audit, légende cliquable, orientation, palettes, divergentes,
+ * validation, CSV, tableau paginé.
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-graphiques.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
@@ -20,7 +21,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       d = mk(); const api = StatsKit.bloc(d, mille, { type: 'histogramme', titre: 'h', dimension: { champ: 'v', pas: 100 } });
       r.total = api.items.reduce((a, i) => a + i.valeur, 0); d.remove();
       // 2. hauteur texte (balisage) : ignorée, rien d'injecté ; nombre : appliqué
-      d = mk(); StatsKit.bloc(d, mille.slice(0, 20), { type: 'lignes', titre: 'l', dimension: { champ: 'v' }, hauteur: '200"><g id="injecte" onmouseover="alert(1)' });
+      d = mk(); StatsKit.bloc(d, mille.slice(0, 20),
+        { type: 'lignes', titre: 'l', dimension: { champ: 'v' }, hauteur: '200"><g id="injecte" onmouseover="alert(1)' });
       const vb = d.querySelector('svg').getAttribute('viewBox');
       r.injecte = !!d.querySelector('#injecte, [onmouseover]'); r.vbTexte = vb; d.remove();
       d = mk(); StatsKit.bloc(d, mille.slice(0, 20), { type: 'lignes', titre: 'l', dimension: { champ: 'v' }, hauteur: 260 });
@@ -39,23 +41,28 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       const csv = DemoIO.parserCsv('ville;sexe;type\nA;F;x\nA;;y\nA;M;z\nB;F;y\nC;M;x').lignes;
       const t = DemoAuto.proposer(csv).tuiles.find(x => x.type === 'barres-empilees' && x.dimension.champ === 'ville');
       d = mk(); const ba = StatsKit.bloc(d, csv, DemoSpec.versConfig(t));
-      r.auto = { total: ba.items.reduce((a, i) => a + i.valeur, 0), A: ba.items.find(i => i.cle === 'A').valeur, autres: t.series.autres && t.series.autres.libelle };
+      r.auto = { total: ba.items.reduce((a, i) => a + i.valeur, 0), A: ba.items.find(i => i.cle === 'A').valeur,
+        autres: t.series.autres && t.series.autres.libelle };
       const barreA = d.querySelector('[data-sk-cle="A"]'); if (barreA) barreA.click();
       r.auto.detail = (d.querySelector('.sk-detail-tete b') || {}).parentNode ? d.querySelector('.sk-detail-tete span').textContent : '';
       d.remove();
       // 5. carte en détail : le nom du fond est converti comme pour une tuile
       const D = window.DemoDonnees.jeux.find(j => j.id === 'D').lignes.filter(x => x.annee === 2025);
       d = mk(); StatsKit.bloc(d, D, DemoSpec.versConfig({ type: 'barres', titre: 't', dimension: { champ: 'continent' },
-        detail: { type: 'carte', titre: 'pays', dimension: { champ: 'iso3' }, mesure: { type: 'moyenne', champ: 'esperance_vie' }, fond: 'monde', cleFond: 'iso3' } }));
+        detail: { type: 'carte', titre: 'pays', dimension: { champ: 'iso3' }, mesure: { type: 'moyenne', champ: 'esperance_vie' }, fond: 'monde',
+          cleFond: 'iso3' } }));
       d.querySelector('[data-sk-cle="Europe"]').click();
-      r.carteDetail = d.querySelectorAll('.sk-detail path.sk-zone-ok').length; r.paysEurope = new Set(D.filter(x => x.continent === 'Europe').map(x => x.iso3)).size; d.remove();
+      r.carteDetail = d.querySelectorAll('.sk-detail path.sk-zone-ok').length;
+        r.paysEurope = new Set(D.filter(x => x.continent === 'Europe').map(x => x.iso3)).size; d.remove();
       return r;
     });
   }
   A(/Pas de 1 trop fin.*1\s000 intervalles \(200 au plus\).*Pas conseillé : 100/.test(au.msg) && au.barres === 0 && au.total === 1001,
-    'audit 1 — histogramme : pas trop fin → message et pas conseillé, aucune barre ; au pas conseillé, les 1 001 observations → ' + JSON.stringify({ msg: au.msg, total: au.total }));
+    'audit 1 — histogramme : pas trop fin → message et pas conseillé, aucune barre ; au pas conseillé, les 1 001 observations → '
+      + JSON.stringify({ msg: au.msg, total: au.total }));
   A(!au.injecte && !/injecte|"/.test(au.vbTexte) && /^0 0 \d+ \d+$/.test(au.vbTexte) && / 260$/.test(au.vbNombre) && /hauteur/.test(au.spec),
-    'audit 2 — hauteur : texte ignoré (rien d’injecté), nombre appliqué, refus à l’éditeur JSON → ' + JSON.stringify({ vb: au.vbTexte, vbN: au.vbNombre, spec: au.spec }));
+    'audit 2 — hauteur : texte ignoré (rien d’injecté), nombre appliqué, refus à l’éditeur JSON → '
+      + JSON.stringify({ vb: au.vbTexte, vbN: au.vbNombre, spec: au.spec }));
   A(au.autresBarres === 50 && au.autresCourbe === 50 && au.autresAires === 50 && au.feva === 0,
     'audit 3 — « Autres » : 50 dans les barres empilées, les courbes et les aires ; série sans ligne = valeur vide de la mesure → ' + JSON.stringify(au));
   A(au.auto.total === 5 && au.auto.A === 3 && au.auto.autres === 'Non renseigné' && /— 3/.test(au.auto.detail),
@@ -71,7 +78,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     // 1. légende cliquable : X seul, puis X + Z, puis plus rien de choisi
     let d = mk(), api = StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 'e', dimension: { champ: 'c' }, series: ser, mesure: mes });
     const etat = () => ({ boutons: [...d.querySelectorAll('.sk-legende .sk-serie')].map(b => b.getAttribute('aria-pressed')).join(),
-      filtree: !!d.querySelector('.sk-legende-filtree'), a: api.items.find(i => i.cle === 'a').valeur, segs: d.querySelectorAll('.sk-ligne .sk-barre').length });
+      filtree: !!d.querySelector('.sk-legende-filtree'), a: api.items.find(i => i.cle === 'a').valeur,
+        segs: d.querySelectorAll('.sk-ligne .sk-barre').length });
     r.avant = etat();
     d.querySelector('[data-sk-serie="0"]').click(); r.x = etat(); r.focus = document.activeElement === d.querySelector('[data-sk-serie="0"]');
     d.querySelector('[data-sk-serie="2"]').click(); r.xz = etat();
@@ -90,22 +98,27 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     r.cent = { legende: d.querySelectorAll('.sk-legende .sk-serie').length, n: segs.length,
       larg: segs.slice(0, 3).map(x => Math.round(parseFloat(x.style.width))).join(), tip: segs[0] && segs[0].getAttribute('data-sk-tip') || '' }; d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', orientation: 'verticale', dimension: { champ: 'c' }, series: serC, mesure: mes });
-    r.centV = { legende: d.querySelectorAll('.sk-legende .sk-serie').length, rects: d.querySelectorAll('.sk-axes rect[fill="#123456"], .sk-axes rect[fill="#654321"], .sk-axes rect[fill="#abcdef"]').length }; d.remove();
+    r.centV = { legende: d.querySelectorAll('.sk-legende .sk-serie').length,
+      rects: d.querySelectorAll('.sk-axes rect[fill="#123456"], .sk-axes rect[fill="#654321"], .sk-axes rect[fill="#abcdef"]').length }; d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
     r.centSans = { legende: d.querySelectorAll('.sk-legende').length, n: d.querySelectorAll('.sk-ligne .sk-barre').length }; d.remove();
     // 3. empilées avec négatifs : piles de part et d'autre de zéro (horizontal et vertical), sans message
     const N = [{ c: 'a', s: 'X', n: 5 }, { c: 'a', s: 'Y', n: -3 }, { c: 'b', s: 'X', n: -2 }, { c: 'b', s: 'Y', n: 4 }];
     const ser2 = { champ: 's', valeurs: { X: { couleur: '#111111' }, Y: { couleur: '#222222' } } };
     d = mk(); StatsKit.bloc(d, N, { type: 'barres-empilees', titre: 'n', dimension: { champ: 'c' }, series: ser2, mesure: mes });
-    const zero = parseFloat(d.querySelector('.sk-zero').style.left), barres = [...d.querySelectorAll('.sk-divergentes .sk-ligne')[0].querySelectorAll('.sk-barre')];
+    const zero = parseFloat(d.querySelector('.sk-zero').style.left),
+      barres = [...d.querySelectorAll('.sk-divergentes .sk-ligne')[0].querySelectorAll('.sk-barre')];
     r.neg = { erreur: !!d.querySelector('.sk-erreur'), n: barres.length, gaucheY: parseFloat(barres[1].style.left) + parseFloat(barres[1].style.width), zero,
       droiteX: parseFloat(barres[0].style.left), couleurs: barres.map(b => b.style.background).join() }; d.remove();
     d = mk(); StatsKit.bloc(d, N, { type: 'barres-empilees', titre: 'n', orientation: 'verticale', dimension: { champ: 'c' }, series: ser2, mesure: mes });
-    r.negV = { erreur: !!d.querySelector('.sk-erreur'), rects: d.querySelectorAll('.sk-axes rect[fill="#111111"], .sk-axes rect[fill="#222222"]').length }; d.remove();
+    r.negV = { erreur: !!d.querySelector('.sk-erreur'), rects: d.querySelectorAll('.sk-axes rect[fill="#111111"], .sk-axes rect[fill="#222222"]')
+      .length }; d.remove();
     // 4. barres + ligne par série : barres groupées, une courbe par série, infobulle par série
-    d = mk(); const co = StatsKit.bloc(d, L, { type: 'combine', titre: 'c', dimension: { champ: 'c' }, series: ser, mesure: mes, mesureLigne: { type: 'compte' } });
+    d = mk(); const co = StatsKit.bloc(d, L,
+      { type: 'combine', titre: 'c', dimension: { champ: 'c' }, series: ser, mesure: mes, mesureLigne: { type: 'compte' } });
     r.combine = { courbes: d.querySelectorAll('.sk-axes path[fill="none"]').length, note: (d.querySelector('.sk-note') || {}).textContent || '',
-      bY: co.items.find(i => i.cle === 'b').series2.Y, tip: (d.querySelector('[data-sk-tip]') || { getAttribute: () => '' }).getAttribute('data-sk-tip') }; d.remove();
+      bY: co.items.find(i => i.cle === 'b').series2.Y, tip: (d.querySelector('[data-sk-tip]') || { getAttribute: () => '' })
+        .getAttribute('data-sk-tip') }; d.remove();
     // 5. nuage : la légende filtre les points d'une catégorie
     const P = Array.from({ length: 30 }, (_x, i) => ({ x: i, y: i % 7, g: ['u', 'v', 'w'][i % 3] }));
     d = mk(); StatsKit.bloc(d, P, { type: 'nuage', titre: 'n', x: { champ: 'x' }, y: { champ: 'y' }, dimension: { champ: 'g' } });
@@ -114,20 +127,29 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     d.querySelector('[data-sk-serie="1"]').click(); r.nuage.v = pts(); d.remove();
     return r;
   });
-  A(proto.avant.boutons === 'false,false,false' && !proto.avant.filtree && proto.avant.a === 7 && proto.x.boutons === 'true,false,false' && proto.x.filtree && proto.x.a === 1 && proto.focus
-    && proto.xz.boutons === 'true,false,true' && proto.xz.a === 5 && proto.apres.boutons === 'false,false,false' && proto.apres.a === 7 && proto.maj.boutons === 'false,false,false',
-    'légende cliquable : X seul (barre a = 1, focus gardé), X + Z (5), rien de choisi = tout (7) ; nouvelle configuration → sélection effacée → ' + JSON.stringify(proto));
+  A(proto.avant.boutons === 'false,false,false' && !proto.avant.filtree && proto.avant.a === 7 && proto.x.boutons === 'true,false,false'
+    && proto.x.filtree && proto.x.a === 1 && proto.focus
+    && proto.xz.boutons === 'true,false,true' && proto.xz.a === 5 && proto.apres.boutons === 'false,false,false' && proto.apres.a === 7
+      && proto.maj.boutons === 'false,false,false',
+    'légende cliquable : X seul (barre a = 1, focus gardé), X + Z (5), rien de choisi = tout (7) ; nouvelle configuration → sélection effacée → '
+      + JSON.stringify(proto));
   A(proto.barresSeries.legende === 3 && proto.barresSeries.a === 4 && proto.moyRefus && proto.compat[0] === true && proto.compat[1] === false,
-    'barres simples par série : empilées avec légende ; moyenne refusée avec des séries (compatible) → ' + JSON.stringify({ b: proto.barresSeries, c: proto.compat }));
-  A(proto.cent.legende === 3 && proto.cent.n === 5 && proto.cent.larg === '9,18,36' && /X/.test(proto.cent.tip) && proto.centV.legende === 3 && proto.centV.rects === 5
+    'barres simples par série : empilées avec légende ; moyenne refusée avec des séries (compatible) → '
+      + JSON.stringify({ b: proto.barresSeries, c: proto.compat }));
+  A(proto.cent.legende === 3 && proto.cent.n === 5 && proto.cent.larg === '9,18,36' && /X/.test(proto.cent.tip) && proto.centV.legende === 3
+    && proto.centV.rects === 5
     && proto.centSans.legende === 0 && proto.centSans.n === 2,
-    'barres en % avec série : segments par série (part du total), légende, en barres et en colonnes ; sans série inchangé → ' + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
-  A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2 && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)
+    'barres en % avec série : segments par série (part du total), légende, en barres et en colonnes ; sans série inchangé → '
+      + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
+  A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2
+    && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)
     && !proto.negV.erreur && proto.negV.rects === 4,
-    'empilées avec négatifs : chaque série de son côté de zéro, dans sa couleur (horizontal et vertical), sans message → ' + JSON.stringify({ h: proto.neg, v: proto.negV }));
+    'empilées avec négatifs : chaque série de son côté de zéro, dans sa couleur (horizontal et vertical), sans message → '
+      + JSON.stringify({ h: proto.neg, v: proto.negV }));
   A(proto.combine.courbes === 3 && /mesure|somme/.test(proto.combine.note) && proto.combine.bY === null && /\nX : .* \/ /.test(proto.combine.tip),
     'barres + ligne par série : une courbe par série, série absente = pas de point, infobulle par série → ' + JSON.stringify(proto.combine));
-  A(proto.nuage.avant === 30 && proto.nuage.boutons === 3 && proto.nuage.v === 10, 'nuage : la légende filtre les points d’une catégorie (30 → 10) → ' + JSON.stringify(proto.nuage));
+  A(proto.nuage.avant === 30 && proto.nuage.boutons === 3 && proto.nuage.v === 10,
+    'nuage : la légende filtre les points d’une catégorie (30 → 10) → ' + JSON.stringify(proto.nuage));
 
   // Orientation : barres verticales (SVG à axes, une colonne par catégorie) ; histogramme vertical par défaut, barres jointives,
   // intervalles automatiques tous affichés, axe gradué aux bornes ; histogramme horizontal ; moyenne refusée
@@ -137,7 +159,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     const r = {};
     StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' } });
     r.hDefaut = d.querySelectorAll('.sk-ligne').length === 3 && !d.querySelector('.sk-axes');
-    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' }, orientation: 'verticale', detail: { type: 'barres', dimension: { champ: 'n' } } });
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c' }, orientation: 'verticale',
+      detail: { type: 'barres', dimension: { champ: 'n' } } });
     const rects = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')];
     r.v = { cols: rects.length, bandes: d.querySelectorAll('.sk-bande.sk-clic').length, aria: d.querySelector('.sk-axes').getAttribute('aria-label'),
       separees: rects.length === 3 && +rects[1].getAttribute('x') > +rects[0].getAttribute('x') + +rects[0].getAttribute('width') };
@@ -146,8 +169,10 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     const SE = { champ: 's', valeurs: { x: { libelle: 'X' }, y: { libelle: 'Y' } } };
     const LS = [{ c: 'a', s: 'x' }, { c: 'a', s: 'y' }, { c: 'a', s: 'y' }, { c: 'b', s: 'x' }];
     StatsKit.bloc(d, LS, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, orientation: 'verticale' });
-    const seg = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => ({ x: +x.getAttribute('x'), y: +x.getAttribute('y'), h: +x.getAttribute('height') }));
-    r.emp = { segs: seg.length, legende: d.querySelectorAll('.sk-legende > span, .sk-legende > .sk-serie').length, empiles: Math.abs(seg[0].y - (seg[1].y + seg[1].h)) < 0.2 && seg[0].x === seg[1].x,
+    const seg = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => ({ x: +x.getAttribute('x'), y: +x.getAttribute('y'),
+      h: +x.getAttribute('height') }));
+    r.emp = { segs: seg.length, legende: d.querySelectorAll('.sk-legende > span, .sk-legende > .sk-serie').length,
+      empiles: Math.abs(seg[0].y - (seg[1].y + seg[1].h)) < 0.2 && seg[0].x === seg[1].x,
       double: Math.abs(seg[1].h - 2 * seg[0].h) < 0.5, totaux: [...d.querySelectorAll('.sk-col-val')].map(t => t.textContent).join(' '),
       tip: d.querySelector('.sk-bande').getAttribute('data-sk-tip') };
     StatsKit.bloc(d, LS, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE });
@@ -156,10 +181,12 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE });
     const l100 = [...d.querySelectorAll('.sk-ligne')];
     r.c100 = { lignes: l100.length, largeurs: l100.map(l => [...l.querySelectorAll('.sk-barre')].map(b => b.style.width).join('+')).join(' | '),
-      tip: l100[0].getAttribute('data-sk-tip'), seg: l100[0].querySelector('.sk-barre').getAttribute('data-sk-tip'), legende: d.querySelectorAll('.sk-legende > span, .sk-legende > .sk-serie').length };
+      tip: l100[0].getAttribute('data-sk-tip'), seg: l100[0].querySelector('.sk-barre').getAttribute('data-sk-tip'),
+        legende: d.querySelectorAll('.sk-legende > span, .sk-legende > .sk-serie').length };
     StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, orientation: 'verticale' });
     const v100 = [...d.querySelectorAll('.sk-axes rect:not(.sk-bande)')].map(x => +x.getAttribute('height'));
-    r.c100.v = { segs: v100.length, pleines: Math.abs(v100[0] + v100[1] - v100[2]) < 0.5, axe: [...d.querySelectorAll('.sk-axe-txt')].map(t => t.textContent).filter(t => /%$/.test(t)).pop(),
+    r.c100.v = { segs: v100.length, pleines: Math.abs(v100[0] + v100[1] - v100[2]) < 0.5,
+      axe: [...d.querySelectorAll('.sk-axe-txt')].map(t => t.textContent).filter(t => /%$/.test(t)).pop(),
       textes: [...d.querySelectorAll('.sk-seg-txt')].map(t => t.textContent).join(' ') };
     StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, mesure: { type: 'moyenne', champ: 'n' } });
     r.c100.moy = !!d.querySelector('.sk-erreur');
@@ -179,11 +206,16 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'barres : horizontales par défaut ; orientation « verticale » → 3 colonnes séparées, cliquables (détail ouvert) → ' + JSON.stringify(ori.v));
   A(ori.h.aria === 'Histogramme' && ori.h.n >= 3 && ori.h.jointives && /50$/.test(ori.h.axe) && /^\[0 ; /.test(ori.h.tips) && /\]$/.test(ori.h.tips),
     'histogramme : vertical par défaut, barres jointives, intervalles [a ; b[ … [a ; b], axe gradué aux bornes → ' + JSON.stringify(ori.h));
-  A(ori.emp.segs === 3 && ori.emp.legende === 2 && ori.emp.empiles && ori.emp.double && ori.emp.totaux === '3 1' && /X 1 \/ Y 2/.test(ori.emp.tip) && ori.emp.horizontal,
-    'barres empilées : horizontales par défaut ; verticales → segments posés l’un sur l’autre (X 1, Y 2), légende, total au-dessus → ' + JSON.stringify(ori.emp));
-  A(ori.c100.lignes === 2 && ori.c100.largeurs === '33.33%+66.67% | 100%' && /X 33,3 % \(1\) \/ Y 66,7 % \(2\)/.test(ori.c100.tip) && /X : 33,3 % \(1 sur 3\)/.test(ori.c100.seg)
-    && ori.c100.legende === 2 && ori.c100.v.segs === 3 && ori.c100.v.pleines && ori.c100.v.axe === '100 %' && ori.c100.v.textes === '33 % 67 % 100 %' && ori.c100.moy,
-    'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → ' + JSON.stringify(ori.c100));
+  A(ori.emp.segs === 3 && ori.emp.legende === 2 && ori.emp.empiles && ori.emp.double && ori.emp.totaux === '3 1' && /X 1 \/ Y 2/.test(ori.emp.tip)
+    && ori.emp.horizontal,
+    'barres empilées : horizontales par défaut ; verticales → segments posés l’un sur l’autre (X 1, Y 2), légende, total au-dessus → '
+      + JSON.stringify(ori.emp));
+  A(ori.c100.lignes === 2 && ori.c100.largeurs === '33.33%+66.67% | 100%' && /X 33,3 % \(1\) \/ Y 66,7 % \(2\)/.test(ori.c100.tip)
+    && /X : 33,3 % \(1 sur 3\)/.test(ori.c100.seg)
+    && ori.c100.legende === 2 && ori.c100.v.segs === 3 && ori.c100.v.pleines && ori.c100.v.axe === '100 %' && ori.c100.v.textes === '33 % 67 % 100 %'
+      && ori.c100.moy,
+    'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → '
+      + JSON.stringify(ori.c100));
   A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
 
   // Palettes : nom (PALETTES) ou liste ; sans imposerPalette, les couleurs écrites gardent la main ; avec, la palette remplace tout
@@ -198,7 +230,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     r.garde = fonds().includes('rgb(18, 52, 86)');
     StatsKit.bloc(d, L, { type: 'barres-empilees', titre: 't', dimension: { champ: 'c' }, series: SE, palette: 'daltonisme', imposerPalette: true });
     r.impose = fonds(); 
-    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c', couleurs: { a: '#123456' } }, couleur: '#654321', palette: ['#ff0000'], imposerPalette: true,
+    StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'c', couleurs: { a: '#123456' } }, couleur: '#654321',
+      palette: ['#ff0000'], imposerPalette: true,
       detail: { type: 'donut', dimension: { champ: 's' } } });
     r.liste = fonds();
     d.querySelector('.sk-ligne.sk-clic').click();
@@ -208,8 +241,10 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     r.noms = Object.keys(StatsKit.PALETTES).length;
     d.remove(); return r;
   });
-  A(pal.garde && pal.impose.every(c => c !== 'rgb(18, 52, 86)' && c !== 'rgb(101, 67, 33)') && pal.impose.includes('rgb(0, 114, 178)') && pal.impose.includes('rgb(230, 159, 0)')
-    && pal.liste.every(c => c === 'rgb(255, 0, 0)') && pal.detail.length === 2 && pal.detail.every(c => c === '#ff0000') && pal.inconnue === '#1a237e' && pal.noms >= 10,
+  A(pal.garde && pal.impose.every(c => c !== 'rgb(18, 52, 86)' && c !== 'rgb(101, 67, 33)') && pal.impose.includes('rgb(0, 114, 178)')
+    && pal.impose.includes('rgb(230, 159, 0)')
+    && pal.liste.every(c => c === 'rgb(255, 0, 0)') && pal.detail.length === 2 && pal.detail.every(c => c === '#ff0000')
+      && pal.inconnue === '#1a237e' && pal.noms >= 10,
     'palettes : couleurs écrites gardées par défaut ; imposerPalette → séries, catégories, couleur unique et détail en couleurs de la palette ; nom inconnu → palette par défaut → ' + JSON.stringify(pal));
 
   // Barres divergentes : valeurs négatives de part et d'autre d'un axe zéro ; anneau avec négatifs refusé
@@ -218,7 +253,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     const L = [{ r: 'A', v: 300 }, { r: 'B', v: -100 }, { r: 'C', v: 50 }];
     StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'r' }, mesure: { type: 'somme', champ: 'v' } });
     const zero = d.querySelector('.sk-zero'), lignes = [...d.querySelectorAll('.sk-ligne')];
-    const pos = (l) => { const b = l.querySelector('.sk-barre').getBoundingClientRect(), z = l.querySelector('.sk-zero').getBoundingClientRect(); return [Math.round(b.left - z.left), Math.round(b.right - z.left)]; };
+    const pos = (l) => { const b = l.querySelector('.sk-barre').getBoundingClientRect(), z = l.querySelector('.sk-zero').getBoundingClientRect();
+      return [Math.round(b.left - z.left), Math.round(b.right - z.left)]; };
     const r = { zero: zero && zero.style.left, n: lignes.length, neg: lignes.filter(l => l.classList.contains('sk-neg')).length,
       A: pos(lignes[0]), B: pos(lignes.find(l => l.classList.contains('sk-neg'))), tip: lignes[0].getAttribute('data-sk-tip') };
     StatsKit.bloc(d, L, { type: 'donut', titre: 't', dimension: { champ: 'r' }, mesure: { type: 'somme', champ: 'v' } });
@@ -242,7 +278,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     const d = document.createElement('div'); document.body.appendChild(d);
     const L = [{ g: 'x', v: 5, h: 'a' }, { g: 'y', v: '', h: 'b' }, { g: 'z', v: -2, h: 'a' }];
     StatsKit.bloc(d, L, { type: 'barres', titre: 't', dimension: { champ: 'g' }, mesure: { type: 'moyenne', champ: 'v' }, format: n => n + ' €' });
-    const lig = [...d.querySelectorAll('.sk-ligne')].map(l => l.querySelector('.sk-lbl').textContent + '=' + l.querySelector('.sk-val').textContent + (l.querySelector('.sk-barre') ? '' : '(sans barre)'));
+    const lig = [...d.querySelectorAll('.sk-ligne')].map(l => l.querySelector('.sk-lbl').textContent + '=' + l.querySelector('.sk-val').textContent
+      + (l.querySelector('.sk-barre') ? '' : '(sans barre)'));
     StatsKit.bloc(d, L, { type: 'sankey', titre: 't', niveaux: [{ champ: 'g' }, { champ: 'h' }], mesure: { type: 'moyenne', champ: 'v' } });
     const r = { lig, sankey: (d.querySelector('.sk-erreur') || {}).textContent || '' }; d.remove(); return r;
   });
@@ -252,8 +289,10 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   // Colonnes citées : elles doivent exister dans le jeu ; format = propriété propre ; codes à zéro de tête et numéros ≠ nombres
   const val2 = await p.evaluate(() => {
     const cols = ['ville', 'loyer'];
-    return { t: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'vile' }, mesure: { type: 'moyenne', champ: 'loyer' }, infobulle: [{ type: 'somme', champ: 'surfce' }] }, cols),
-      k: DemoSpec.erreurs({ type: 'kpi', titre: 'x', mesure: { type: 'somme', champ: 'prix' } }, cols).concat(DemoSpec.erreurs({ type: 'kpi', titre: 'x', mesures: [{ libelle: 'y', mesure: { type: 'max', champ: 'prx' } }] }, cols)),
+    return { t: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'vile' }, mesure: { type: 'moyenne', champ: 'loyer' },
+      infobulle: [{ type: 'somme', champ: 'surfce' }] }, cols),
+      k: DemoSpec.erreurs({ type: 'kpi', titre: 'x', mesure: { type: 'somme', champ: 'prix' } }, cols)
+        .concat(DemoSpec.erreurs({ type: 'kpi', titre: 'x', mesures: [{ libelle: 'y', mesure: { type: 'max', champ: 'prx' } }] }, cols)),
       sansCols: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'vile' } }).length,
       fmt: ['toString', 'constructor', '__proto__'].map(f => DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'ville' }, format: f }, cols).length),
       conf: typeof DemoSpec.versConfig({ type: 'barres', dimension: { champ: 'ville' }, format: 'constructor' }).format,
@@ -261,29 +300,39 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       genres: DemoAuto.colonnes(Array.from({ length: 40 }, (_, i) => ({ tel: '04' + (70000000 + i * 7919), dossier: 1000 + i, age: 20 + i % 30 })))
         .map(c => c.nom + ':' + c.genre).join(' ') };
   });
-  A(val2.t.length === 2 && val2.t.every(e => /absente du jeu/.test(e)) && /« vile »/.test(val2.t[0]) && /« surfce »/.test(val2.t[1]) && /« prix »/.test(val2.k[0]) && /« prx »/.test(val2.k[1]) && val2.k.length === 2 && val2.sansCols === 0,
+  A(val2.t.length === 2 && val2.t.every(e => /absente du jeu/.test(e)) && /« vile »/.test(val2.t[0]) && /« surfce »/.test(val2.t[1])
+    && /« prix »/.test(val2.k[0]) && /« prx »/.test(val2.k[1]) && val2.k.length === 2 && val2.sansCols === 0,
     'validation : colonne absente du jeu signalée (dimension, infobulle, KPI, indicateur d’un KPI multiple) ; sans liste de colonnes, pas de contrôle → ' + val2.t.concat(val2.k).join(' | '));
-  A(val2.fmt.join() === '1,1,1' && val2.conf === 'undefined' && val2.lib === 'constructor', 'formats et libellés : propriétés propres seulement (« toString », « constructor », « __proto__ » refusés)');
-  A(val2.genres === 'tel:identifiant dossier:identifiant age:nombre', 'analyse des colonnes : téléphones à zéro de tête et numéros de dossier = identifiants, âge = nombre → ' + val2.genres);
+  A(val2.fmt.join() === '1,1,1' && val2.conf === 'undefined' && val2.lib === 'constructor',
+    'formats et libellés : propriétés propres seulement (« toString », « constructor », « __proto__ » refusés)');
+  A(val2.genres === 'tel:identifiant dossier:identifiant age:nombre',
+    'analyse des colonnes : téléphones à zéro de tête et numéros de dossier = identifiants, âge = nombre → ' + val2.genres);
 
   // Validation JSON : toutes les erreurs, en phrases
-  const errJson = await p.evaluate(() => DemoSpec.erreurs({ type: 'donut', dimension: { champ: 'x', classes: [[0, 10], [20, 5]], couleurs: { a: 'pas une couleur!' } },
+  const errJson = await p.evaluate(() => DemoSpec.erreurs({ type: 'donut',
+    dimension: { champ: 'x', classes: [[0, 10], [20, 5]], couleurs: { a: 'pas une couleur!' } },
     mesure: { type: 'moyenne', champ: 'y' }, format: 'dollars' }));
-  A(errJson.length === 4 && errJson.some(e => /tranche 2/.test(e)) && errJson.some(e => /couleur illisible/.test(e)) && errJson.some(e => /incompatible/.test(e)) && errJson.some(e => /Format inconnu/.test(e)),
+  A(errJson.length === 4 && errJson.some(e => /tranche 2/.test(e)) && errJson.some(e => /couleur illisible/.test(e))
+    && errJson.some(e => /incompatible/.test(e)) && errJson.some(e => /Format inconnu/.test(e)),
     'validation JSON : 4 erreurs listées (tranche, couleur, mesure incompatible, format) → ' + errJson.join(' | '));
-  A(await p.evaluate(() => DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'x' }, detail: { type: 'treemap', dimension: {} } }).some(e => /^Détail — Dimension/.test(e))),
+  A(await p.evaluate(() => DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'x' }, detail: { type: 'treemap', dimension: {} } })
+    .some(e => /^Détail — Dimension/.test(e))),
     'validation JSON : le détail est vérifié comme une tuile');
   const cls = await p.evaluate(() => JSON.stringify(DemoAuto.classesNombre(0, 1.3)));
-  A(cls === '[[0,0.5,"0 – 0,5"],[0.5,1,"0,5 – 1"],[1,null,"1 et +"]]', 'tranches automatiques décimales : bornes exactes (pas de 0,30000000000000004) → ' + cls);
+  A(cls === '[[0,0.5,"0 – 0,5"],[0.5,1,"0,5 – 1"],[1,null,"1 et +"]]',
+    'tranches automatiques décimales : bornes exactes (pas de 0,30000000000000004) → ' + cls);
   const val = await p.evaluate(() => { const r = DemoIO.parserCsv('a;b;c;d\n1.234,5;0470 12 34;12abc;-3'); return r.lignes[0]; });
-  A(val.a === 1234.5 && val.b === '0470 12 34' && val.c === '12abc' && val.d === -3, 'import CSV : lecture des nombres de StatsKit (« 1.234,5 », « 12abc » texte), zéro de tête gardé en texte → ' + JSON.stringify(val));
+  A(val.a === 1234.5 && val.b === '0470 12 34' && val.c === '12abc' && val.d === -3,
+    'import CSV : lecture des nombres de StatsKit (« 1.234,5 », « 12abc » texte), zéro de tête gardé en texte → ' + JSON.stringify(val));
 
   // CSV : séparateur détecté hors guillemets (« ; » dans un champ entre guillemets, colonnes séparées par « , »)
-  const sep = await p.evaluate(() => { const r = DemoIO.parserCsv('"a;b;c;d",x,y\n"1;2",3,4\n"5;6",7,8'); return { cols: r.colonnes, v: r.lignes[0]['a;b;c;d'] }; });
+  const sep = await p.evaluate(() => { const r = DemoIO.parserCsv('"a;b;c;d",x,y\n"1;2",3,4\n"5;6",7,8');
+    return { cols: r.colonnes, v: r.lignes[0]['a;b;c;d'] }; });
   A(sep.cols.join('|') === 'a;b;c;d|x|y' && sep.v === '1;2', 'import CSV : « ; » entre guillemets ignoré pour choisir le séparateur → ' + sep.cols.join(' | '));
 
   // Plus de bouton d'export CSV : un seul « Exporter » (classeur Excel, réimportable)
-  A(await p.evaluate(() => !document.getElementById('btnCsv') && /Exporter/.test(document.getElementById('btnXlsx').textContent)), 'un seul bouton « Exporter » (Excel), pas de bouton CSV');
+  A(await p.evaluate(() => !document.getElementById('btnCsv') && /Exporter/.test(document.getElementById('btnXlsx').textContent)),
+    'un seul bouton « Exporter » (Excel), pas de bouton CSV');
 
   // Tableau paginé (500 lignes par page) : jamais tout le jeu d'un coup
   await p.evaluate(() => {
@@ -295,66 +344,97 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   // ── StatsKit : type « kpi » (registre) — un chiffre, un par valeur (top N), plusieurs mesures ; détail au clic, ⬇ PNG, échappement ──
   const kp = await p.evaluate(() => {
     const L = [{ r: 'N', v: 10, s: 'M' }, { r: 'N', v: 30, s: 'F' }, { r: 'S', v: 5, s: 'F' }, { r: 'E', v: 1, s: 'M' }, { r: 'O', v: 7, s: 'F' }];
-    const mk = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; }, txt = d => [...d.querySelectorAll('.sk-kpi-item')].map(i => i.textContent);
-    let d = mk(); let b = StatsKit.bloc(d, L, { type: 'kpi', titre: 'Total', mesure: { type: 'somme', champ: 'v' }, suffixe: ' €', couleur: '#c62828', info: 'Somme des ventes' });
-    const un = { items: txt(d), png: !!d.querySelector('.sk-png'), titre: d.querySelector('.sk-titre').textContent, lisere: d.querySelector('.sk-kpi-bloc').getAttribute('style'),
+    const mk = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; },
+      txt = d => [...d.querySelectorAll('.sk-kpi-item')].map(i => i.textContent);
+    let d = mk(); let b = StatsKit.bloc(d, L,
+      { type: 'kpi', titre: 'Total', mesure: { type: 'somme', champ: 'v' }, suffixe: ' €', couleur: '#c62828', info: 'Somme des ventes' });
+    const un = { items: txt(d), png: !!d.querySelector('.sk-png'), titre: d.querySelector('.sk-titre').textContent,
+      lisere: d.querySelector('.sk-kpi-bloc').getAttribute('style'),
       tip: d.querySelector('.sk-kpi-item').getAttribute('data-sk-tip'), clic: !!d.querySelector('.sk-clic'), n: b.items.length }; d.remove();
-    d = mk(); b = StatsKit.bloc(d, L, { type: 'kpi', titre: 'Par région', mesure: { type: 'somme', champ: 'v' }, dimension: { champ: 'r', top: 2, autres: false }, detail: { type: 'barres', dimension: { champ: 's' } } });
+    d = mk(); b = StatsKit.bloc(d, L,
+      { type: 'kpi', titre: 'Par région', mesure: { type: 'somme', champ: 'v' }, dimension: { champ: 'r', top: 2, autres: false },
+        detail: { type: 'barres', dimension: { champ: 's' } } });
     const par = { items: txt(d), clic: d.querySelectorAll('.sk-kpi-item.sk-clic').length };
-    b.ouvrirDetail('N'); par.detail = d.querySelectorAll('.sk-detail .sk-ligne').length; par.actif = (d.querySelector('.sk-kpi-item.sk-actif') || {}).textContent; d.remove();
-    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'Plusieurs', mesures: [{ libelle: 'Min', mesure: { type: 'min', champ: 'v' } }, { libelle: '% F', mesure: { type: 'part', champ: 's', valeur: 'F' }, suffixe: ' %', decimales: 0, couleur: '#00897b' },
+    b.ouvrirDetail('N'); par.detail = d.querySelectorAll('.sk-detail .sk-ligne').length;
+      par.actif = (d.querySelector('.sk-kpi-item.sk-actif') || {}).textContent; d.remove();
+    d = mk(); StatsKit.bloc(d, L,
+      { type: 'kpi', titre: 'Plusieurs',
+        mesures: [{ libelle: 'Min', mesure: { type: 'min', champ: 'v' } },
+          { libelle: '% F', mesure: { type: 'part', champ: 's', valeur: 'F' }, suffixe: ' %', decimales: 0, couleur: '#00897b' },
       { libelle: '<b>x</b>', mesure: { type: 'max', champ: 'v' }, format: n => n + ' pts' }] });
     const multi = { items: txt(d), couleur: d.querySelectorAll('.sk-kpi-val')[1].style.color, html: !d.querySelector('.sk-kpi-lbl b') }; d.remove();
     d = mk(); StatsKit.bloc(d, [], { type: 'kpi', titre: 'Vide', mesure: { type: 'moyenne', champ: 'v' } }); const vide = txt(d); d.remove();
     return { un, par, multi, vide, reg: StatsKit.types.kpi.famille };
   });
-  A(kp.reg === 'chiffres' && kp.un.items.join() === '53 €' && kp.un.png && kp.un.titre === 'Total' && /--sk-kpi:#c62828/.test(kp.un.lisere) && kp.un.tip === 'Somme des ventes' && !kp.un.clic && kp.un.n === 1,
+  A(kp.reg === 'chiffres' && kp.un.items.join() === '53 €' && kp.un.png && kp.un.titre === 'Total' && /--sk-kpi:#c62828/.test(kp.un.lisere)
+    && kp.un.tip === 'Somme des ventes' && !kp.un.clic && kp.un.n === 1,
     'StatsKit kpi : un chiffre (somme + suffixe), titre, ⬇ PNG, liseré de la couleur, info au survol, pas cliquable sans détail → ' + JSON.stringify(kp.un));
   A(kp.par.items.join(' | ') === '40N | 7O' && kp.par.clic === 2 && kp.par.detail === 2 && kp.par.actif === '40N',
-    'StatsKit kpi + dimension (top 2, sans « Autres ») : un chiffre par valeur, cliquable → détail sur ses lignes, chiffre marqué actif → ' + JSON.stringify(kp.par));
+    'StatsKit kpi + dimension (top 2, sans « Autres ») : un chiffre par valeur, cliquable → détail sur ses lignes, chiffre marqué actif → '
+      + JSON.stringify(kp.par));
   A(kp.multi.items.join(' | ') === '1Min | 60 %% F | 30 pts<b>x</b>' && /rgb\(0, 137, 123\)/.test(kp.multi.couleur) && kp.multi.html && kp.vide.join() === '—',
     'StatsKit kpi à plusieurs mesures : chacune son libellé, son format (décimales, suffixe, fonction) et sa couleur ; libellés échappés ; sans ligne → « — » → ' + JSON.stringify(kp.multi));
 
   // ── StatsKit : table, tableau croisé, jauge ──
   const nt = await p.evaluate(() => {
-    const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' }, { r: 'E', c: 'mag', v: 1, s: 'M' }, { r: 'O', c: 'web', v: 7, s: 'F' }];
+    const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' },
+      { r: 'E', c: 'mag', v: 1, s: 'M' }, { r: 'O', c: 'web', v: 7, s: 'F' }];
     const mk = () => { const d = document.createElement('div'); d.style.width = '520px'; document.body.appendChild(d); return d; }, r = {};
     const lignes = d => [...d.querySelectorAll('tbody tr')].map(t => [...t.children].map(c => c.textContent).join('/'));
     // table : 2 mesures, tri au clic sur l'en-tête, total (une moyenne reste une moyenne), clic sur une ligne → détail
-    let d = mk(), b = StatsKit.bloc(d, L, { type: 'table', titre: 'T', dimension: { champ: 'r' }, mesures: [{ libelle: 'Somme', mesure: { type: 'somme', champ: 'v' }, suffixe: ' €' }, { libelle: '<i>Moy</i>', mesure: { type: 'moyenne', champ: 'v' } }], detail: { type: 'barres', dimension: { champ: 's' } } });
-    r.t = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent), l: lignes(d), pied: d.querySelector('tfoot tr').textContent, html: !d.querySelector('thead i'), n: b.items.length };
+    let d = mk(), b = StatsKit.bloc(d, L,
+      { type: 'table', titre: 'T', dimension: { champ: 'r' },
+        mesures: [{ libelle: 'Somme', mesure: { type: 'somme', champ: 'v' }, suffixe: ' €' },
+          { libelle: '<i>Moy</i>', mesure: { type: 'moyenne', champ: 'v' } }], detail: { type: 'barres', dimension: { champ: 's' } } });
+    r.t = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent), l: lignes(d), pied: d.querySelector('tfoot tr').textContent,
+      html: !d.querySelector('thead i'), n: b.items.length };
     d.querySelector('[data-sk-tri="0"]').click(); r.t.alpha = lignes(d).map(x => x[0]).join('');
     r.t.sort = d.querySelector('th[aria-sort="ascending"]') ? 'asc' : '';
     d.querySelector('[data-sk-tri="0"]').click(); r.t.inverse = lignes(d).map(x => x[0]).join('');
-    d.querySelector('tbody tr[data-sk-cle="S"]').click(); r.t.detail = d.querySelectorAll('.sk-detail .sk-ligne').length; r.t.actif = !!d.querySelector('tr.sk-actif'); d.remove();
+    d.querySelector('tbody tr[data-sk-cle="S"]').click(); r.t.detail = d.querySelectorAll('.sk-detail .sk-ligne').length;
+      r.t.actif = !!d.querySelector('tr.sk-actif'); d.remove();
     // table à deux niveaux : une ligne par combinaison, ligne de total sur 2 colonnes ; totaux: false
     d = mk(); StatsKit.bloc(d, L, { type: 'table', niveaux: [{ champ: 'c' }, { champ: 's' }], mesure: { type: 'compte' }, totaux: false });
     r.t2 = { l: lignes(d), pied: !d.querySelector('tfoot'), repete: d.querySelectorAll('.sk-repete').length }; d.remove();
     // tableau croisé : cases, totaux de ligne / colonne / général ; case vide ; clic → détail
-    d = mk(); StatsKit.bloc(d, L, { type: 'croise', titre: 'X', dimension: { champ: 'r' }, colonnes: { champ: 'c' }, mesure: { type: 'somme', champ: 'v' }, detail: { type: 'barres', dimension: { champ: 's' } }, chaleur: true });
-    r.x = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent).join('|'), l: lignes(d), pied: d.querySelector('tfoot tr').textContent, vides: d.querySelectorAll('.sk-case-vide').length, teinte: !!d.querySelector('td[style*="color-mix"]') };
+    d = mk(); StatsKit.bloc(d, L,
+      { type: 'croise', titre: 'X', dimension: { champ: 'r' }, colonnes: { champ: 'c' }, mesure: { type: 'somme', champ: 'v' },
+        detail: { type: 'barres', dimension: { champ: 's' } }, chaleur: true });
+    r.x = { tete: [...d.querySelectorAll('thead th')].map(t => t.textContent).join('|'), l: lignes(d), pied: d.querySelector('tfoot tr').textContent,
+      vides: d.querySelectorAll('.sk-case-vide').length, teinte: !!d.querySelector('td[style*="color-mix"]') };
     d.querySelector('tfoot td:last-child').click(); r.x.detail = (d.querySelector('.sk-detail-tete') || {}).textContent; d.remove();
     // jauge : part en %, max 100 par défaut, couleur de la zone, cible ; somme sans max → arrondi au-dessus ; bornes impossibles → message
-    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', titre: 'J', mesure: { type: 'part', champ: 's', valeur: 'F' }, decimales: 0, suffixe: ' %', cible: 50, seuils: [{ valeur: 0, couleur: '#c62828' }, { valeur: 50, couleur: '#2e7d32' }] });
+    d = mk(); StatsKit.bloc(d, L,
+      { type: 'jauge', titre: 'J', mesure: { type: 'part', champ: 's', valeur: 'F' }, decimales: 0, suffixe: ' %', cible: 50,
+        seuils: [{ valeur: 0, couleur: '#c62828' }, { valeur: 50, couleur: '#2e7d32' }] });
     const arcs = [...d.querySelectorAll('.sk-jauge path[stroke]')].map(x => x.getAttribute('stroke'));
-    r.j = { txt: [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).join('|'), arc: arcs[arcs.length - 1], zones: arcs.length - 1, cible: !!d.querySelector('.sk-jauge-cible'), tip: d.querySelector('[data-sk-tip]').getAttribute('data-sk-tip') }; d.remove();
-    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'somme', champ: 'v' } }); r.j.max = [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).pop(); d.remove();
-    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'compte' }, min: 10, max: 5 }); r.j.err = (d.querySelector('.sk-erreur') || {}).textContent; d.remove();
+    r.j = { txt: [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).join('|'), arc: arcs[arcs.length - 1], zones: arcs.length - 1,
+      cible: !!d.querySelector('.sk-jauge-cible'), tip: d.querySelector('[data-sk-tip]').getAttribute('data-sk-tip') }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'somme', champ: 'v' } });
+      r.j.max = [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).pop(); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'compte' }, min: 10, max: 5 });
+      r.j.err = (d.querySelector('.sk-erreur') || {}).textContent; d.remove();
     return r;
   });
-  A(nt.t.tete.join('|') === 'r|Somme|<i>Moy</i>' && nt.t.html && nt.t.l.join(' ; ') === 'N/40 €/20,0 ; O/7 €/7,0 ; S/5 €/5,0 ; E/1 €/1,0' && nt.t.pied === 'Total53 €10,6' && nt.t.n === 4,
+  A(nt.t.tete.join('|') === 'r|Somme|<i>Moy</i>' && nt.t.html && nt.t.l.join(' ; ') === 'N/40 €/20,0 ; O/7 €/7,0 ; S/5 €/5,0 ; E/1 €/1,0'
+    && nt.t.pied === 'Total53 €10,6' && nt.t.n === 4,
     'StatsKit table : une ligne par valeur, une colonne par mesure (libellés échappés), triée par la 1ʳᵉ mesure ; total = mesure sur toutes les lignes (moyenne 10,6) → ' + JSON.stringify(nt.t));
   A(nt.t.alpha === 'ENOS' && nt.t.sort === 'asc' && nt.t.inverse === 'SONE' && nt.t.detail === 1 && nt.t.actif,
     'StatsKit table : clic sur un en-tête → tri (aria-sort), 2ᵉ clic → inverse ; clic sur une ligne → détail, ligne marquée → ' + JSON.stringify(nt.t));
   A(nt.t2.l.join(' ; ') === 'web/F/2 ; web/M/1 ; mag/F/1 ; mag/M/1' && nt.t2.pied && nt.t2.repete === 2,
     'StatsKit table à deux niveaux : une ligne par combinaison (niveau par niveau), valeur répétée estompée, totaux: false → ' + JSON.stringify(nt.t2));
-  A(nt.x.tete === 'r × c|mag|web|Total' && nt.x.l.join(' ; ') === 'E/1//1 ; N/30/10/40 ; O//7/7 ; S//5/5' && nt.x.pied === 'Total312253' && nt.x.vides === 3 && nt.x.teinte && /^Total — 53/.test(nt.x.detail),
-    'StatsKit tableau croisé : cases, totaux de ligne, de colonne et général ; case sans ligne vide ; chaleur ; clic sur le total → détail → ' + JSON.stringify(nt.x));
-  A(nt.j.txt === '60 %|0 %|100 %' && nt.j.arc === '#2e7d32' && nt.j.zones === 2 && nt.j.cible && /Objectif : 50 %/.test(nt.j.tip) && nt.j.max === '100' && /maximum/.test(nt.j.err),
-    'StatsKit jauge : part (0 – 100 %), arc de la couleur de sa zone, cible ; sans max : arrondi au-dessus (53 → 100) ; min ≥ max → message → ' + JSON.stringify(nt.j));
+  A(nt.x.tete === 'r × c|mag|web|Total' && nt.x.l.join(' ; ') === 'E/1//1 ; N/30/10/40 ; O//7/7 ; S//5/5' && nt.x.pied === 'Total312253'
+    && nt.x.vides === 3 && nt.x.teinte && /^Total — 53/.test(nt.x.detail),
+    'StatsKit tableau croisé : cases, totaux de ligne, de colonne et général ; case sans ligne vide ; chaleur ; clic sur le total → détail → '
+      + JSON.stringify(nt.x));
+  A(nt.j.txt === '60 %|0 %|100 %' && nt.j.arc === '#2e7d32' && nt.j.zones === 2 && nt.j.cible && /Objectif : 50 %/.test(nt.j.tip)
+    && nt.j.max === '100' && /maximum/.test(nt.j.err),
+    'StatsKit jauge : part (0 – 100 %), arc de la couleur de sa zone, cible ; sans max : arrondi au-dessus (53 → 100) ; min ≥ max → message → '
+      + JSON.stringify(nt.j));
 
   await p.click('#tTableau');
-  const pg = async () => p.evaluate(() => ({ n: document.querySelectorAll('#tableau tbody tr').length, info: document.querySelector('#tableau .tab-info').textContent,
+  const pg = async () => p.evaluate(() => ({ n: document.querySelectorAll('#tableau tbody tr').length,
+    info: document.querySelector('#tableau .tab-info').textContent,
     prec: document.querySelector('#tableau [data-page="-1"]').disabled, suiv: document.querySelector('#tableau [data-page="1"]').disabled }));
   const p1 = await pg();
   A(p1.n === 500 && /page 1 \/ 3/.test(p1.info) && p1.prec && !p1.suiv, 'tableau : page 1 / 3, 500 lignes, « Précédentes » grisé → ' + p1.info);
@@ -366,20 +446,29 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   // ── Non-régressions (bibliothèque) : histogramme de très petites valeurs, axe droit du combiné, avancement du Gantt sur 100 ──
   const nr = await p.evaluate(() => {
     const div = () => { const e = document.createElement('div'); e.style.width = '600px'; document.body.appendChild(e); return e; };
-    const e1 = div(); StatsKit.bloc(e1, [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } });
-    const total = StatsKit.bloc(div(), [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } }).items.reduce((s, i) => s + i.valeur, 0);
-    const e1b = div(); StatsKit.bloc(e1b, [{ v: 1 }, { v: 5 }, { v: 50 }], { type: 'histogramme', titre: 'h', dimension: { champ: 'v', classes: [[0, 9, '0 – 9']] }, mesure: { type: 'compte' } });
-    const e2 = div(); StatsKit.bloc(e2, [{ m: 'jan', ca: 12000, t: 0.42 }, { m: 'fév', ca: 15000, t: 0.55 }], { type: 'combine', titre: 'c', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'ca' },
+    const e1 = div(); StatsKit.bloc(e1, [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }],
+      { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } });
+    const total = StatsKit.bloc(div(), [{ v: 1e-7 }, { v: 1.5e-7 }, { v: 2e-7 }],
+      { type: 'histogramme', titre: 'h', dimension: { champ: 'v' }, mesure: { type: 'compte' } }).items.reduce((s, i) => s + i.valeur, 0);
+    const e1b = div(); StatsKit.bloc(e1b, [{ v: 1 }, { v: 5 }, { v: 50 }],
+      { type: 'histogramme', titre: 'h', dimension: { champ: 'v', classes: [[0, 9, '0 – 9']] }, mesure: { type: 'compte' } });
+    const e2 = div(); StatsKit.bloc(e2, [{ m: 'jan', ca: 12000, t: 0.42 }, { m: 'fév', ca: 15000, t: 0.55 }],
+      { type: 'combine', titre: 'c', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'ca' },
       format: n => Math.round(n).toLocaleString('fr-BE') + ' €', mesureLigne: { type: 'moyenne', champ: 't' }, formatLigne: n => Math.round(n * 100) + ' %' });
-    const g = sur => { const e = div(); StatsKit.bloc(e, [{ t: 'A', d: '2025-01-01', f: '2025-02-01', av: 1 }, { t: 'B', d: '2025-01-10', f: '2025-03-01', av: sur === 1 ? 0.25 : 25 }],
-      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' }, avancement: Object.assign({ champ: 'av' }, sur === 1 ? { sur: 1 } : {}) });
+    const g = sur => { const e = div();
+      StatsKit.bloc(e, [{ t: 'A', d: '2025-01-01', f: '2025-02-01', av: 1 }, { t: 'B', d: '2025-01-10', f: '2025-03-01', av: sur === 1 ? 0.25 : 25 }],
+      { type: 'gantt', titre: 'g', dimension: { champ: 't' }, debut: { champ: 'd' }, fin: { champ: 'f' },
+        avancement: Object.assign({ champ: 'av' }, sur === 1 ? { sur: 1 } : {}) });
       return [...e.querySelectorAll('[data-sk-tip]')].map(x => (x.dataset.skTip.match(/Avancement : (\d+) %/) || [])[1]).filter(Boolean).join(); };
-    return { total, hors: (e1b.querySelector('.sk-hors') || {}).textContent, droit: [...e2.querySelectorAll('.sk-axe-droit')].map(t => t.textContent), gantt100: g(100), gantt1: g(1) };
+    return { total, hors: (e1b.querySelector('.sk-hors') || {}).textContent,
+      droit: [...e2.querySelectorAll('.sk-axe-droit')].map(t => t.textContent), gantt100: g(100), gantt1: g(1) };
   });
   A(nr.total === 3, 'histogramme de valeurs très petites (1e-7 …) : les 3 observations comptées → ' + nr.total);
-  A(nr.hors === '1 observation(s) hors des intervalles : non comptée(s).', 'histogramme à classes imposées : observations hors des intervalles signalées → ' + nr.hors);
+  A(nr.hors === '1 observation(s) hors des intervalles : non comptée(s).',
+    'histogramme à classes imposées : observations hors des intervalles signalées → ' + nr.hors);
   A(nr.droit.length && nr.droit.every(t => / %$/.test(t)), 'combiné : axe de droite au format de la ligne (%), pas des barres (€) → ' + nr.droit.join(' '));
-  A(nr.gantt100 === '1,25' && nr.gantt1 === '100,25', 'Gantt : avancement sur 100 (1 → 1 %, 25 → 25 %) ; « sur: 1 » imposé (1 → 100 %, 0,25 → 25 %) → ' + nr.gantt100 + ' | ' + nr.gantt1);
+  A(nr.gantt100 === '1,25' && nr.gantt1 === '100,25',
+    'Gantt : avancement sur 100 (1 → 1 %, 25 → 25 %) ; « sur: 1 » imposé (1 → 100 %, 0,25 → 25 %) → ' + nr.gantt100 + ' | ' + nr.gantt1);
 
   await fin();
 })();

@@ -21,7 +21,8 @@ const fs = require('fs'), path = require('path');
       if (m) enDur.push(f + ':' + (i + 1) + ' ' + m.join(' '));
     });
   });
-  A(!enDur.length, 'feuilles : tailles de texte par les variables --taille-* / --sk-taille-* (sauf chiffres des indicateurs, titre d\'accueil) → ' + enDur.join(' | '));
+  A(!enDur.length, 'feuilles : tailles de texte par les variables --taille-* / --sk-taille-* (sauf chiffres des indicateurs, titre d\'accueil) → '
+    + enDur.join(' | '));
 
   const { p, fin } = await ouvrirDemo();
   const ECHELLE = [11, 12, 13, 14, 16];
@@ -36,7 +37,8 @@ const fs = require('fs'), path = require('path');
       // le repère du dessin (treemap, Sankey, jauge) — seuls ceux qui suivent la feuille (axes, cases, bulles : classes sk-*) comptent
       if (e.closest('.sk-kpi-val, #titrePage, .jeu-menu-btn, .tuile-menu-btn')) return;
       if (e.closest('svg') && !e.matches('.sk-axe-txt, .sk-axe-titre, .sk-case-txt, .sk-seg-txt, .sk-seg100, .sk-gantt-lib')) return;
-      r.push({ fs: parseFloat(getComputedStyle(e).fontSize), ou: (e.id ? '#' + e.id : e.tagName.toLowerCase()) + [...e.classList].slice(0, 2).map(c => '.' + c).join('') });
+      r.push({ fs: parseFloat(getComputedStyle(e).fontSize), ou: (e.id ? '#' + e.id : e.tagName.toLowerCase())
+        + [...e.classList].slice(0, 2).map(c => '.' + c).join('') });
     });
     return r;
   });
@@ -58,7 +60,8 @@ const fs = require('fs'), path = require('path');
   await p.click('#fAnnuler');
   await p.setViewportSize({ width: 390, height: 844 }); await choisirJeu(p, 'A'); n += await verifier('téléphone, jeu A');
   A(n > 1000 && !hors.length, 'texte : ' + n + ' éléments relevés, tous à une taille de l\'échelle (11, 12, 13, 14, 16 px) → '
-    + (hors.length ? hors.slice(0, 12).join(' | ') + (hors.length > 12 ? ' (+' + (hors.length - 12) + ')' : '') : 'tailles vues : ' + [...vus].sort((x, y) => x - y).join(', ')));
+    + (hors.length ? hors.slice(0, 12).join(' | ') + (hors.length > 12 ? ' (+' + (hors.length - 12) + ')' : '') : 'tailles vues : '
+      + [...vus].sort((x, y) => x - y).join(', ')));
 
   // ── La bibliothèque suit l'échelle de la page : --taille-1 redéfinie → axes et légendes suivent ; sans échelle, valeurs de repli ──
   const suit = await p.evaluate(() => {
@@ -73,6 +76,7 @@ const fs = require('fs'), path = require('path');
     document.documentElement.style.removeProperty('--taille-1'); d.remove(); e.remove();
     return r;
   });
-  A(suit.avant === 11 && suit.page === 13 && suit.repli === 11, 'bibliothèque : tailles reprises de l\'échelle de la page (--taille-*), 11 px par défaut → ' + JSON.stringify(suit));
+  A(suit.avant === 11 && suit.page === 13 && suit.repli === 11,
+    'bibliothèque : tailles reprises de l\'échelle de la page (--taille-*), 11 px par défaut → ' + JSON.stringify(suit));
   fin();
 })();

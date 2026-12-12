@@ -34,8 +34,10 @@ for (const n of suites) {
   bilan.push({ n, ok: (sortie.match(/^✓/gm) || []).length, ko: (sortie.match(/^✗/gm) || []).length, ms: Date.now() - t0, code: r.status });
 }
 console.log('\n── Bilan ──');
-bilan.forEach(b => console.log((b.code === 0 ? '✓' : '✗') + ' ' + b.n.padEnd(22) + String(b.ok).padStart(4) + ' vérifications' + (b.ko ? ', ' + b.ko + ' échec(s)' : '')
-  + (b.saute ? ', non lancée (Playwright absent)' : b.code !== 0 && !b.ko ? ', arrêt anormal (code ' + b.code + ')' : '') + '  ' + (b.ms / 1000).toFixed(1) + ' s'));
+bilan.forEach(b => console.log((b.code === 0 ? '✓' : '✗') + ' ' + b.n.padEnd(22) + String(b.ok).padStart(4) + ' vérifications'
+  + (b.ko ? ', ' + b.ko + ' échec(s)' : '')
+  + (b.saute ? ', non lancée (Playwright absent)' : b.code !== 0 && !b.ko ? ', arrêt anormal (code ' + b.code + ')' : '') + '  '
+    + (b.ms / 1000).toFixed(1) + ' s'));
 const total = bilan.reduce((s, b) => s + b.ok, 0), rate = bilan.filter(b => b.code !== 0);
 console.log(rate.length ? '\n' + rate.length + ' suite(s) en échec' : '\nOK — ' + total + ' vérifications, ' + bilan.length + ' suites');
 process.exit(rate.length ? 1 : 0);
