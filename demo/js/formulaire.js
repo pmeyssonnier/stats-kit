@@ -686,7 +686,8 @@
     // sans retouche = JSON inchangé, même pour une mesure que le formulaire ne sait pas afficher, comme « max » ou « part » d'une tuile).
     function instantane() {
       return [$('fJeu').value].concat([].map.call(document.querySelectorAll(genreDlg === 'kpi'
-        ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) { return e.value; })).join('\u0001');
+        ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) {
+        return e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : e.value; })).join('\u0001');   // case : cochée ou non
     }
     var base = null, depart = null;   // objet de départ de la fenêtre (origine ou dernier JSON valide) et instantané du formulaire rempli avec
     function depuisFormulaire(silencieux) {
