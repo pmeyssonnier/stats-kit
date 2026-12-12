@@ -3,6 +3,9 @@
  * Dépôt de référence : github.com/pmeyssonnier/stats-kit (licence MIT). Les projets qui l'embarquent en copient une version
  * publiée, sans la modifier.
  *
+ * Fichier ASSEMBLÉ (npm run assembler) à partir des fragments src/parts/*.js, un par section « // ── … » : c'est là qu'on le
+ * modifie. « node scripts/assembler.js --carte » donne le fragment d'un numéro de ligne.
+ *
  * Aucun nom de champ, aucun texte, aucune couleur en dur : tout vient de la configuration (tableaux de données quelconques).
  *
  * Script CLASSIQUE (ouvrable en file://), compatible CSP (aucun handler inline : écouteurs posés par addEventListener),

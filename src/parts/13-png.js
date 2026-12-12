@@ -1,0 +1,72 @@
+  // ── Export PNG d'un élément ──────────────────────────────────────────────────
+  // Copie des styles CALCULÉS (variables CSS résolues, thème) dans le clone : l'image ne dépend d'aucune feuille.
+  // Hauteurs NON copiées pour les éléments HTML (le SVG garde les siennes) : sans les boutons retirés de l'image, l'en-tête et le
+  // bloc reprennent leur hauteur naturelle (sinon un vide reste à la place des boutons, ex. une tuile KPI sur téléphone).
+  function copierStyles(src, dst) {
+    var cs = root.getComputedStyle(src), txt = '';
+    for (var i = 0; i < cs.length; i++) txt += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
+    dst.setAttribute('style', txt);
+    var a = src.children, b = dst.children;
+    for (var j = 0; j < a.length && j < b.length; j++) copierStyles(a[j], b[j]);
+  }
+  function telechargerBlob(blob, nom) {
+    var a = doc.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
+    doc.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function nomSur(s) { return String(s || 'bloc').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'bloc'; }
+  // options.auRepli(nomSvg) : appelé quand le navigateur refuse le canvas et que le bloc part en SVG.
+  function exporterPng(el, nomFichier, options) {
+    el = elem(el); if (!el) return;
+    options = options || {};
+    cacher();
+    var w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight), nom = nomSur(nomFichier);
+    var clone = el.cloneNode(true);
+    copierStyles(el, clone);
+    // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
+    var libres = [clone];
+    clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)
+    clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) {
+      for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
+      x.remove();
+    });
+    libres.forEach(function (a) { ['height', 'min-height', 'block-size', 'min-block-size'].forEach(function (k) { a.style.removeProperty(k); }); });
+    clone.style.margin = '0';
+    // Hauteur de l'image : celle du clone sans les boutons (mesurée hors de l'écran), jamais plus que le bloc
+    var hors = doc.createElement('div');
+    hors.setAttribute('style', 'position:absolute;left:-100000px;top:0;width:' + w + 'px;height:auto;display:block');
+    hors.appendChild(clone); doc.body.appendChild(hors);
+    var hc = Math.ceil(clone.offsetHeight); doc.body.removeChild(hors); hors.removeChild(clone);
+    if (hc > 0 && hc < h) h = hc;
+    var fond = root.getComputedStyle(el).backgroundColor;
+    if (!fond || fond === 'rgba(0, 0, 0, 0)' || fond === 'transparent') {   // bloc sans fond propre : celui du premier ancêtre qui en a un
+      for (var p = el.parentElement; p; p = p.parentElement) {
+        var f = root.getComputedStyle(p).backgroundColor;
+        if (f && f !== 'rgba(0, 0, 0, 0)' && f !== 'transparent') { fond = f; break; }
+      }
+    }
+    var xml = new XMLSerializer().serializeToString(clone);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="100%" height="100%">' + xml + '</foreignObject></svg>';
+    var replierSvg = function () {
+      telechargerBlob(new Blob([svg], { type: 'image/svg+xml' }), nom + '.svg');
+      if (typeof options.auRepli === 'function') options.auRepli(nom + '.svg');
+    };
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var k = 2, c = doc.createElement('canvas'); c.width = w * k; c.height = h * k;
+        var g = c.getContext('2d'); g.scale(k, k); g.fillStyle = fond || '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0);
+        c.toBlob(function (b) { if (b) telechargerBlob(b, nom + '.png'); else replierSvg(); }, 'image/png');
+      } catch (err) { replierSvg(); }   // canvas « teinté » (certains navigateurs refusent foreignObject)
+    };
+    img.onerror = replierSvg;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // Histogramme : intervalles automatiques si la dimension n'a pas de classes ; ni « top N » ni autre ordre que celui des intervalles.
+  function cfgHistogramme(lignes, cfg, C) {
+    var d = Object.assign({}, cfg.dimension || {}), lire = lecteur(d.champ);
+    if (!d.classes) d.classes = intervalles((lignes || []).map(lire), { intervalles: d.intervalles, pas: d.pas }, C.langue);
+    delete d.top; delete d.ordre;
+    return Object.assign({}, cfg, { dimension: d });
+  }
+

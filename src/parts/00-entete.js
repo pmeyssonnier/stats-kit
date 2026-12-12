@@ -1,0 +1,90 @@
+/*
+ * src/stats-kit.js — StatsKit : blocs statistiques GÉNÉRIQUES pilotés par une configuration, sans dépendance.
+ * Dépôt de référence : github.com/pmeyssonnier/stats-kit (licence MIT). Les projets qui l'embarquent en copient une version
+ * publiée, sans la modifier.
+ *
+ * Fichier ASSEMBLÉ (npm run assembler) à partir des fragments src/parts/*.js, un par section « // ── … » : c'est là qu'on le
+ * modifie. « node scripts/assembler.js --carte » donne le fragment d'un numéro de ligne.
+ *
+ * Aucun nom de champ, aucun texte, aucune couleur en dur : tout vient de la configuration (tableaux de données quelconques).
+ *
+ * Script CLASSIQUE (ouvrable en file://), compatible CSP (aucun handler inline : écouteurs posés par addEventListener),
+ * tout texte injecté est échappé ici. Styles d'accompagnement : src/stats-kit.css (classes .sk-*, variables --sk-*).
+ *
+ * API (window.StatsKit) :
+ *   bloc(el, lignes, config)                → dessine un bloc (agrégation + graphique + détail au clic + infobulle + PNG) ;
+ *                                             renvoie { el, items, maj(lignes, config?), ouvrirDetail(cle), fermerDetail(), exporterPng() }
+ *   indicateurs(el, lignes, defs, options?) → tuiles d'indicateurs (KPI) : [{ libelle, mesure, suffixe?, decimales?, couleur? }]
+ *   dessiner(el, type, items, options?)     → primitive : dessine des items DÉJÀ préparés [{ cle, libelle, valeur, series?, info?, couleur? }]
+ *   intervalles(valeurs, { intervalles?, pas? }) → classes contiguës [{ min, max, libelle }] d'un histogramme (bornes « rondes »)
+ *   agreger(lignes, config)                 → items (fonction pure : groupement, mesure, tri, « top N + Autres », classes) ;
+ *                                             items.doublons = clés comptées dans plusieurs catégories (mesure dédoublonnée)
+ *   calculer(lignes, mesure)                → nombre (compte | somme | moyenne | mediane | distinct | part | min | max), null si aucune donnée
+ *   preparerSankey(lignes, config)          → { colonnes, flux, total, negatif }
+ *   lireDate(v, fin?)                       → Date à minuit UTC (Date, AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM, AAAA, numéro de série Excel) ou null ;
+ *                                             fin: true → AAAA-MM et AAAA lus comme le DERNIER jour de la période
+ *   nombre(v), additive(mesure), compatible(type, mesure) → lecture stricte d'un nombre ; mesure toujours additive ; couple possible
+ *   infoLignes(lignes, defs)                → texte (les lignes de mesures d'une infobulle, une par ligne)
+ *   infobulle.attacher(conteneur)           → active l'infobulle (souris / toucher / focus) sur tout [data-sk-tip] du conteneur
+ *   exporterPng(el, nomFichier?, options?)  → image PNG de l'élément (repli SVG si le navigateur refuse le canvas ;
+ *                                             options.auRepli(nomSvg) est alors appelé — dans un bloc : config.auRepli)
+ *   sansCouleurs(config)                    → copie de la configuration sans ses couleurs écrites (détail compris), pour qu'une
+ *                                             palette les remplace (cf. config.imposerPalette)
+ *   types                                   → registre des types de graphique (lecture seule) : { barres: { libelle, famille, parts?,
+ *                                             negatif?, large?, champs: [...] }, … } — cf. « Registre des types »
+ *   esc(texte)                              → texte échappé pour HTML / SVG (& < > " ')
+ *   PALETTE, PALETTES, TEXTES, encreSur(hex), pctTxt(n, total), version
+ *
+ * Configuration d'un bloc :
+ *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
+ *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
+ *                | 'heatmap' | 'bulles' | 'carte' | 'gantt' | 'kpi' (indicateur) | 'jauge' | 'table' | 'croise' (tableau croisé)
+ *   table      : dimension (ou niveaux: [dimension, …] : une ligne par combinaison) + mesure, ou mesures: [{ libelle, mesure, decimales?,
+ *                suffixe?, format?, couleur? }] (une colonne par mesure) ; ligne de total (totaux: false pour la retirer), tri au clic sur
+ *                un en-tête, maxLignes (500) ; clic sur une ligne → détail
+ *   croise     : tableau croisé — dimension = lignes, colonnes: { champ, … } ; mesure dans chaque case, totaux de ligne, de colonne et
+ *                général (chacun calculé sur ses lignes) ; chaleur: true colore les cases ; clic sur une case ou un total → détail
+ *   jauge      : mesure entre min (0) et max (100 pour une part, sinon la valeur arrondie au-dessus) ; seuils: [{ valeur, couleur,
+ *                libelle? }] (à partir de cette valeur, cette couleur), cible (objectif) ; decimales, suffixe, format comme un KPI
+ *   kpi        : mesure → un chiffre ; + dimension → un chiffre par valeur (top N) ; ou mesures: [{ libelle, mesure, decimales?,
+ *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
+ *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
+ *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
+ *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
+ *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
+ *                par catégorie ET par série)
+ *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), series
+ *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur dépasse 1, fixé au 1er dessin), aujourdhui: true | date ;
+ *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
+ *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
+ *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
+ *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
+ *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
+ *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
+ *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
+ *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
+ *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
+ *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
+ *                compris), barres jointives ; intervalles automatiques (règle de Sturges, bornes « rondes ») ou dimension.intervalles: N,
+ *                dimension.pas: largeur, ou dimension.classes ; series : histogramme empilé ; mesure additive (compte, somme)
+ *   titre, sousTitre, exportPng (true par défaut quand il y a un titre), nomFichier
+ *   dimension  : { champ (nom ou fonction(ligne)), libelle(valeur, ligne), ordre ('valeur' | 'cle' | 'libelle' | [clés] | fonction(a, b)),
+ *                  top: N, autres: 'Autres' | false, classes: [{ min, max, libelle }] ou [[min, max, libelle]],
+ *                  ignorerVides, couleurs: { clé: couleur } }
+ *   series     : { champ, valeurs: { M: { libelle, couleur, unite?(n), entete?(n) }, F: { … } }, autres?: { libelle, couleur } }   (barres empilées, pyramide)
+ *   mesure     : { type: 'compte' | 'somme' | 'moyenne' | 'mediane' | 'distinct' | 'min' | 'max', champ, distinct?, unite? }
+ *   detail     : configuration d'un bloc (souvent { type: 'treemap', dimension, titre }) dessiné sous le graphique au clic (sans mesure : celle du bloc),
+ *                sur la SOUS-POPULATION de l'élément cliqué (passée en paramètre : aucune globale)
+ *   infobulle  : [{ type: 'part' | 'moyenne' | 'mediane' | 'distinct' | 'somme', champ, valeur?, distinct?, decimales?, libelle: 'Âge moyen : {n}' ou fonction(n, texte) }]
+ *   niveaux    : [dimension, dimension, …]   (Sankey : une colonne par dimension)
+ *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
+ *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
+ *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
+ *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
+ *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et infobulleRubans: false (Sankey),
+ *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
+ *   (documentation complète, additivité et accessibilité : README.md du dépôt)
+ *   couleur (barres simples), couleurNegative (barres négatives, axe zéro), palette ([couleurs] ou nom de PALETTES : 'defaut',
+ *   'daltonisme', 'contrastee', 'vive', 'pastel', 'terre', 'bleus', 'verts', 'chaude', 'viridis', 'gris'), imposerPalette: true (la palette
+ *   remplace les couleurs écrites dans la configuration, détail compris), textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
+ */
