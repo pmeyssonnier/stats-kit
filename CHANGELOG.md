@@ -3,7 +3,17 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.9.0] — 2026-12-12
+
+Version d'accessibilité et de confort, compatible avec la 0.8.1 (seulement des ajouts à l'API). Les graphiques dessinés
+en image ont une alternative textuelle pour les lecteurs d'écran ; les lignes, cases et rangées cliquables font 44 px de
+haut sur écran tactile ; le texte suit une échelle de 5 tailles. Le Gantt reste lisible sur téléphone (calendrier
+défilant, gradué par mois) et a une infobulle par barre. L'unité de la mesure (`mesure.unite`) s'écrit désormais après la
+valeur dans les infobulles de tous les graphiques. Dans la démo, le formulaire règle les titres des axes, les noms de la
+taille, des barres et de la ligne, et l'unité, sans passer par le JSON. En interne : bibliothèque découpée en 17 fragments
+(`src/parts/`), recollés en un seul fichier distribué, et plus aucune ligne de code de plus de 160 caractères.
+
+Nouveautés de l'API : options `defilement` et `etiquette` du Gantt ; `mesure.unite` affichée dans les infobulles.
 
 ### Correction : cases à cocher du formulaire en modification
 - Cocher ou décocher une case (« Trait aujourd’hui » du Gantt) sur une tuile existante était ignoré :
