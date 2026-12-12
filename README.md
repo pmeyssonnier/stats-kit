@@ -524,7 +524,7 @@ Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, v
 
 ```sh
 npm install
-npm run lint                     # ESLint, 0 erreur / 0 avertissement
+npm run lint                     # ESLint, 0 erreur / 0 avertissement (lignes de 160 caractères au plus, chaînes exclues)
 npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
 npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
 node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
@@ -532,6 +532,9 @@ npm run demo                     # après une modification de src/ ou de la dém
 npm run assembler                # seulement l'assemblage : src/parts/*.js → src/stats-kit.js
 node scripts/assembler.js --carte  # lignes de src/stats-kit.js de chaque fragment (retrouver le fragment d'une erreur)
 ```
+
+Pour que `git blame` ignore les commits de pure mise en forme (listés dans `.git-blame-ignore-revs`, déjà lu par la vue
+« Blame » de GitHub) : `git config blame.ignoreRevsFile .git-blame-ignore-revs`, une fois par copie du dépôt.
 
 Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `CHROMIUM_PATH=/chemin/vers/chromium npm test`.
 
