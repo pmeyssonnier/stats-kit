@@ -159,9 +159,9 @@
         + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
     });
     var tip = function (it) {
-      var s = it.libelle + (S ? '' : ' : ' + o.fmt(it.valeur));
-      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmt(it.series[se.cle]); }).join('')
-        + (empile ? '\n' + o.T('total') + ' : ' + o.fmt(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
+      var s = it.libelle + (S ? '' : ' : ' + o.fmtV(it.valeur));
+      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmtV(it.series[se.cle]); }).join('')
+        + (empile ? '\n' + o.T('total') + ' : ' + o.fmtV(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
       return it.info ? s + '\n' + it.info : s;
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
@@ -224,7 +224,7 @@
     } else axe = axeX(items, r, xc);
     var tip = function (it) {
       if (c100) return texteTip100(it, o);
-      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + p.toFixed(1) + '%)'
+      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + p.toFixed(1) + '%)'
         + (it.info ? '\n' + it.info : ''); }
       return texteTip(it, tot, oN);
     };
@@ -268,8 +268,8 @@
     var fL = function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); };
     var tip = function (it) {
       var mesures = S ? o.libBarres + ' / ' + o.libLigne + '\n' + S.map(function (s) {
-        return s.libelle + ' : ' + o.fmt(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
-      }).join('\n') : o.libBarres + ' : ' + o.fmt(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
+        return s.libelle + ' : ' + o.fmtV(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
+      }).join('\n') : o.libBarres + ' : ' + o.fmtV(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
       return it.libelle + '\n' + mesures + (it.info ? '\n' + it.info : '');
     };
     var legende = o.legende === false ? '' : htmlLegende(S || [{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o);

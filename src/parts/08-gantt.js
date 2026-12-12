@@ -68,30 +68,64 @@
       : function (x, y) { return x.debut - y.debut || x.fin - y.fin || x.libelle.localeCompare(y.libelle); });   // défaut : par date de début
     return { items: items, groupes: groupes, ignorees: ignorees };
   }
-  // Graduations de l'axe du temps : jours, semaines (lundis), mois, trimestres, semestres ou années, la plus fine qui tient
-  // dans la largeur (≈ 64 px par libellé).
+  // Graduations de l'axe du temps : jours, semaines (lundis), mois, trimestres, semestres ou années. On garde la plus fine
+  // dont les libellés tiennent (largeur estimée de chacun) : tous, sinon un sur deux (graduations gardées) ; pour les mois,
+  // l'année dans le libellé (« janv. 2027 »), sinon sur une ligne au-dessus (an). Un libellé qui dépasserait le bord droit
+  // est retiré (la graduation reste). Rendu : [{ t, lib, an? }] (lib vide : graduation sans libellé).
   function ticksTemps(t0, t1, px, langue) {
-    var jours = (t1 - t0) / JOUR, place = Math.max(2, Math.floor(px / 64));
     var d = function (t, opt) { try { return new Date(t).toLocaleDateString(langue, Object.assign({ timeZone: 'UTC' }, opt));
       } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
-    var pas = [{ j: 1 }, { j: 7 }, { m: 1 }, { m: 3 }, { m: 6 }, { m: 12 }, { m: 24 },
-      { m: 60 }].find(function (p) { return jours / (p.j || p.m * 30.4) <= place; }) || { m: 120 };
-    var out = [], t;
-    if (pas.j) {
-      t = t0; if (pas.j === 7) while (new Date(t).getUTCDay() !== 1) t += JOUR;
-      for (; t <= t1; t += pas.j * JOUR) out.push({ t: t, lib: d(t, { day: 'numeric', month: 'short' }) });
+    var X = function (t) { return (t - t0) / (t1 - t0) * px; }, larg = function (s) { return String(s).length * 6.2 + 8; };
+    function dates(p) {   // débuts de période dans [t0, t1]
+      var l = [], t;
+      if (p.j) {
+        t = t0; if (p.j === 7) while (new Date(t).getUTCDay() !== 1) t += JOUR;
+        for (; t <= t1 && l.length < 2000; t += p.j * JOUR) l.push(t);
+        return l;
+      }
+      var x = new Date(t0), a = x.getUTCFullYear(), m = Math.ceil((x.getUTCMonth() + (x.getUTCDate() > 1 ? 1 : 0)) / p.m) * p.m;
+      for (; l.length < 2000; m += p.m) { t = Date.UTC(a, m, 1); if (t > t1) break; l.push(t); }
+      return l;
+    }
+    function libelle(p, t, ligne, annee) {   // annee : écrire l'année (1er libellé, ou changement d'année) ; ligne : année au-dessus
+      var mm = new Date(t).getUTCMonth(), aa = new Date(t).getUTCFullYear();
+      if (p.j) return d(t, { day: 'numeric', month: 'short' });
+      if (p.m >= 12) return String(aa);
+      var per = p.m === 3 ? 'T' + (mm / 3 + 1) : p.m === 6 ? 'S' + (mm / 6 + 1) : d(t, { month: 'short' });
+      return per + (annee && !ligne ? ' ' + aa : '');
+    }
+    function essai(p, k, ligne) {
+      var l = dates(p); if (!l.length || (l.length > 1 && X(l[1]) - X(l[0]) < 10)) return null;   // graduations trop serrées
+      var an0 = null, out = [], dernier = null;
+      for (var i = 0; i < l.length; i++) {
+        var aa = new Date(l[i]).getUTCFullYear(), r = { t: l[i], lib: '' };
+        if (ligne && aa !== an0) { r.an = String(aa); an0 = aa; }
+        if (i % k === 0) {
+          r.lib = libelle(p, l[i], ligne, !dernier || new Date(dernier.t).getUTCFullYear() !== aa);
+          if (dernier && X(dernier.t) + larg(dernier.lib) > X(l[i])) return null;
+          dernier = r;
+        }
+        out.push(r);
+      }
+      if (dernier && X(dernier.t) + 3 + larg(dernier.lib) - 8 > px + 8) dernier.lib = '';   // ne pas déborder à droite
+      // années au-dessus : la première est retirée si elle touche la suivante
+      var ans = out.filter(function (r) { return r.an; });
+      if (ans.length > 1 && X(ans[0].t) + larg(ans[0].an) > X(ans[1].t)) delete ans[0].an;
       return out;
     }
-    var x = new Date(t0), a = x.getUTCFullYear(), m = x.getUTCMonth();
-    m = Math.ceil((m + (x.getUTCDate() > 1 ? 1 : 0)) / pas.m) * pas.m;   // premier début de période dans l'intervalle
-    for (var n = 0; n < 400; n++, m += pas.m) {
-      t = Date.UTC(a, m, 1); if (t > t1) break;
-      var mm = new Date(t).getUTCMonth(), aa = new Date(t).getUTCFullYear();
-      out.push({ t: t, lib: pas.m >= 12 ? String(aa) : pas.m === 3 ? 'T' + (mm / 3 + 1) + ' ' + aa : pas.m === 6 ? 'S' + (mm / 6 + 1) + ' ' + aa
-        : d(t, { month: 'short' }) + (mm === 0 || !out.length ? ' ' + aa : '') });
+    var essais = [[{ j: 1 }, 1], [{ j: 1 }, 2], [{ j: 7 }, 1], [{ j: 7 }, 2], [{ m: 1 }, 1], [{ m: 1 }, 1, true], [{ m: 1 }, 2, true],
+      [{ m: 3 }, 1], [{ m: 3 }, 1, true], [{ m: 3 }, 2, true], [{ m: 6 }, 1, true], [{ m: 12 }, 1], [{ m: 12 }, 2], [{ m: 24 }, 1],
+      [{ m: 60 }, 1], [{ m: 120 }, 1]];
+    var jours = (t1 - t0) / JOUR;   // jours jusqu'à un mois de période, semaines jusqu'à quatre ; au-delà, les mois
+    for (var e = 0; e < essais.length; e++) {
+      var p = essais[e][0]; if ((p.j === 1 && jours > 31) || (p.j === 7 && jours > 122)) continue;
+      var r = essai(p, essais[e][1], essais[e][2]); if (r) return r;
     }
-    return out;
+    return dates({ m: 120 }).map(function (t) { return { t: t, lib: String(new Date(t).getUTCFullYear()) }; });
   }
+  // Fenêtre défilante : sous PX_MOIS pixels par mois, la colonne des noms reste fixe et le calendrier (au moins PX_MOIS par mois)
+  // défile à l'horizontale, placé d'abord sur « aujourd'hui » s'il est dans la période. cfg.defilement: false l'empêche.
+  var PX_MOIS = 48;
   function htmlGantt(d, o) {
     var its = d.items, note = d.ignorees ? '<p class="sk-note">'
       + esc(o.T(d.ignorees > 1 ? 'ganttIgnoreesN' : 'ganttIgnorees').replace('{n}', o.fmtNum(d.ignorees))) + '</p>' : '';
@@ -103,22 +137,30 @@
     var t0 = minListe(its.map(function (i) { return i.debut; })), t1 = maxListe(its.map(function (i) { return i.fin; })) + JOUR;
     var auj = o.aujourdhui === true
       ? (function () { var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); })() : o.aujourdhui ? lireDate(o.aujourdhui) : null;
-    var X = function (t) { return x0 + (t - t0) / (t1 - t0) * (x1 - x0); };
+    // défilement : le calendrier a son propre repère (xa0 → xa1) dans un second SVG de largeur Wd
+    var mois = (t1 - t0) / (30.44 * JOUR), defil = o.defilement !== false && mois > 1 && (x1 - x0) / mois < PX_MOIS;
+    var xa0 = defil ? 6 : x0, xa1 = defil ? 6 + Math.ceil(mois * PX_MOIS) : x1, Wd = defil ? xa1 + 12 : W;
+    var X = function (t) { return xa0 + (t - t0) / (t1 - t0) * (xa1 - xa0); };
+    var ticks = ticksTemps(t0, t1, xa1 - xa0, o.langue);
+    if (ticks.some(function (k) { return k.an; })) { haut += 12; H += 12; }   // années sur une ligne au-dessus des mois
     var fmtD = function (t) { try { return new Date(t)
       .toLocaleDateString(o.langue, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
         } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
     var coul = dico(); (d.groupes || []).forEach(function (g) { coul[g.cle] = g; });
-    var base = o.couleur || o.palette[0], s = '';
+    var base = o.couleur || o.palette[0], sN = '', s = '';   // sN : colonne des noms ; s : calendrier
     // graduations en haut, lignes verticales sur toute la hauteur
-    var ticks = ticksTemps(t0, t1, x1 - x0, o.langue);
     ticks.forEach(function (k) { var x = X(k.t); s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (haut - 4) + '" y2="'
-      + (H - 6) + '" class="sk-grille"/>' + txtX(x + 3, haut - 9, k.lib, 'start'); });
+      + (H - 6) + '" class="sk-grille"/>' + (k.lib ? txtX(x + 3, haut - 9, k.lib, 'start') : '')
+      + (k.an ? txtX(x + 3, haut - 21, k.an, 'start', 'sk-axe-txt sk-gantt-an') : ''); });
     its.forEach(function (it, i) {
       var y = haut + i * rang, cy = y + rang / 2;
-      if (i % 2) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-gantt-fond"/>';
-      if (o.clic) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it)
+      if (i % 2) {
+        var fond = function (w) { return '<rect x="0" y="' + y + '" width="' + w + '" height="' + rang + '" class="sk-gantt-fond"/>'; };
+        if (defil) { sN += fond(x0); s += fond(Wd); } else s += fond(W);
+      }
+      if (o.clic) sN += '<rect x="0" y="' + y + '" width="' + (defil ? x0 : W) + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it)
         + ' aria-label="' + esc(it.libelle + ' : ' + fmtD(it.debut) + ' – ' + fmtD(it.fin)) + '"/>';
-      s += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
+      sN += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
       it.barres.forEach(function (b) {
         var info = b.info != null ? b.info : it.info, g = coul[b.s], c = g ? g.couleur : base;
         var xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
@@ -133,12 +175,20 @@
           + '</g>';
       });
     });
+    var Ht = H + (auj != null ? 8 : 0), debut = 0;
     if (auj != null && auj >= t0 && auj <= t1) {
-      var xa = X(auj);
-      s += '<line x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>'
-        + txtX(xa + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
+      var xj = X(auj); debut = Math.max(0, Math.round(xj - (W - x0) * 0.3));
+      s += '<line x1="' + xj.toFixed(1) + '" x2="' + xj.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>'
+        + txtX(xj + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
     }
-    return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
-      + svgRacine('sk-svg sk-axes sk-gantt', W, H + (auj != null ? 8 : 0), o.clic, o.T('ariaGantt')) + s + '</svg>' + note;
+    var leg = d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '';
+    if (!defil) return leg + svgRacine('sk-svg sk-axes sk-gantt', W, Ht, o.clic, o.T('ariaGantt')) + sN + s + '</svg>' + note;
+    // colonne des noms (taille fixe, en pixels) + fenêtre qui défile ; mêmes hauteurs, donc rangées alignées
+    var px = function (w) { return ' width="' + w + '" height="' + Ht + '" style="width:' + w + 'px;height:' + Ht + 'px"'; };
+    return leg + '<div class="sk-gantt-defil">'
+      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms')).replace('<svg', '<svg' + px(x0)) + sN + '</svg>'
+      + '<div class="sk-gantt-fen" tabindex="0" role="region" aria-label="' + esc(o.T('ganttDefil')) + '" data-sk-debut="' + debut + '">'
+      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt')).replace('<svg', '<svg' + px(Wd)) + s + '</svg></div></div>' + note;
   }
+
 

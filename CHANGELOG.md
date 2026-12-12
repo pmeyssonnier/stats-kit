@@ -5,12 +5,36 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Démo : titres des axes au formulaire
+- Nuage et bulles : « Titre de l’axe x », « Titre de l’axe y » et « Nom de la taille (infobulle) », à côté de leur colonne,
+  préremplis depuis la tuile (`x.libelle`, `y.libelle`, `taille.libelle`) ; vide = nom de la colonne. Choisir une autre
+  colonne remet son titre à vide.
+- Barres + ligne : « Nom des barres » et « Nom de la ligne » (légende ; `libelleBarres`, `libelleLigne`).
+- Carte à points : « Nom de la taille (infobulle) » (`libelleTaille`) ; bulles regroupées par catégorie : même champ.
+- Plus besoin de passer par le JSON pour ces libellés. Tests : `demo-formulaire`.
+- Unité de la mesure (`mesure.unite`) : désormais écrite après la valeur dans les infobulles de tous les graphiques
+  (« Russie : 72 ans »), plus seulement dans l'en-tête du détail ; jamais sur les axes. Formulaire : champ « Unité (après la
+  valeur) » sous la mesure, prérempli, vidé = retirée. Les mesures ajoutées à l'infobulle gardent leur unité dans leur
+  libellé (« PIB / hab. moyen : {n} € »).
+- Carte à points avec un nom de taille (`libelleTaille`) : l'infobulle affiche le lieu, puis « population (millions) :
+  1 449,8 » (l'unité n'est pas répétée si ce nom la contient déjà), et non plus la valeur seule (« Inde : 1448,9 »).
+
+### Gantt : axe du temps lisible sur téléphone
+- Sur un écran étroit, l'axe tombait en trimestres (« T4 2026 », « T1 2027 »…), avec le dernier libellé coupé. Désormais,
+  sous 48 px par mois, les noms des tâches restent fixes à gauche et le calendrier, gradué par mois, défile à l'horizontale
+  (au doigt, à la molette ou au clavier) ; il s'ouvre sur « aujourd'hui ». Option `defilement: false` pour l'ancien rendu tassé.
+- Graduations choisies selon la place réelle des libellés : mois avec l'année au premier et en janvier (« janv. 2027 ») ;
+  si la place manque, l'année passe sur une ligne au-dessus, puis un mois sur deux (graduations gardées), avant les trimestres.
+  Jours et semaines seulement pour une période d'un et quatre mois au plus. Un libellé qui dépasserait le bord droit
+  (« avr. » sur PC) n'est plus écrit.
+- Tests : `demo-acces` (390 px : défilement, mois, alignement, aujourd'hui visible), `demo-jeux` (1 280 px : mois, rien de coupé).
+
 ### Lignes de 160 caractères au plus
 - 1 009 lignes de plus de 160 caractères (bibliothèque, scripts de la démo, tests, outils) coupées entre deux éléments de
   code, sans changement de code : pour chaque fichier, l'arbre syntaxique est identique avant et après, et les commentaires
   gardent les mêmes mots. Restent 48 lignes longues à cause d'une longue chaîne (message, gabarit HTML), qu'on ne coupe pas.
 - ESLint signale désormais une ligne de plus de 160 caractères (`max-len`, chaînes exclues).
-- `.git-blame-ignore-revs` : ce commit de mise en forme est ignoré par `git blame` et la vue « Blame » de GitHub (en local :
+- `.git-blame-ignore-revs` (identifiant corrigé après la fusion de la #50 en un seul commit, e41232f) : ce commit de mise en forme est ignoré par `git blame` et la vue « Blame » de GitHub (en local :
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 
 ### Gantt : infobulle par barre, nom de chaque barre

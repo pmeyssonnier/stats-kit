@@ -100,7 +100,7 @@
     });
     L.forEach(function (l, i) { s += txtX(lg - 6, ht + ch * (i + 0.5) + 3.5, couper(l.libelle, lg - 8), 'end'); });
     cases.forEach(function (c) {
-      var x = lg + c.j * cw, y = ht + c.i * ch, e = ech(c.valeur), tip = c.libelle + ' : ' + o.fmt(c.valeur) + (c.info ? '\n' + c.info : '');
+      var x = lg + c.j * cw, y = ht + c.i * ch, e = ech(c.valeur), tip = c.libelle + ' : ' + o.fmtV(c.valeur) + (c.info ? '\n' + c.info : '');
       s += '<rect x="' + (x + 0.75).toFixed(1) + '" y="' + (y + 0.75).toFixed(1) + '" width="' + Math.max(1, cw - 1.5).toFixed(1) + '" height="'
         + (ch - 1.5).toFixed(1) + '" rx="2"'
         + ' class="sk-case' + (o.clic && c.lignes.length ? ' sk-clic' : '') + '"'
@@ -250,6 +250,12 @@
   }
   function htmlCarte(d, o) {
     var choro = d.mode === 'zones', W = Math.max(240, Math.round(o.largeur || 520));
+    // infobulle d'une zone ou d'une bulle : « Russie : 72 ans » (valeur suivie de mesure.unite) ; nom de la taille donné
+    // (libelleTaille, taille.libelle) : « Inde », puis « Population (millions) : 1 449,8 » (unité omise si ce nom la contient)
+    var valT = function (nom, v) {
+      var u = o.unite && !(o.libTx && String(o.libT).indexOf(o.unite) >= 0) ? ' ' + o.unite : '';
+      return o.libTx ? (nom ? nom + '\n' : '') + o.libT + ' : ' + o.fmt(v) + u : (nom ? nom + ' : ' : '') + o.fmt(v) + u;
+    };
     var cleDe = function (f) { var v = f.properties && f.properties[d.cle]; return v == null ? null : String(v); };
     // Cadrage : étendue (en Mercator) des zones renseignées, des points, ou de tout le fond.
     var b = [Infinity, Infinity, -Infinity, -Infinity],
@@ -283,7 +289,7 @@
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
         + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
-          + attrTip(it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
+          + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
             ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
       if (it) vus[c] = 1;
     });
@@ -297,7 +303,7 @@
         s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
           + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '')
-            + attrTip((it.libelle ? it.libelle + ' : ' : '') + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
+            + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
         eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
       });
       s += eti.svg();

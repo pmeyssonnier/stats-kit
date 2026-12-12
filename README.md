@@ -113,7 +113,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
-| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date) |
+| `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date). Axe du temps : jours, semaines ou mois selon la période, l’année au-dessus des mois si la place manque ; sous 48 px par mois (téléphone), noms fixes et calendrier qui défile, ouvert sur aujourd’hui (`defilement: false` pour tout tasser) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
@@ -153,7 +153,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 `distinct: 'menage'` (sur toute mesure sauf `distinct`) : chaque ménage n'est compté **qu'une fois** — par exemple le
 nombre de ménages (`{ type: 'compte', distinct: 'menage' }`) ou la taille moyenne des ménages sur des lignes « personnes ».
-`unite` : texte ajouté à la valeur dans l'en-tête du détail.
+`unite` : texte ajouté après la valeur de la mesure dans les infobulles (« Russie : 72 ans ») et l'en-tête du détail ; pas sur les axes. Les mesures ajoutées par `infobulle` placent leur unité dans leur libellé (`'PIB / hab. : {n} €'`).
 
 **Valeur absente** : une moyenne, une médiane, un minimum, un maximum ou une part sans aucune donnée vaut `null` ; elle
 s'affiche « — », sans barre, en fin de liste — jamais 0.

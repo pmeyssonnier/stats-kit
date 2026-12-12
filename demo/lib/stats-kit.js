@@ -57,6 +57,7 @@
  *                (nom de chaque barre dans son infobulle, ex. la tâche dans une rangée par responsable), series
  *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur dépasse 1,
  *                fixé au 1er dessin), aujourdhui: true | date ;
+ *                defilement: false (sinon, sous 48 px par mois : noms fixes et calendrier défilant, gradué par mois) ;
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
@@ -148,7 +149,8 @@
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
-    ariaGantt: 'Diagramme de Gantt', ganttIgnorees: '{n} ligne ignorée : dates de début ou de fin illisibles, ou fin avant le début.',
+    ariaGantt: 'Diagramme de Gantt', ariaGanttNoms: 'Tâches du diagramme de Gantt',
+    ganttDefil: 'Calendrier du Gantt : faire défiler à l’horizontale', ganttIgnorees: '{n} ligne ignorée : dates de début ou de fin illisibles, ou fin avant le début.',
       ganttIgnoreesN: '{n} lignes ignorées : dates de début ou de fin illisibles, ou fin avant le début.',
     jours: '{n} j', avancement: 'Avancement : {n} %', aujourdhui: 'aujourd’hui',
     lignesMesure: 'Lignes', totalTable: 'Total', ariaTable: 'Tableau', ariaCroise: 'Tableau croisé', trier: 'Trier par « {c} »',
@@ -541,8 +543,8 @@
   function couleurDe(it, i, o) { return it.couleur || o.palette[i % o.palette.length]; }
   // Texte d'infobulle d'un élément : « libellé : valeur (part) — série A n / série B n » + lignes de mesures.
   function texteTip(it, total, o) {
-    var s = it.libelle + ' : ' + o.fmt(it.valeur) + (o.additif && total && !o.negatifs ? ' (' + pctTxt(it.valeur, total) + ')' : '');
-    if (o.series && it.series) s += ' — ' + o.series.map(function (S) { return S.libelle + ' ' + o.fmt(it.series[S.cle] || 0); }).join(' / ');
+    var s = it.libelle + ' : ' + o.fmtV(it.valeur) + (o.additif && total && !o.negatifs ? ' (' + pctTxt(it.valeur, total) + ')' : '');
+    if (o.series && it.series) s += ' — ' + o.series.map(function (S) { return S.libelle + ' ' + o.fmtV(it.series[S.cle] || 0); }).join(' / ');
     return it.info ? s + '\n' + it.info : s;
   }
   function sommeItems(items) { return items.reduce(function (s, i) { return s + (i.valeur || 0); }, 0); }
@@ -559,12 +561,12 @@
   function partSerie(it, S) { return it.valeur ? (it.series[S.cle] || 0) / it.valeur * 100 : 0; }
   function pct1(p) { return (Math.round(p * 10) / 10).toString().replace('.', ',') + ' %'; }
   function texteTip100(it, o) {
-    return it.libelle + ' : ' + o.fmt(it.valeur) + ' — '
-      + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0) + ')'; }).join(' / ')
+    return it.libelle + ' : ' + o.fmtV(it.valeur) + ' — '
+      + o.series.map(function (S) { return S.libelle + ' ' + pct1(partSerie(it, S)) + ' (' + o.fmtV(it.series[S.cle] || 0) + ')'; }).join(' / ')
       + (it.info ? '\n' + it.info : '');
   }
-  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmt(it.series[S.cle] || 0)
-    + ' sur ' + o.fmt(it.valeur) + ')'; }
+  function tipSegment(it, S, o) { return it.libelle + ' — ' + S.libelle + ' : ' + pct1(partSerie(it, S)) + ' (' + o.fmtV(it.series[S.cle] || 0)
+    + ' sur ' + o.fmtV(it.valeur) + ')'; }
   function pileSignee(it, series) {
     var min = 0, max = 0;
     var segments = series.map(function (s) {
@@ -611,7 +613,7 @@
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
         val = pct.toFixed(0) + '%';
-        tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
+        tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
           + esc(it.couleur || o.couleur || o.palette[0]) + '"></div>';
@@ -687,7 +689,7 @@
     var cum = 0, segs = '', leg = '';
     data.forEach(function (it, k) {
       var pct = it.valeur / total * 100, col = couleurDe(it, k, o);
-      var tip = it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
+      var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
       segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + esc(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
@@ -787,7 +789,7 @@
             + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a))
               + '" fill-opacity="0.35"'
             + (o.infobulleRubans === false
-              ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmt(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
+              ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmtV(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
         }
       }
     }
@@ -970,9 +972,9 @@
         + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
     });
     var tip = function (it) {
-      var s = it.libelle + (S ? '' : ' : ' + o.fmt(it.valeur));
-      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmt(it.series[se.cle]); }).join('')
-        + (empile ? '\n' + o.T('total') + ' : ' + o.fmt(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
+      var s = it.libelle + (S ? '' : ' : ' + o.fmtV(it.valeur));
+      if (S) s += S.map(function (se) { return '\n' + se.libelle + ' : ' + o.fmtV(it.series[se.cle]); }).join('')
+        + (empile ? '\n' + o.T('total') + ' : ' + o.fmtV(S.reduce(function (t, se) { return t + (it.series[se.cle] || 0); }, 0)) : '');
       return it.info ? s + '\n' + it.info : s;
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
@@ -1035,7 +1037,7 @@
     } else axe = axeX(items, r, xc);
     var tip = function (it) {
       if (c100) return texteTip100(it, o);
-      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmt(it.valeur) + ' (' + p.toFixed(1) + '%)'
+      if (cent) { var p = tot ? it.valeur / tot * 100 : 0; return it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + p.toFixed(1) + '%)'
         + (it.info ? '\n' + it.info : ''); }
       return texteTip(it, tot, oN);
     };
@@ -1079,8 +1081,8 @@
     var fL = function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); };
     var tip = function (it) {
       var mesures = S ? o.libBarres + ' / ' + o.libLigne + '\n' + S.map(function (s) {
-        return s.libelle + ' : ' + o.fmt(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
-      }).join('\n') : o.libBarres + ' : ' + o.fmt(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
+        return s.libelle + ' : ' + o.fmtV(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
+      }).join('\n') : o.libBarres + ' : ' + o.fmtV(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
       return it.libelle + '\n' + mesures + (it.info ? '\n' + it.info : '');
     };
     var legende = o.legende === false ? '' : htmlLegende(S || [{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o);
@@ -1219,7 +1221,7 @@
     });
     L.forEach(function (l, i) { s += txtX(lg - 6, ht + ch * (i + 0.5) + 3.5, couper(l.libelle, lg - 8), 'end'); });
     cases.forEach(function (c) {
-      var x = lg + c.j * cw, y = ht + c.i * ch, e = ech(c.valeur), tip = c.libelle + ' : ' + o.fmt(c.valeur) + (c.info ? '\n' + c.info : '');
+      var x = lg + c.j * cw, y = ht + c.i * ch, e = ech(c.valeur), tip = c.libelle + ' : ' + o.fmtV(c.valeur) + (c.info ? '\n' + c.info : '');
       s += '<rect x="' + (x + 0.75).toFixed(1) + '" y="' + (y + 0.75).toFixed(1) + '" width="' + Math.max(1, cw - 1.5).toFixed(1) + '" height="'
         + (ch - 1.5).toFixed(1) + '" rx="2"'
         + ' class="sk-case' + (o.clic && c.lignes.length ? ' sk-clic' : '') + '"'
@@ -1369,6 +1371,12 @@
   }
   function htmlCarte(d, o) {
     var choro = d.mode === 'zones', W = Math.max(240, Math.round(o.largeur || 520));
+    // infobulle d'une zone ou d'une bulle : « Russie : 72 ans » (valeur suivie de mesure.unite) ; nom de la taille donné
+    // (libelleTaille, taille.libelle) : « Inde », puis « Population (millions) : 1 449,8 » (unité omise si ce nom la contient)
+    var valT = function (nom, v) {
+      var u = o.unite && !(o.libTx && String(o.libT).indexOf(o.unite) >= 0) ? ' ' + o.unite : '';
+      return o.libTx ? (nom ? nom + '\n' : '') + o.libT + ' : ' + o.fmt(v) + u : (nom ? nom + ' : ' : '') + o.fmt(v) + u;
+    };
     var cleDe = function (f) { var v = f.properties && f.properties[d.cle]; return v == null ? null : String(v); };
     // Cadrage : étendue (en Mercator) des zones renseignées, des points, ou de tout le fond.
     var b = [Infinity, Infinity, -Infinity, -Infinity],
@@ -1402,7 +1410,7 @@
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
         + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
-          + attrTip(it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
+          + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
             ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
       if (it) vus[c] = 1;
     });
@@ -1416,7 +1424,7 @@
         s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
           + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '')
-            + attrTip((it.libelle ? it.libelle + ' : ' : '') + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
+            + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
         eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
       });
       s += eti.svg();
@@ -1502,30 +1510,64 @@
       : function (x, y) { return x.debut - y.debut || x.fin - y.fin || x.libelle.localeCompare(y.libelle); });   // défaut : par date de début
     return { items: items, groupes: groupes, ignorees: ignorees };
   }
-  // Graduations de l'axe du temps : jours, semaines (lundis), mois, trimestres, semestres ou années, la plus fine qui tient
-  // dans la largeur (≈ 64 px par libellé).
+  // Graduations de l'axe du temps : jours, semaines (lundis), mois, trimestres, semestres ou années. On garde la plus fine
+  // dont les libellés tiennent (largeur estimée de chacun) : tous, sinon un sur deux (graduations gardées) ; pour les mois,
+  // l'année dans le libellé (« janv. 2027 »), sinon sur une ligne au-dessus (an). Un libellé qui dépasserait le bord droit
+  // est retiré (la graduation reste). Rendu : [{ t, lib, an? }] (lib vide : graduation sans libellé).
   function ticksTemps(t0, t1, px, langue) {
-    var jours = (t1 - t0) / JOUR, place = Math.max(2, Math.floor(px / 64));
     var d = function (t, opt) { try { return new Date(t).toLocaleDateString(langue, Object.assign({ timeZone: 'UTC' }, opt));
       } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
-    var pas = [{ j: 1 }, { j: 7 }, { m: 1 }, { m: 3 }, { m: 6 }, { m: 12 }, { m: 24 },
-      { m: 60 }].find(function (p) { return jours / (p.j || p.m * 30.4) <= place; }) || { m: 120 };
-    var out = [], t;
-    if (pas.j) {
-      t = t0; if (pas.j === 7) while (new Date(t).getUTCDay() !== 1) t += JOUR;
-      for (; t <= t1; t += pas.j * JOUR) out.push({ t: t, lib: d(t, { day: 'numeric', month: 'short' }) });
+    var X = function (t) { return (t - t0) / (t1 - t0) * px; }, larg = function (s) { return String(s).length * 6.2 + 8; };
+    function dates(p) {   // débuts de période dans [t0, t1]
+      var l = [], t;
+      if (p.j) {
+        t = t0; if (p.j === 7) while (new Date(t).getUTCDay() !== 1) t += JOUR;
+        for (; t <= t1 && l.length < 2000; t += p.j * JOUR) l.push(t);
+        return l;
+      }
+      var x = new Date(t0), a = x.getUTCFullYear(), m = Math.ceil((x.getUTCMonth() + (x.getUTCDate() > 1 ? 1 : 0)) / p.m) * p.m;
+      for (; l.length < 2000; m += p.m) { t = Date.UTC(a, m, 1); if (t > t1) break; l.push(t); }
+      return l;
+    }
+    function libelle(p, t, ligne, annee) {   // annee : écrire l'année (1er libellé, ou changement d'année) ; ligne : année au-dessus
+      var mm = new Date(t).getUTCMonth(), aa = new Date(t).getUTCFullYear();
+      if (p.j) return d(t, { day: 'numeric', month: 'short' });
+      if (p.m >= 12) return String(aa);
+      var per = p.m === 3 ? 'T' + (mm / 3 + 1) : p.m === 6 ? 'S' + (mm / 6 + 1) : d(t, { month: 'short' });
+      return per + (annee && !ligne ? ' ' + aa : '');
+    }
+    function essai(p, k, ligne) {
+      var l = dates(p); if (!l.length || (l.length > 1 && X(l[1]) - X(l[0]) < 10)) return null;   // graduations trop serrées
+      var an0 = null, out = [], dernier = null;
+      for (var i = 0; i < l.length; i++) {
+        var aa = new Date(l[i]).getUTCFullYear(), r = { t: l[i], lib: '' };
+        if (ligne && aa !== an0) { r.an = String(aa); an0 = aa; }
+        if (i % k === 0) {
+          r.lib = libelle(p, l[i], ligne, !dernier || new Date(dernier.t).getUTCFullYear() !== aa);
+          if (dernier && X(dernier.t) + larg(dernier.lib) > X(l[i])) return null;
+          dernier = r;
+        }
+        out.push(r);
+      }
+      if (dernier && X(dernier.t) + 3 + larg(dernier.lib) - 8 > px + 8) dernier.lib = '';   // ne pas déborder à droite
+      // années au-dessus : la première est retirée si elle touche la suivante
+      var ans = out.filter(function (r) { return r.an; });
+      if (ans.length > 1 && X(ans[0].t) + larg(ans[0].an) > X(ans[1].t)) delete ans[0].an;
       return out;
     }
-    var x = new Date(t0), a = x.getUTCFullYear(), m = x.getUTCMonth();
-    m = Math.ceil((m + (x.getUTCDate() > 1 ? 1 : 0)) / pas.m) * pas.m;   // premier début de période dans l'intervalle
-    for (var n = 0; n < 400; n++, m += pas.m) {
-      t = Date.UTC(a, m, 1); if (t > t1) break;
-      var mm = new Date(t).getUTCMonth(), aa = new Date(t).getUTCFullYear();
-      out.push({ t: t, lib: pas.m >= 12 ? String(aa) : pas.m === 3 ? 'T' + (mm / 3 + 1) + ' ' + aa : pas.m === 6 ? 'S' + (mm / 6 + 1) + ' ' + aa
-        : d(t, { month: 'short' }) + (mm === 0 || !out.length ? ' ' + aa : '') });
+    var essais = [[{ j: 1 }, 1], [{ j: 1 }, 2], [{ j: 7 }, 1], [{ j: 7 }, 2], [{ m: 1 }, 1], [{ m: 1 }, 1, true], [{ m: 1 }, 2, true],
+      [{ m: 3 }, 1], [{ m: 3 }, 1, true], [{ m: 3 }, 2, true], [{ m: 6 }, 1, true], [{ m: 12 }, 1], [{ m: 12 }, 2], [{ m: 24 }, 1],
+      [{ m: 60 }, 1], [{ m: 120 }, 1]];
+    var jours = (t1 - t0) / JOUR;   // jours jusqu'à un mois de période, semaines jusqu'à quatre ; au-delà, les mois
+    for (var e = 0; e < essais.length; e++) {
+      var p = essais[e][0]; if ((p.j === 1 && jours > 31) || (p.j === 7 && jours > 122)) continue;
+      var r = essai(p, essais[e][1], essais[e][2]); if (r) return r;
     }
-    return out;
+    return dates({ m: 120 }).map(function (t) { return { t: t, lib: String(new Date(t).getUTCFullYear()) }; });
   }
+  // Fenêtre défilante : sous PX_MOIS pixels par mois, la colonne des noms reste fixe et le calendrier (au moins PX_MOIS par mois)
+  // défile à l'horizontale, placé d'abord sur « aujourd'hui » s'il est dans la période. cfg.defilement: false l'empêche.
+  var PX_MOIS = 48;
   function htmlGantt(d, o) {
     var its = d.items, note = d.ignorees ? '<p class="sk-note">'
       + esc(o.T(d.ignorees > 1 ? 'ganttIgnoreesN' : 'ganttIgnorees').replace('{n}', o.fmtNum(d.ignorees))) + '</p>' : '';
@@ -1537,22 +1579,30 @@
     var t0 = minListe(its.map(function (i) { return i.debut; })), t1 = maxListe(its.map(function (i) { return i.fin; })) + JOUR;
     var auj = o.aujourdhui === true
       ? (function () { var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); })() : o.aujourdhui ? lireDate(o.aujourdhui) : null;
-    var X = function (t) { return x0 + (t - t0) / (t1 - t0) * (x1 - x0); };
+    // défilement : le calendrier a son propre repère (xa0 → xa1) dans un second SVG de largeur Wd
+    var mois = (t1 - t0) / (30.44 * JOUR), defil = o.defilement !== false && mois > 1 && (x1 - x0) / mois < PX_MOIS;
+    var xa0 = defil ? 6 : x0, xa1 = defil ? 6 + Math.ceil(mois * PX_MOIS) : x1, Wd = defil ? xa1 + 12 : W;
+    var X = function (t) { return xa0 + (t - t0) / (t1 - t0) * (xa1 - xa0); };
+    var ticks = ticksTemps(t0, t1, xa1 - xa0, o.langue);
+    if (ticks.some(function (k) { return k.an; })) { haut += 12; H += 12; }   // années sur une ligne au-dessus des mois
     var fmtD = function (t) { try { return new Date(t)
       .toLocaleDateString(o.langue, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
         } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
     var coul = dico(); (d.groupes || []).forEach(function (g) { coul[g.cle] = g; });
-    var base = o.couleur || o.palette[0], s = '';
+    var base = o.couleur || o.palette[0], sN = '', s = '';   // sN : colonne des noms ; s : calendrier
     // graduations en haut, lignes verticales sur toute la hauteur
-    var ticks = ticksTemps(t0, t1, x1 - x0, o.langue);
     ticks.forEach(function (k) { var x = X(k.t); s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (haut - 4) + '" y2="'
-      + (H - 6) + '" class="sk-grille"/>' + txtX(x + 3, haut - 9, k.lib, 'start'); });
+      + (H - 6) + '" class="sk-grille"/>' + (k.lib ? txtX(x + 3, haut - 9, k.lib, 'start') : '')
+      + (k.an ? txtX(x + 3, haut - 21, k.an, 'start', 'sk-axe-txt sk-gantt-an') : ''); });
     its.forEach(function (it, i) {
       var y = haut + i * rang, cy = y + rang / 2;
-      if (i % 2) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-gantt-fond"/>';
-      if (o.clic) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it)
+      if (i % 2) {
+        var fond = function (w) { return '<rect x="0" y="' + y + '" width="' + w + '" height="' + rang + '" class="sk-gantt-fond"/>'; };
+        if (defil) { sN += fond(x0); s += fond(Wd); } else s += fond(W);
+      }
+      if (o.clic) sN += '<rect x="0" y="' + y + '" width="' + (defil ? x0 : W) + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it)
         + ' aria-label="' + esc(it.libelle + ' : ' + fmtD(it.debut) + ' – ' + fmtD(it.fin)) + '"/>';
-      s += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
+      sN += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
       it.barres.forEach(function (b) {
         var info = b.info != null ? b.info : it.info, g = coul[b.s], c = g ? g.couleur : base;
         var xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
@@ -1567,14 +1617,22 @@
           + '</g>';
       });
     });
+    var Ht = H + (auj != null ? 8 : 0), debut = 0;
     if (auj != null && auj >= t0 && auj <= t1) {
-      var xa = X(auj);
-      s += '<line x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>'
-        + txtX(xa + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
+      var xj = X(auj); debut = Math.max(0, Math.round(xj - (W - x0) * 0.3));
+      s += '<line x1="' + xj.toFixed(1) + '" x2="' + xj.toFixed(1) + '" y1="' + (haut - 4) + '" y2="' + (H - 6) + '" class="sk-gantt-auj"/>'
+        + txtX(xj + 3, H - 1, o.T('aujourdhui'), 'start', 'sk-axe-txt sk-gantt-auj-txt');
     }
-    return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
-      + svgRacine('sk-svg sk-axes sk-gantt', W, H + (auj != null ? 8 : 0), o.clic, o.T('ariaGantt')) + s + '</svg>' + note;
+    var leg = d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '';
+    if (!defil) return leg + svgRacine('sk-svg sk-axes sk-gantt', W, Ht, o.clic, o.T('ariaGantt')) + sN + s + '</svg>' + note;
+    // colonne des noms (taille fixe, en pixels) + fenêtre qui défile ; mêmes hauteurs, donc rangées alignées
+    var px = function (w) { return ' width="' + w + '" height="' + Ht + '" style="width:' + w + 'px;height:' + Ht + 'px"'; };
+    return leg + '<div class="sk-gantt-defil">'
+      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms')).replace('<svg', '<svg' + px(x0)) + sN + '</svg>'
+      + '<div class="sk-gantt-fen" tabindex="0" role="region" aria-label="' + esc(o.T('ganttDefil')) + '" data-sk-debut="' + debut + '">'
+      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt')).replace('<svg', '<svg' + px(Wd)) + s + '</svg></div></div>' + note;
   }
+
 
   // ── Tableaux : table agrégée, tableau croisé ─────────────────────────────────────────────────────────────────────────
   // Texte d'une mesure : format(n), sinon décimales (1 pour une moyenne ou une médiane, 0 sinon) + suffixe ; absente → « — ».
@@ -1692,7 +1750,7 @@
     var cellule = function (it, cls) {
       var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
       var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
-      var tip = it.libelle + ' : ' + o.fmt(it.valeur) + (it.info ? '\n' + it.info : '');
+      var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + (it.info ? '\n' + it.info : '');
       return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
         + '"' + style
         + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
@@ -1791,7 +1849,9 @@
     // Treemap et Sankey sont dessinés dans un repère de 100 de large : à l'échelle 1, texte et hauteur sont réglés pour un bloc
     // d'environ 520 px. Bloc plus étroit (téléphone) → plus haut, texte plus grand ; bloc plus large → plus plat. adaptatif: false = échelle 1.
     var echelle = cfg.adaptatif !== false && l > 0 ? Math.max(0.45, Math.min(1.45, 520 / l)) : 1;
-    return { T: C.T, fmt: C.fmt, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
+    // fmtV : valeur de la mesure suivie de son unité (« 72 ans »), pour les infobulles ; fmt seul pour les axes
+    var uM = typeof m.unite === 'string' && m.unite ? ' ' + m.unite : '';
+    return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
       legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
@@ -1808,6 +1868,7 @@
       libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
+      libTx: !!((cfg.taille || {}).libelle || cfg.libelleTaille),
       libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
   }
   function elem(el) { return typeof el === 'string' ? (doc && doc.getElementById(el)) : el; }
@@ -1993,7 +2054,8 @@
         it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
         it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
       });
-      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui })) };
+      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
+        defilement: x.cf.defilement })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
@@ -2128,7 +2190,10 @@
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
         var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
         if (d.refus) { api.items = []; refus(d.refus); return; }
-        api.items = d.items; corps.innerHTML = legende + d.html; return;
+        api.items = d.items; corps.innerHTML = legende + d.html;
+        // Gantt défilant : fenêtre placée d'abord sur aujourd'hui
+        [].forEach.call(corps.querySelectorAll('.sk-gantt-fen[data-sk-debut]'), function (f) { f.scrollLeft = +f.getAttribute('data-sk-debut'); });
+        return;
       }
       // couches empilées
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
