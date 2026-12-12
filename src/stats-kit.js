@@ -53,7 +53,8 @@
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
  *                catégorie (x, y = moyennes, taille = mesure, cliquable) ; series : couleur et légende par série (regroupées : une bulle
  *                par catégorie ET par série)
- *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), series
+ *   gantt      : dimension (une rangée par valeur : la tâche), debut: { champ }, fin: { champ } (dates : cf. lireDate), etiquette: { champ }
+ *                (nom de chaque barre dans son infobulle, ex. la tâche dans une rangée par responsable), series
  *                facultative (couleur, légende cliquable), avancement: { champ, sur?: 1 | 100 } (0–1 ou 0–100 ; sans « sur » : 100 dès qu'une valeur dépasse 1, fixé au 1er dessin), aujourdhui: true | date ;
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
@@ -228,7 +229,7 @@
     bulles: { libelle: 'Bulles (x, y, taille)', famille: 'points', champs: ['serie', 'mesure', 'detail', 'xy', 'taille', 'etiquette'] },
     heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
-    gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates'] },
+    gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates', 'etiquette'] },
     kpi: { libelle: 'Indicateur (KPI) : un chiffre, ou un par valeur', famille: 'chiffres', negatif: true, champs: ['mesure', 'top', 'detail', 'kpi'] },
     jauge: { libelle: 'Jauge (une valeur entre un minimum et un maximum)', famille: 'chiffres', negatif: true, champs: ['mesure', 'detail', 'jauge', 'format'] },
     table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },
@@ -1377,6 +1378,7 @@
   function preparerGantt(lignes, cfg, C, filtrer, S) {
     var dim = cfg.dimension || {}, lg = lecteur(dim.champ), ld = lecteur((cfg.debut || {}).champ), lf = lecteur((cfg.fin || {}).champ);
     var la = cfg.avancement && cfg.avancement.champ ? lecteur(cfg.avancement.champ) : null, serieDe = S ? affecteurSeries(cfg.series, S) : null;
+    var le = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque barre (ex. la tâche d'un responsable)
     var barres = [], ignorees = 0;
     // Échelle de l'avancement, pour TOUTE la colonne : avancement.sur (1 ou 100), sinon 100 dès qu'une valeur dépasse 1
     // (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas 100 %). Dans un bloc, elle est fixée sur les lignes du premier
@@ -1388,7 +1390,8 @@
       var k = serieDe ? serieDe(r) : ''; if (k == null) return;   // hors des séries : règle commune (« Autres » si prévu)
       var g = lg(r), av = la ? num(la(r)) : null;
       if (av != null) av = Math.max(0, Math.min(1, av / sur));
-      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av });
+      var e = le ? le(r) : null;
+      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : String(e) });
     });
     var groupes = [];
     if (S) {
@@ -1453,9 +1456,10 @@
       if (o.clic) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it) + ' aria-label="' + esc(it.libelle + ' : ' + fmtD(it.debut) + ' – ' + fmtD(it.fin)) + '"/>';
       s += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
       it.barres.forEach(function (b) {
-        var g = coul[b.s], c = g ? g.couleur : base, xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
-        var tip = it.libelle + (g ? '\n' + o.libSerie + ' : ' + g.libelle : '') + '\n' + fmtD(b.a) + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
-          + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (it.info ? '\n' + it.info : '');
+        var info = b.info != null ? b.info : it.info, g = coul[b.s], c = g ? g.couleur : base;
+        var xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
+        var tip = it.libelle + (b.e && b.e !== it.libelle ? '\n' + b.e : '') + (g ? '\n' + o.libSerie + ' : ' + g.libelle : '') + '\n' + fmtD(b.a) + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
+          + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (info ? '\n' + info : '');
         s += '<g' + attrTip(tip) + attrClicSouris(o, it) + (o.clic ? ' class="sk-clic"' : '') + '>'
           + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"' + (b.av != null ? ' fill-opacity="0.35"' : '') + '/>'
           + (b.av ? '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + (w * b.av).toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"/>' : '')
@@ -1864,7 +1868,12 @@
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
       var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);
-      if (x.cf.infobulle) d.items.forEach(function (it) { it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C); });
+      // Infobulle de chaque barre : ses propres mesures (une réunion d'un comité : sa charge, pas celle des 7) ; la rangée garde
+      // le total de ses lignes (détail, lecteurs d'écran par la bande cliquable).
+      if (x.cf.infobulle) d.items.forEach(function (it) {
+        it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
+        it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
+      });
       return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },

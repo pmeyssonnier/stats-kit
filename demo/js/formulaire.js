@@ -68,6 +68,7 @@
       }
       $('fFiltreVal').closest('label').hidden = !$('fFiltreChamp').value;
       if (type === 'bulles' && !parLigne) $('fEtiq').closest('label').hidden = true;   // une bulle par catégorie : son nom est la catégorie
+      $('lblEtiq').textContent = type === 'gantt' ? 'Nom de chaque barre' : 'Nom de chaque point';
       $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
       $('kCouleur').closest('label').hidden = $('kCouleurMode').value !== 'unique';
       $('kFiltreVal').closest('label').hidden = !$('kFiltreChamp').value;
@@ -171,8 +172,8 @@
     var CHAMPS = [
       { id: 'fTitre', vide: '', ecrire: function (t) { $('fTitre').value = t.titre || ''; } },   // lu par construire() : titre par défaut selon le type
       texte('fSousTitre', 'sousTitre', 'communs'),
-      { id: 'fEtiq', cle: 'etiquette', groupe: 'communs', vide: '',   // nom des points : nuage, ou bulles placées par ligne
-        lire: function (t, type) { if ($('fEtiq').value && (type === 'nuage' || (type === 'bulles' && t.taille))) t.etiquette = { champ: $('fEtiq').value }; },
+      { id: 'fEtiq', cle: 'etiquette', groupe: 'communs', vide: '',   // nom des points (nuage, bulles placées par ligne) ou des barres (Gantt)
+        lire: function (t, type) { if ($('fEtiq').value && (type === 'nuage' || type === 'gantt' || (type === 'bulles' && t.taille))) t.etiquette = { champ: $('fEtiq').value }; },
         ecrire: function (t) { $('fEtiq').value = ''; if (t.etiquette) choisirValeur('fEtiq', t.etiquette.champ); } },
       { id: 'fTop', groupe: 'communs', vide: '',   // top N : les N premières valeurs (par la mesure), le reste en « Autres » ; vide = automatique
         lire: function (t) {

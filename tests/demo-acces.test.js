@@ -150,8 +150,13 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await pv.click('#dlgFermer'); await pv.click('#btnAjout');
     r.menuDedans = await pv.evaluate(() => { const x = document.getElementById('menuAjout').getBoundingClientRect(); return x.width > 0 && x.left >= 0 && x.right <= document.documentElement.clientWidth; });
     await pv.keyboard.press('Escape');
-    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && r.menuDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4,
-      w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre), menu « + Ajouter » dans l’écran, aucune valeur de KPI coupée → ' + JSON.stringify(r));
+    // fichier au nom très long (sans espace) : la description passe à la ligne, la liste des jeux le coupe, rien ne déborde
+    const NOM = 'Indicateurs_mensuels_des_communes_belges_2025_version_definitive_corrigee_v3.csv';
+    await pv.setInputFiles('#fichier', { name: NOM, mimeType: 'text/csv', buffer: Buffer.from('\ufeffville;n\nLiège;3\nNamur;4\n') });
+    await pv.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+    r.nom = await deborde(); r.nomEntier = await pv.evaluate(n => document.getElementById('description').textContent.includes(n), NOM);
+    A(r.A <= 0 && r.B <= 0 && r.C <= 0 && r.D <= 0 && !r.kD.length && r.tab <= 0 && r.dlg <= 0 && r.dlgDedans && r.menuDedans && !r.kA.length && !r.kB.length && !r.kC.length && typeof r.xC === 'number' && r.xC >= 4 && r.nom <= 0 && r.nomEntier,
+      w + ' px : pas de défilement horizontal (graphiques A / B, tableau, fenêtre, fichier au nom très long), menu « + Ajouter » dans l’écran, aucune valeur de KPI coupée → ' + JSON.stringify(r));
     await cv.close();
   }
 

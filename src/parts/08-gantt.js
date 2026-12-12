@@ -30,6 +30,7 @@
   function preparerGantt(lignes, cfg, C, filtrer, S) {
     var dim = cfg.dimension || {}, lg = lecteur(dim.champ), ld = lecteur((cfg.debut || {}).champ), lf = lecteur((cfg.fin || {}).champ);
     var la = cfg.avancement && cfg.avancement.champ ? lecteur(cfg.avancement.champ) : null, serieDe = S ? affecteurSeries(cfg.series, S) : null;
+    var le = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque barre (ex. la tâche d'un responsable)
     var barres = [], ignorees = 0;
     // Échelle de l'avancement, pour TOUTE la colonne : avancement.sur (1 ou 100), sinon 100 dès qu'une valeur dépasse 1
     // (une tâche à 1 sur une colonne « sur 100 » vaut 1 %, pas 100 %). Dans un bloc, elle est fixée sur les lignes du premier
@@ -41,7 +42,8 @@
       var k = serieDe ? serieDe(r) : ''; if (k == null) return;   // hors des séries : règle commune (« Autres » si prévu)
       var g = lg(r), av = la ? num(la(r)) : null;
       if (av != null) av = Math.max(0, Math.min(1, av / sur));
-      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av });
+      var e = le ? le(r) : null;
+      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : String(e) });
     });
     var groupes = [];
     if (S) {
@@ -106,9 +108,10 @@
       if (o.clic) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + rang + '" class="sk-bande sk-clic"' + attrClic(o, it) + ' aria-label="' + esc(it.libelle + ' : ' + fmtD(it.debut) + ' – ' + fmtD(it.fin)) + '"/>';
       s += txtX(lw, cy + 4, couper(it.libelle, lw - 4), 'end', 'sk-gantt-lib');
       it.barres.forEach(function (b) {
-        var g = coul[b.s], c = g ? g.couleur : base, xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
-        var tip = it.libelle + (g ? '\n' + o.libSerie + ' : ' + g.libelle : '') + '\n' + fmtD(b.a) + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
-          + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (it.info ? '\n' + it.info : '');
+        var info = b.info != null ? b.info : it.info, g = coul[b.s], c = g ? g.couleur : base;
+        var xa = X(b.a), w = Math.max(3, X(b.b + JOUR) - xa), jours = Math.round((b.b - b.a) / JOUR) + 1;
+        var tip = it.libelle + (b.e && b.e !== it.libelle ? '\n' + b.e : '') + (g ? '\n' + o.libSerie + ' : ' + g.libelle : '') + '\n' + fmtD(b.a) + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
+          + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (info ? '\n' + info : '');
         s += '<g' + attrTip(tip) + attrClicSouris(o, it) + (o.clic ? ' class="sk-clic"' : '') + '>'
           + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"' + (b.av != null ? ' fill-opacity="0.35"' : '') + '/>'
           + (b.av ? '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + (w * b.av).toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"/>' : '')

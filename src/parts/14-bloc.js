@@ -6,7 +6,12 @@
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
       var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);
-      if (x.cf.infobulle) d.items.forEach(function (it) { it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C); });
+      // Infobulle de chaque barre : ses propres mesures (une réunion d'un comité : sa charge, pas celle des 7) ; la rangée garde
+      // le total de ses lignes (détail, lecteurs d'écran par la bande cliquable).
+      if (x.cf.infobulle) d.items.forEach(function (it) {
+        it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
+        it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
+      });
       return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },

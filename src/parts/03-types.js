@@ -31,7 +31,7 @@
     bulles: { libelle: 'Bulles (x, y, taille)', famille: 'points', champs: ['serie', 'mesure', 'detail', 'xy', 'taille', 'etiquette'] },
     heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
-    gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates'] },
+    gantt: { libelle: 'Gantt (tâches de début à fin)', famille: 'temps', large: true, champs: ['serie', 'detail', 'dates', 'etiquette'] },
     kpi: { libelle: 'Indicateur (KPI) : un chiffre, ou un par valeur', famille: 'chiffres', negatif: true, champs: ['mesure', 'top', 'detail', 'kpi'] },
     jauge: { libelle: 'Jauge (une valeur entre un minimum et un maximum)', famille: 'chiffres', negatif: true, champs: ['mesure', 'detail', 'jauge', 'format'] },
     table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },

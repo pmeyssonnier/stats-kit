@@ -310,10 +310,12 @@ StatsKit.bloc('plan', lignes, { type: 'gantt', dimension: { champ: 'tache' }, de
 ```
 
 - Plusieurs lignes pour une même valeur (un comité mensuel, ou `dimension: { champ: 'responsable' }` pour le plan de charge
-  de chacun) se suivent sur la même rangée.
+  de chacun) se suivent sur la même rangée. `etiquette: { champ: 'tache' }` donne le nom de chaque barre dans son infobulle
+  (la tâche d'un responsable).
 - Rangées triées par date de début, ou selon `dimension.ordre` (liste, `'libelle'`, `'cle'`, fonction).
-- Axe du temps adapté à la durée (jours, semaines, mois, trimestres, années). Infobulle : série, dates, durée en jours,
-  avancement, puis les mesures de `infobulle`. Clic sur une rangée → détail sur ses lignes.
+- Axe du temps adapté à la durée (jours, semaines, mois, trimestres, années). Infobulle d'une barre : son étiquette, la série, les dates, la
+  durée en jours, l'avancement, puis les mesures de `infobulle` calculées sur SA ligne (une réunion du comité : sa charge, pas
+  celle de la rangée). Clic sur une rangée → détail sur toutes ses lignes.
 - Lignes sans dates lisibles, ou finissant avant de commencer : ignorées et signalées sous le graphique.
 
 ## Table, tableau croisé, jauge

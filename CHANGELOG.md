@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Gantt : infobulle par barre, nom de chaque barre
+- L'infobulle d'une barre calcule les mesures de `infobulle` sur SA ligne : chaque réunion du comité de pilotage affichait
+  « Charge : 7 j », le total des 7 réunions de la rangée ; elle affiche maintenant sa propre charge. Le total de la rangée
+  reste dans le détail (clic).
+- Nouvelle option `etiquette: { champ }` (comme pour le nuage) : nom de chaque barre dans son infobulle. Démo : le Gantt
+  « Planning par responsable » du jeu E montre la tâche de chaque barre ; le formulaire propose « Nom de chaque barre ».
+- Nom de fichier très long (sans espace) sur téléphone : déjà sans débordement (la description passe à la ligne, la liste
+  des jeux le coupe) ; vérifié désormais par `demo-acces` de 360 à 1 280 px.
+- Tests : `demo-jeux` (charge de chaque réunion, tâche de chaque barre, champ du formulaire).
+
 ### Bibliothèque découpée en fragments
 - `src/stats-kit.js` (2 099 lignes) est découpé en 17 fragments dans `src/parts/`, un par section : en-tête, constantes,
   utilitaires, registre des types, calcul, rendus, axes, heatmap / bulles / carte, Gantt, tableaux, jauge, alternative

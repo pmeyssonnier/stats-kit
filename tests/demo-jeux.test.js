@@ -29,6 +29,17 @@ const { ouvrirDemo, CSV } = require('./_demo');
     'Gantt : une rangée par tâche (ou par responsable), une barre par ligne (comité mensuel = plusieurs barres sur une rangée)');
   A(ge.auj[0] && !ge.auj[1] && ge.premier === 'Ateliers de besoins' && /phase : Cadrage/.test(ge.tip) && /Avancement : 100 %/.test(ge.tip) && /\(\d+ j\)/.test(ge.tip),
     'Gantt : trait « aujourd’hui » si demandé, rangées triées par date de début, infobulle (série, dates, durée, avancement)');
+  // Infobulle de chaque barre : ses propres mesures (une réunion du comité : sa charge, pas celle des 7) ; Gantt par responsable :
+  // le nom de la tâche (etiquette) sous celui du responsable
+  const gb = await p.evaluate(() => {
+    const g = [...document.querySelectorAll('#grille svg.sk-gantt')], tips = s => [...s.querySelectorAll('g.sk-clic')].map(x => x.getAttribute('data-sk-tip'));
+    const L = DemoDonnees.jeux.find(j => j.id === 'E').lignes, comite = tips(g[0]).filter(t => /^Comité de pilotage/.test(t));
+    const parResp = tips(g[1]), r0 = L.find(r => r.responsable === 'Alice');
+    return { comite: comite.map(t => (t.match(/Charge : ([\d,]+) j/) || [])[1]), n: comite.length, charge: L.filter(r => /^Comité/.test(r.tache)).map(r => String(r.charge_j)),
+      resp: parResp.filter(t => t.split('\n')[1] === r0.tache && t.startsWith('Alice\n')).length, sansTache: parResp.filter(t => !L.some(r => t.split('\n')[1] === r.tache)).length };
+  });
+  A(gb.n === 7 && gb.comite.join() === gb.charge.join() && gb.resp >= 1 && gb.sansTache === 0,
+    'Gantt : infobulle par barre (charge de chaque réunion du comité, pas le total de la rangée) ; par responsable, nom de la tâche de chaque barre → ' + JSON.stringify(gb));
   A(ge.dates.join() === '2026-03-15,2026-03-15,2026-02-28,2026-12-31,2026-03-15,,', 'lireDate : AAAA-MM-JJ, JJ/MM/AAAA, AAAA-MM et AAAA (fin de période), série Excel ; texte ou mois invalide → null → ' + ge.dates.join());
   // Légende cliquable : n'afficher qu'une phase
   const carteG = p.locator('#grille .carte:not(.carte-kpi)').first();
@@ -51,13 +62,16 @@ const { ouvrirDemo, CSV } = require('./_demo');
   await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'gantt');
   const fg = await p.evaluate(() => ({ deb: document.getElementById('fDebut').value, fin: document.getElementById('fFin').value, av: document.getElementById('fAvance').value,
     vis: ['fDebut', 'fFin', 'fAvance', 'fAuj'].every(id => document.getElementById(id).closest('label').offsetParent !== null),
-    cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null) }));
-  await p.selectOption('#fDim', 'responsable'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
+    cache: ['fMesure', 'fChamp'].every(id => document.getElementById(id).closest('label').offsetParent === null),
+    etiq: document.getElementById('fEtiq').closest('label').offsetParent !== null && document.getElementById('lblEtiq').textContent }));
+  await p.selectOption('#fDim', 'responsable'); await p.selectOption('#fEtiq', 'tache'); await p.check('#fAuj'); await p.click('#fValider'); await p.waitForTimeout(400);
   const fn = await p.evaluate(() => { const j = window.Demo.courant(), t = j.tuiles[j.tuiles.length - 1], c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')].pop();
-    return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, rangs: c.querySelectorAll('.sk-gantt-lib').length }; });
-  A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache, 'formulaire Gantt : champs début / fin / avancement devinés et affichés, mesure masquée → ' + JSON.stringify(fg));
-  A(fn.n === 10 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6,
-    'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour) → ' + JSON.stringify(fn));
+    return { n: j.tuiles.length, type: t.type, titre: t.titre, deb: t.debut && t.debut.champ, fin: t.fin && t.fin.champ, auj: t.aujourdhui, etiq: t.etiquette && t.etiquette.champ, rangs: c.querySelectorAll('.sk-gantt-lib').length,
+      tip: c.querySelector('svg.sk-gantt g[data-sk-tip]').getAttribute('data-sk-tip').split('\n')[1] }; });
+  A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache && fg.etiq === 'Nom de chaque barre',
+    'formulaire Gantt : champs début / fin / avancement devinés et affichés, « Nom de chaque barre » proposé, mesure masquée → ' + JSON.stringify(fg));
+  A(fn.n === 10 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true && fn.rangs === 6 && fn.etiq === 'tache'
+    && /\S/.test(fn.tip) && !/^phase/.test(fn.tip), 'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour, nom de la tâche sur chaque barre) → ' + JSON.stringify(fn));
 
   // ── Menu ⋯ du jeu : renommer, supprimer, rétablir ──
   const renommerPar = async () => { await p.click('#btnMenuJeu'); await p.click('#mRenommer'); };
