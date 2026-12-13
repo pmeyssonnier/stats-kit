@@ -6,7 +6,7 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Modifié
-- Démo : `formulaire.js` allégé (1 004 → 739 lignes) ; ses parties autonomes vont dans quatre scripts : `form-champs.js`
+- Démo : `formulaire.js` allégé (1 004 → 742 lignes) ; ses parties autonomes vont dans quatre scripts : `form-champs.js`
   (fabriques des champs et seuils de la jauge), `form-lignes.js` (mesures de l'infobulle, indicateurs d'un KPI, autres mesures
   d'une table), `form-axes.js` (réglages des axes), `form-detail.js` (graphique automatique et contrôles du détail au clic).
   Code déplacé tel quel, sans changement de comportement.
