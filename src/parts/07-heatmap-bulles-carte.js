@@ -178,20 +178,24 @@
     // Marge de 8 % autour des valeurs, sans passer sous zéro quand elles sont toutes positives (un PIB n'est jamais négatif).
     var pad = function (l) { var a = minListe(l), b = maxListe(l), m = (b - a || Math.abs(a) || 1) * 0.08;
       return [a >= 0 ? Math.max(0, a - m) : a - m, b + m]; };
-    var px = pad(xs), py = pad(ys), ex = echelleY(px[0], px[1], false, 6), eY = echelleY(py[0], py[1], false, 5);
+    var axes = o.axes || {}, px = pad(xs), py = pad(ys);
+    var ex = echelleY(px[0], px[1], false, 6, axes.x), eY = echelleY(py[0], py[1], false, 5, axes.y);
+    var fmtX = formatAxe(o, axes.x, o.fmtNum), fmtY = formatAxe(o, axes.y, o.fmtNum);
+    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
     // Axes x / y : moyennes de colonnes (chômage, revenu…) ; le format du bloc (format: 'entier', 'euros'…) ne vaut que pour la taille.
-    var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40 }),
+    var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40, titresY: false }),
       X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     // rayon de la plus grande bulle : plus petit quand les bulles sont nombreuses (moins de recouvrements)
     var nb = d.points.length, R = nb > 40 ? Math.max(6, Math.min(16, (r.x1 - r.x0) / 30)) : nb > 10
       ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)),
         rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
-    var s = grilleX(ex, X, r);
+    var s = grilleX(ex, X, r, axes.x ? fmtX : null);
     var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
+      if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
       var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '')
-        + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n'
+        + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y) + '\n'
           + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
         + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
@@ -199,7 +203,7 @@
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
     });
     s += eti.svg();
-    s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');
+    s += txtX(r.x1, r.y0 + 33, libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + libY, 'start', 'sk-axe-titre');
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
       + svgAxes(r, s, { clic: d.regroupe && o.clic, label: o.T('ariaBulles') })
       + '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(mt))) + '</p>'

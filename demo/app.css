@@ -218,6 +218,10 @@ h2 span { font-weight: normal; font-size: var(--taille-2); color: var(--c-texte-
 .json-etat.err { color: var(--c-alerte); }
 .champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-content: start; }
 .champs .aide { grid-column: 1 / -1; }
+#fAxesOptions { grid-column: 1 / -1; min-width: 0; }
+#fAxesOptions summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+#fAxes fieldset { grid-column: auto; min-width: 0; }
+#fAxes input, #fAxes select { width: 100%; min-width: 0; }
 .champs label { display: flex; flex-direction: column; gap: 3px; font-size: var(--taille-2); color: var(--c-texte-2); }
 .champs label.case { flex-direction: row; align-items: center; gap: var(--esp-2); align-self: end; padding-bottom: 6px; }
 .champs input, .champs select { font: inherit; font-size: var(--taille-4); padding: 6px 8px; min-height: 36px; border-radius: var(--rayon-s); border: 1px solid var(--c-bordure); background: var(--c-surface); color: var(--c-texte); }

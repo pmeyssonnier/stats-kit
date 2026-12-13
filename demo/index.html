@@ -10,7 +10,7 @@
      gardées identiques par tests/stats-kit-demo.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=95bf0d34e6">
-<link rel="stylesheet" href="app.css?v=91af4b7248">
+<link rel="stylesheet" href="app.css?v=10f00a8f09">
 </head>
 <body>
 <header class="bandeau">
@@ -223,6 +223,11 @@
         <label>Format des valeurs <select id="fFormat"><option value="">Nombre (automatique)</option><option value="entier">Entier</option><option value="decimal">1 décimale</option><option value="euros">Euros</option></select></label>
         <label>Largeur <select id="fLarge"><option value="">Automatique (selon le type)</option><option value="pleine">Pleine largeur</option><option value="demi">Une colonne</option></select></label>
         <label data-champ="carte" hidden>Cadrage <select id="fCadrage"><option value="">Sur les données</option><option value="fond">Tout le fond</option></select></label>
+        <details id="fAxesOptions" hidden>
+          <summary>Réglages des axes</summary>
+          <div class="champs" id="fAxes"></div>
+          <p class="aide">Borne vide : échelle automatique. Les bornes utilisent les valeurs d’origine, avant conversion en pourcentage.</p>
+        </details>
         <fieldset class="infobulle" id="fInfo"><legend>Infobulle : mesures ajoutées (sous la valeur de chaque élément survolé)</legend>
           <div class="info-lignes"></div>
           <button type="button" class="bouton" data-info-ajout>＋ Ajouter une mesure à l’infobulle</button></fieldset>
@@ -383,7 +388,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=19d08b597f"></script>
+<script src="lib/stats-kit.js?v=70afbf075d"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -391,12 +396,12 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=bd694bcbc2"></script>
 <script src="js/pays.js?v=b786e4db26"></script>
-<script src="js/spec.js?v=fb7b1d612f"></script>
+<script src="js/spec.js?v=12bc2cbada"></script>
 <script src="js/auto.js?v=425375b377"></script>
 <script src="js/io.js?v=2faf17d180"></script>
 <script src="js/tableau.js?v=9f4d522b39"></script>
-<script src="js/formes.js?v=81caaa1c70"></script>
-<script src="js/formulaire.js?v=c58b82474d"></script>
+<script src="js/formes.js?v=96468e5256"></script>
+<script src="js/formulaire.js?v=30f0a10d2d"></script>
 <script src="js/selecteurs.js?v=dcfbcc7184"></script>
 <script src="js/dictionnaire.js?v=c7e63789ab"></script>
 <script src="js/colonnes.js?v=a0aa80a18f"></script>

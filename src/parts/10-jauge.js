@@ -97,6 +97,7 @@
       orientation: cfg.orientation === 'verticale' || cfg.orientation === 'horizontale'
         ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
+      axes: cfg.axes || {}, fmtDec: C.fmtDec,
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
