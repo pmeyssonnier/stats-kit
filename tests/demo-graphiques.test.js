@@ -375,6 +375,53 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(kp.multi.items.join(' | ') === '1Min | 60 %% F | 30 pts<b>x</b>' && /rgb\(0, 137, 123\)/.test(kp.multi.couleur) && kp.multi.html && kp.vide.join() === '—',
     'StatsKit kpi à plusieurs mesures : chacune son libellé, son format (décimales, suffixe, fonction) et sa couleur ; libellés échappés ; sans ligne → « — » → ' + JSON.stringify(kp.multi));
 
+  // ── StatsKit 0.11 : texte sous le chiffre (sousTexte), mini-courbe (tendance), courbe cumulée (cumul) ──
+  const tc = await p.evaluate(() => {
+    const L = [{ j: '2026-01-03', v: 2, s: 'A' }, { j: '2026-01-01', v: 1, s: 'A' }, { j: '2026-01-02', v: 4, s: 'B' }, { j: '2026-01-03', v: 3, s: 'B' }];
+    const mk = () => { const d = document.createElement('div'); d.style.width = '240px'; document.body.appendChild(d); return d; };
+    let d = mk();
+    StatsKit.bloc(d, L, { type: 'kpi', titre: 'Total', mesure: { type: 'somme', champ: 'v' }, couleur: '#00838f',
+      sousTexte: (n, ls) => 'sur ' + ls.length + ' lignes <b>', tendance: { dimension: { champ: 'j' } } });
+    const pl = d.querySelector('.sk-tendance .sk-tendance-ligne'), svg = d.querySelector('svg.sk-tendance');
+    const kpi = { sous: d.querySelector('.sk-kpi-sous').textContent, html: !d.querySelector('.sk-kpi-sous b'),
+      pts: pl ? pl.getAttribute('points').split(' ').length : 0, aria: svg && svg.getAttribute('aria-label'),
+      couleur: svg && svg.style.getPropertyValue('--sk-tendance'), h: svg && Math.round(svg.getBoundingClientRect().height) };
+    d.remove();
+    d = mk();   // tendance cumulée sur des lignes propres (événements), mesure propre ; sousTexte fixe
+    StatsKit.bloc(d, L, { type: 'kpi', titre: 'n', sousTexte: 'texte fixe',
+      tendance: { lignes: [{ j: 'b' }, { j: 'a' }, { j: 'b' }], dimension: { champ: 'j' }, cumul: true } });
+    const ptsC = d.querySelector('.sk-tendance-ligne').getAttribute('points').split(' ').map(x => +x.split(',')[1]);
+    const cumulKpi = { sous: d.querySelector('.sk-kpi-sous').textContent, monte: ptsC[1] < ptsC[0], aria: d.querySelector('svg.sk-tendance').getAttribute('aria-label') };
+    d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'sans', mesure: { type: 'compte' } });
+    const sans = { sous: !!d.querySelector('.sk-kpi-sous'), tend: !!d.querySelector('.sk-tendance') }; d.remove();
+    // tendance avec une mesure non additive en cumul : pas de courbe (pas d'erreur)
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'm', mesure: { type: 'moyenne', champ: 'v' }, tendance: { dimension: { champ: 'j' }, cumul: true } });
+    const nonAdd = !d.querySelector('.sk-tendance'); d.remove();
+    // indicateurs() : sousTexte et tendance aussi
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'Somme', mesure: { type: 'somme', champ: 'v' }, sousTexte: 'net ≈ 7', tendance: { dimension: { champ: 'j' } } }]);
+    const ind = { sous: d.querySelector('.sk-kpi-sous').textContent, tend: !!d.querySelector('.sk-tendance') }; d.remove();
+    // courbe cumulée : somme courante dans l'ordre de l'axe, par série ; incrément gardé ; moyenne refusée
+    d = mk(); const cu = StatsKit.bloc(d, L, { type: 'lignes', titre: 'c', dimension: { champ: 'j' }, mesure: { type: 'somme', champ: 'v' }, cumul: true }).items;
+    d.remove();
+    d = mk(); const cs = StatsKit.bloc(d, L, { type: 'aires', titre: 'c', dimension: { champ: 'j' }, mesure: { type: 'somme', champ: 'v' }, cumul: true,
+      series: { champ: 's', valeurs: { A: { libelle: 'A' }, B: { libelle: 'B' } } } }).items; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'lignes', titre: 'c', dimension: { champ: 'j' }, mesure: { type: 'moyenne', champ: 'v' }, cumul: true });
+    const refus = (d.querySelector('.sk-erreur') || {}).textContent || ''; d.remove();
+    return { kpi, cumulKpi, sans, nonAdd, ind, cu: cu.map(i => i.valeur + '/' + i.increment).join(' '),
+      cs: cs.map(i => i.series.A + ',' + i.series.B).join(' '), refus, version: StatsKit.version };
+  });
+  A(tc.kpi.sous === 'sur 4 lignes <b>' && tc.kpi.html, 'kpi sousTexte (fonction de la valeur et des lignes) : visible sous le chiffre, échappé → ' + tc.kpi.sous);
+  A(tc.kpi.pts === 3 && /^Évolution : 1 \(2026-01-01\) → 5 \(2026-01-03\)$/.test(tc.kpi.aria) && tc.kpi.couleur === '#00838f' && tc.kpi.h === 30,
+    'kpi tendance : un point par jour (ordre des clés), couleur du KPI, 30 px, résumé pour les lecteurs d\'écran → ' + JSON.stringify(tc.kpi));
+  A(tc.cumulKpi.sous === 'texte fixe' && tc.cumulKpi.monte && /1 \(a\) → 3 \(b\)/.test(tc.cumulKpi.aria),
+    'kpi tendance cumulée sur ses propres lignes (compte) : 1 puis 3 → ' + JSON.stringify(tc.cumulKpi));
+  A(!tc.sans.sous && !tc.sans.tend && tc.nonAdd, 'sans sousTexte ni tendance : rien en plus ; cumul d\'une moyenne : pas de courbe');
+  A(tc.ind.sous === 'net ≈ 7' && tc.ind.tend, 'indicateurs() : sousTexte et tendance aussi');
+  A(tc.cu === '1/1 5/4 10/5', 'lignes cumul : somme courante dans l\'ordre de l\'axe, incrément gardé → ' + tc.cu);
+  A(tc.cs === '1,0 1,4 3,7', 'aires cumul par série : chaque couche cumule ses propres valeurs → ' + tc.cs);
+  A(/incompatible/.test(tc.refus), 'cumul d\'une moyenne : refusé (mesure non additive) → ' + tc.refus);
+
   // ── StatsKit : table, tableau croisé, jauge ──
   const nt = await p.evaluate(() => {
     const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' },

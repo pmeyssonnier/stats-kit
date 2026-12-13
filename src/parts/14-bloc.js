@@ -33,12 +33,14 @@
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
     var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
-    var chiffre = function (it, lib, t) {
+    // sous : définition qui porte sousTexte (le bloc, ou une entrée de « mesures ») ; tendance : mini-courbe (un seul chiffre)
+    var chiffre = function (it, lib, t, sous, tendance) {
       t = t || txt;
       var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib ? '' : cf.info, it.info].filter(Boolean).join('\n');
       return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
         + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
-        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + '</div>';
+        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
+        + (tendance || '') + '</div>';
     };
     if (Array.isArray(cf.mesures) && cf.mesures.length) {
       var its = cf.mesures.map(function (d, i) {
@@ -47,17 +49,58 @@
         return it;
       });
       return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>'
-        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i])); }).join('') + '</div>' };
+        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i]), cf.mesures[i]); }).join('') + '</div>' };
     }
     if (!cf.dimension) {
       var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
       if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
-      return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>' + chiffre(it, false) + '</div>' };
+      return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>'
+        + chiffre(it, false, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '') + '</div>' };
     }
     var items = agreger(x.lignes, cf, C);
     if (!items.length) return { items: [], html: htmlVide(o) };
     return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>'
       + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
+  }
+
+  // Texte visible sous le chiffre d'un KPI : sousTexte = texte, ou fonction(valeur, lignes, item) → texte (rien si vide).
+  function htmlSousTexte(d, valeur, lignes, it) {
+    var st = d && d.sousTexte, txt = typeof st === 'function' ? st(valeur, lignes || [], it) : st;
+    return txt == null || txt === '' ? '' : '<div class="sk-kpi-sous">' + esc(String(txt)) + '</div>';
+  }
+  // Points d'une TENDANCE (pure) : la mesure par valeur de tendance.dimension, dans l'ordre des clés (des jours AAAA-MM-JJ : l'ordre
+  // chronologique), sur tendance.lignes ou, à défaut, les lignes du KPI ; mesure : tendance.mesure, à défaut celle du KPI ;
+  // cumul: true → somme courante (mesure additive). → [{ cle, libelle, valeur }] (valeur null = aucune donnée, comptée 0 en cumul).
+  function pointsTendance(td, lignes, mesureKpi, C) {
+    var L = Array.isArray(td.lignes) ? td.lignes : lignes || [], m = td.mesure || mesureKpi || { type: 'compte' };
+    if (!td.dimension || (td.cumul && !additive(m))) return [];
+    var items = agreger(L, { dimension: Object.assign({ ordre: 'cle' }, td.dimension, { top: null, autres: false }), mesure: m }, C), s = 0;
+    return items.map(function (it) {
+      var v = it.valeur;
+      if (td.cumul) { s += v == null ? 0 : v; v = s; }
+      return { cle: it.cle, libelle: it.libelle, valeur: v };
+    });
+  }
+  // Mini-courbe sous un KPI : ligne + aire légère, sans axe (hauteur td.hauteur, 30 px) ; décorative pour la souris, résumée pour
+  // les lecteurs d'écran (« Évolution : de … à … »). Un seul point : trait plat.
+  function htmlTendance(td, lignes, mesureKpi, couleurKpi, C) {
+    var pts = pointsTendance(td, lignes, mesureKpi, C).filter(function (p) { return p.valeur != null; });
+    if (!pts.length) return '';
+    if (pts.length === 1) pts = [pts[0], pts[0]];
+    var vs = pts.map(function (p) { return p.valeur; }), min = Math.min(0, minListe(vs)), max = maxListe(vs);
+    if (max === min) max = min + 1;
+    var W = 100, H = num(td.hauteur) || 30, n = pts.length;
+    var xy = pts.map(function (p, i) { return [i / (n - 1) * W, H - 1 - (p.valeur - min) / (max - min) * (H - 2)]; });
+    var ligne = xy.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' ');
+    var y0 = (H - 1 - (0 - min) / (max - min) * (H - 2)).toFixed(2);
+    var coul = td.couleur || couleurKpi || 'var(--sk-kpi, currentColor)';
+    var fmt = texteMesure({ mesure: td.mesure || mesureKpi, decimales: td.decimales, suffixe: td.suffixe, format: td.format }, C);
+    var aria = C.T('ariaTendance').replace('{debut}', pts[0].libelle).replace('{fin}', pts[n - 1].libelle)
+      .replace('{v0}', fmt(pts[0].valeur)).replace('{v1}', fmt(pts[n - 1].valeur));
+    return '<svg class="sk-tendance" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(aria) + '"'
+      + ' style="height:' + H + 'px;--sk-tendance:' + esc(coul) + '">'
+      + '<polygon class="sk-tendance-aire" points="0,' + y0 + ' ' + ligne + ' ' + W + ',' + y0 + '"/>'
+      + '<polyline class="sk-tendance-ligne" points="' + ligne + '"/></svg>';
   }
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
@@ -155,6 +198,8 @@
       }
       // couches empilées
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
+      // cumul (lignes, aires) : une somme courante n'a de sens que pour une mesure additive
+      if ((cf.type === 'lignes' || cf.type === 'aires') && cf.cumul && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
       var hi = cf.type === 'histogramme' && !cf.preparer ? cfgHistogramme(lignes, cf, C) : null, trop = hi && hi.dimension.classes.trop;
       if (trop) {
         var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
