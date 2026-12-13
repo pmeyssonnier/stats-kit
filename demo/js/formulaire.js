@@ -9,9 +9,12 @@
  *     enEdition : la tuile k est-elle ouverte dans la fenêtre ; oublier : aucune tuile en édition (changement de jeu).
  *     ctx (fourni par app.js) : courant(), analyse(), jeux(), jeu(id), garderConfig(jeu), rendu(), message(txt, genre, action), choisir(jeu).
  *     Champ « Données » : la tuile peut lire un AUTRE jeu (tuile.jeu) ; les listes de colonnes sont alors les siennes.
- * Script CLASSIQUE ; expose window.DemoFormulaire ; dépend de StatsKit (esc, types, PALETTES), DemoSpec, DemoAuto, DemoFormes.
+ * Parties dans leurs propres scripts : form-champs.js (fabriques des champs), form-lignes.js (lignes de l'infobulle et indicateurs
+ * ajoutés), form-axes.js (réglages des axes), form-detail.js (détail au clic).
+ * Script CLASSIQUE ; expose window.DemoFormulaire ; dépend de StatsKit (esc, types, PALETTES), DemoSpec, DemoAuto, DemoFormes,
+ * DemoFormChamps, DemoFormLignes, DemoFormAxes, DemoFormDetail.
  */
-/* global StatsKit, DemoSpec, DemoAuto, DemoFormes */
+/* global StatsKit, DemoSpec, DemoAuto, DemoFormes, DemoFormChamps, DemoFormLignes, DemoFormAxes, DemoFormDetail */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
@@ -39,8 +42,19 @@
     }
     function fixerSource(id) { srcId = id && id !== ctx.courant().id && ctx.jeu(id) ? id : null; majJeux(); }
     // Ce qui est propre à chaque type (libellés, colonnes lues et écrites, messages) : table FORMES de formes.js.
+    // Parties du formulaire dans leurs propres scripts : fabriques des champs, lignes répétées (infobulle, indicateurs), axes, détail.
+    var fc = DemoFormChamps.installer({ $: $ });
+    var choisirValeur = fc.choisirValeur, texte = fc.texte, choix = fc.choix, nombre = fc.nombre, colonne = fc.colonne, libAxe = fc.libAxe,
+      SEUILS = fc.SEUILS;
+    var fl = DemoFormLignes.installer({ $: $, ana: ana, options: options, copie: copie, selonType: selonType,
+      majJson: function () { if ($('dlgTuile').open) jsonDepuisFormulaire(); } });
+    var remplirInfos = fl.remplirInfos, lireInfos = fl.lireInfos, remplirIndics = fl.remplirIndics,
+      lireIndics = fl.lireIndics, libelleAuto = fl.libelleAuto;
+    var fa = DemoFormAxes.installer({ $: $ }), majAxes = fa.majAxes, champsAxes = fa.champsAxes;
     var formes = DemoFormes.creer({ $: $, src: src, ana: ana, lireGroupe: lireGroupe, lireIndics: lireIndics, libelleAuto: libelleAuto });
     var forme = formes.forme, libelle = formes.libelle, dimPour = formes.dimPour;
+    var fd = DemoFormDetail.installer({ $: $, src: src, ana: ana, dimPour: dimPour, typeLib: typeLib });
+    var typeAutoDetail = fd.typeAutoDetail, detailDe = fd.detailDe, obstacleDetail = fd.obstacleDetail;
     // Types : registre de StatsKit (libellé, famille, champs du formulaire, pleine largeur conseillée).
     function typeInfo(t) { return Object.prototype.hasOwnProperty.call(StatsKit.types, t) ? StatsKit.types[t] : null; }
     function typeLib(t) { var T = typeInfo(t); return T ? T.libelle : t; }
@@ -132,57 +146,6 @@
     // 'apparence' (après les réglages communs, sauf nuage), 'carte' / 'gantt' (dans la branche de ce type) ; aucun : lu ailleurs
     // (titre par défaut, détail). fusion 'valeur' : à la modification, la valeur du formulaire remplace celle d'origine (ou l'efface).
     // Ce qui dépend du type (dimension, série, niveaux, colonnes propres) est décrit par type dans FORMES (formes.js).
-    function choisirValeur(id, v) { var el = $(id); if ([].some.call(el.options, function (o) { return o.value === v; })) el.value = v; }
-    function texte(id, cle, groupe) {   // texte libre (espaces retirés) ; vide = absent du JSON
-      return { id: id, cle: cle, groupe: groupe, fusion: 'valeur', vide: '',
-        lire: function (t) { var v = $(id).value.trim(); if (v) t[cle] = v; },
-        ecrire: function (t) { $(id).value = t[cle] || ''; } };
-    }
-    function choix(id, cle, groupe) {   // liste ; « » = absent du JSON ; une valeur hors de la liste laisse le champ tel quel
-      return { id: id, cle: cle, groupe: groupe, fusion: 'valeur', vide: '',
-        lire: function (t) { if ($(id).value) t[cle] = $(id).value; },
-        ecrire: function (t) { choisirValeur(id, t[cle] || ''); } };
-    }
-    function nombre(id, cle, groupe) {   // nombre (virgule ou point) ; vide = absent du JSON
-      return { id: id, cle: cle, groupe: groupe, fusion: 'valeur', vide: '',
-        lire: function (t) { var v = String($(id).value).trim().replace(',', '.'); if (v !== '' && isFinite(Number(v))) t[cle] = Number(v); },
-        ecrire: function (t) { $(id).value = t[cle] != null ? t[cle] : ''; } };
-    }
-    // Seuils d'une jauge : « 30 ; 45 » + sens des couleurs → [{ valeur: min, couleur }, { valeur: 30, … }, { valeur: 45, … }] (à partir de
-    // chaque valeur, sa couleur). Texte et sens inchangés depuis l'ouverture : les seuils d'origine (couleurs, libellés) sont gardés.
-    var ZONES = ['#c62828', '#ef6c00', '#f9a825', '#7cb342', '#2e7d32'];
-    function couleursZones(n, inverse) {
-      var l = []; for (var i = 0; i < n; i++) l.push(ZONES[n === 1 ? 4 : Math.round(i * 4 / (n - 1))]);
-      return inverse ? l.reverse() : l;
-    }
-    var SEUILS = { id: 'fJSeuils', cle: 'seuils', groupe: 'jauge', fusion: 'valeur',
-      vide: function () { var el = $('fJSeuils'); el.value = ''; $('fJSens').value = ''; el.dataset.orig = ''; el.dataset.txt = ''; el.dataset.sens = ''; },
-      // « 30 ; 45 » : valeurs ; « 50 % ; 80 % » : parts de l'échelle (utile si le maximum est calculé) ; couleurs choisies sans seuils :
-      // zones à 50 % et 80 % ; seuils sans couleurs choisies : rouge → vert.
-      lire: function (t) {
-        var el = $('fJSeuils'), txt = el.value.trim(), sens = $('fJSens').value; if (!txt && !sens) return;
-        if (el.dataset.orig && txt === el.dataset.txt && sens === el.dataset.sens) { t.seuils = JSON.parse(el.dataset.orig); return; }
-        if (!txt) txt = '50 % ; 80 %';
-        var pct = txt.indexOf('%') >= 0, min = pct ? 0 : t.min != null ? t.min : 0, cle = pct ? 'pourcent' : 'valeur';
-        var v = txt.replace(/%/g, ' ').split(/[;\s]+/).filter(Boolean).map(function (x) { return Number(x.replace(',', '.')); })
-          .filter(function (x, k, a) { return isFinite(x) && x > min && a.indexOf(x) === k; }).sort(function (a, b) { return a - b; });
-        var c = couleursZones(v.length + 1, sens === 'bas'), z = function (x, k) { var o = {}; o[cle] = x; o.couleur = c[k]; return o; };
-        t.seuils = [z(min, 0)].concat(v.map(function (x, k) { return z(x, k + 1); }));
-      },
-      ecrire: function (t) {
-        var el = $('fJSeuils'), l = Array.isArray(t.seuils) ? t.seuils : [], min = t.min != null ? t.min : 0;
-        el.value = l.filter(function (x) { return x && (x.pourcent != null ? x.pourcent !== 0 : x.valeur !== min); })
-          .map(function (x) { return x.pourcent != null ? String(x.pourcent).replace('.', ',') + ' %' : String(x.valeur).replace('.', ','); }).join(' ; ');
-        $('fJSens').value = !l.length ? '' : l.length > 1 && l[0].couleur === ZONES[4] ? 'bas' : 'haut';
-        el.dataset.orig = l.length ? JSON.stringify(l) : ''; el.dataset.txt = el.value; el.dataset.sens = $('fJSens').value;
-      } };
-    function colonne(id, cle, vider) {   // colonne { champ } (x, y, latitude…), lue dans la branche de son type ; vider : '' si la tuile n'en a pas
-      return { id: id, cle: cle, ecrire: function (t) { if (vider) $(id).value = ''; if (t[cle]) choisirValeur(id, t[cle].champ); } };
-    }
-    function libAxe(id, cle) {   // libellé d'une colonne { champ, libelle } ; vide = nom de la colonne
-      return { id: id, vide: '', ecrire: function (t) { var l = t[cle] ? t[cle].libelle : cle === 'taille' ? t.libelleTaille : null;   // bulles par catégorie : libelleTaille
-        $(id).value = typeof l === 'string' ? l : ''; } };
-    }
     var CHAMPS = [
       { id: 'fTitre', vide: '', ecrire: function (t) { $('fTitre').value = t.titre || ''; } },   // lu par construire() : titre par défaut selon le type
       texte('fSousTitre', 'sousTitre', 'communs'),
@@ -322,58 +285,6 @@
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
     // Réglages communs à tous les types (nuage compris) : sous-titre, nom des points, top N, filtre, couleur, format, largeur.
-    var AXES = { x: 'Axe horizontal', y: 'Axe des valeurs', yDroite: 'Axe de droite (ligne)' };
-    var REGLAGES_AXE = {
-      titre: ['Titre', 'text'], unite: ['Unité (suffixe)', 'text'], decimales: ['Décimales', 'number', 'min="0" max="6" step="1"'],
-      min: ['Borne minimale', 'number', 'step="any"'], max: ['Borne maximale', 'number', 'step="any"'],
-      multiplicateur: ['Multiplier les valeurs affichées par', 'select'], periode: ['Espacement horizontal', 'select'],
-    };
-    var formAxes = $('fAxes');
-    formAxes.innerHTML = Object.keys(AXES).map(function (axe) {
-      var defs = Object.keys(REGLAGES_AXE).map(function (cle) {
-        var d = REGLAGES_AXE[cle], select = cle === 'periode'
-          ? '<option value="">Catégories</option><option value="mois">Mois (AAAA-MM)</option>'
-          : '<option value="">1 (valeur telle quelle)</option><option value="100">100 (fraction vers %)</option>';
-        var attr = ' data-axe-reglage="' + cle + '"';
-        return '<label>' + d[0] + (d[1] === 'select' ? '<select' + attr + '>' + select + '</select>'
-          : '<input' + attr + ' type="' + d[1] + '" ' + (d[2] || '') + ' placeholder="Auto">') + '</label>';
-      }).join('');
-      return '<fieldset class="infobulle" data-axe="' + axe + '"><legend>' + AXES[axe] + '</legend>' + defs + '</fieldset>';
-    }).join('');
-
-    function majAxes(type) {
-      var xy = type === 'nuage' || type === 'bulles', temps = ['lignes', 'aires', 'combine'].indexOf(type) >= 0;
-      var colonnes = DemoSpec.ORIENTABLES.indexOf(type) >= 0 && ($('fOrient').value || (type === 'histogramme' ? 'verticale' : '')) === 'verticale';
-      $('fAxesOptions').hidden = !(xy || temps || colonnes);
-      formAxes.querySelectorAll('[data-axe]').forEach(function (el) {
-        var axe = el.dataset.axe;
-        el.hidden = axe === 'yDroite' ? type !== 'combine' : axe === 'x' && !(xy || temps);
-        el.querySelectorAll('[data-axe-reglage]').forEach(function (inp) {
-          var cle = inp.dataset.axeReglage;
-          inp.closest('label').hidden = cle === 'periode' ? !(axe === 'x' && temps) : axe === 'x' && (temps ? cle !== 'titre' : cle === 'titre');
-        });
-      });
-      // Les titres X/Y d'un nuage ou de bulles se règlent déjà avec la colonne.
-      formAxes.querySelector('[data-axe="y"] [data-axe-reglage="titre"]').closest('label').hidden = xy;
-    }
-
-    function champsAxes(axes, lire) {
-      if (lire && $('fAxesOptions').hidden) return;
-      var r = {};
-      formAxes.querySelectorAll('[data-axe]').forEach(function (el) {
-        var axe = el.dataset.axe, valeurs = {};
-        el.querySelectorAll('[data-axe-reglage]').forEach(function (inp) {
-          var cle = inp.dataset.axeReglage;
-          if (!lire) { var x = axes && axes[axe] ? axes[axe][cle] : null; inp.value = x != null ? x : ''; return; }
-          if (el.hidden || inp.closest('label').hidden || !inp.value.trim()) return;
-          var v = inp.value.trim();
-          valeurs[cle] = ['decimales', 'min', 'max', 'multiplicateur'].indexOf(cle) >= 0 ? Number(v) : v;
-        });
-        if (Object.keys(valeurs).length) r[axe] = valeurs;
-      });
-      return Object.keys(r).length ? r : undefined;
-    }
-
     function communs(t, type) { lireGroupe(t, type, 'communs'); }
     // Formulaire → tuile JSON (null + message si incomplet) : champs propres au type (FORMES), réglages communs, mesure, détail.
     function construire(silencieux) {
@@ -418,60 +329,6 @@
         if ($('fDetTitre').value.trim()) t.detail.titre = $('fDetTitre').value.trim();
       }
       return t;
-    }
-    // Détail au clic : la MÊME mesure que la tuile, répartie par la colonne choisie, sur les lignes de l'élément cliqué (ex. le solde
-    // naturel d'un mois, par commune — et non le nombre de lignes, une par commune). Treemap pour un comptage ou une somme de valeurs
-    // positives ; barres sinon (moyenne, ou somme d'une colonne qui a des négatifs : un treemap n'a pas de surface négative).
-    // Graphique du détail : celui choisi (« Graphique du détail »), ou en automatique celui qui convient à la mesure.
-    // Automatique = le meilleur graphique d'après les DONNÉES : la colonne du détail (dates ? nombres ? combien de valeurs ?) et la
-    // mesure (s'additionne-t-elle ? a-t-elle des valeurs négatives ?).
-    //   colonne de dates / mois / années (≥ 4 valeurs)          → lignes   (une évolution)
-    //   colonne numérique (âge, revenu… découpés en tranches)    → barres   (tranches dans l'ordre, comme un histogramme)
-    //   mesure qui ne s'additionne pas, ou valeurs négatives      → barres   (ni parts ni surfaces possibles)
-    //   sinon (parts d'un total) : ≤ 5 valeurs → anneau ; ≤ 25 → treemap ; au-delà → barres (12 premières + « Autres »)
-    // Dates : « 2025-01 », « 2025-01-15 », « 15/01/2025 », « 2025 T1 » ; années seules (1900 – 2100) si elles sont peu nombreuses
-    // (≤ 60 valeurs : un revenu de 1 961 € n'est pas une année).
-    var DATE = /^(\d{4}[-/.]\d{1,2}([-/.]\d{1,2})?|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{4}[-\s]?(T|Q|S)[1-4])$/i;
-    function temporel(champ) {
-      var vals = []; src().lignes.some(function (r) { var v = r[champ]; if (v !== '' && v != null) vals.push(String(v).trim()); return vals.length >= 500; });
-      var dist = new Set(vals);
-      if (dist.size < 4) return false;
-      if (vals.every(function (v) { return DATE.test(v); })) return true;
-      return dist.size <= 60 && vals.every(function (v) { return /^\d{4}$/.test(v) && +v >= 1900 && +v <= 2100; });
-    }
-    function typeAutoDetail(det, mesure) {
-      var m = mesure || { type: 'compte' }, cm = ana().find(function (c) { return c.nom === m.champ; }) || {},
-        cd = ana().find(function (c) { return c.nom === det; }) || {};
-      if (det && temporel(det)) return 'lignes';
-      var additif = m.type === 'compte' || (m.type === 'somme' && cm.min != null && cm.min >= 0);
-      if (cd.genre === 'nombre') return additif ? 'histogramme' : 'barres';   // distribution ; une moyenne par tranche : des barres
-      if (!additif) return 'barres';
-      var n = cd.distincts || 0;
-      return n && n <= 5 ? 'donut' : n <= 25 ? 'treemap' : 'barres';
-    }
-    function detailDe(det, mesure, type) {
-      var t = type && type !== 'auto' ? type : typeAutoDetail(det, mesure);
-      var d = { type: t, titre: 'par ' + det, dimension: t === 'histogramme' ? { champ: det } : t === 'lignes' ? dimPour(det, 1000) : dimPour(det, 12) };
-      if (mesure) d.mesure = mesure;
-      return d;
-    }
-    // Pourquoi un graphique de détail choisi ne peut pas montrer la mesure (null s'il le peut) : parts d'une moyenne, surfaces négatives.
-    function obstacleDetail(type, mesure) {
-      var m = mesure || { type: 'compte' }, col = ana().find(function (c) { return c.nom === m.champ; }) || {};
-      var parts = type === 'treemap' || type === 'donut' || type === 'barres100';
-      var cd = ana().find(function (c) { return c.nom === $('fDetail').value; }) || {};
-      if (type === 'histogramme') {
-        if (cd.genre !== 'nombre') return 'un histogramme montre la distribution d’une colonne numérique — choisissez « Barres » pour « '
-          + $('fDetail').value + ' ».';
-        if (!StatsKit.compatible(type, m)
-          || (m.type === 'somme' && col.min != null && col.min < 0)) return 'un histogramme additionne les lignes de chaque intervalle ; une '
-            + m.type + (m.type === 'somme' ? ' de valeurs négatives' : '') + ' ne s’y prête pas — choisissez « Barres ».';
-      }
-      if (parts && !StatsKit.compatible(type, m)) return typeLib(type) + ' montre des parts d’un total ; une ' + m.type
-        + ' ne s’additionne pas — choisissez « Barres » ou « Lignes ».';
-      if (parts && m.type === 'somme' && col.min != null && col.min < 0) return 'la colonne « ' + m.champ + ' » a des valeurs négatives, qu’un '
-        + typeLib(type).toLowerCase() + ' ne peut pas dessiner — choisissez « Barres » ou « Lignes ».';
-      return null;
     }
     // Modification par le formulaire : les réglages qu'il n'affiche pas (libellés, tranches, couleurs, infobulle, filtre…) sont gardés
     // tant que la colonne concernée ne change pas.
@@ -564,125 +421,6 @@
       if (t.large) r.large = true; else delete r.large;
       return r;
     }
-    // ── Infobulle au formulaire (tuile et KPI) : une ligne par mesure { type, champ, valeur?, libelle, decimales? } ────────────
-    // Les réglages qu'une ligne n'affiche pas (distinct, …) sont gardés tant que sa mesure et sa colonne ne changent pas.
-    var TYPES_INFO = { moyenne: 'Moyenne', somme: 'Somme', mediane: 'Médiane', min: 'Minimum', max: 'Maximum', distinct: 'Valeurs distinctes',
-      part: 'Part d’une valeur (%)', compte: 'Nombre de lignes' };
-    function ligneInfo(boite, d) {
-      d = d || { type: 'moyenne' };
-      var cols = ana().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
-      l.className = 'info-ligne'; l._orig = d;
-      l.innerHTML = '<label>Mesure <select data-i="type">' + Object.keys(TYPES_INFO)
-        .map(function (k) { return '<option value="' + k + '">' + esc(TYPES_INFO[k]) + '</option>'; }).join('') + '</select></label>'
-        + '<label data-i-champ>Colonne <select data-i="champ">' + options(cols, '—') + '</select></label>'
-        + '<label data-i-valeur>Valeur comptée <input data-i="valeur" type="text" placeholder="(ex. M)"></label>'
-        + '<label>Libellé ({n} = la valeur) <input data-i="libelle" type="text" placeholder="(automatique)"></label>'
-        + '<label>Décimales <input data-i="decimales" type="number" min="0" max="6" step="1" placeholder="auto"></label>'
-        + '<button type="button" class="tuile-ico" data-info-suppr title="Retirer" aria-label="Retirer cette mesure de l’infobulle">✕</button>';
-      var q = function (k) { return l.querySelector('[data-i="' + k + '"]'); };
-      if (TYPES_INFO[d.type]) q('type').value = d.type;
-      if ([].some.call(q('champ').options, function (o) { return o.value === d.champ; })) q('champ').value = d.champ;
-      q('valeur').value = d.valeur != null ? d.valeur : ''; q('libelle').value = typeof d.libelle === 'string' ? d.libelle : '';
-      q('decimales').value = d.decimales != null ? d.decimales : '';
-      boite.querySelector('.info-lignes').appendChild(l); champsInfo(l);
-      return l;
-    }
-    function champsInfo(l) {   // colonne : sauf « nombre de lignes » ; valeur : pour une part seulement
-      var t = l.querySelector('[data-i="type"]').value;
-      l.querySelector('[data-i-champ]').hidden = t === 'compte'; l.querySelector('[data-i-valeur]').hidden = t !== 'part';
-    }
-    function remplirInfos(boite, liste) {
-      boite.querySelector('.info-lignes').innerHTML = '';
-      (Array.isArray(liste) ? liste : []).forEach(function (d) { ligneInfo(boite, d); });
-    }
-    // Lignes → liste JSON ; { erreur } si une ligne est incomplète.
-    function lireInfos(boite) {
-      var l = [], erreur = '';
-      [].forEach.call(boite.querySelectorAll('.info-ligne'), function (ligne, k) {
-        var q = function (c) { return ligne.querySelector('[data-i="' + c + '"]').value.trim(); }, t = q('type'), champ = q('champ'), o = ligne._orig || {};
-        if (t !== 'compte' && !champ) { erreur = erreur || 'Infobulle, ligne ' + (k + 1) + ' : choisissez la colonne.'; return; }
-        if (t === 'part' && !q('valeur')) { erreur = erreur || 'Infobulle, ligne ' + (k + 1) + ' : une part (%) demande la valeur comptée (ex. M).'; return; }
-        var d = o.type === t && (o.champ || '') === (t === 'compte' ? '' : champ) ? copie(o) : {};
-        d.type = t; if (t !== 'compte') d.champ = champ; else delete d.champ;
-        if (t === 'part') d.valeur = q('valeur'); else delete d.valeur;
-        var dec = q('decimales'); if (dec !== '') d.decimales = Math.max(0, Math.min(6, parseInt(dec, 10) || 0)); else delete d.decimales;
-        d.libelle = q('libelle') || (t === 'compte' ? 'Lignes : {n}' : t === 'part' ? 'Part de « ' + d.valeur + ' » : {n} %' : TYPES_INFO[t] + ' de '
-          + champ + ' : {n}');
-        l.push(d);
-      });
-      return erreur ? { erreur: erreur } : l;
-    }
-    ['fInfo', 'kInfo'].forEach(function (id) {
-      var boite = $(id), maj = function () { if ($('dlgTuile').open) jsonDepuisFormulaire(); };
-      boite.addEventListener('click', function (e) {
-        if (e.target.closest('[data-info-ajout]')) { var l = ligneInfo(boite); l.querySelector('[data-i="champ"]').focus(); maj(); }
-        var x = e.target.closest('[data-info-suppr]');
-        if (x) { x.closest('.info-ligne').remove(); boite.querySelector('[data-info-ajout]').focus(); maj(); }
-      });
-      boite.addEventListener('change', function (e) { var l = e.target.closest('.info-ligne'); if (l) champsInfo(l); });
-    });
-
-    // ── KPI à plusieurs mesures : « Autres indicateurs de la tuile », une ligne par indicateur { libelle, mesure, decimales?, suffixe? }
-    // (le 1ᵉʳ indicateur est celui des champs principaux). Couleur, format et réglages d'une ligne qu'elle n'affiche pas : gardés.
-    function ligneIndic(d, boite) {
-      boite = boite || 'kAutres';
-      d = d || { libelle: '', mesure: { type: 'compte' } };
-      var m = d.mesure || {}, cols = ana().filter(function (c) { return c.genre !== 'vide'; }), l = document.createElement('div');
-      l.className = 'info-ligne indic-ligne'; l._orig = d;
-      l.innerHTML = '<label>Libellé <input data-i="libelle" type="text" placeholder="(ex. Panier moyen)"></label>'
-        + '<label>Mesure <select data-i="type">'
-          + Object.keys(TYPES_INFO).map(function (k) { return '<option value="' + k + '">' + esc(TYPES_INFO[k]) + '</option>'; }).join('') + '</select></label>'
-        + '<label data-i-champ>Colonne <select data-i="champ">' + options(cols, '—') + '</select></label>'
-        + '<label data-i-valeur>Valeur comptée <input data-i="valeur" type="text" placeholder="(ex. M)"></label>'
-        + '<label>Décimales <input data-i="decimales" type="number" min="0" max="6" step="1" placeholder="auto"></label>'
-        + '<label>Suffixe <input data-i="suffixe" type="text" placeholder="(ex. %)"></label>'
-        + '<button type="button" class="tuile-ico" data-indic-suppr title="Retirer" aria-label="'
-          + (boite === 'kAutres' ? 'Retirer cet indicateur de la tuile' : 'Retirer cette mesure de la table') + '">✕</button>';
-      var q = function (k) { return l.querySelector('[data-i="' + k + '"]'); };
-      q('type').value = TYPES_INFO[m.type] ? m.type : 'compte';
-      if ([].some.call(q('champ').options, function (o) { return o.value === m.champ; })) q('champ').value = m.champ;
-      q('valeur').value = m.valeur != null ? m.valeur : ''; q('libelle').value = d.libelle || '';
-      q('decimales').value = d.decimales != null ? d.decimales : ''; q('suffixe').value = d.suffixe ? d.suffixe.replace(/^ /, '') : '';
-      $(boite).querySelector('.info-lignes').appendChild(l); champsInfo(l);
-      return l;
-    }
-    function remplirIndics(liste, boite) {
-      boite = boite || 'kAutres';
-      $(boite).querySelector('.info-lignes').innerHTML = '';
-      (liste || []).forEach(function (d) { ligneIndic(d, boite); });
-    }
-    function libelleAuto(m) { var t = m.type || 'compte'; return t === 'compte' ? 'Lignes' : t === 'part' ? '% ' + m.valeur : m.champ + ' ('
-      + TYPES_INFO[t].toLowerCase() + ')'; }
-    function lireIndics(boite) {
-      boite = boite || 'kAutres';
-      var l = [], erreur = '';
-      [].forEach.call($(boite).querySelectorAll('.indic-ligne'), function (ligne, k) {
-        var q = function (c) { return ligne.querySelector('[data-i="' + c + '"]').value.trim(); }, t = q('type'), champ = q('champ'),
-          o = ligne._orig || {}, om = o.mesure || {};
-        var ou = (boite === 'kAutres' ? 'Indicateur ' : 'Mesure ') + (k + 2);
-        if (t !== 'compte' && !champ) { erreur = erreur || ou + ' : choisissez la colonne.'; return; }
-        if (t === 'part' && !q('valeur')) { erreur = erreur || ou + ' : une part (%) demande la valeur comptée (ex. M).'; return; }
-        var d = copie(o), m = om.type === t && (om.champ || '') === (t === 'compte' ? '' : champ) ? copie(om) : {};
-        m.type = t; if (t !== 'compte') m.champ = champ; else delete m.champ;
-        if (t === 'part') m.valeur = q('valeur'); else delete m.valeur;
-        d.mesure = m;
-        d.libelle = q('libelle') || libelleAuto(m);
-        var dec = q('decimales'); if (dec !== '') d.decimales = Math.max(0, Math.min(6, parseInt(dec, 10) || 0)); else delete d.decimales;
-        if (q('suffixe')) d.suffixe = ' ' + q('suffixe'); else delete d.suffixe;
-        l.push(d);
-      });
-      return erreur ? { erreur: erreur } : l;
-    }
-    ['kAutres', 'fAutres'].forEach(function (id) {   // indicateurs d'un KPI, autres mesures d'une table
-      $(id).addEventListener('click', function (e) {
-        var maj = function () { selonType(); if ($('dlgTuile').open) jsonDepuisFormulaire(); };
-        if (e.target.closest('[data-indic-ajout]')) { var l = ligneIndic(null, id); l.querySelector('[data-i="libelle"]').focus(); maj(); }
-        var x = e.target.closest('[data-indic-suppr]');
-        if (x) { x.closest('.indic-ligne').remove(); $(id).querySelector('[data-indic-ajout]').focus(); maj(); }
-      });
-      $(id).addEventListener('change', function (e) { var l = e.target.closest('.indic-ligne'); if (l) champsInfo(l); });
-    });
-
     // ── KPI : formulaire ↔ JSON ──────────────────────────────────────────────────
     function construireKpi(silencieux) {
       var refus = function (txt) { dernierRefus = txt; if (!silencieux) erreurDlg(txt); return null; };

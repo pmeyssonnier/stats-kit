@@ -3,6 +3,14 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+### Modifié
+- Démo : `formulaire.js` allégé (1 004 → 739 lignes) ; ses parties autonomes vont dans quatre scripts : `form-champs.js`
+  (fabriques des champs et seuils de la jauge), `form-lignes.js` (mesures de l'infobulle, indicateurs d'un KPI, autres mesures
+  d'une table), `form-axes.js` (réglages des axes), `form-detail.js` (graphique automatique et contrôles du détail au clic).
+  Code déplacé tel quel, sans changement de comportement.
+
 ## [0.10.0] — 2026-12-13
 
 Version des axes et de la jauge, compatible avec la 0.9.0 (seulement des ajouts à l'API). Les axes se règlent : titre, unité,
