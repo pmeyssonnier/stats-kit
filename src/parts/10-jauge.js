@@ -2,23 +2,30 @@
   // min (0 par défaut), max (100 pour une part ; sinon, s'il manque, la valeur arrondie au-dessus : 734 → 1 000), seuils :
   // [{ valeur, couleur, libelle? }] — à partir de cette valeur, cette couleur (zones dessinées en bordure ; l'arc de la valeur prend
   // la couleur de sa zone), cible (trait de l'objectif) ; decimales, suffixe, format comme un KPI.
+  // max peut être une mesure ({ type, champ } : ex. la somme de l'indemnité potentielle) calculée sur les mêmes lignes ; un seuil peut
+  // s'écrire en pourcentage de l'échelle ({ pourcent: 80, couleur }) ; pourcent: true | 'texte' affiche « 83 % » (+ texte) sous la valeur.
   function dessinJauge(x) {
     var cf = x.cf, C = x.C, m = cf.mesure || { type: 'compte' }, v = calculer(x.lignes, m);
-    var min = num(cf.min), max = num(cf.max);
+    var min = num(cf.min), max = cf.max && typeof cf.max === 'object' ? calculer(x.lignes, cf.max) : num(cf.max);
     if (min == null) min = 0;
     if (max == null) max = m.type === 'part' && min < 100 ? 100 : v != null && v > min ? min + pasRond(v - min) : min + 1;
     if (!(max > min)) return { refus: C.T('jaugeBornes') };
     var seuils = (Array.isArray(cf.seuils) ? cf.seuils : [])
-      .map(function (s) { return { valeur: num(s && s.valeur), couleur: s && s.couleur, libelle: s && s.libelle }; })
+      .map(function (s) {
+        var p = num(s && s.pourcent), val = num(s && s.valeur);
+        return { valeur: val != null ? val : p != null ? min + p / 100 * (max - min) : null, couleur: s && s.couleur, libelle: s && s.libelle };
+      })
       .filter(function (s) { return s.valeur != null && s.couleur; }).sort(function (a, b) { return a.valeur - b.valeur; });
     var it = { cle: 'jauge', libelle: cf.titre || nomMesure(m, C), valeur: v, lignes: x.lignes };
     if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
     return { items: [it], html: htmlJauge(it,
-      { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), txtB: texteBorne(cf, C), info: cf.info }, x.o) };
+      { min: min, max: max, seuils: seuils, cible: num(cf.cible), txt: texteMesure(cf, C), txtB: texteBorne(cf, C), info: cf.info,
+        pct: cf.pourcent && v != null ? C.fmtDec((v - min) / (max - min) * 100, 0) + ' %' + (typeof cf.pourcent === 'string' ? ' ' + cf.pourcent : '') : '' },
+      x.o) };
   }
   // Bornes et objectif d'une jauge : un entier s'écrit sans décimales (« 50 ans » et non « 50,0 ans »), la valeur garde les siennes.
   function texteBorne(cf, C) {
-    var txt = texteMesure(cf, C), entier = cf.decimales > 0 ? texteMesure(Object.assign({}, cf, { decimales: 0 }), C) : txt;
+    var txt = texteMesure(cf, C), entier = texteMesure(Object.assign({}, cf, { decimales: 0 }), C);   // décimales réglées ou par défaut (moyenne)
     return function (v) { return Math.round(v) === v ? entier(v) : txt(v); };
   }
   function htmlJauge(it, j, o) {
@@ -41,13 +48,14 @@
       s += '<line x1="' + a[0].toFixed(2) + '" y1="' + a[1].toFixed(2) + '" x2="' + b[0].toFixed(2) + '" y2="' + b[1].toFixed(2) + '" class="sk-jauge-cible"/>';
     }
     var t = String(j.txt(v)), fs = Math.min(30, 150 / Math.max(1, t.length * 0.58));
-    s += '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" class="sk-jauge-val">' + esc(t) + '</text>'
+    s += '<text x="' + cx + '" y="' + (cy - (j.pct ? 30 : 12)) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" class="sk-jauge-val">'
+      + esc(t) + '</text>' + (j.pct ? '<text x="' + cx + '" y="' + (cy - 8) + '" text-anchor="middle" font-size="13" class="sk-jauge-pct">' + esc(j.pct) + '</text>' : '')
       + txtX(cx - R, cy + 16, j.txtB(j.min), 'middle') + txtX(cx + R, cy + 16, j.txtB(j.max), 'middle');
-    var tip = [it.libelle + ' : ' + t + ' (' + j.txtB(j.min) + ' – ' + j.txtB(j.max) + ')', zone && zone.libelle ? zone.libelle : '',
+    var tip = [it.libelle + ' : ' + t + ' (' + j.txtB(j.min) + ' – ' + j.txtB(j.max) + ')', j.pct, zone && zone.libelle ? zone.libelle : '',
       j.cible != null ? o.T('cible', { v: j.txtB(j.cible) }) : '', j.info, it.info].filter(Boolean).join('\n');
     var corps = '<g' + (o.clic ? ' class="sk-clic"' + attrClic(o, it) : '') + attrTip(tip) + '><rect x="0" y="0" width="' + W + '" height="' + H
       + '" class="sk-bande"/>' + s + '</g>';
-    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t, min: j.txtB(j.min), max: j.txtB(j.max) })) + corps
+    return '<div class="sk-jauge">' + svgRacine('sk-svg', W, H, o.clic, o.T('ariaJauge', { v: t + (j.pct ? ', ' + j.pct : ''), min: j.txtB(j.min), max: j.txtB(j.max) })) + corps
       + '</svg></div>';
   }
 

@@ -414,6 +414,12 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       r.j.max = [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).pop(); d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'compte' }, min: 10, max: 5 });
       r.j.err = (d.querySelector('.sk-erreur') || {}).textContent; d.remove();
+    // maximum calculé (somme de v = 53), seuils en % de l'échelle, « 20 % réalisé » sous la valeur (moyenne 10,6)
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', mesure: { type: 'moyenne', champ: 'v' }, max: { type: 'somme', champ: 'v' }, pourcent: 'réalisé',
+      seuils: [{ pourcent: 0, couleur: '#c62828' }, { pourcent: 15, couleur: '#2e7d32' }] });
+    const ap = [...d.querySelectorAll('.sk-jauge path[stroke]')].map(x => x.getAttribute('stroke'));
+    r.jp = { txt: [...d.querySelectorAll('.sk-jauge text')].map(x => x.textContent).join('|'), arc: ap[ap.length - 1], zones: ap.length - 1,
+      tip: d.querySelector('[data-sk-tip]').getAttribute('data-sk-tip') }; d.remove();
     return r;
   });
   A(nt.t.tete.join('|') === 'r|Somme|<i>Moy</i>' && nt.t.html && nt.t.l.join(' ; ') === 'N/40 €/20,0 ; O/7 €/7,0 ; S/5 €/5,0 ; E/1 €/1,0'
@@ -431,6 +437,9 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     && nt.j.max === '100' && /maximum/.test(nt.j.err),
     'StatsKit jauge : part (0 – 100 %), arc de la couleur de sa zone, cible ; sans max : arrondi au-dessus (53 → 100) ; min ≥ max → message → '
       + JSON.stringify(nt.j));
+  A(nt.jp.txt === '10,6|20 % réalisé|0|53' && nt.jp.arc === '#2e7d32' && nt.jp.zones === 2 && /\n20 % réalisé/.test(nt.jp.tip),
+    'StatsKit jauge : maximum calculé (somme sur les mêmes lignes), seuils en % de l\'échelle, pourcentage (+ texte) sous la valeur → '
+      + JSON.stringify(nt.jp));
 
   await p.click('#tTableau');
   const pg = async () => p.evaluate(() => ({ n: document.querySelectorAll('#tableau tbody tr').length,

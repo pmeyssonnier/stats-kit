@@ -23,7 +23,9 @@
  *                                                                  dimension, ou niveaux: [dimension, …] (1 à 4) : une ligne par
  *                                                                  combinaison ; totaux?: false, maxLignes?)
  *     min?, max?, cible?, seuils?: [{ valeur, couleur, libelle? }],  (jauge : une mesure, sans dimension ; seuils : à partir de cette
- *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI)
+ *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI ;
+ *                                                                  max: { type, champ } : maximum calculé ; seuil { pourcent } : part
+ *                                                                  de l'échelle ; pourcent?: true | 'texte' : « 83 % » sous la valeur)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
@@ -398,14 +400,19 @@
     } else if (t.type === 'jauge') {   // une valeur entre min et max, zones de couleur (seuils), objectif (cible)
       if (t.mesure == null) e.push('Jauge : la mesure manque (mesure: { type, champ }).');
       if (t.dimension != null) e.push('Jauge : une seule valeur, sans dimension.');
-      ['min', 'max', 'cible'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Jauge : « ' + k
-        + ' », un nombre.'); });
+      ['min', 'max', 'cible'].forEach(function (k) {
+        if (k === 'max' && objet(t.max)) erreursMesure(t.max, 'Jauge, maximum calculé', e, cols);   // ex. somme de l'indemnité potentielle
+        else if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Jauge : « ' + k + ' », un nombre'
+          + (k === 'max' ? ' ou une mesure { type, champ }.' : '.'));
+      });
+      if (t.pourcent != null && typeof t.pourcent !== 'boolean' && typeof t.pourcent !== 'string') e.push('Jauge : « pourcent », true ou un texte.');
       if (typeof t.max === 'number'
         && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Jauge : « max » doit être plus grand que « min » (0 par défaut).');
       if (t.seuils != null) {
         if (!Array.isArray(t.seuils) || !t.seuils.length || t.seuils.length > 8) e.push('Jauge : « seuils » est une liste de 1 à 8 { valeur, couleur }.');
         else t.seuils.forEach(function (x, i) {
-          if (!objet(x) || typeof x.valeur !== 'number' || !isFinite(x.valeur)) e.push('Jauge : seuil ' + (i + 1) + ', { valeur: nombre, couleur }.');
+          var n = objet(x) ? (x.valeur != null ? x.valeur : x.pourcent) : null;
+          if (typeof n !== 'number' || !isFinite(n)) e.push('Jauge : seuil ' + (i + 1) + ', { valeur: nombre, couleur } ou { pourcent: nombre, couleur }.');
           else if (!couleur(x.couleur)) e.push('Jauge : seuil ' + (i + 1) + ', couleur illisible « ' + x.couleur + ' ».');
         });
       }
