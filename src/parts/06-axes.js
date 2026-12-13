@@ -75,6 +75,20 @@
       }
       if (ligne) it.valeur2 = calculer(it.lignes, ligne);
     });
+    // cumul (lignes, aires ; mesure additive, vérifiée par le bloc) : somme courante dans l'ordre de l'axe ; une valeur absente
+    // compte pour 0 (la courbe reste au niveau atteint). La valeur propre au point reste dans it.increment (et it.seriesIncrement).
+    if (cfg.cumul && (cfg.type === 'lignes' || cfg.type === 'aires')) {
+      var s = 0, sS = dico();
+      items.forEach(function (it) {
+        it.increment = it.valeur; s += it.valeur == null ? 0 : it.valeur; it.valeur = s;
+        if (it.series) {
+          it.seriesIncrement = it.series; it.series = dico();
+          Object.keys(it.seriesIncrement).forEach(function (k) {
+            var v = it.seriesIncrement[k]; sS[k] = (sS[k] || 0) + (v == null ? 0 : v); it.series[k] = sS[k];
+          });
+        }
+      });
+    }
     return items;
   }
   // S (facultatif, nuage et bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).

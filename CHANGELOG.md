@@ -5,6 +5,24 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.11.0] — 2026-12-13
+
+Version des indicateurs, compatible avec la 0.10.0 (seulement des ajouts à l'API) : un KPI peut afficher une ligne de texte sous
+son chiffre et une mini-courbe d'évolution, et les courbes et les aires peuvent montrer une somme courante. Prépare le passage
+du Résumé de statbel-app (Interviews) à StatsKit.
+
+Nouveautés de l'API : KPI `sousTexte`, KPI `tendance` (aussi dans `StatsKit.indicateurs`), courbes et aires `cumul`, texte `ariaTendance`.
+
+### Ajouté
+- KPI : `sousTexte` (texte ou fonction `(valeur, lignes, item)`) affiché sous le chiffre, par entrée de `mesures` comme par
+  chiffre d'un KPI à dimension ; classe `.sk-kpi-sous`.
+- KPI à un chiffre et `StatsKit.indicateurs` : `tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? }`, mini-courbe
+  (ligne + aire légère, sans axe) sous le chiffre, résumée pour les lecteurs d'écran ; classes `.sk-tendance*`.
+- Courbes et aires : `cumul: true`, somme courante dans l'ordre de l'axe (par série), mesure additive (sinon message) ;
+  `item.increment` garde la valeur propre au point.
+- Tests (`demo-graphiques`) : texte sous le chiffre (échappé), mini-courbe (ordre, couleur, hauteur, résumé, lignes propres,
+  cumul, moyenne cumulée sans courbe), `indicateurs`, courbes et aires cumulées, moyenne cumulée refusée.
+
 ### Modifié
 - Démo : `formulaire.js` allégé (1 004 → 742 lignes) ; ses parties autonomes vont dans quatre scripts : `form-champs.js`
   (fabriques des champs et seuils de la jauge), `form-lignes.js` (mesures de l'infobulle, indicateurs d'un KPI, autres mesures

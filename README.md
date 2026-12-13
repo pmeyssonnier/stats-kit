@@ -252,6 +252,9 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
   dimension: { champ: 'region' } });
 ```
 
+- `cumul: true` (courbes, aires ; 0.11.0) : somme courante dans l'ordre de l'axe, par série (« ménages réalisés cumulés ») ;
+  mesure additive (compte, somme), sinon message à la place du graphique ; une valeur absente compte pour 0 ; `item.increment`
+  (et `item.seriesIncrement`) garde la valeur propre au point.
 - Axe des y aux graduations rondes (1, 2, 2,5 ou 5 × 10ⁿ), qui contient zéro pour les barres et les aires.
 - Valeur absente (moyenne d'un mois sans donnée) : la courbe s'interrompt, jamais un faux 0.
 - Libellés de l'axe horizontal espacés pour ne pas se chevaucher (un sur deux, un sur cinq… selon la largeur).
@@ -394,6 +397,23 @@ StatsKit.bloc('ages', lignes, { type: 'kpi', titre: 'Âges', mesures: [
 
 Toute mesure (dont `part`, `min`, `max`) ; `decimales`, `suffixe` ou `format(n)` ; `couleur` (liseré du bloc) ; `info` (texte au
 survol) et `infobulle` (mesures calculées sur les lignes) ; `detail` (clic sur un chiffre) ; bouton ⬇ PNG comme tout bloc.
+
+**Texte sous le chiffre et mini-courbe** (0.11.0) :
+
+```js
+// « sur 207 à interroger » sous le chiffre ; mini-courbe des personnes interrogées par jour (somme courante possible)
+StatsKit.bloc('interroges', menages, { type: 'kpi', titre: 'Personnes interrogées', mesure: { type: 'somme', champ: 'cibles_realisees' },
+  couleur: '#00838f', sousTexte: (n, lignes) => 'sur ' + lignes.reduce((t, r) => t + r.cibles, 0) + ' à interroger',
+  tendance: { lignes: evenements, dimension: { champ: 'jour' }, mesure: { type: 'somme', champ: 'cibles' } } });
+```
+
+- `sousTexte` : texte, ou fonction `(valeur, lignes, item)` → texte, affiché sous le chiffre (échappé) ; aussi pour chaque
+  entrée de `mesures`, pour un KPI à dimension (une fois par chiffre) et pour `StatsKit.indicateurs`.
+- `tendance` (KPI à un chiffre et `StatsKit.indicateurs`) : `dimension` (une valeur par clé, dans l'ordre des clés : des jours
+  `AAAA-MM-JJ` donnent l'ordre chronologique), `mesure` (sinon celle du KPI), `lignes` (sinon celles du KPI : ex. des événements
+  datés pour un KPI calculé sur des ménages), `cumul: true` (somme courante, mesure additive ; sinon pas de courbe),
+  `couleur` (sinon celle du KPI), `hauteur` (30 px). Sans axe ; un résumé « Évolution : 1 (2026-01-01) → 5 (2026-01-03) » pour
+  les lecteurs d'écran (texte `ariaTendance`).
 
 `StatsKit.indicateurs` (rangée de KPI, sans détail ni PNG) reste disponible :
 

@@ -14,7 +14,7 @@
  * API (window.StatsKit) :
  *   bloc(el, lignes, config)                → dessine un bloc (agrégation + graphique + détail au clic + infobulle + PNG) ;
  *                                             renvoie { el, items, maj(lignes, config?), ouvrirDetail(cle), fermerDetail(), exporterPng() }
- *   indicateurs(el, lignes, defs, options?) → tuiles d'indicateurs (KPI) : [{ libelle, mesure, suffixe?, decimales?, couleur? }]
+ *   indicateurs(el, lignes, defs, options?) → tuiles d'indicateurs (KPI) : [{ libelle, mesure, suffixe?, decimales?, couleur?, sousTexte?, tendance? }]
  *   dessiner(el, type, items, options?)     → primitive : dessine des items DÉJÀ préparés [{ cle, libelle, valeur, series?, info?, couleur? }]
  *   intervalles(valeurs, { intervalles?, pas? }) → classes contiguës [{ min, max, libelle }] d'un histogramme (bornes « rondes »)
  *   agreger(lignes, config)                 → items (fonction pure : groupement, mesure, tri, « top N + Autres », classes) ;
@@ -48,6 +48,9 @@
  *                libelle? }] (à partir de cette valeur, cette couleur), cible (objectif) ; decimales, suffixe, format comme un KPI
  *   kpi        : mesure → un chiffre ; + dimension → un chiffre par valeur (top N) ; ou mesures: [{ libelle, mesure, decimales?,
  *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
+ *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
+ *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? } → mini-courbe sous un chiffre seul (une valeur
+ *                par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante, mesure additive)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
@@ -82,6 +85,7 @@
  *                fonction(n, texte) }]
  *   niveaux    : [dimension, dimension, …]   (Sankey : une colonne par dimension)
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
+ *                cumul: true → somme courante dans l'ordre de l'axe (mesure additive ; par série ; item.increment garde la valeur propre)
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
@@ -97,7 +101,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.10.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
+  var VERSION = '0.11.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
@@ -156,6 +160,7 @@
     lignesMesure: 'Lignes', totalTable: 'Total', ariaTable: 'Tableau', ariaCroise: 'Tableau croisé', trier: 'Trier par « {c} »',
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
     altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
+    ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
@@ -888,6 +893,20 @@
       }
       if (ligne) it.valeur2 = calculer(it.lignes, ligne);
     });
+    // cumul (lignes, aires ; mesure additive, vérifiée par le bloc) : somme courante dans l'ordre de l'axe ; une valeur absente
+    // compte pour 0 (la courbe reste au niveau atteint). La valeur propre au point reste dans it.increment (et it.seriesIncrement).
+    if (cfg.cumul && (cfg.type === 'lignes' || cfg.type === 'aires')) {
+      var s = 0, sS = dico();
+      items.forEach(function (it) {
+        it.increment = it.valeur; s += it.valeur == null ? 0 : it.valeur; it.valeur = s;
+        if (it.series) {
+          it.seriesIncrement = it.series; it.series = dico();
+          Object.keys(it.seriesIncrement).forEach(function (k) {
+            var v = it.seriesIncrement[k]; sS[k] = (sS[k] || 0) + (v == null ? 0 : v); it.series[k] = sS[k];
+          });
+        }
+      });
+    }
     return items;
   }
   // S (facultatif, nuage et bulles) : séries de la configuration ; la couleur suit alors la série, la dimension reste rappelée (p.d).
@@ -2174,12 +2193,14 @@
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
     var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
-    var chiffre = function (it, lib, t) {
+    // sous : définition qui porte sousTexte (le bloc, ou une entrée de « mesures ») ; tendance : mini-courbe (un seul chiffre)
+    var chiffre = function (it, lib, t, sous, tendance) {
       t = t || txt;
       var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib ? '' : cf.info, it.info].filter(Boolean).join('\n');
       return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
         + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
-        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + '</div>';
+        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
+        + (tendance || '') + '</div>';
     };
     if (Array.isArray(cf.mesures) && cf.mesures.length) {
       var its = cf.mesures.map(function (d, i) {
@@ -2188,17 +2209,58 @@
         return it;
       });
       return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>'
-        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i])); }).join('') + '</div>' };
+        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i]), cf.mesures[i]); }).join('') + '</div>' };
     }
     if (!cf.dimension) {
       var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
       if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
-      return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>' + chiffre(it, false) + '</div>' };
+      return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>'
+        + chiffre(it, false, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '') + '</div>' };
     }
     var items = agreger(x.lignes, cf, C);
     if (!items.length) return { items: [], html: htmlVide(o) };
     return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>'
       + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
+  }
+
+  // Texte visible sous le chiffre d'un KPI : sousTexte = texte, ou fonction(valeur, lignes, item) → texte (rien si vide).
+  function htmlSousTexte(d, valeur, lignes, it) {
+    var st = d && d.sousTexte, txt = typeof st === 'function' ? st(valeur, lignes || [], it) : st;
+    return txt == null || txt === '' ? '' : '<div class="sk-kpi-sous">' + esc(String(txt)) + '</div>';
+  }
+  // Points d'une TENDANCE (pure) : la mesure par valeur de tendance.dimension, dans l'ordre des clés (des jours AAAA-MM-JJ : l'ordre
+  // chronologique), sur tendance.lignes ou, à défaut, les lignes du KPI ; mesure : tendance.mesure, à défaut celle du KPI ;
+  // cumul: true → somme courante (mesure additive). → [{ cle, libelle, valeur }] (valeur null = aucune donnée, comptée 0 en cumul).
+  function pointsTendance(td, lignes, mesureKpi, C) {
+    var L = Array.isArray(td.lignes) ? td.lignes : lignes || [], m = td.mesure || mesureKpi || { type: 'compte' };
+    if (!td.dimension || (td.cumul && !additive(m))) return [];
+    var items = agreger(L, { dimension: Object.assign({ ordre: 'cle' }, td.dimension, { top: null, autres: false }), mesure: m }, C), s = 0;
+    return items.map(function (it) {
+      var v = it.valeur;
+      if (td.cumul) { s += v == null ? 0 : v; v = s; }
+      return { cle: it.cle, libelle: it.libelle, valeur: v };
+    });
+  }
+  // Mini-courbe sous un KPI : ligne + aire légère, sans axe (hauteur td.hauteur, 30 px) ; décorative pour la souris, résumée pour
+  // les lecteurs d'écran (« Évolution : de … à … »). Un seul point : trait plat.
+  function htmlTendance(td, lignes, mesureKpi, couleurKpi, C) {
+    var pts = pointsTendance(td, lignes, mesureKpi, C).filter(function (p) { return p.valeur != null; });
+    if (!pts.length) return '';
+    if (pts.length === 1) pts = [pts[0], pts[0]];
+    var vs = pts.map(function (p) { return p.valeur; }), min = Math.min(0, minListe(vs)), max = maxListe(vs);
+    if (max === min) max = min + 1;
+    var W = 100, H = num(td.hauteur) || 30, n = pts.length;
+    var xy = pts.map(function (p, i) { return [i / (n - 1) * W, H - 1 - (p.valeur - min) / (max - min) * (H - 2)]; });
+    var ligne = xy.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' ');
+    var y0 = (H - 1 - (0 - min) / (max - min) * (H - 2)).toFixed(2);
+    var coul = td.couleur || couleurKpi || 'var(--sk-kpi, currentColor)';
+    var fmt = texteMesure({ mesure: td.mesure || mesureKpi, decimales: td.decimales, suffixe: td.suffixe, format: td.format }, C);
+    var aria = C.T('ariaTendance').replace('{debut}', pts[0].libelle).replace('{fin}', pts[n - 1].libelle)
+      .replace('{v0}', fmt(pts[0].valeur)).replace('{v1}', fmt(pts[n - 1].valeur));
+    return '<svg class="sk-tendance" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(aria) + '"'
+      + ' style="height:' + H + 'px;--sk-tendance:' + esc(coul) + '">'
+      + '<polygon class="sk-tendance-aire" points="0,' + y0 + ' ' + ligne + ' ' + W + ',' + y0 + '"/>'
+      + '<polyline class="sk-tendance-ligne" points="' + ligne + '"/></svg>';
   }
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
@@ -2296,6 +2358,8 @@
       }
       // couches empilées
       if (cf.type === 'aires' && cf.series && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
+      // cumul (lignes, aires) : une somme courante n'a de sens que pour une mesure additive
+      if ((cf.type === 'lignes' || cf.type === 'aires') && cf.cumul && !additive(cf.mesure)) { refus(C.T('nonAdditif').replace('{m}', (cf.mesure || {}).type)); return; }
       var hi = cf.type === 'histogramme' && !cf.preparer ? cfgHistogramme(lignes, cf, C) : null, trop = hi && hi.dimension.classes.trop;
       if (trop) {
         var nb = function (x) { try { return x.toLocaleString(C.langue || 'fr', { maximumFractionDigits: 10 }); } catch (e) { return String(x); } };
@@ -2374,7 +2438,7 @@
   }
 
   // ── Tuiles d'indicateurs ─────────────────────────────────────────────────────
-  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle? }]
+  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance? }]
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
     el = elem(el); if (!el) return;
@@ -2387,7 +2451,8 @@
       var txt = n == null ? '—' : (typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''));
       var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : ''].filter(Boolean).join('\n');
       return '<div class="sk-kpi"' + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
-        + '<div class="sk-kpi-val">' + esc(txt) + '</div><div class="sk-kpi-lbl">' + esc(d.libelle) + '</div></div>';
+        + '<div class="sk-kpi-val">' + esc(txt) + '</div><div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>'
+        + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
     infobulle.attacher(el);
   }
