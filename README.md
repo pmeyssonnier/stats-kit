@@ -455,11 +455,11 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 
 `demo/index.html` (en ligne ou en double-clic, sans serveur) :
 
-- **Jeux fictifs** : A (population : tranches d'âge et de taille du ménage dérivées, libellés dans le dictionnaire du jeu ; heatmap âge × état civil, carte du monde des nationalités, table par nationalité, tableau croisé, jauge), B (ventes : dont une table, un tableau croisé région × canal et une jauge), C (indicateurs
+- **Jeux fictifs** : A (population : tranches d'âge et de taille du ménage dérivées, libellés dans le dictionnaire du jeu ; heatmap âge × état civil, carte du monde des nationalités, table par nationalité, tableau croisé, jauge, histogramme des âges), B (ventes : dont une table, un tableau croisé région × canal, une jauge et des barres empilées 100 % canal par région), C (indicateurs
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
-  barres et cartes de Belgique) et D (171 pays × 10 années, sous-continent déduit du code ISO3, sélecteur continent › sous-continent › pays : carte du monde, capitales, bulles PIB / espérance de vie /
-  population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
-  responsable, charge par phase).
+  barres et cartes de Belgique ; axes réglés : barres + ligne à deux axes titrés, revenu médian en € entre deux bornes) et D (171 pays × 10 années, sous-continent déduit du code ISO3, sélecteur continent › sous-continent › pays : carte du monde, capitales, bulles PIB / espérance de vie /
+  population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie, histogramme de l'espérance de vie en 2025) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
+  responsable, charge par phase, jauge de la charge réalisée sur la charge totale).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.

@@ -25,7 +25,7 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
       dates: [iso(d('2026-03-15')), iso(d('15/03/2026')), iso(d('2026-02', true)), iso(d('2026', true)), iso(d(46096)), d('n’importe'), d('2026-13-01')],
       tip: (g[0].querySelector('g.sk-clic[data-sk-tip]') || {}).getAttribute && g[0].querySelector('g.sk-clic').getAttribute('data-sk-tip') };
   });
-  A(ge.cartes === 5 && ge.n === 2 && ge.invalides.length === 0, 'jeu E : 5 tuiles dont 2 diagrammes de Gantt, toutes valides → ' + JSON.stringify(ge));
+  A(ge.cartes === 6 && ge.n === 2 && ge.invalides.length === 0, 'jeu E : 6 tuiles dont 2 diagrammes de Gantt et une jauge réalisé / potentiel, toutes valides → ' + JSON.stringify(ge));
   A(ge.rangs[0] === ge.taches && ge.rangs[1] === ge.resp && ge.barres[0] === ge.lignes && ge.barres[1] === ge.lignes,
     'Gantt : une rangée par tâche (ou par responsable), une barre par ligne (comité mensuel = plusieurs barres sur une rangée)');
   A(ge.auj[0] && !ge.auj[1] && ge.premier === 'Ateliers de besoins' && /phase : Cadrage/.test(ge.tip) && /Avancement : 100 %/.test(ge.tip)
@@ -84,7 +84,7 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
       tip: c.querySelector('svg.sk-gantt g[data-sk-tip]').getAttribute('data-sk-tip').split('\n')[1] }; });
   A(fg.deb === 'debut' && fg.fin === 'fin' && fg.av === 'avancement' && fg.vis && fg.cache && fg.etiq === 'Nom de chaque barre',
     'formulaire Gantt : champs début / fin / avancement devinés et affichés, « Nom de chaque barre » proposé, mesure masquée → ' + JSON.stringify(fg));
-  A(fn.n === 10 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true
+  A(fn.n === 11 && fn.type === 'gantt' && fn.titre === 'Planning par responsable' && fn.deb === 'debut' && fn.fin === 'fin' && fn.auj === true
     && fn.rangs === 6 && fn.etiq === 'tache'
     && /\S/.test(fn.tip) && !/^phase/.test(fn.tip),
       'formulaire Gantt : tuile créée (6 rangées, une par responsable, trait du jour, nom de la tâche sur chaque barre) → ' + JSON.stringify(fn));

@@ -13,7 +13,7 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   await choisirJeu(p, 'B');
   // Graphiques d'abord, seuls : les tuiles KPI sont mises de côté (rétablies plus bas)
   await p.evaluate(() => { const c = window.Demo.courant(); window.__kpi = c.tuiles.filter(t => t.type === 'kpi');
-    c.tuiles = c.tuiles.filter(t => t.type !== 'kpi'); window.Demo.choisir(c); });
+    c.tuiles = c.tuiles.filter(t => t.type !== 'kpi' && t.titre !== 'Canaux par région'); window.Demo.choisir(c); });   // 8 graphiques
   // En-tête de chaque tuile : ⠿ déplacer à gauche du titre, un seul « ⋯ » à droite (menu des actions) — hors de l'image exportée ; plus de pied de carte
   const ico = await p.evaluate(() => { const c = document.querySelector('#grille .carte'), t = c.querySelector('.sk-entete'),
     vis = e => e.getBoundingClientRect().width > 0;
