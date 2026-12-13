@@ -239,6 +239,8 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 
 /* KPI : texte sous le chiffre (sousTexte) et mini-courbe (tendance) */
 .sk-kpi-item > .sk-kpi-lbl:first-child, .sk-kpi > .sk-kpi-lbl:first-child { margin: 0 0 2px; }   /* libellé « dessus » (positionLibelle) */
+/* chiffreEnCouleur : chiffre de la couleur du liseré (une couleur propre à une mesure, style en ligne, reste prioritaire) */
+[data-sk-chiffre="couleur"] .sk-kpi-val { color: var(--sk-kpi, var(--sk-accent)); }
 .sk-kpi-sous { font-size: var(--sk-taille-1); color: var(--sk-encre-2); margin-top: 2px; line-height: 1.3; }
 .sk-tendance { display: block; width: 100%; margin-top: auto; padding-top: 6px; overflow: visible; }
 .sk-tendance-ligne { fill: none; stroke: var(--sk-tendance); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }

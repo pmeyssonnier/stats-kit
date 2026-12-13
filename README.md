@@ -404,6 +404,11 @@ d'un chiffre seul dans la tuile, sous le chiffre (l'en-tête ne garde que le bou
 plusieurs chiffres au-dessus d'eux. Aussi pour `StatsKit.indicateurs` (par indicateur, ou `options.positionLibelle` pour tous).
 Dans la démo : « Libellé : au-dessus / en dessous du chiffre » au formulaire d'un indicateur.
 
+**Chiffre en couleur** (0.12.0) : `chiffreEnCouleur: true` donne au chiffre la couleur du liseré (`couleur`, sinon l'accent). Une
+seule couleur par tuile ; elle passe par la variable CSS `--sk-kpi`, qu'une app peut ajuster (thème sombre). La couleur propre d'une
+entrée de `mesures` reste prioritaire. Aussi pour `StatsKit.indicateurs` (par indicateur, ou `options.chiffreEnCouleur`). Dans la
+démo : case « Chiffre en couleur ».
+
 **Texte sous le chiffre et mini-courbe** (0.11.0) :
 
 ```js

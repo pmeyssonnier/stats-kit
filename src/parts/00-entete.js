@@ -50,7 +50,7 @@
  *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
- *                haut ; plusieurs chiffres, libellés dessous) ;
+ *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
  *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? } → mini-courbe sous un chiffre seul (une valeur
  *                par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante, mesure additive)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;

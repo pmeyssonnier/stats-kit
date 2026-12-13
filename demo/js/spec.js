@@ -27,6 +27,7 @@
  *                                                                  max: { type, champ } : maximum calculé ; seuil { pourcent } : part
  *                                                                  de l'échelle ; pourcent?: true | 'texte' : « 83 % » sous la valeur)
  *     positionLibelle?: 'dessus' | 'dessous',                      (kpi : libellé au-dessus ou en dessous du chiffre)
+ *     chiffreEnCouleur?: boolean,                                   (kpi : chiffre de la couleur du liseré)
  *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur? }, (kpi à un chiffre : mini-courbe sous le chiffre)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
@@ -425,6 +426,7 @@
       if (t.positionLibelle != null && t.positionLibelle !== 'dessus' && t.positionLibelle !== 'dessous') {
         e.push('KPI : « positionLibelle », « dessus » ou « dessous » (place du libellé par rapport au chiffre).');
       }
+      if (t.chiffreEnCouleur != null && typeof t.chiffreEnCouleur !== 'boolean') e.push('KPI : « chiffreEnCouleur », true ou false (chiffre de la couleur du liseré).');
     } else if (t.type === 'table') {   // une ligne par valeur de la dimension (ou par combinaison des niveaux), une colonne par mesure
       if (t.niveaux != null) {
         if (!Array.isArray(t.niveaux) || !t.niveaux.length || t.niveaux.length > 4) e.push('Table : « niveaux » est une liste de 1 à 4 dimensions.');

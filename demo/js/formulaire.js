@@ -252,6 +252,9 @@
       { id: 'kCouleur', cle: 'couleur', multi: true,
         lire: function (k) { if ($('kCouleurMode').value === 'unique') k.couleur = couleurDe($('kCouleur')); },
         ecrire: function (k) { $('kCouleurMode').value = k.couleur ? 'unique' : ''; couleurVers($('kCouleur'), k.couleur); } },
+      { id: 'kChiffreCouleur', cle: 'chiffreEnCouleur',   // le chiffre prend aussi la couleur du liseré (toute la tuile)
+        lire: function (k) { if ($('kChiffreCouleur').checked) k.chiffreEnCouleur = true; },
+        ecrire: function (k) { $('kChiffreCouleur').checked = !!k.chiffreEnCouleur; } },
     ];
 
     function majFormulaire() {
@@ -463,7 +466,8 @@
     function remplirKpi(k) {
       // plusieurs mesures : les champs principaux montrent la 1ʳᵉ (et le titre de la tuile), les lignes « Autres indicateurs » la suite
       var multi = Array.isArray(k.mesures) && k.mesures.length,
-        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre, positionLibelle: k.positionLibelle }) : k, m = p.mesure || {};
+        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre,
+          positionLibelle: k.positionLibelle, chiffreEnCouleur: k.chiffreEnCouleur }) : k, m = p.mesure || {};
       CHAMPS_KPI.forEach(function (c) { c.ecrire(p); });
       $('kLibelle').value = multi ? k.mesures[0].libelle || '' : ''; remplirIndics(multi ? k.mesures.slice(1) : []);
       choisirValeur('kMesure', m.type || 'compte'); choisirValeur('kChamp', m.champ || ''); $('kValeur').value = m.valeur != null ? m.valeur : '';
@@ -498,7 +502,7 @@
     function fusionnerMulti(orig, k) {
       var r = copie(orig), om = Array.isArray(orig.mesures) ? orig.mesures : [orig];
       ['mesure', 'dimension', 'decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { delete r[c]; });
-      ['titre', 'filtre', 'infobulle', 'positionLibelle'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
+      ['titre', 'filtre', 'infobulle', 'positionLibelle', 'chiffreEnCouleur'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
       r.mesures = k.mesures.map(function (d, i) {
         var o = om[i] || {}, x = Object.assign({}, i === 0 ? {} : o, d);
         if (i === 0) ['decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { if (d[c] === undefined) delete x[c]; });   // champs principaux

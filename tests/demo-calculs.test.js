@@ -37,6 +37,9 @@ A(/Type inconnu/.test(S.erreurs({ type: 'camembert' }, cols)[0]), 'type inconnu 
 A(S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, positionLibelle: 'dessous' }, cols).length === 0
   && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, positionLibelle: 'gauche' }, cols).some(e => /positionLibelle/.test(e)),
   'KPI : positionLibelle « dessus » / « dessous » accepté, autre valeur refusée');
+A(S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, chiffreEnCouleur: true }, cols).length === 0
+  && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, chiffreEnCouleur: 'oui' }, cols).some(e => /chiffreEnCouleur/.test(e)),
+  'KPI : chiffreEnCouleur booléen accepté, autre valeur refusée');
 A(S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'region' }, cumul: true } }, cols).length === 0
   && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'regoin' } } }, cols).some(e => /absente/.test(e))
   && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, dimension: { champ: 'region' }, tendance: { dimension: { champ: 'region' } } }, cols).some(e => /chiffre seul/.test(e)),

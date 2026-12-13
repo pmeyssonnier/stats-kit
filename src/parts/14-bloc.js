@@ -26,13 +26,15 @@
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
   // valeur (top N, ordre, classes : comme des barres) ; ou PLUSIEURS mesures (mesures: [{ libelle, mesure, decimales?, suffixe?,
   // format?, couleur? }], sans dimension) rangées côte à côte, chacune avec son libellé, son format et la couleur de son chiffre.
-  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré), info (texte) et
+  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré ; aussi le chiffre avec
+  // chiffreEnCouleur: true), info (texte) et
   // infobulle (mesures). Avec un détail, le chiffre (ou chaque chiffre) est cliquable.
   function dessinKpi(x) {
     var cf = x.cf, C = x.C, o = x.o;
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
-    var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
+    // chiffreEnCouleur : le chiffre prend aussi la couleur du liseré (--sk-kpi ; défaut : encre du texte)
+    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '');
     // positionLibelle : 'dessus' | 'dessous' — place du libellé par rapport au chiffre. Défaut : un chiffre seul garde son libellé
     // en titre du bloc (au-dessus) ; plusieurs chiffres (mesures, dimension), chacun son libellé dessous. Un chiffre seul en 'dessous' :
     // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).

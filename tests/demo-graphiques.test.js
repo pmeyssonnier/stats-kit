@@ -451,6 +451,26 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(pl.dimDessus === 'lbl,val' && pl.multiDefaut === 'val,lbl', 'plusieurs chiffres : libellé dessous par défaut, « dessus » le place avant le chiffre');
   A(pl.ind.join(' | ') === 'val,lbl | lbl,val' && pl.indOpt === 'lbl,val', 'indicateurs() : positionLibelle par indicateur ou dans les options');
 
+  // ── StatsKit 0.12 : chiffre en couleur (chiffreEnCouleur) ──
+  const cc = await p.evaluate(() => {
+    const L = [{ v: 10 }, { v: 5 }];
+    const mk = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; };
+    const coul = (d, s) => getComputedStyle(d.querySelector(s || '.sk-kpi-val')).color;
+    let d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', mesure: { type: 'somme', champ: 'v' }, couleur: 'rgb(200, 0, 0)' });
+    const defaut = coul(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', mesure: { type: 'somme', champ: 'v' }, couleur: 'rgb(200, 0, 0)', chiffreEnCouleur: true });
+    const actif = coul(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', couleur: 'rgb(200, 0, 0)', chiffreEnCouleur: true,
+      mesures: [{ libelle: 'a', mesure: { type: 'compte' } }, { libelle: 'b', mesure: { type: 'compte' }, couleur: 'rgb(0, 0, 200)' }] });
+    const multi = [...d.querySelectorAll('.sk-kpi-val')].map(e => getComputedStyle(e).color); d.remove();
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'x', mesure: { type: 'compte' }, couleur: 'rgb(0, 128, 0)' }], { chiffreEnCouleur: true });
+    const ind = coul(d); d.remove();
+    return { defaut, actif, multi, ind };
+  });
+  A(cc.defaut !== 'rgb(200, 0, 0)' && cc.actif === 'rgb(200, 0, 0)', 'chiffreEnCouleur : chiffre de la couleur du liseré (défaut inchangé) → ' + JSON.stringify(cc));
+  A(cc.multi[0] === 'rgb(200, 0, 0)' && cc.multi[1] === 'rgb(0, 0, 200)', 'chiffreEnCouleur avec mesures : la couleur propre d’une mesure reste prioritaire');
+  A(cc.ind === 'rgb(0, 128, 0)', 'indicateurs() : chiffreEnCouleur en option');
+
   // ── StatsKit : table, tableau croisé, jauge ──
   const nt = await p.evaluate(() => {
     const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' },

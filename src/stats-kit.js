@@ -50,7 +50,7 @@
  *                suffixe?, format?, couleur? }] → plusieurs chiffres côte à côte ; decimales, suffixe, format(n), couleur (liseré), info
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
- *                haut ; plusieurs chiffres, libellés dessous) ;
+ *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
  *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? } → mini-courbe sous un chiffre seul (une valeur
  *                par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante, mesure additive)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
@@ -2188,13 +2188,15 @@
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
   // valeur (top N, ordre, classes : comme des barres) ; ou PLUSIEURS mesures (mesures: [{ libelle, mesure, decimales?, suffixe?,
   // format?, couleur? }], sans dimension) rangées côte à côte, chacune avec son libellé, son format et la couleur de son chiffre.
-  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré), info (texte) et
+  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré ; aussi le chiffre avec
+  // chiffreEnCouleur: true), info (texte) et
   // infobulle (mesures). Avec un détail, le chiffre (ou chaque chiffre) est cliquable.
   function dessinKpi(x) {
     var cf = x.cf, C = x.C, o = x.o;
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
-    var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
+    // chiffreEnCouleur : le chiffre prend aussi la couleur du liseré (--sk-kpi ; défaut : encre du texte)
+    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '');
     // positionLibelle : 'dessus' | 'dessous' — place du libellé par rapport au chiffre. Défaut : un chiffre seul garde son libellé
     // en titre du bloc (au-dessus) ; plusieurs chiffres (mesures, dimension), chacun son libellé dessous. Un chiffre seul en 'dessous' :
     // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).
@@ -2450,8 +2452,9 @@
   }
 
   // ── Tuiles d'indicateurs ─────────────────────────────────────────────────────
-  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance?, positionLibelle? }]
-  // options.positionLibelle : 'dessus' | 'dessous' (défaut) pour tous les indicateurs.
+  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance?, positionLibelle?,
+  //   chiffreEnCouleur? }]
+  // options.positionLibelle : 'dessus' | 'dessous' (défaut) pour tous les indicateurs ; options.chiffreEnCouleur : chiffres en couleur.
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
     el = elem(el); if (!el) return;
@@ -2465,7 +2468,8 @@
       var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : ''].filter(Boolean).join('\n');
       // libellé au-dessus ou en dessous du chiffre (défaut : dessous) : positionLibelle de l'indicateur, sinon des options
       var dessus = (d.positionLibelle || (options || {}).positionLibelle) === 'dessus', lbl = '<div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>';
-      return '<div class="sk-kpi"' + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
+      var enCouleur = d.chiffreEnCouleur != null ? d.chiffreEnCouleur : (options || {}).chiffreEnCouleur;
+      return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
         + (dessus ? lbl : '') + '<div class="sk-kpi-val">' + esc(txt) + '</div>' + (dessus ? '' : lbl)
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
