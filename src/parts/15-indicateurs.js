@@ -1,5 +1,6 @@
   // ── Tuiles d'indicateurs ─────────────────────────────────────────────────────
-  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance? }]
+  // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance?, positionLibelle? }]
+  // options.positionLibelle : 'dessus' | 'dessous' (défaut) pour tous les indicateurs.
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
     el = elem(el); if (!el) return;
@@ -11,8 +12,10 @@
       var dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
       var txt = n == null ? '—' : (typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''));
       var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : ''].filter(Boolean).join('\n');
+      // libellé au-dessus ou en dessous du chiffre (défaut : dessous) : positionLibelle de l'indicateur, sinon des options
+      var dessus = (d.positionLibelle || (options || {}).positionLibelle) === 'dessus', lbl = '<div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>';
       return '<div class="sk-kpi"' + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
-        + '<div class="sk-kpi-val">' + esc(txt) + '</div><div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>'
+        + (dessus ? lbl : '') + '<div class="sk-kpi-val">' + esc(txt) + '</div>' + (dessus ? '' : lbl)
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
     infobulle.attacher(el);

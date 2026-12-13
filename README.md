@@ -398,6 +398,12 @@ StatsKit.bloc('ages', lignes, { type: 'kpi', titre: 'Âges', mesures: [
 Toute mesure (dont `part`, `min`, `max`) ; `decimales`, `suffixe` ou `format(n)` ; `couleur` (liseré du bloc) ; `info` (texte au
 survol) et `infobulle` (mesures calculées sur les lignes) ; `detail` (clic sur un chiffre) ; bouton ⬇ PNG comme tout bloc.
 
+**Place du libellé** (0.12.0) : `positionLibelle: 'dessus' | 'dessous'`. Par défaut, un KPI à un chiffre a son libellé en titre du
+bloc (au-dessus) et un KPI à plusieurs chiffres (mesures, dimension) a ses libellés sous les chiffres. `'dessous'` place le titre
+d'un chiffre seul dans la tuile, sous le chiffre (l'en-tête ne garde que le bouton ⬇ PNG) ; `'dessus'` place les libellés de
+plusieurs chiffres au-dessus d'eux. Aussi pour `StatsKit.indicateurs` (par indicateur, ou `options.positionLibelle` pour tous).
+Dans la démo : « Libellé : au-dessus / en dessous du chiffre » au formulaire d'un indicateur.
+
 **Texte sous le chiffre et mini-courbe** (0.11.0) :
 
 ```js
@@ -413,7 +419,8 @@ StatsKit.bloc('interroges', menages, { type: 'kpi', titre: 'Personnes interrogé
   `AAAA-MM-JJ` donnent l'ordre chronologique), `mesure` (sinon celle du KPI), `lignes` (sinon celles du KPI : ex. des événements
   datés pour un KPI calculé sur des ménages), `cumul: true` (somme courante, mesure additive ; sinon pas de courbe),
   `couleur` (sinon celle du KPI), `hauteur` (30 px). Sans axe ; un résumé « Évolution : 1 (2026-01-01) → 5 (2026-01-03) » pour
-  les lecteurs d'écran (texte `ariaTendance`).
+  les lecteurs d'écran (texte `ariaTendance`). Mini-courbe facultative : sans `tendance`, pas de courbe. Dans la démo (0.12.0) : « Mini-courbe par
+  [colonne] » et « … cumulée » au formulaire d'un indicateur à un chiffre.
 
 `StatsKit.indicateurs` (rangée de KPI, sans détail ni PNG) reste disponible :
 

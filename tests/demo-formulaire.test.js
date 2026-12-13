@@ -285,6 +285,28 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     && kc.couleur === '#00897b' && kc.infobulle.length === 1,
     'KPI compte « une fois par client » modifié au formulaire : distinct, couleur et infobulle gardés → ' + JSON.stringify(kc));
 
+  // KPI : place du libellé (« Libellé : en dessous du chiffre ») → positionLibelle dans la configuration, libellé dans la tuile sous le chiffre
+  await p.click('#btnAjout'); await p.click('#mAjoutKpi');
+  await p.fill('#kTitre', 'Commandes'); await p.selectOption('#kPosLibelle', 'dessous');
+  // mini-courbe : la 1ʳᵉ colonne proposée, cumulée
+  const colTend = await p.evaluate(() => [...document.getElementById('kTendance').options].map(o => o.value).find(v => v));
+  await p.selectOption('#kTendance', colTend); await p.check('#kTendCumul'); await p.click('#fValider');
+  const kl = await p.evaluate(() => { const l = window.Demo.courant().tuiles, c = document.querySelector('#grille .carte[data-k="' + (l.length - 1) + '"]');
+    const it = c.querySelector('.sk-kpi-item'), enfants = [...it.children].map(e => e.className);
+    return { pos: l[l.length - 1].positionLibelle, ordre: enfants.slice(0, 2).join(','), lbl: (it.querySelector('.sk-kpi-lbl') || {}).textContent,
+      titreEntete: (c.querySelector('.sk-titre') || { textContent: '' }).textContent, tend: l[l.length - 1].tendance, courbe: !!c.querySelector('svg.sk-tendance') }; });
+  A(kl.pos === 'dessous' && kl.ordre === 'sk-kpi-val,sk-kpi-lbl' && kl.lbl === 'Commandes' && kl.titreEntete === '',
+    'KPI « Libellé : en dessous » : positionLibelle « dessous » dans le JSON, libellé sous le chiffre, plus dans l’en-tête → ' + JSON.stringify(kl));
+  await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.length - 1), 'modifier');
+  A(kl.tend && kl.tend.dimension.champ === colTend && kl.tend.cumul === true && kl.courbe,
+    'KPI « Mini-courbe par » ' + colTend + ', cumulée : tendance dans le JSON, mini-courbe sous le chiffre → ' + JSON.stringify(kl.tend));
+  A(await p.inputValue('#kPosLibelle') === 'dessous' && await p.inputValue('#kTendance') === colTend && await p.isChecked('#kTendCumul'),
+    'KPI relu au formulaire : « Libellé » en dessous, mini-courbe et « cumulée » retrouvées');
+  await p.selectOption('#kTendance', ''); await p.click('#fValider');
+  A(!(await p.evaluate(() => { const l = window.Demo.courant().tuiles; return 'tendance' in l[l.length - 1]; })), 'mini-courbe retirée (« aucune ») : plus de « tendance » dans le JSON');
+  await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.length - 1), 'modifier');
+  await p.click('#fValider');
+
   // KPI « un chiffre par » : dimension et top N au formulaire
   await p.click('#btnAjout'); await p.click('#mAjoutKpi');
   const topCache = await p.isHidden('#kTop');

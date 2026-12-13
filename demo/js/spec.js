@@ -26,6 +26,8 @@
  *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI ;
  *                                                                  max: { type, champ } : maximum calculé ; seuil { pourcent } : part
  *                                                                  de l'échelle ; pourcent?: true | 'texte' : « 83 % » sous la valeur)
+ *     positionLibelle?: 'dessus' | 'dessous',                      (kpi : libellé au-dessus ou en dessous du chiffre)
+ *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur? }, (kpi à un chiffre : mini-courbe sous le chiffre)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
@@ -411,6 +413,18 @@
         if (t.dimension != null) e.push('KPI à plusieurs mesures : sans dimension (retirez « dimension » ou gardez une seule mesure).');
       } else if (t.mesure == null) e.push('KPI : la mesure manque (mesure: { type, champ }, ou mesures: [{ libelle, mesure }]).');
       if (t.dimension != null && t.mesures == null) erreursDimension(t.dimension, 'Dimension (un chiffre par valeur)', e, cols);
+      if (t.tendance != null) {   // mini-courbe : un chiffre seul ; une colonne existante ; cumul d'une mesure additive
+        var td = t.tendance;
+        if (!objet(td) || !objet(td.dimension)) e.push('KPI : « tendance », { dimension: { champ }, cumul?: true }.');
+        else {
+          if (t.mesures != null || t.dimension != null) e.push('KPI : la mini-courbe (« tendance ») ne s’affiche que sous un chiffre seul (sans « mesures » ni « dimension »).');
+          erreursDimension(td.dimension, 'Mini-courbe (tendance)', e, cols);
+          if (td.cumul != null && typeof td.cumul !== 'boolean') e.push('KPI : « tendance.cumul », true ou false.');
+        }
+      }
+      if (t.positionLibelle != null && t.positionLibelle !== 'dessus' && t.positionLibelle !== 'dessous') {
+        e.push('KPI : « positionLibelle », « dessus » ou « dessous » (place du libellé par rapport au chiffre).');
+      }
     } else if (t.type === 'table') {   // une ligne par valeur de la dimension (ou par combinaison des niveaux), une colonne par mesure
       if (t.niveaux != null) {
         if (!Array.isArray(t.niveaux) || !t.niveaux.length || t.niveaux.length > 4) e.push('Table : « niveaux » est une liste de 1 à 4 dimensions.');

@@ -5,6 +5,23 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.12.0] — 2026-12-14
+
+Version des indicateurs, compatible avec la 0.11.0 (seulement des ajouts) : la place du libellé d'un KPI se règle, et la démo
+règle au formulaire la place du libellé et la mini-courbe d'un indicateur.
+
+Nouveauté de l'API : `positionLibelle` (KPI, `StatsKit.indicateurs`).
+
+### Ajouté
+- KPI : `positionLibelle: 'dessus' | 'dessous'` — libellé au-dessus ou en dessous du chiffre. Défaut inchangé (un chiffre seul : titre
+  en haut ; plusieurs chiffres : libellés dessous). Un chiffre seul en « dessous » : le titre passe dans la tuile, sous le chiffre
+  (avant le texte de détail), l'en-tête ne garde que le bouton PNG. Aussi dans `StatsKit.indicateurs` (par indicateur ou en option).
+- Démo, formulaire d'un indicateur : « Libellé » (par défaut, au-dessus, en dessous) et « Mini-courbe par [colonne] » avec
+  « … cumulée » (un chiffre seul) ; validation (`positionLibelle`, `tendance` : colonne existante, chiffre seul) ; une modification
+  garde les réglages de la mini-courbe écrits dans le JSON (mesure, couleur, hauteur) si la colonne est la même.
+- Tests : `demo-graphiques` (place du libellé, tous les cas), `demo-formulaire` (libellé, mini-courbe cumulée, relecture, retrait),
+  `demo-calculs` (validation).
+
 ## [0.11.0] — 2026-12-13
 
 Version des indicateurs, compatible avec la 0.10.0 (seulement des ajouts à l'API) : un KPI peut afficher une ligne de texte sous
