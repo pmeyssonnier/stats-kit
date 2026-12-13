@@ -26,20 +26,28 @@
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
   // valeur (top N, ordre, classes : comme des barres) ; ou PLUSIEURS mesures (mesures: [{ libelle, mesure, decimales?, suffixe?,
   // format?, couleur? }], sans dimension) rangées côte à côte, chacune avec son libellé, son format et la couleur de son chiffre.
-  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré), info (texte) et
+  // Toute mesure (part d'une valeur, min, max compris) ; decimales, suffixe ou format(n), couleur (liseré ; aussi le chiffre avec
+  // chiffreEnCouleur: true), info (texte) et
   // infobulle (mesures). Avec un détail, le chiffre (ou chaque chiffre) est cliquable.
   function dessinKpi(x) {
     var cf = x.cf, C = x.C, o = x.o;
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
-    var style = cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '';
+    // chiffreEnCouleur : le chiffre prend aussi la couleur du liseré (--sk-kpi ; défaut : encre du texte)
+    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '');
+    // positionLibelle : 'dessus' | 'dessous' — place du libellé par rapport au chiffre. Défaut : un chiffre seul garde son libellé
+    // en titre du bloc (au-dessus) ; plusieurs chiffres (mesures, dimension), chacun son libellé dessous. Un chiffre seul en 'dessous' :
+    // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).
+    var pos = cf.positionLibelle === 'dessus' || cf.positionLibelle === 'dessous' ? cf.positionLibelle : null;
     // sous : définition qui porte sousTexte (le bloc, ou une entrée de « mesures ») ; tendance : mini-courbe (un seul chiffre)
     var chiffre = function (it, lib, t, sous, tendance) {
       t = t || txt;
-      var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib ? '' : cf.info, it.info].filter(Boolean).join('\n');
-      return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
+      var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib && it.cle !== 'kpi' ? '' : cf.info, it.info].filter(Boolean).join('\n');
+      var lbl = lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '', dessus = lib && pos === 'dessus';
+      return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + (dessus ? ' sk-lbl-dessus' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
+        + (dessus ? lbl : '')
         + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
-        + (lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '') + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
+        + (dessus ? '' : lbl) + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
         + (tendance || '') + '</div>';
     };
     if (Array.isArray(cf.mesures) && cf.mesures.length) {
@@ -55,7 +63,8 @@
       var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
       if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
       return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>'
-        + chiffre(it, false, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '') + '</div>' };
+        + chiffre(it, pos === 'dessous' && !!it.libelle, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '')
+        + '</div>' };
     }
     var items = agreger(x.lignes, cf, C);
     if (!items.length) return { items: [], html: htmlVide(o) };
@@ -120,7 +129,10 @@
       C = contexte(cfg);
       var png = cfg.exportPng != null ? cfg.exportPng : !!cfg.titre;
       el.classList.add('sk-bloc');
-      el.innerHTML = (cfg.titre || png ? '<div class="sk-entete"><div class="sk-titre">' + esc(cfg.titre || '') + '</div>'
+      // KPI à un chiffre, libellé « dessous » : le titre est dans la tuile, sous le chiffre (dessinKpi) — pas dans l'en-tête
+      var titreDansKpi = cfg.type === 'kpi' && cfg.positionLibelle === 'dessous' && !cfg.dimension && !(Array.isArray(cfg.mesures) && cfg.mesures.length);
+      var titre = titreDansKpi ? '' : cfg.titre;
+      el.innerHTML = (titre || png ? '<div class="sk-entete"><div class="sk-titre">' + esc(titre || '') + '</div>'
           + (png ? '<button type="button" class="sk-png" title="' + esc(C.T('exporter')) + '" aria-label="' + esc(C.T('exporter'))
             + '">⬇</button>' : '') + '</div>' : '')
         + (cfg.sousTitre ? '<div class="sk-sous-titre">' + esc(cfg.sousTitre) + '</div>' : '')

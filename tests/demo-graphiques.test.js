@@ -422,6 +422,55 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(tc.cs === '1,0 1,4 3,7', 'aires cumul par série : chaque couche cumule ses propres valeurs → ' + tc.cs);
   A(/incompatible/.test(tc.refus), 'cumul d\'une moyenne : refusé (mesure non additive) → ' + tc.refus);
 
+  // ── StatsKit 0.12 : place du libellé (positionLibelle) ──
+  const pl = await p.evaluate(() => {
+    const L = [{ r: 'N', v: 10 }, { r: 'S', v: 5 }];
+    const mk = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; };
+    const ordre = d => [...d.querySelector('.sk-kpi-item').children].map(e => e.className.replace('sk-kpi-', '')).join(',');
+    let d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'Total', mesure: { type: 'somme', champ: 'v' }, sousTexte: 's' });
+    const defaut = { ordre: ordre(d), titre: d.querySelector('.sk-titre').textContent }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'Total', mesure: { type: 'somme', champ: 'v' }, sousTexte: 's', positionLibelle: 'dessous', info: 'i' });
+    const dessous = { ordre: ordre(d), entete: d.querySelector('.sk-titre') ? d.querySelector('.sk-titre').textContent : null,
+      tip: d.querySelector('.sk-kpi-item').getAttribute('data-sk-tip') }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'Total', exportPng: true, mesure: { type: 'somme', champ: 'v' }, positionLibelle: 'dessous' });
+    const png = { png: !!d.querySelector('.sk-png'), titre: d.querySelector('.sk-titre').textContent }; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'Par r', mesure: { type: 'somme', champ: 'v' }, dimension: { champ: 'r' }, positionLibelle: 'dessus' });
+    const dimDessus = ordre(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'M', mesures: [{ libelle: 'a', mesure: { type: 'min', champ: 'v' } }] });
+    const multiDefaut = ordre(d); d.remove();
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'x', mesure: { type: 'compte' } }, { libelle: 'y', mesure: { type: 'compte' }, positionLibelle: 'dessus' }]);
+    const ind = [...d.querySelectorAll('.sk-kpi')].map(k => [...k.children].map(e => e.className.replace('sk-kpi-', '')).join(',')); d.remove();
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'x', mesure: { type: 'compte' } }], { positionLibelle: 'dessus' });
+    const indOpt = [...d.querySelector('.sk-kpi').children].map(e => e.className.replace('sk-kpi-', '')).join(','); d.remove();
+    return { defaut, dessous, png, dimDessus, multiDefaut, ind, indOpt };
+  });
+  A(pl.defaut.ordre === 'val,sous' && pl.defaut.titre === 'Total', 'KPI à un chiffre, par défaut : libellé en titre (au-dessus) → ' + JSON.stringify(pl.defaut));
+  A(pl.dessous.ordre === 'val,lbl,sous' && !pl.dessous.entete && /Total/.test(pl.dessous.tip) && /i/.test(pl.dessous.tip),
+    'positionLibelle « dessous » : libellé sous le chiffre (avant le texte de détail), en-tête sans titre ; infobulle gardée → ' + JSON.stringify(pl.dessous));
+  A(pl.png.png && pl.png.titre === '', '« dessous » avec export PNG : bouton gardé, en-tête sans titre');
+  A(pl.dimDessus === 'lbl,val' && pl.multiDefaut === 'val,lbl', 'plusieurs chiffres : libellé dessous par défaut, « dessus » le place avant le chiffre');
+  A(pl.ind.join(' | ') === 'val,lbl | lbl,val' && pl.indOpt === 'lbl,val', 'indicateurs() : positionLibelle par indicateur ou dans les options');
+
+  // ── StatsKit 0.12 : chiffre en couleur (chiffreEnCouleur) ──
+  const cc = await p.evaluate(() => {
+    const L = [{ v: 10 }, { v: 5 }];
+    const mk = () => { const d = document.createElement('div'); document.body.appendChild(d); return d; };
+    const coul = (d, s) => getComputedStyle(d.querySelector(s || '.sk-kpi-val')).color;
+    let d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', mesure: { type: 'somme', champ: 'v' }, couleur: 'rgb(200, 0, 0)' });
+    const defaut = coul(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', mesure: { type: 'somme', champ: 'v' }, couleur: 'rgb(200, 0, 0)', chiffreEnCouleur: true });
+    const actif = coul(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'T', couleur: 'rgb(200, 0, 0)', chiffreEnCouleur: true,
+      mesures: [{ libelle: 'a', mesure: { type: 'compte' } }, { libelle: 'b', mesure: { type: 'compte' }, couleur: 'rgb(0, 0, 200)' }] });
+    const multi = [...d.querySelectorAll('.sk-kpi-val')].map(e => getComputedStyle(e).color); d.remove();
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'x', mesure: { type: 'compte' }, couleur: 'rgb(0, 128, 0)' }], { chiffreEnCouleur: true });
+    const ind = coul(d); d.remove();
+    return { defaut, actif, multi, ind };
+  });
+  A(cc.defaut !== 'rgb(200, 0, 0)' && cc.actif === 'rgb(200, 0, 0)', 'chiffreEnCouleur : chiffre de la couleur du liseré (défaut inchangé) → ' + JSON.stringify(cc));
+  A(cc.multi[0] === 'rgb(200, 0, 0)' && cc.multi[1] === 'rgb(0, 0, 200)', 'chiffreEnCouleur avec mesures : la couleur propre d’une mesure reste prioritaire');
+  A(cc.ind === 'rgb(0, 128, 0)', 'indicateurs() : chiffreEnCouleur en option');
+
   // ── StatsKit : table, tableau croisé, jauge ──
   const nt = await p.evaluate(() => {
     const L = [{ r: 'N', c: 'web', v: 10, s: 'M' }, { r: 'N', c: 'mag', v: 30, s: 'F' }, { r: 'S', c: 'web', v: 5, s: 'F' },

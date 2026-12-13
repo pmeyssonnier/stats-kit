@@ -94,6 +94,9 @@
       var multi = !!$('kAutres').querySelector('.indic-ligne');   // plusieurs indicateurs : libellé du 1ᵉʳ ; ni dimension ni top
       $('kLibelle').closest('label').hidden = !multi;
       $('kDim').closest('label').hidden = multi; if (multi) $('kTop').closest('label').hidden = true;
+      // mini-courbe : un chiffre seul (ni plusieurs indicateurs ni « un chiffre par ») ; « cumulée » si une colonne est choisie
+      var unSeul = !multi && !$('kDim').value;
+      $('kTendance').closest('label').hidden = !unSeul; $('kTendCumul').closest('label').hidden = !unSeul || !$('kTendance').value;
       $('kChamp').closest('label').hidden = $('kMesure').value === 'compte';
       var cDim = ana().find(function (c) { return c.nom === $('fDim').value; }) || {};
       if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
@@ -241,9 +244,17 @@
         lire: function (k) { var suf = $('kSuffixe').value; if (suf.trim()) k.suffixe = ' ' + suf.trim(); },
         ecrire: function (k) { $('kSuffixe').value = k.suffixe ? k.suffixe.replace(/^ /, '') : ''; } },
       Object.assign(choix('kFormat', 'format'), { multi: true }),
+      choix('kPosLibelle', 'positionLibelle'),   // libellé au-dessus / en dessous du chiffre (toute la tuile)
+      { id: 'kTendance', cle: 'tendance',   // mini-courbe sous le chiffre : une valeur par clé de la colonne (des dates : ordre chronologique)
+        lire: function (k) { if ($('kTendance').value && !k.mesures && !k.dimension) { k.tendance = { dimension: { champ: $('kTendance').value } };
+          if ($('kTendCumul').checked) k.tendance.cumul = true; } },
+        ecrire: function (k) { var td = k.tendance; choisirValeur('kTendance', td && td.dimension ? td.dimension.champ : ''); $('kTendCumul').checked = !!(td && td.cumul); } },
       { id: 'kCouleur', cle: 'couleur', multi: true,
         lire: function (k) { if ($('kCouleurMode').value === 'unique') k.couleur = couleurDe($('kCouleur')); },
         ecrire: function (k) { $('kCouleurMode').value = k.couleur ? 'unique' : ''; couleurVers($('kCouleur'), k.couleur); } },
+      { id: 'kChiffreCouleur', cle: 'chiffreEnCouleur',   // le chiffre prend aussi la couleur du liseré (toute la tuile)
+        lire: function (k) { if ($('kChiffreCouleur').checked) k.chiffreEnCouleur = true; },
+        ecrire: function (k) { $('kChiffreCouleur').checked = !!k.chiffreEnCouleur; } },
     ];
 
     function majFormulaire() {
@@ -281,6 +292,7 @@
       $('fDim2').innerHTML = options(utiles, '(aucune)');
       $('kChamp').innerHTML = options(utiles, '—');
       $('kDim').innerHTML = options(utiles, '(aucune : un seul chiffre)');
+      $('kTendance').innerHTML = options(utiles, '(aucune)');
       $('kFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal(null, 'k');
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
@@ -454,7 +466,8 @@
     function remplirKpi(k) {
       // plusieurs mesures : les champs principaux montrent la 1ʳᵉ (et le titre de la tuile), les lignes « Autres indicateurs » la suite
       var multi = Array.isArray(k.mesures) && k.mesures.length,
-        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre }) : k, m = p.mesure || {};
+        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre,
+          positionLibelle: k.positionLibelle, chiffreEnCouleur: k.chiffreEnCouleur }) : k, m = p.mesure || {};
       CHAMPS_KPI.forEach(function (c) { c.ecrire(p); });
       $('kLibelle').value = multi ? k.mesures[0].libelle || '' : ''; remplirIndics(multi ? k.mesures.slice(1) : []);
       choisirValeur('kMesure', m.type || 'compte'); choisirValeur('kChamp', m.champ || ''); $('kValeur').value = m.valeur != null ? m.valeur : '';
@@ -470,6 +483,11 @@
       CHAMPS_KPI.map(function (c) { return c.cle; }).concat(['infobulle']).forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
       r.mesure = Object.assign({}, orig.mesure || {}, k.mesure);
       ['champ', 'valeur', 'distinct'].forEach(function (c) { if (k.mesure[c] === undefined) delete r.mesure[c]; });
+      // mini-courbe : réglages de l'origine (mesure, couleur, hauteur…) gardés si la colonne est la même
+      if (k.tendance && orig.tendance && orig.tendance.dimension && orig.tendance.dimension.champ === k.tendance.dimension.champ) {
+        r.tendance = Object.assign({}, orig.tendance, k.tendance, { dimension: Object.assign({}, orig.tendance.dimension, k.tendance.dimension) });
+        if (!k.tendance.cumul) delete r.tendance.cumul;
+      }
       // dimension : réglages de l'origine gardés (libellés, « Autres »…) si la colonne est la même
       if (!k.dimension) delete r.dimension;
       else {
@@ -484,7 +502,7 @@
     function fusionnerMulti(orig, k) {
       var r = copie(orig), om = Array.isArray(orig.mesures) ? orig.mesures : [orig];
       ['mesure', 'dimension', 'decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { delete r[c]; });
-      ['titre', 'filtre', 'infobulle'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
+      ['titre', 'filtre', 'infobulle', 'positionLibelle', 'chiffreEnCouleur'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
       r.mesures = k.mesures.map(function (d, i) {
         var o = om[i] || {}, x = Object.assign({}, i === 0 ? {} : o, d);
         if (i === 0) ['decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { if (d[c] === undefined) delete x[c]; });   // champs principaux
@@ -705,7 +723,7 @@
     $('fMesure').addEventListener('change', selonType);
     $('fFiltreChamp').addEventListener('change', function () { majFiltreVal(); selonType(); });
     $('fCouleurMode').addEventListener('change', selonType);
-    ['kCouleurMode', 'kMesure', 'kDim'].forEach(function (id) { $(id).addEventListener('change', selonType); });
+    ['kCouleurMode', 'kMesure', 'kDim', 'kTendance'].forEach(function (id) { $(id).addEventListener('change', selonType); });
     $('kFiltreChamp').addEventListener('change', function () { majFiltreVal(null, 'k'); selonType(); });
     $('fFond').addEventListener('change', function () { majCles(); selonType(); });
     $('formTuile').addEventListener('submit', enregistrer);
