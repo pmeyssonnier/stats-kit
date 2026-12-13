@@ -3,7 +3,15 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
-## [Non publié]
+## [0.10.0] — 2026-12-13
+
+Version des axes et de la jauge, compatible avec la 0.9.0 (seulement des ajouts à l'API). Les axes se règlent : titre, unité,
+décimales, bornes fixes, fraction affichée en %, axe de droite à part pour barres + ligne, et mois absents gardés sur l'axe
+du temps. La jauge compare le réalisé au potentiel : son maximum peut être une mesure calculée, ses seuils s'expriment en % de
+l'échelle et elle peut afficher « 83 % réalisé ». Dans la démo, le formulaire règle les axes et la jauge sans passer par le JSON,
+les jeux de données ont de nouveaux exemples, et ces exemples apparaissent aussi dans un tableau de bord déjà gardé.
+
+Nouveautés de l'API : option `axes` (`x`, `y`, `yDroite`) ; jauge : `max` mesure, seuils `{ pourcent, couleur }`, option `pourcent`.
 
 ### Ajouté
 - Axes réglables (`axes: { x, y, yDroite }`) : titre, unité, décimales, bornes `min` / `max`, `multiplicateur: 100` (une
