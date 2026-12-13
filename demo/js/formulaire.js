@@ -156,19 +156,23 @@
     }
     var SEUILS = { id: 'fJSeuils', cle: 'seuils', groupe: 'jauge', fusion: 'valeur',
       vide: function () { var el = $('fJSeuils'); el.value = ''; $('fJSens').value = ''; el.dataset.orig = ''; el.dataset.txt = ''; el.dataset.sens = ''; },
+      // « 30 ; 45 » : valeurs ; « 50 % ; 80 % » : parts de l'échelle (utile si le maximum est calculé) ; couleurs choisies sans seuils :
+      // zones à 50 % et 80 % ; seuils sans couleurs choisies : rouge → vert.
       lire: function (t) {
-        var el = $('fJSeuils'), txt = el.value.trim(); if (!txt) return;
-        if (el.dataset.orig && txt === el.dataset.txt && $('fJSens').value === el.dataset.sens) { t.seuils = JSON.parse(el.dataset.orig); return; }
-        var min = t.min != null ? t.min : 0;
-        var v = txt.split(/[;\s]+/).map(function (x) { return Number(x.replace(',', '.')); })
-          .filter(function (x, k, a) { return x !== '' && isFinite(x) && x > min && a.indexOf(x) === k; }).sort(function (a, b) { return a - b; });
-        var c = couleursZones(v.length + 1, $('fJSens').value === 'bas');
-        t.seuils = [{ valeur: min, couleur: c[0] }].concat(v.map(function (x, k) { return { valeur: x, couleur: c[k + 1] }; }));
+        var el = $('fJSeuils'), txt = el.value.trim(), sens = $('fJSens').value; if (!txt && !sens) return;
+        if (el.dataset.orig && txt === el.dataset.txt && sens === el.dataset.sens) { t.seuils = JSON.parse(el.dataset.orig); return; }
+        if (!txt) txt = '50 % ; 80 %';
+        var pct = txt.indexOf('%') >= 0, min = pct ? 0 : t.min != null ? t.min : 0, cle = pct ? 'pourcent' : 'valeur';
+        var v = txt.replace(/%/g, ' ').split(/[;\s]+/).filter(Boolean).map(function (x) { return Number(x.replace(',', '.')); })
+          .filter(function (x, k, a) { return isFinite(x) && x > min && a.indexOf(x) === k; }).sort(function (a, b) { return a - b; });
+        var c = couleursZones(v.length + 1, sens === 'bas'), z = function (x, k) { var o = {}; o[cle] = x; o.couleur = c[k]; return o; };
+        t.seuils = [z(min, 0)].concat(v.map(function (x, k) { return z(x, k + 1); }));
       },
       ecrire: function (t) {
         var el = $('fJSeuils'), l = Array.isArray(t.seuils) ? t.seuils : [], min = t.min != null ? t.min : 0;
-        el.value = l.filter(function (x) { return x && x.valeur !== min; }).map(function (x) { return String(x.valeur).replace('.', ','); }).join(' ; ');
-        $('fJSens').value = l.length > 1 && l[0].couleur === ZONES[4] ? 'bas' : '';
+        el.value = l.filter(function (x) { return x && (x.pourcent != null ? x.pourcent !== 0 : x.valeur !== min); })
+          .map(function (x) { return x.pourcent != null ? String(x.pourcent).replace('.', ',') + ' %' : String(x.valeur).replace('.', ','); }).join(' ; ');
+        $('fJSens').value = !l.length ? '' : l.length > 1 && l[0].couleur === ZONES[4] ? 'bas' : 'haut';
         el.dataset.orig = l.length ? JSON.stringify(l) : ''; el.dataset.txt = el.value; el.dataset.sens = $('fJSens').value;
       } };
     function colonne(id, cle, vider) {   // colonne { champ } (x, y, latitude…), lue dans la branche de son type ; vider : '' si la tuile n'en a pas
@@ -232,7 +236,17 @@
         ecrire: function (t) { $('fLibTaille').value = typeof t.libelleTaille === 'string' ? t.libelleTaille : ''; } },
       texte('fLibBarres', 'libelleBarres', 'ligne'), texte('fLibLigne', 'libelleLigne', 'ligne'),
       // jauge : minimum, maximum, objectif, seuils des couleurs ; jauge et table : décimales, suffixe des chiffres
-      nombre('fJMin', 'min', 'jauge'), nombre('fJMax', 'max', 'jauge'), nombre('fJCible', 'cible', 'jauge'), SEUILS,
+      nombre('fJMin', 'min', 'jauge'),
+      { id: 'fJMax', cle: 'max', groupe: 'jauge', fusion: 'valeur',   // nombre, ou la mesure sur une colonne (type fixé après la mesure)
+        vide: function () { $('fJMax').value = ''; $('fJMaxChamp').value = ''; },
+        lire: function (t) { var c = $('fJMaxChamp').value, v = String($('fJMax').value).trim().replace(',', '.');
+          if (c) t.max = { type: 'somme', champ: c }; else if (v !== '' && isFinite(Number(v))) t.max = Number(v); },
+        ecrire: function (t) { var o = t.max && typeof t.max === 'object';
+          $('fJMax').value = o || t.max == null ? '' : t.max; choisirValeur('fJMaxChamp', o ? t.max.champ || '' : ''); } },
+      { id: 'fJPct', cle: 'pourcent', groupe: 'jauge', fusion: 'valeur',   // « 83 % » (+ texte) sous la valeur
+        vide: function () { $('fJPct').checked = false; $('fJPctTxt').value = ''; },
+        lire: function (t) { if ($('fJPct').checked) t.pourcent = $('fJPctTxt').value.trim() || true; },
+        ecrire: function (t) { $('fJPct').checked = !!t.pourcent; $('fJPctTxt').value = typeof t.pourcent === 'string' ? t.pourcent : ''; } }, nombre('fJCible', 'cible', 'jauge'), SEUILS,
       { id: 'fDecimales', cle: 'decimales', groupe: 'format', fusion: 'valeur', vide: '',
         lire: function (t) { var d = $('fDecimales').value; if (d !== '') t.decimales = Math.max(0, Math.min(6, parseInt(d, 10) || 0)); },
         ecrire: function (t) { $('fDecimales').value = t.decimales != null ? t.decimales : ''; } },
@@ -280,6 +294,7 @@
       var numeriques = ana().filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
       $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
       $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
+      $('fJMaxChamp').innerHTML = options(numeriques, '(aucun : le nombre ci-dessus)');   // jauge : maximum calculé (potentiel)
       $('fEtiq').innerHTML = options(utiles, '(aucun : la catégorie)');
       // Gantt : colonnes de dates (au moins 80 % des valeurs renseignées lisibles par StatsKit.lireDate), début puis fin
       var dates = ana().filter(function (c) { return c.genre !== 'vide' && colonneDates(c.nom); });
@@ -851,6 +866,9 @@
       // Évènements du formulaire et de la fenêtre
     $('fType').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
+    // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils
+    $('fJSeuils').addEventListener('input', function () { if ($('fJSeuils').value.trim() && !$('fJSens').value) $('fJSens').value = 'haut'; });
+    $('fJSens').addEventListener('change', function () { if (!$('fJSens').value) $('fJSeuils').value = ''; });
     // autre colonne : son titre d'axe repart du nom de la colonne
     [['fX', 'fXLib'], ['fY', 'fYLib'], ['fTaille', 'fTailleLib']].forEach(function (c) {
       $(c[0]).addEventListener('change', function () { $(c[1]).value = ''; });

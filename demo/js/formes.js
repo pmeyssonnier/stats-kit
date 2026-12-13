@@ -152,7 +152,9 @@
           return '';
         },
         apres: function (t, v) {   // titre : celui saisi ou la mesure, en 2ᵉ position du JSON
-          var titre = v.titre || libelleAuto(t.mesure || { type: 'compte' }), reste = {};
+          var titre = v.titre || libelleAuto(t.mesure || { type: 'compte' }), reste = {}, mt = (t.mesure || {}).type;
+          // maximum calculé : la même mesure que la valeur (somme → somme du potentiel, moyenne → moyenne…), une somme sinon
+          if (t.max && typeof t.max === 'object') t.max.type = ['somme', 'moyenne', 'mediane', 'min', 'max'].indexOf(mt) >= 0 ? mt : 'somme';
           Object.keys(t).forEach(function (k) { if (k !== 'type' && k !== 'titre') reste[k] = t[k]; delete t[k]; });
           Object.assign(t, { type: 'jauge', titre: titre }, reste);
           return '';

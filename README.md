@@ -335,6 +335,10 @@ StatsKit.bloc('croise', lignes, { type: 'croise', dimension: { champ: 'region' }
 StatsKit.bloc('web', lignes, { type: 'jauge', titre: 'Part des commandes Web', mesure: { type: 'part', champ: 'canal', valeur: 'Web' },
   decimales: 0, suffixe: ' %', cible: 50, seuils: [
     { valeur: 0, couleur: '#c62828', libelle: 'Faible' }, { valeur: 30, couleur: '#f9a825' }, { valeur: 45, couleur: '#2e7d32', libelle: 'Bon' } ] });
+// Réalisé / potentiel : maximum calculé sur les mêmes lignes, seuils en % de l'échelle, « 83 % réalisé » sous la valeur
+StatsKit.bloc('indemnite', lignes, { type: 'jauge', titre: 'Indemnité nette', mesure: { type: 'somme', champ: 'indemnite_nette' },
+  max: { type: 'somme', champ: 'indemnite_potentielle' }, pourcent: 'réalisé', seuils: [
+    { pourcent: 0, couleur: '#c62828' }, { pourcent: 50, couleur: '#f9a825' }, { pourcent: 80, couleur: '#2e7d32' } ] });
 ```
 
 - **Table** : `dimension`, ou `niveaux: [dimension, …]` (jusqu'à 4 colonnes de dimension, valeurs répétées grisées) ;
@@ -345,8 +349,10 @@ StatsKit.bloc('web', lignes, { type: 'jauge', titre: 'Part des commandes Web', m
 - **Tableau croisé** : toute mesure (moyenne comprise) ; totaux de ligne, de colonne et général calculés chacun sur ses
   lignes (`totaux: false` pour les retirer) ; case sans ligne grisée ; `chaleur: true` colore les cases (légende de couleur,
   `palette`). Clic sur une case ou un total → détail sur ses lignes.
-- **Jauge** : `min` (0 par défaut), `max` (100 pour une part, sinon la valeur arrondie au-dessus : 734 → 1 000) ;
-  `seuils: [{ valeur, couleur, libelle? }]` (la valeur prend la couleur de sa zone) ; `cible` ; `decimales`, `suffixe`,
+- **Jauge** : `min` (0 par défaut), `max` (100 pour une part, sinon la valeur arrondie au-dessus : 734 → 1 000), ou une
+  mesure `max: { type, champ }` calculée sur les mêmes lignes (ex. le potentiel) ;
+  `seuils: [{ valeur, couleur, libelle? }]` (la valeur prend la couleur de sa zone ; `{ pourcent: 80, couleur }` : à 80 % de
+  l'échelle) ; `pourcent: true` ou un texte : « 83 % » (+ texte) sous la valeur et dans l'infobulle ; `cible` ; `decimales`, `suffixe`,
   `format` comme un KPI ; infobulle et détail au clic. `max` ≤ `min` : message à la place de la jauge.
 
 ## Indicateurs (KPI)
@@ -489,7 +495,8 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   ✏️, ✕ ; sur écran tactile, ⠿ et un menu « ⋯ » pour garder la tuile compacte) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
   (« + Ajouter un indicateur »). Les KPI d'un chiffre qui se suivent forment une **bande** sur toute la largeur, autant par
   ligne que la place le permet (2 sur téléphone) ; les autres prennent la place d'un graphique. **Table**, **tableau croisé** et **jauge** sont des types de graphique : 2ᵉ dimension et « + Ajouter une mesure » pour la table,
-  lignes × colonnes pour le tableau croisé, minimum, maximum, objectif et seuils (« 30 ; 45 », sens des couleurs) pour la jauge.
+  lignes × colonnes pour le tableau croisé, minimum, maximum (un nombre, ou calculé sur une colonne : le potentiel), objectif,
+  pourcentage du maximum et seuils (« 30 ; 45 » ou « 50 % ; 80 % » ; couleurs choisies sans seuils : zones à 50 % et 80 %) pour la jauge.
   Formulaire du graphique : onglets Données,
   Apparence, Détail au clic ; le JSON généré s'affiche à côté sur demande (« { } JSON »), synchronisé en direct et validé
   (colonnes existantes, tranches, couleurs, formats, couple graphique / mesure, hauteur, pas d'histogramme). Tuiles proposées automatiquement pour un jeu importé.

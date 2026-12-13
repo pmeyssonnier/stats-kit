@@ -3,6 +3,20 @@
 Toutes les évolutions notables de StatsKit. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/) ;
 numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
+## [Non publié]
+
+### Ajouté
+- Jauge : `max` peut être une mesure (`{ type, champ }`) calculée sur les mêmes lignes, pour comparer le réalisé au potentiel ;
+  seuils en pourcentage de l'échelle (`{ pourcent, couleur }`) ; `pourcent: true` ou un texte affiche « 83 % réalisé » sous la
+  valeur et dans l'infobulle.
+- Démo, formulaire de la jauge : « … ou maximum calculé (potentiel) » (une colonne, même mesure que la valeur), « Afficher le %
+  du maximum » et son texte, seuils en % (« 50 % ; 80 % »).
+
+### Corrigé
+- Démo, formulaire de la jauge : « Couleurs des zones » sans seuils saisis n'avait aucun effet (la jauge restait de la couleur
+  du graphique) ; le choix « Aucune » est ajouté, et des couleurs choisies sans seuils donnent des zones à 50 % et 80 % de l'échelle.
+- Jauge : les bornes entières s'écrivent sans décimales même pour une moyenne (« 0 – 53 » et non « 0,0 – 53,0 »).
+
 ## [0.9.0] — 2026-12-12
 
 Version d'accessibilité et de confort, compatible avec la 0.8.1 (seulement des ajouts à l'API). Les graphiques dessinés

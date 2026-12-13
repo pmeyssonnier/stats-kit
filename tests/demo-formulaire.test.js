@@ -402,5 +402,27 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'formulaire barres + ligne : noms des barres et de la ligne préremplis, modifiés (légende), vidés (= automatique) → '
       + JSON.stringify([lc, ac.b, ac.l]));
 
+  // jauge : couleurs choisies sans seuils → zones à 50 % et 80 % ; maximum calculé sur une colonne (même mesure que la valeur) ;
+  // pourcentage affiché ; « Aucune » retire les zones
+  await choisirJeu(p, 'B');
+  const kJ = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'jauge'));
+  await tuile(p, kJ, 'modifier'); await p.click('#tDonnees');
+  const j0 = await p.evaluate(() => [document.getElementById('fJSens').value, document.getElementById('fJSeuils').value]);
+  await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'montant');
+  await p.fill('#fJSeuils', ''); await p.selectOption('#fJSens', 'bas'); await p.selectOption('#fJMaxChamp', 'montant');
+  await p.check('#fJPct'); await p.fill('#fJPctTxt', 'réalisé'); await p.fill('#fSuffixe', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const j1 = await p.evaluate(k => { const t = window.Demo.courant().tuiles[k], c = [...document.querySelectorAll('#grille .carte')]
+    .find(x => x.querySelector('.sk-jauge')); return { max: t.max, pct: t.pourcent, seuils: t.seuils, txt: c.querySelector('.sk-jauge-pct').textContent }; }, kJ);
+  await tuile(p, kJ, 'modifier'); await p.click('#tDonnees');
+  const j2 = await p.evaluate(() => ['fJSens', 'fJSeuils', 'fJMaxChamp', 'fJPctTxt'].map(i => document.getElementById(i).value)
+    .concat(document.getElementById('fJPct').checked));
+  await p.selectOption('#fJSens', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const j3 = await p.evaluate(k => window.Demo.courant().tuiles[k].seuils, kJ);
+  A(j0[0] === 'haut' && j0[1] === '30 ; 45' && j1.max.type === 'moyenne' && j1.max.champ === 'montant' && j1.pct === 'réalisé'
+    && j1.txt === '100 % réalisé' && j1.seuils.map(z => z.pourcent + z.couleur).join() === '0#2e7d32,50#f9a825,80#c62828'
+    && j2.join() === 'bas,50 % ; 80 %,montant,réalisé,true' && j3 === undefined,
+    'formulaire jauge : seuils « 30 ; 45 » en rouge → vert ; couleurs sans seuils → 50 % et 80 % ; maximum calculé (moyenne du montant) ; '
+      + '« 100 % réalisé » ; formulaire rempli à la réouverture ; « Aucune » retire les zones → ' + JSON.stringify([j0, j1, j2, j3]));
+
   await fin();
 })();
