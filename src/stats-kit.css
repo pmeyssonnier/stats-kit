@@ -230,6 +230,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-jauge { width: 100%; max-width: 320px; margin: 0 auto; }
 .sk-jauge-piste { stroke: var(--sk-piste); }
 .sk-jauge-val { font-weight: bold; fill: var(--sk-encre); font-variant-numeric: tabular-nums; }
+.sk-axe-cote { stroke: var(--sk-encre-3); stroke-width: 1; }
 .sk-jauge-cible { stroke: var(--sk-encre); stroke-width: 2.5; }
 .sk-jauge-pct { font-weight: 600; fill: var(--sk-encre-2); font-variant-numeric: tabular-nums; }
 .sk-jauge g.sk-clic:hover > .sk-bande, .sk-jauge g.sk-actif > .sk-bande { fill: var(--sk-encre-3); fill-opacity: .06; }

@@ -111,5 +111,29 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     && /20 %/.test(temps.mois) && temps.items === 2 && temps.bandes === 2,
   'axe mensuel : mois manquants visibles, tracé interrompu, agrégats et détail inchangés → ' + JSON.stringify(temps));
 
+  // Borne fixe près d'une graduation ronde : pas de « 19 » et « 20 » superposés ; borne fixée : l'axe de droite a trait et repères
+  const bornes = await p.evaluate(() => {
+    const L = ['2025-01', '2025-02', '2025-03'].map((m, i) => ({ m, v: 20 + i * 30, w: 0.05 + i * 0.03 }));
+    const el = document.createElement('div'); el.style.width = '600px'; document.body.append(el);
+    StatsKit.bloc(el, L, { type: 'lignes', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, axes: { y: { min: 19, max: 100 } } });
+    const y = [...el.querySelectorAll('text.sk-axe-txt')].map(t => t.textContent).filter(t => /^\d+$/.test(t)); el.remove();
+    const c = document.createElement('div'); c.style.width = '600px'; document.body.append(c);
+    StatsKit.bloc(c, L, { type: 'combine', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'moyenne', champ: 'w' },
+      axes: { y: { min: 0, max: 130 } } });
+    const cote = c.querySelectorAll('.sk-axe-cote').length; c.innerHTML = '';
+    StatsKit.bloc(c, L, { type: 'combine', dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' }, mesureLigne: { type: 'moyenne', champ: 'w' } });
+    const sans = c.querySelectorAll('.sk-axe-cote').length; c.remove();
+    return { y, cote, sans };
+  });
+  A(bornes.y[0] === '19' && bornes.y[1] !== '20' && bornes.y.at(-1) === '100' && bornes.cote > 2 && bornes.sans === 0,
+    'axes : graduation trop proche d’une borne fixe sautée ; axe de droite avec trait et repères si une borne est fixée → ' + JSON.stringify(bornes));
+  // Tous les réglages d'axes vidés : plus de clé « axes » dans le JSON
+  await choisirJeu(p, 'D');
+  const kLignes = await modifier('lignes'); await p.click('#tApparence');
+  if (!await champ('y', 'min').isVisible()) await p.click('#fAxesOptions summary');
+  for (const [axe, cle] of [['x', 'titre'], ['y', 'titre'], ['y', 'unite'], ['y', 'decimales'], ['y', 'min'], ['y', 'max']]) await champ(axe, cle).fill('');
+  await sauvegarder();
+  A(!('axes' in await lire(kLignes)), 'axes : tous les réglages vidés → clé « axes » retirée du JSON (pas de « axes: {} »)');
+
   await fin();
 })().catch(err => { console.error(err); process.exit(1); });

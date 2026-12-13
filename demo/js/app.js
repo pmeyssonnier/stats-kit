@@ -53,7 +53,12 @@
     return !DemoSpec.erreurs(t, jeu.colonnes).length;
   }
   function trouverJeu(id) { return (jeux || []).concat(masques || []).find(function (j) { return j.id === id; }) || null; }
-  var configs = lireStockage(CLE_CONFIG), ORIGINE = {};
+  var configs = lireStockage(CLE_CONFIG), ORIGINE = {}, ajoutsExemples = [];
+  // Titres des tuiles d'origine d'un jeu livré : gardés avec sa configuration (« vues ») ; une tuile d'exemple ajoutée par une
+  // version suivante de la démo (titre jamais vu) est ajoutée en fin de tableau de bord au lieu de rester cachée par la configuration.
+  // Configurations gardées avant les « vues » : seules les tuiles d'exemple ajoutées depuis (PR #56) sont nouvelles.
+  var EXEMPLES_RECENTS = ['Distribution des âges', 'Canaux par région', 'Revenu médian par mois', 'Espérance de vie des pays en 2025', 'Charge réalisée'];
+  function titresOrigine(id) { return JSON.parse(ORIGINE[id]).tuiles.map(function (t) { return t.titre; }).filter(Boolean); }
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
     ORIGINE[j.id] = JSON.stringify({ tuiles: jeu.tuiles, selecteurs: j.selecteurs || [], derivees: j.derivees || [], champs: j.champs || {},
@@ -72,6 +77,17 @@
       && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;   // dictionnaire : colonnes retirées comprises
     if (c && !ok) { delete configs[j.id]; jeu.derivees = o.derivees; jeu.retirees = o.retirees; appliquerDerivees(jeu); }
     if (ok && c !== configs[j.id]) configs[j.id] = c;   // ancien format converti : réécrit tel quel
+    if (ok) {   // tuiles d'exemple apparues depuis la configuration gardée
+      var vues = Array.isArray(c.vues) ? c.vues : o.tuiles.map(function (t) { return t.titre; })
+        .filter(function (x) { return EXEMPLES_RECENTS.indexOf(x) < 0; });
+      vues = vues.concat(c.tuiles.map(function (t) { return t && t.titre; }));   // déjà présente (même titre) : pas de doublon
+      var nouvelles = o.tuiles.filter(function (t) { return t.titre && vues.indexOf(t.titre) < 0; });
+      if (nouvelles.length) {
+        c.tuiles = c.tuiles.concat(nouvelles); configs[j.id] = c;
+        ajoutsExemples.push(j.id + ' : ' + nouvelles.map(function (t) { return '« ' + t.titre + ' »'; }).join(', '));
+      }
+      if (nouvelles.length || !Array.isArray(c.vues)) c.vues = o.tuiles.map(function (t) { return t.titre; }).filter(Boolean);
+    }
     jeu.tuiles = ok ? c.tuiles : o.tuiles; jeu.selecteurs = ok && c.selecteurs ? c.selecteurs : o.selecteurs;
     jeu.champs = ok && c.champs ? c.champs : o.champs; jeu.ignorees = ok && Array.isArray(c.ignorees) ? c.ignorees : [];
     return jeu;
@@ -85,7 +101,7 @@
   function garderConfig(jeu) {
     if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) { imp.garder(jeu, false); return; }   // jeu importé : IndexedDB (js/stockage.js)
     var ign = (jeu.ignorees || []).length ? { ignorees: jeu.ignorees } : {};
-    if (modifie(jeu)) configs[jeu.id] = Object.assign(etat(jeu), ign);
+    if (modifie(jeu)) configs[jeu.id] = Object.assign(etat(jeu), ign, { vues: titresOrigine(jeu.id) });
     else if (ign.ignorees) configs[jeu.id] = Object.assign(JSON.parse(ORIGINE[jeu.id]), ign);
     else delete configs[jeu.id];
     ecrireStockage(CLE_CONFIG, configs);
@@ -473,4 +489,5 @@
   choisir(courant);
   jeuVoulu = voulu;   // un jeu importé voulu est choisi à son chargement, si l'on n'a pas choisi un autre jeu entre-temps
   window.Demo.charges = imp.recharger();   // promesse : nombre de jeux importés rechargés (tests)
+  if (ajoutsExemples.length) message('Nouvelles tuiles d’exemple ajoutées à vos tableaux de bord (jeu ' + ajoutsExemples.join(' ; jeu ') + ').', 'ok');
 })();

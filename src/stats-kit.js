@@ -831,7 +831,8 @@
     var pasFixe = pasRond((haut - bas) / Math.max(1, n || 5));
     var graduations = [bas], debut = Math.ceil(bas / pasFixe) * pasFixe, eps = pasFixe * 0.000001;
     for (var i = 0; i < 50 && debut + i * pasFixe < haut - eps; i++) {
-      var x = debut + i * pasFixe; if (x > bas + eps) graduations.push(Number(x.toPrecision(14)));
+      // graduation ronde trop près d'une borne fixe (19 et 20) : sautée, les deux textes se chevaucheraient
+      var x = debut + i * pasFixe; if (x - bas > pasFixe * 0.4 && haut - x > pasFixe * 0.4) graduations.push(Number(x.toPrecision(14)));
     }
     graduations.push(haut);
     return { min: bas, max: haut, ticks: graduations, fixe: true };
@@ -955,7 +956,14 @@
     eG.ticks.forEach(function (t) { var y = r.y(t); s += '<line x1="' + r.x0 + '" x2="' + r.x1 + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1)
       + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(r.x0 - 5, y + 3.5, fmtA(t), 'end'); });
-    if (eD) eD.ticks.forEach(function (t) { s += txtX(r.x1 + 5, r.yD(t) + 3.5, fmtD(t), 'start', 'sk-axe-txt sk-axe-droit'); });
+    // axe de droite : si une borne est fixée, ses graduations ne tombent plus sur la grille de gauche → trait d'axe et repères
+    var reperes = eD && (eG.fixe || eD.fixe);
+    if (reperes) s += '<line x1="' + r.x1.toFixed(1) + '" x2="' + r.x1.toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="sk-axe-cote"/>';
+    if (eD) eD.ticks.forEach(function (t) {
+      if (reperes) s += '<line x1="' + r.x1.toFixed(1) + '" x2="' + (r.x1 + 4).toFixed(1) + '" y1="' + r.yD(t).toFixed(1) + '" y2="'
+        + r.yD(t).toFixed(1) + '" class="sk-axe-cote"/>';
+      s += txtX(r.x1 + (reperes ? 7 : 5), r.yD(t) + 3.5, fmtD(t), 'start', 'sk-axe-txt sk-axe-droit');
+    });
     var limite = (r.x1 - r.x0) / (titreG && titreD ? 2 : 1);
     if (titreG) s += txtX(r.x0, 13, couper(titreG, limite), 'start', 'sk-axe-titre');
     if (titreD) s += txtX(r.x1, 13, couper(titreD, limite), 'end', 'sk-axe-titre');
