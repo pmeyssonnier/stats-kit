@@ -106,10 +106,28 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
     kpi: document.querySelectorAll('#grille .carte-kpi').length,
     lisere: document.querySelector('#grille .carte-kpi').style.getPropertyValue('--sk-kpi'),
       garde: JSON.parse(localStorage.getItem('statskit-demo.config')).A }));
-  A(mig.t.join() === 'kpi:Personnes,barres:Sexe' && mig.kpi === 1 && mig.lisere === '#c2185b' && !('kpis' in mig.garde)
+  A(mig.t.join() === 'kpi:Personnes,barres:Sexe,histogramme:Distribution des âges' && mig.kpi === 1 && mig.lisere === '#c2185b' && !('kpis' in mig.garde)
     && mig.garde.tuiles[0].type === 'kpi' && mig.garde.tuiles[0].titre === 'Personnes',
     'configuration de l’ancien format (« kpis » à part) : KPI convertis en tuiles en tête, couleur gardée, réécrite au nouveau format → '
       + JSON.stringify(mig.t));
+  // Tuile d'exemple apparue dans une version suivante : ajoutée en fin de tableau de bord (une fois), message ; supprimée ensuite :
+  // elle ne revient pas (titres d'origine vus gardés dans « vues »)
+  await pp.evaluate(() => { const B = window.DemoDonnees.jeux.find(j => j.id === 'B');
+    localStorage.setItem('statskit-demo.config', JSON.stringify({ B: { tuiles: B.tuiles.filter(t => t.titre !== 'Canaux par région').slice(0, 9)
+      .map(t => t.titre === 'Commandes' ? Object.assign({}, t, { titre: 'Commandes (modifiée)' }) : t) } })); });
+  await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
+  const msgEx = await pp.evaluate(() => document.getElementById('message').textContent); await pp.selectOption('#selJeu', 'B');
+  const ex = await pp.evaluate(() => ({ t: window.Demo.courant().tuiles.map(t => t.titre), msg: document.getElementById('message').textContent,
+    vues: JSON.parse(localStorage.getItem('statskit-demo.config')).B.vues }));
+  await pp.evaluate(() => { const c = window.Demo.courant(); c.tuiles = c.tuiles.filter(t => t.titre !== 'Canaux par région');
+    window.Demo.choisir(c); });
+  await tuile(pp, '#grille .carte:nth-child(1 of .carte:not(.carte-kpi))', 'modifier'); await pp.fill('#fTitre', 'Autre titre'); await pp.click('#fValider');
+  await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)'); await pp.selectOption('#selJeu', 'B');
+  const ex2 = await pp.evaluate(() => window.Demo.courant().tuiles.map(t => t.titre));
+  A(ex.t.length === 10 && ex.t[9] === 'Canaux par région' && ex.t.includes('Commandes (modifiée)') && /jeu B : « Canaux par région »/.test(msgEx)
+    && ex.vues.includes('Canaux par région') && !ex2.includes('Canaux par région') && ex2.length === 9,
+    'nouvelle tuile d’exemple : ajoutée une fois en fin de tableau de bord gardé (message), supprimée elle ne revient pas → '
+      + JSON.stringify([ex.t.slice(-2), msgEx, ex2.length]));
   await cp.close();
 
   // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──

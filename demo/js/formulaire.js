@@ -343,7 +343,7 @@
 
     function majAxes(type) {
       var xy = type === 'nuage' || type === 'bulles', temps = ['lignes', 'aires', 'combine'].indexOf(type) >= 0;
-      var colonnes = DemoSpec.ORIENTABLES.includes(type) && ($('fOrient').value || (type === 'histogramme' ? 'verticale' : '')) === 'verticale';
+      var colonnes = DemoSpec.ORIENTABLES.indexOf(type) >= 0 && ($('fOrient').value || (type === 'histogramme' ? 'verticale' : '')) === 'verticale';
       $('fAxesOptions').hidden = !(xy || temps || colonnes);
       formAxes.querySelectorAll('[data-axe]').forEach(function (el) {
         var axe = el.dataset.axe;
@@ -364,10 +364,10 @@
         var axe = el.dataset.axe, valeurs = {};
         el.querySelectorAll('[data-axe-reglage]').forEach(function (inp) {
           var cle = inp.dataset.axeReglage;
-          if (!lire) { inp.value = axes?.[axe]?.[cle] ?? ''; return; }
+          if (!lire) { var x = axes && axes[axe] ? axes[axe][cle] : null; inp.value = x != null ? x : ''; return; }
           if (el.hidden || inp.closest('label').hidden || !inp.value.trim()) return;
           var v = inp.value.trim();
-          valeurs[cle] = ['decimales', 'min', 'max', 'multiplicateur'].includes(cle) ? Number(v) : v;
+          valeurs[cle] = ['decimales', 'min', 'max', 'multiplicateur'].indexOf(cle) >= 0 ? Number(v) : v;
         });
         if (Object.keys(valeurs).length) r[axe] = valeurs;
       });
@@ -480,8 +480,7 @@
     function copie(o) { return JSON.parse(JSON.stringify(o)); }
     function fusionner(orig, t) {
       var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
-      if (t.axes || (orig.type === t.type && orig.axes)) r.axes = t.axes || {};
-      else delete r.axes;
+      if (t.axes) r.axes = t.axes; else delete r.axes;   // tous les réglages vidés : plus de clé « axes » (pas de « axes: {} »)
       formes.CLES_COLONNES.forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
       // titres des axes (x, y, taille) : ceux du formulaire, même colonne ou non
       ['x', 'y', 'taille'].forEach(function (a) {
@@ -767,13 +766,13 @@
     // La projection du formulaire peut omettre des options ou normaliser des valeurs.
     // On reporte sur le JSON uniquement les différences entre les deux projections.
     function reporterModifications(orig, avant, apres) {
-      var resultat = { ...orig };
+      var resultat = Object.assign({}, orig), propre = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
       new Set(Object.keys(avant).concat(Object.keys(apres))).forEach(function (cle) {
-        var a = Object.hasOwn(avant, cle) ? avant[cle] : undefined, b = Object.hasOwn(apres, cle) ? apres[cle] : undefined;
+        var a = propre(avant, cle) ? avant[cle] : undefined, b = propre(apres, cle) ? apres[cle] : undefined;
         if (JSON.stringify(a) === JSON.stringify(b)) return;
         if (b === undefined) { delete resultat[cle]; return; }
         var objet = function (v) { return v && typeof v === 'object' && !Array.isArray(v); };
-        var initial = Object.hasOwn(orig, cle) ? orig[cle] : undefined;
+        var initial = propre(orig, cle) ? orig[cle] : undefined;
         var valeur = [initial, a, b].every(objet) ? reporterModifications(initial, a, b) : b;
         Object.defineProperty(resultat, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
       });

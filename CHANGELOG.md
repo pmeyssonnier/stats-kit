@@ -6,6 +6,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- Axes réglables (`axes: { x, y, yDroite }`) : titre, unité, décimales, bornes `min` / `max`, `multiplicateur: 100` (une
+  fraction affichée en %) ; barres + ligne : axe de droite réglé à part ; `x: { periode: 'mois' }` (clés `AAAA-MM`) garde une place
+  aux mois absents et interrompt les courbes. Démo : « Apparence › Réglages des axes » (#55).
+- Nuage de points : palette et mesures ajoutées à l'infobulle prises en compte ; formulaire : une modification ne reporte dans
+  le JSON que ce qui a changé (réglages écrits à la main gardés) (#55).
+- Démo : une tuile d'exemple ajoutée aux jeux livrés apparaît aussi dans un tableau de bord déjà modifié et gardé dans le
+  navigateur (ajoutée une fois en fin de tableau de bord, avec un message ; supprimée ensuite, elle ne revient pas).
 - Démo, exemples dans les jeux de données : histogramme des âges (A), barres empilées 100 % des canaux par région (B),
   axes réglés du graphique barres + ligne et revenu médian par mois en € entre deux bornes (C), axe titré de l'espérance de vie
   et histogramme de l'espérance de vie en 2025 (D), jauge « Charge réalisée » réalisé / potentiel avec colonne `charge_faite_j` (E).
@@ -19,6 +26,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Démo, formulaire de la jauge : « Couleurs des zones » sans seuils saisis n'avait aucun effet (la jauge restait de la couleur
   du graphique) ; le choix « Aucune » est ajouté, et des couleurs choisies sans seuils donnent des zones à 50 % et 80 % de l'échelle.
 - Jauge : les bornes entières s'écrivent sans décimales même pour une moyenne (« 0 – 53 » et non « 0,0 – 53,0 »).
+- Axes à borne fixe : une graduation ronde trop proche de la borne (19 et 20) n'est plus écrite par-dessus ; barres + ligne
+  avec une borne fixée : l'axe de droite a son trait et ses repères (ses graduations ne tombent plus sur la grille).
+- Démo : vider tous les réglages d'axes retire la clé `axes` du JSON (plus de `"axes": {}`) ; `formulaire.js` revient à la
+  syntaxe du reste du code (sans `?.`, `??`, `...`, `Object.hasOwn`, pour les navigateurs plus anciens).
 
 ## [0.9.0] — 2026-12-12
 

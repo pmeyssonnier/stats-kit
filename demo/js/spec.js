@@ -331,7 +331,7 @@
       if (a.decimales != null && (!Number.isInteger(a.decimales) || a.decimales < 0 || a.decimales > 6)) {
         e.push(nom + 'les décimales doivent être comprises entre 0 et 6.');
       }
-      if (a.multiplicateur != null && ![1, 100].includes(a.multiplicateur)) e.push(nom + 'multiplicateur attendu : 1 ou 100.');
+      if (a.multiplicateur != null && [1, 100].indexOf(a.multiplicateur) < 0) e.push(nom + 'multiplicateur attendu : 1 ou 100.');
       if (a.periode != null && (k !== 'x' || a.periode !== 'mois')) e.push(nom + '« periode: mois » se règle sur l’axe horizontal.');
     });
   }
