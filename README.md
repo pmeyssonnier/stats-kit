@@ -3,14 +3,14 @@
 **▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
-pyramide, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
-diagramme de Gantt, indicateurs (KPI) — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
+pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
+diagramme de Gantt, indicateurs (KPI), jauge, table, tableau croisé — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
 
 **Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
-`main`) ou `demo/index.html` en double-clic — quatre jeux de données fictifs, toutes les sortes de graphiques, filtres simples ou
+`main`) ou `demo/index.html` en double-clic — cinq jeux de données fictifs, toutes les sortes de graphiques, filtres simples ou
 hiérarchiques, import CSV ou Excel, export Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
@@ -113,6 +113,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
+| `axes` | axes numériques : `{ x, y, yDroite }`, chacun `{ titre?, unite?, decimales?, min?, max?, multiplicateur? }` ; `x: { periode: 'mois' }` (courbes, aires, barres + ligne) ; voir *Graphiques à axes* |
 | `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date). Axe du temps : jours, semaines ou mois selon la période, l’année au-dessus des mois si la place manque ; sous 48 px par mois (téléphone), noms fixes et calendrier qui défile, ouvert sur aujourd’hui (`defilement: false` pour tout tasser) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
@@ -505,8 +506,8 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   (hors ligne), un message le dit et un nouveau clic réessaie.
 - **Fonds de carte à la demande** (`demo/js/fonds.js`) : le monde (126 Ko) et la Belgique (24 Ko) ne sont chargés qu'à la
   première carte qui s'en sert ; la tuile affiche « Chargement du fond de carte… » en attendant. Leur catalogue (nom, propriétés)
-  est là dès l'ouverture, pour le formulaire et la validation. La page s'ouvre avec 0,63 Mo (jeu sans carte) à 0,76 Mo
-  (jeu A, carte du monde), au lieu de 1,7 Mo avec tout chargé.
+  est là dès l'ouverture, pour le formulaire et la validation. La page s'ouvre avec 0,74 Mo (jeux B et E, sans carte), 0,76 Mo (jeu C,
+  Belgique) ou 0,87 Mo (jeux A et D, carte du monde), au lieu de 1,8 Mo avec tout chargé.
 - **Tuiles** : un indicateur (KPI) ou un graphique. Bouton « + Ajouter une tuile » : **Indicateur (KPI)** ou **Graphique**,
   chacun son formulaire ; ✏️ ouvre celui de la tuile. Un KPI est une tuile comme les autres (⠿ déplacer, ⧉ dupliquer, ⬇ PNG,
   ✏️, ✕ ; sur écran tactile, ⠿ et un menu « ⋯ » pour garder la tuile compacte) : un chiffre, un chiffre par valeur d'une colonne (« Un chiffre par », les N plus grands) ou plusieurs indicateurs
@@ -574,6 +575,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | champs selon le type, séries, détail au clic, JSON ↔ formulaire |
+| `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
