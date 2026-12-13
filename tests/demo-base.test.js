@@ -25,8 +25,8 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
 (async () => {
   const { p, etat, fin } = await ouvrirDemo();
   const a = await etat();
-  A(a.jeu === 'A' && a.cartes === 10 && a.kpis === 7 && /219 lignes · 9 colonnes · 17 tuiles/.test(a.resume),
-    'jeu A au démarrage : 10 graphiques (dont table, tableau croisé, jauge), 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
+  A(a.jeu === 'A' && a.cartes === 11 && a.kpis === 7 && /219 lignes · 9 colonnes · 18 tuiles/.test(a.resume),
+    'jeu A au démarrage : 11 graphiques (dont table, tableau croisé, jauge, histogramme), 7 tuiles KPI, 219 lignes → ' + JSON.stringify(a));
 
   await p.click('#tTableau');
   const t = await p.evaluate(() => ({ graphes: document.getElementById('pGraphes').hidden,
@@ -41,8 +41,8 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
 
   await p.click('#tGraphes'); await p.selectOption('#selJeu', 'B');
   const bb = await etat();
-  A(bb.jeu === 'B' && bb.cartes === 8 && bb.kpis === 8 && /460 lignes · 7 colonnes · 16 tuiles/.test(bb.resume),
-    'jeu B : 8 graphiques (dont table, tableau croisé, jauge), 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
+  A(bb.jeu === 'B' && bb.cartes === 9 && bb.kpis === 8 && /460 lignes · 7 colonnes · 17 tuiles/.test(bb.resume),
+    'jeu B : 9 graphiques (dont table, tableau croisé, jauge, barres empilées 100 %), 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
 
   await fin();
 })();

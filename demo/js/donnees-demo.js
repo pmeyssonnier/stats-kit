@@ -107,6 +107,9 @@
         mesure: { type: 'part', champ: 'nationalite', valeur: 'BEL' }, decimales: 0, suffixe: ' %', seuils: [
           { valeur: 0, couleur: '#90caf9', libelle: 'Minorité' }, { valeur: 50, couleur: '#1565c0', libelle: 'Majorité' }],
         detail: DETAIL_NAT },
+      { type: 'histogramme', titre: 'Distribution des âges', sousTitre: 'Personnes par intervalle de 5 ans ; cliquer : par sexe',
+        dimension: { champ: 'age', pas: 5 }, mesure: { type: 'compte', unite: 'personnes' }, axes: { y: { titre: 'Personnes', decimales: 0 } },
+        detail: PAR_SEXE },
     ],
   };
 
@@ -185,6 +188,10 @@
         seuils: [{ valeur: 0, couleur: '#c62828', libelle: 'Sous 30 % : à relancer' }, { valeur: 30, couleur: '#f9a825' },
           { valeur: 45, couleur: '#2e7d32', libelle: 'Proche de l’objectif' }], cible: 50,
         detail: { type: 'barres', titre: 'par région', dimension: { champ: 'region' } } },
+      { type: 'barres-empilees100', titre: 'Canaux par région', sousTitre: 'Répartition des commandes de chaque région entre les canaux',
+        dimension: { champ: 'region', ordre: ['Nord', 'Est', 'Centre', 'Ouest', 'Sud'] },
+        series: { champ: 'canal', valeurs: { Web: { libelle: 'Web', couleur: '#00897b' }, Boutique: { libelle: 'Boutique', couleur: '#1a237e' },
+          'Téléphone': { libelle: 'Téléphone', couleur: '#f9a825' }, Salon: { libelle: 'Salon', couleur: '#6a1b9a' } } } },
     ],
   };
 
@@ -259,7 +266,9 @@
       { type: 'combine', titre: 'Naissances et chômage',
         sousTitre: 'Barres : naissances (axe de gauche) · ligne : chômage moyen en % (axe de droite)', large: true,
         dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'naissances' }, libelleBarres: 'Naissances', format: 'entier',
-        mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleLigne: 'Chômage moyen (%)', formatLigne: 'decimal', couleurLigne: '#c62828' },
+        mesureLigne: { type: 'moyenne', champ: 'chomage_pct' }, libelleLigne: 'Chômage moyen (%)', formatLigne: 'decimal',
+        axes: { x: { titre: 'Mois', periode: 'mois' }, y: { titre: 'Naissances', min: 0, decimales: 0 },
+          yDroite: { titre: 'Chômage', unite: '%', decimales: 1, min: 0 } }, couleurLigne: '#c62828' },
       { type: 'aires', titre: 'Solde migratoire mensuel', sousTitre: 'Aire simple : les mois négatifs passent sous l’axe zéro', couleur: '#6a1b9a',
         dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'solde_migratoire' }, format: 'entier' },
       { type: 'nuage', titre: 'Chômage et revenu médian', sousTitre: 'Un point par commune et par mois, couleur = région',
@@ -297,6 +306,9 @@
           palette: 'bleus',
         detail: { type: 'carte', titre: 'communes de la province', fond: 'belgique', lat: { champ: 'lat' }, lon: { champ: 'lon' },
           dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'naissances' } } },
+      { type: 'lignes', titre: 'Revenu médian par mois', sousTitre: 'Médiane des communes, par région ; axe réglé (titre, unité, bornes)', large: true,
+        dimension: { champ: 'mois' }, series: { champ: 'region' }, mesure: { type: 'mediane', champ: 'revenu_median', unite: '€' }, format: 'entier',
+        axes: { x: { titre: 'Mois', periode: 'mois' }, y: { titre: 'Revenu médian', unite: '€', decimales: 0, min: 1500, max: 3000 } } },
     ],
   };
 
@@ -558,7 +570,8 @@
         dimension: { champ: 'annee' }, series: { champ: 'continent', valeurs: { Europe: { libelle: 'Europe', couleur: CONTINENTS.Europe },
           'Amériques': { libelle: 'Amériques', couleur: CONTINENTS['Amériques'] }, 'Océanie': { libelle: 'Océanie', couleur: CONTINENTS['Océanie'] },
           Asie: { libelle: 'Asie', couleur: CONTINENTS.Asie }, Afrique: { libelle: 'Afrique', couleur: CONTINENTS.Afrique } } },
-        mesure: { type: 'moyenne', champ: 'esperance_vie' }, format: 'decimal' },
+        mesure: { type: 'moyenne', champ: 'esperance_vie' }, format: 'decimal',
+        axes: { x: { titre: 'Année' }, y: { titre: 'Espérance de vie', unite: 'ans', decimales: 0, min: 50, max: 90 } } },
       { type: 'bulles', titre: 'Continents par niveau de revenu en 2025',
         sousTitre: 'Une bulle par continent et par niveau ; surface = population ; cliquer la légende pour comparer un niveau',
         filtre: EN_2025, regrouper: true, dimension: { champ: 'continent' },
@@ -589,6 +602,10 @@
           { valeur: 50, couleur: '#c62828', libelle: 'Faible' }, { valeur: 65, couleur: '#f9a825', libelle: 'Moyenne' },
             { valeur: 75, couleur: '#2e7d32', libelle: 'Élevée' }],
         detail: { type: 'barres', titre: 'par continent', dimension: { champ: 'continent' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
+      { type: 'histogramme', titre: 'Espérance de vie des pays en 2025', sousTitre: 'Nombre de pays par intervalle de 2,5 ans ; cliquer : par continent',
+        filtre: EN_2025, dimension: { champ: 'esperance_vie', pas: 2.5 }, mesure: { type: 'compte', unite: 'pays' },
+        axes: { y: { titre: 'Pays', decimales: 0 } },
+        detail: { type: 'donut', titre: 'par continent', dimension: { champ: 'continent' } } },
     ],
   };
   // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.
@@ -628,6 +645,7 @@
     description: 'Diagramme de Gantt : une barre par tâche, de sa date de début à sa date de fin, colorée par phase, avec l’avancement et la date du jour ; le comité de pilotage revient chaque mois sur la même rangée.',
     lignes: TACHES.map(function (t) {
       return { tache: t[0], phase: t[1], responsable: t[2], debut: t[3], fin: t[4], avancement: t[5], charge_j: t[6],
+        charge_faite_j: Math.round(t[6] * t[5]) / 100,   // charge × avancement : le travail déjà fait
         duree_j: Math.round((Date.parse(t[4]) - Date.parse(t[3])) / 86400000) + 1 };
     }),
     tuiles: [
@@ -654,6 +672,10 @@
         mesure: { type: 'somme', champ: 'charge_j', unite: 'j' } },
       { type: 'barres', titre: 'Avancement moyen par phase', sousTitre: '% réalisé (moyenne des tâches)', dimension: { champ: 'phase', ordre: ORDRE_PHASES },
         mesure: { type: 'moyenne', champ: 'avancement', unite: '%' }, format: 'entier', couleur: '#2e7d32' },
+      { type: 'jauge', titre: 'Charge réalisée', sousTitre: 'Jours faits (charge × avancement) sur la charge totale ; cliquer : par phase',
+        mesure: { type: 'somme', champ: 'charge_faite_j' }, max: { type: 'somme', champ: 'charge_j' }, pourcent: 'réalisé', decimales: 0, suffixe: ' j',
+        seuils: [{ pourcent: 0, couleur: '#c62828' }, { pourcent: 50, couleur: '#f9a825' }, { pourcent: 80, couleur: '#2e7d32' }],
+        detail: { type: 'barres', titre: 'jours faits par phase', dimension: { champ: 'phase', ordre: ORDRE_PHASES } } },
     ],
   };
 

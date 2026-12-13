@@ -6,6 +6,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- Démo, exemples dans les jeux de données : histogramme des âges (A), barres empilées 100 % des canaux par région (B),
+  axes réglés du graphique barres + ligne et revenu médian par mois en € entre deux bornes (C), axe titré de l'espérance de vie
+  et histogramme de l'espérance de vie en 2025 (D), jauge « Charge réalisée » réalisé / potentiel avec colonne `charge_faite_j` (E).
 - Jauge : `max` peut être une mesure (`{ type, champ }`) calculée sur les mêmes lignes, pour comparer le réalisé au potentiel ;
   seuils en pourcentage de l'échelle (`{ pourcent, couleur }`) ; `pourcent: true` ou un texte affiche « 83 % réalisé » sous la
   valeur et dans l'infobulle.
