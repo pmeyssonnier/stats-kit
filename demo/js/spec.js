@@ -312,6 +312,29 @@
     if (!Array.isArray(l)) { e.push('Infobulle : liste de mesures attendue.'); return; }
     l.forEach(function (m, i) { erreursMesure(m, 'Infobulle, ligne ' + (i + 1), e, cols); });
   }
+  function erreursAxes(axes, e) {
+    if (axes == null) return;
+    if (!objet(axes)) { e.push('Axes : un objet est attendu.'); return; }
+    ['x', 'y', 'yDroite'].forEach(function (k) {
+      var a = axes[k], nom = 'Axe ' + k + ' : ';
+      if (a == null) return;
+      if (!objet(a)) { e.push(nom + 'un objet est attendu.'); return; }
+      ['titre', 'unite'].forEach(function (c) {
+        if (a[c] != null && typeof a[c] !== 'string') e.push(nom + '« ' + c + ' » doit être un texte.');
+      });
+      ['min', 'max'].forEach(function (c) {
+        if (a[c] != null && !Number.isFinite(a[c])) e.push(nom + 'la borne « ' + c + ' » doit être un nombre.');
+      });
+      if (Number.isFinite(a.min) && Number.isFinite(a.max) && (a.min >= a.max || !Number.isFinite(a.max - a.min))) {
+        e.push(nom + 'le maximum doit être supérieur au minimum et l’intervalle doit être fini.');
+      }
+      if (a.decimales != null && (!Number.isInteger(a.decimales) || a.decimales < 0 || a.decimales > 6)) {
+        e.push(nom + 'les décimales doivent être comprises entre 0 et 6.');
+      }
+      if (a.multiplicateur != null && ![1, 100].includes(a.multiplicateur)) e.push(nom + 'multiplicateur attendu : 1 ou 100.');
+      if (a.periode != null && (k !== 'x' || a.periode !== 'mois')) e.push(nom + '« periode: mois » se règle sur l’axe horizontal.');
+    });
+  }
   // Tuile : liste des erreurs (vide = valide). `cols` (facultatif) : colonnes du jeu de données, chaque colonne citée doit y figurer.
   // `profondeur` (interne) : le détail est vérifié comme une tuile ; il peut avoir son propre détail, sur MAX_NIVEAUX niveaux au plus.
   function erreurs(t, cols, profondeur) {
@@ -456,6 +479,7 @@
         + (t.type === 'treemap' ? ' (ou « distinct »).' : '.'));
     }
     erreursInfobulle(t.infobulle, e, cols);
+    erreursAxes(t.axes, e);
     if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
     if (t.palette != null) {
       var noms = root.StatsKit ? Object.keys(root.StatsKit.PALETTES) : [];

@@ -259,6 +259,23 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
 - Légende cliquable (deux séries ou plus) : un clic ne garde que les séries choisies, axes recalculés ; le nuage et les bulles
   filtrent leurs catégories **avant** l'échantillonnage.
 
+Dans la démo, **Apparence → Réglages des axes** règle le format et les bornes des axes numériques. Le combiné sépare
+l’axe des barres (`y`) de l’axe de la ligne (`yDroite`). Pour un nuage ou des bulles, le format et les bornes de `x` et
+`y` se règlent indépendamment, et leurs titres se règlent avec les colonnes. Une borne omise reste automatique.
+
+```js
+axes: {
+  x: { titre: 'Mois', periode: 'mois' },
+  y: { titre: 'Naissances', min: 0, decimales: 0 },
+  yDroite: { titre: 'Chômage', unite: '%', decimales: 1, min: 0, max: 0.2, multiplicateur: 100 },
+}
+```
+
+Le multiplicateur change l’affichage des valeurs. Les bornes se saisissent dans l’unité des données. Dans cet exemple,
+`0.2` s’affiche `20,0 %`. Pour une courbe, une aire ou un combiné, `periode: 'mois'` utilise les clés `AAAA-MM` et
+laisse une place vide pour chaque mois absent entre les observations. Les mois absents ne créent ni valeurs ni lignes
+de détail. Le mode « Catégories » reste le réglage par défaut.
+
 ## Heatmap, bulles et carte
 
 ```js

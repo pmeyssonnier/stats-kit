@@ -89,6 +89,7 @@
       $('fDim').closest('label').hidden = !!F.sansDim;   // jauge : une seule valeur, la mesure sur toutes les lignes
       var e = { parLigne: parLigne, points: points, serie: $('fSerie').value };
       $('lblDim').textContent = libelle(F.dim, e, 'Dimension'); $('lblSerie').textContent = libelle(F.serie, e, 'Série');
+      majAxes(type);
     }
     // Propriétés du fond choisi (codes pays, province, région…) ; « Points » : bulles placées par latitude / longitude.
     function majCles() {
@@ -258,7 +259,11 @@
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
     function lireGroupe(t, type, groupe) { CHAMPS.forEach(function (c) { if (c.groupe === groupe) c.lire(t, type); }); }
-    function viderChamps() { $('fUnite').value = ''; CHAMPS.forEach(function (c) { if (typeof c.vide === 'function') c.vide(); else if (c.vide != null) $(c.id).value = c.vide; }); }
+    function viderChamps() {
+      champsAxes(null, false); $('fUnite').value = '';
+      $('fMesure').value = 'compte'; $('fMesureL').value = 'compte';
+      CHAMPS.forEach(function (c) { if (typeof c.vide === 'function') c.vide(); else if (c.vide != null) $(c.id).value = c.vide; });
+    }
     // KPI : titre (lu par construireKpi : titre par défaut), filtre, décimales, suffixe, format, couleur. Mesure et dimension :
     // construireKpi.
     var CHAMPS_KPI = [
@@ -317,6 +322,58 @@
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
     // Réglages communs à tous les types (nuage compris) : sous-titre, nom des points, top N, filtre, couleur, format, largeur.
+    var AXES = { x: 'Axe horizontal', y: 'Axe des valeurs', yDroite: 'Axe de droite (ligne)' };
+    var REGLAGES_AXE = {
+      titre: ['Titre', 'text'], unite: ['Unité (suffixe)', 'text'], decimales: ['Décimales', 'number', 'min="0" max="6" step="1"'],
+      min: ['Borne minimale', 'number', 'step="any"'], max: ['Borne maximale', 'number', 'step="any"'],
+      multiplicateur: ['Multiplier les valeurs affichées par', 'select'], periode: ['Espacement horizontal', 'select'],
+    };
+    var formAxes = $('fAxes');
+    formAxes.innerHTML = Object.keys(AXES).map(function (axe) {
+      var defs = Object.keys(REGLAGES_AXE).map(function (cle) {
+        var d = REGLAGES_AXE[cle], select = cle === 'periode'
+          ? '<option value="">Catégories</option><option value="mois">Mois (AAAA-MM)</option>'
+          : '<option value="">1 (valeur telle quelle)</option><option value="100">100 (fraction vers %)</option>';
+        var attr = ' data-axe-reglage="' + cle + '"';
+        return '<label>' + d[0] + (d[1] === 'select' ? '<select' + attr + '>' + select + '</select>'
+          : '<input' + attr + ' type="' + d[1] + '" ' + (d[2] || '') + ' placeholder="Auto">') + '</label>';
+      }).join('');
+      return '<fieldset class="infobulle" data-axe="' + axe + '"><legend>' + AXES[axe] + '</legend>' + defs + '</fieldset>';
+    }).join('');
+
+    function majAxes(type) {
+      var xy = type === 'nuage' || type === 'bulles', temps = ['lignes', 'aires', 'combine'].indexOf(type) >= 0;
+      var colonnes = DemoSpec.ORIENTABLES.includes(type) && ($('fOrient').value || (type === 'histogramme' ? 'verticale' : '')) === 'verticale';
+      $('fAxesOptions').hidden = !(xy || temps || colonnes);
+      formAxes.querySelectorAll('[data-axe]').forEach(function (el) {
+        var axe = el.dataset.axe;
+        el.hidden = axe === 'yDroite' ? type !== 'combine' : axe === 'x' && !(xy || temps);
+        el.querySelectorAll('[data-axe-reglage]').forEach(function (inp) {
+          var cle = inp.dataset.axeReglage;
+          inp.closest('label').hidden = cle === 'periode' ? !(axe === 'x' && temps) : axe === 'x' && (temps ? cle !== 'titre' : cle === 'titre');
+        });
+      });
+      // Les titres X/Y d'un nuage ou de bulles se règlent déjà avec la colonne.
+      formAxes.querySelector('[data-axe="y"] [data-axe-reglage="titre"]').closest('label').hidden = xy;
+    }
+
+    function champsAxes(axes, lire) {
+      if (lire && $('fAxesOptions').hidden) return;
+      var r = {};
+      formAxes.querySelectorAll('[data-axe]').forEach(function (el) {
+        var axe = el.dataset.axe, valeurs = {};
+        el.querySelectorAll('[data-axe-reglage]').forEach(function (inp) {
+          var cle = inp.dataset.axeReglage;
+          if (!lire) { inp.value = axes?.[axe]?.[cle] ?? ''; return; }
+          if (el.hidden || inp.closest('label').hidden || !inp.value.trim()) return;
+          var v = inp.value.trim();
+          valeurs[cle] = ['decimales', 'min', 'max', 'multiplicateur'].includes(cle) ? Number(v) : v;
+        });
+        if (Object.keys(valeurs).length) r[axe] = valeurs;
+      });
+      return Object.keys(r).length ? r : undefined;
+    }
+
     function communs(t, type) { lireGroupe(t, type, 'communs'); }
     // Formulaire → tuile JSON (null + message si incomplet) : champs propres au type (FORMES), réglages communs, mesure, détail.
     function construire(silencieux) {
@@ -325,11 +382,12 @@
       var v = { dim: $('fDim').value, serie: $('fSerie').value, det: $('fDetail').value, mes: $('fMesure').value, titre: $('fTitre').value.trim() };
       var t = { type: type, titre: v.titre || v.dim };
       var pb = F.lire(t, v); if (pb) return refus(pb);
-      if (F.points) { communs(t, type); return DemoSpec.valide(t, src().colonnes) ? t : refus('Tuile incomplète.'); }
       communs(t, type);
       if ((typeInfo(type) || { champs: [] }).champs.indexOf('format') >= 0) lireGroupe(t, type, 'format');   // décimales, suffixe (jauge, table)
       lireGroupe(t, type, 'apparence');   // orientation, palette
+      var axes = champsAxes(null, true); if (axes) t.axes = axes;
       var inf = lireInfos($('fInfo')); if (inf.erreur) return refus(inf.erreur); if (inf.length) t.infobulle = inf;
+      if (F.points) return t;
       var mes = v.mes, det = v.det;
       if (mes !== 'compte') {
         if (!champ) { return refus('Cette mesure porte sur une colonne : choisissez-la (« sur la colonne »).'); }
@@ -359,7 +417,6 @@
         if (dm && dm === 'compte') delete t.detail.mesure;
         if ($('fDetTitre').value.trim()) t.detail.titre = $('fDetTitre').value.trim();
       }
-      if (!DemoSpec.valide(t, src().colonnes)) { return refus('Tuile incomplète.'); }
       return t;
     }
     // Détail au clic : la MÊME mesure que la tuile, répartie par la colonne choisie, sur les lignes de l'élément cliqué (ex. le solde
@@ -423,6 +480,8 @@
     function copie(o) { return JSON.parse(JSON.stringify(o)); }
     function fusionner(orig, t) {
       var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
+      if (t.axes || (orig.type === t.type && orig.axes)) r.axes = t.axes || {};
+      else delete r.axes;
       formes.CLES_COLONNES.forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
       // titres des axes (x, y, taille) : ceux du formulaire, même colonne ou non
       ['x', 'y', 'taille'].forEach(function (a) {
@@ -456,7 +515,8 @@
         }
       }
       if (t.niveaux) r.niveaux = t.niveaux.map(function (n, k) { return orig.niveaux && meme(orig.niveaux[k], n) ? orig.niveaux[k] : n; });
-        else delete r.niveaux;
+      else delete r.niveaux;
+      if (r.niveaux && t.type === 'table' && orig.type === 'table' && orig.niveaux) r.niveaux = r.niveaux.concat(orig.niveaux.slice(2));
       if (t.series) r.series = meme(orig.series, t.series) ? orig.series : t.series; else delete r.series;
       // Détail : même colonne → ses réglages d'origine (titre, couleurs, ratio…) avec le graphique du formulaire ; s'il suivait la mesure
       // de la tuile (même mesure, ou aucune), il suit la nouvelle.
@@ -704,12 +764,37 @@
         ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) {
         return e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : e.value; })).join('\u0001');   // case : cochée ou non
     }
-    var base = null, depart = null;   // objet de départ de la fenêtre (origine ou dernier JSON valide) et instantané du formulaire rempli avec
+    // La projection du formulaire peut omettre des options ou normaliser des valeurs.
+    // On reporte sur le JSON uniquement les différences entre les deux projections.
+    function reporterModifications(orig, avant, apres) {
+      var resultat = { ...orig };
+      new Set(Object.keys(avant).concat(Object.keys(apres))).forEach(function (cle) {
+        var a = Object.hasOwn(avant, cle) ? avant[cle] : undefined, b = Object.hasOwn(apres, cle) ? apres[cle] : undefined;
+        if (JSON.stringify(a) === JSON.stringify(b)) return;
+        if (b === undefined) { delete resultat[cle]; return; }
+        var objet = function (v) { return v && typeof v === 'object' && !Array.isArray(v); };
+        var initial = Object.hasOwn(orig, cle) ? orig[cle] : undefined;
+        var valeur = [initial, a, b].every(objet) ? reporterModifications(initial, a, b) : b;
+        Object.defineProperty(resultat, cle, { value: valeur, enumerable: true, writable: true, configurable: true });
+      });
+      return resultat;
+    }
+    var base = null, depart = null, projectionDepart = null;
+    function memoriserDepart() {
+      depart = instantane();
+      var t = base && genreDlg !== 'kpi' ? construire(true) : null;
+      projectionDepart = t ? fusionner(base, t) : null;
+    }
     function depuisFormulaire(silencieux) {
       if (base && instantane() === depart) return copie(base);
       var o = genreDlg === 'kpi' ? construireKpi(silencieux) : construire(silencieux);
       o = o && base ? (genreDlg === 'kpi' ? fusionnerKpi(base, o) : fusionner(base, o)) : o;
+      if (o && base && projectionDepart && o.type === base.type) o = reporterModifications(base, projectionDepart, o);
       if (o) { if (srcId) o.jeu = srcId; else delete o.jeu; }   // données d'un autre jeu (champ « Données »)
+      if (o && genreDlg !== 'kpi') {
+        var erreurs = DemoSpec.erreurs(o, src().colonnes);
+        if (erreurs.length) { dernierRefus = erreurs[0]; if (!silencieux) erreurDlg(dernierRefus); return null; }
+      }
       return o;
     }
 
@@ -771,7 +856,7 @@
       if ((t.jeu || null) !== srcId) { fixerSource(t.jeu); majFormulaire(); }   // autre jeu : ses colonnes dans les listes
       if (genreDlg === 'kpi') { viderKpi(); remplirKpi(t); } else remplir(t);
       selonType();
-      depart = instantane(); dernierJson = $('fJson').value; erreurDlg(''); etatJson('✓ formulaire mis à jour', 'ok');
+      memoriserDepart(); dernierJson = $('fJson').value; erreurDlg(''); etatJson('✓ formulaire mis à jour', 'ok');
     }
     // JSON de la fenêtre : une tuile valide, de l'objet du formulaire ouvert (un KPI reste un KPI, un graphique un graphique ;
     // pour changer d'objet, supprimer la tuile et en ajouter une autre).
@@ -800,7 +885,8 @@
       if (genre === 'kpi') { viderKpi(); if (o) remplirKpi(o); } else { viderChamps(); remplirInfos($('fInfo'), []); remplirIndics([], 'fAutres');
         if (o) remplir(o); }
       selonType();
-      base = o ? copie(o) : null; depart = instantane();
+      $('fAxesOptions').open = false;
+      base = o ? copie(o) : null; memoriserDepart();
       if (o) { ecrireJson(o); etatJson(''); } else jsonDepuisFormulaire();
       var quoi = genre === 'kpi' ? 'l’indicateur' : 'le graphique';
       $('dlgTitre').textContent = o ? '✏️ Modifier ' + quoi + ' « ' + nomDe(o)
@@ -830,7 +916,7 @@
     // Tuile → champs du formulaire.
     function remplir(t) {
       var val = choisirValeur;
-      val('fType', t.type);
+      val('fType', t.type); champsAxes(t.axes, false);
       CHAMPS.forEach(function (c) { if (c.ecrire) c.ecrire(t); });   // titre, sous-titre, top N, filtre, couleur, format, largeur, colonnes…
       if (typeof t.fond === 'string') val('fFond', t.fond); majCles();
       if (t.type === 'carte') $('fCleFond').value = t.cleFond || ''; else $('fCleFond').selectedIndex = 0;
@@ -865,6 +951,7 @@
 
       // Évènements du formulaire et de la fenêtre
     $('fType').addEventListener('change', selonType);
+    $('fOrient').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
     // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils
     $('fJSeuils').addEventListener('input', function () { if ($('fJSeuils').value.trim() && !$('fJSens').value) $('fJSens').value = 'haut'; });

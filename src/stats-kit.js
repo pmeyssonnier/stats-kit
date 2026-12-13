@@ -818,13 +818,51 @@
     var p = Math.pow(10, Math.floor(Math.log10(brut || 1)));
     return [1, 2, 2.5, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; }) || 10 * p;
   }
-  function echelleY(min, max, avecZero, n) {
+  function echelleY(min, max, avecZero, n, axe) {
     if (avecZero) { min = Math.min(0, min); max = Math.max(0, max); }
     if (min === max) { min -= 1; max += 1; }
     var pas = pasRond((max - min) / (n || 5)), lo = Math.floor(min / pas) * pas, hi = Math.ceil(max / pas) * pas, ticks = [];
     for (var v = lo, k = 0; v <= hi + pas / 2 && k < 50; k++, v = lo + k * pas) ticks.push(Number(v.toFixed(10)));
-    return { min: lo, max: hi, ticks: ticks };
+    var auto = { min: lo, max: hi, ticks: ticks };
+    var fixeMin = axe && Number.isFinite(axe.min), fixeMax = axe && Number.isFinite(axe.max);
+    if (!fixeMin && !fixeMax) return auto;
+    var bas = fixeMin ? axe.min : Math.min(lo, axe.max - pas), haut = fixeMax ? axe.max : Math.max(hi, axe.min + pas);
+    if (!(haut > bas) || !Number.isFinite(haut - bas)) return auto;
+    var pasFixe = pasRond((haut - bas) / Math.max(1, n || 5));
+    var graduations = [bas], debut = Math.ceil(bas / pasFixe) * pasFixe, eps = pasFixe * 0.000001;
+    for (var i = 0; i < 50 && debut + i * pasFixe < haut - eps; i++) {
+      var x = debut + i * pasFixe; if (x > bas + eps) graduations.push(Number(x.toPrecision(14)));
+    }
+    graduations.push(haut);
+    return { min: bas, max: haut, ticks: graduations, fixe: true };
   }
+
+  function formatAxe(o, a, defaut) {
+    if (!a || (a.unite == null && a.decimales == null && a.multiplicateur == null)) return defaut;
+    return function (v) {
+      if (v == null) return defaut(v);
+      var n = v * (a.multiplicateur === 100 ? 100 : 1), d = a.decimales;
+      return (Number.isInteger(d) && d >= 0 && d <= 6 ? o.fmtDec(n, d) : o.fmtNum(n)) + (a.unite ? ' ' + a.unite : '');
+    };
+  }
+
+  // Axe temporel mensuel : réserver une place aux mois absents sans ajouter de données aux agrégats ni au détail.
+  function moisAxes(items, axe) {
+    if (!axe || axe.periode !== 'mois' || items.length < 2) return items;
+    var mois = function (it) {
+      var m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(it.cle);
+      return m ? +m[1] * 12 + +m[2] - 1 : NaN;
+    };
+    var parMois = new Map(items.map(function (it) { return [mois(it), it]; }));
+    if (parMois.has(NaN)) return items;
+    var dates = Array.from(parMois.keys()).sort(function (a, b) { return a - b; }), n = dates[dates.length - 1] - dates[0] + 1;
+    if (n > 2400) return items;   // périodes extrêmes : conserver le dessin catégoriel
+    return Array.from({ length: n }, function (_, i) {
+      var d = dates[0] + i, cle = String(Math.floor(d / 12)).padStart(4, '0') + '-' + String(d % 12 + 1).padStart(2, '0');
+      return parMois.get(d) || { cle: cle, libelle: cle, lacune: true, valeur: null };
+    });
+  }
+
   // Données des graphiques à axes : catégories de l'axe x (dimension, triées par clé : mois, années, tranches…) et, par catégorie,
   // la mesure — par série (une courbe ou une couche par valeur de série ; valeur absente = trou, jamais 0) et la mesure de la ligne
   // d'un « combine ». Le nuage, lui, garde les lignes : un point par ligne (x, y numériques).
@@ -857,14 +895,16 @@
     var serieDe = S ? affecteurSeries(cfg.series, S) : null;
     var ln = cfg.etiquette && cfg.etiquette.champ ? lecteur(cfg.etiquette.champ) : null;   // nom de chaque point (ex. le pays)
     var lt = cfg.type === 'bulles' ? lecteur((cfg.taille || {}).champ) : null;
-    var pts = [];
+    var infos = cfg.type === 'nuage' && cfg.infobulle, pts = [];
     (lignes || []).forEach(function (r) {
       var x = num(lx(r)), y = num(ly(r)); if (x == null || y == null) return;
       var g = lg ? lg(r) : '', n = ln ? ln(r) : null;
       var t = lt ? num(lt(r)) : null; if (lt && t == null) return;
       var d = estVide(g) ? '' : String(g);
-      if (serieDe) { var k = serieDe(r); if (k == null) return; pts.push({ x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) }); return; }
-      pts.push({ x: x, y: y, t: t, g: d, nom: estVide(n) ? '' : String(n) });
+      var k = serieDe ? serieDe(r) : d; if (k == null) return;
+      var p = { x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) };
+      if (infos) p.ligne = r;
+      pts.push(p);
     });
     var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null;
       return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
@@ -872,20 +912,23 @@
       var presentes = new Set(pts.map(function (p) { return p.g; }));
       var gs = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; })
         .filter(function (s) { return presentes.has(s.cle); });
-      return finirNuage(pts, gs, cfg, filtrer, lib);
+      return finirNuage(pts, gs, cfg, filtrer, lib, C);
     }
     var cles = Array.from(new Set(pts.map(function (p) { return p.g; })));
     cles.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
     var groupes = cles.map(function (g, k) {
       return { cle: g, libelle: lib(g), couleur: dim && propre(dim.couleurs, g) ? dim.couleurs[g] : C.palette[k % C.palette.length] };
     });
-    return finirNuage(pts, groupes, cfg, filtrer, lib);
+    return finirNuage(pts, groupes, cfg, filtrer, lib, C);
   }
-  function finirNuage(pts, groupes, cfg, filtrer, lib) {
+  function finirNuage(pts, groupes, cfg, filtrer, lib, C) {
     // Filtrer avant d'échantillonner, pour qu'une série rare reste sélectionnable et garde sa couleur.
     if (filtrer) pts = filtrer(groupes, pts, function (p) { return p.g; });
     var total = pts.length, max = cfg.maxPoints || 4000;
     if (total > max) { var pas = total / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pas)]); pts = ech; }
+    if (cfg.type === 'nuage' && cfg.infobulle && pts.length <= 1500) pts.forEach(function (p) {
+      p.info = lignesInfo([p.ligne], cfg.infobulle, C); delete p.ligne;
+    });
     return { points: pts, total: total, groupes: groupes, libDim: lib };
   }
   function txtX(x, y, t, ancre, cls) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + ancre + '" class="'
@@ -893,12 +936,18 @@
   // Cadre commun : marges, grille horizontale et graduations de l'axe des y (gauche ; droite pour la ligne d'un combine).
   function cadre(o, eG, eD, marges) {
     var W = Math.max(240, Math.round(o.largeur || 520)), H = o.hauteur || Math.round(Math.max(190, Math.min(320, W * 0.55)));
-    var fmtA = function (v) { var s = o.fmt(v); return s.length > 9 ? String(Math.round(v)) : s; };
+    var axes = o.axes || {}, titreG = (!marges || marges.titresY !== false) && (axes.y || {}).titre || '', titreD = eD ? (axes.yDroite || {}).titre || '' : '';
+    var titreX = marges && marges.titreX && (axes.x || {}).titre || '';
+    var fmtA = formatAxe(o, axes.y, function (v) { var s = o.fmt(v); return s.length > 9 ? String(Math.round(v)) : s; });
     // Axe de droite (ligne d'un combine) : au format de la ligne (pourcentage…), pas à celui des barres (euros…).
-    var fmtD = o.fmtLigne ? function (v) { var s = o.fmtLigne(v); return s.length > 9 ? String(Math.round(v)) : s; } : fmtA;
+    var fmtD = formatAxe(o, axes.yDroite,
+      o.fmtLigne ? function (v) { var s = o.fmtLigne(v); return s.length > 9 ? String(Math.round(v)) : s; }
+        : function (v) { var s = o.fmt(v); return s.length > 9 ? String(Math.round(v)) : s; });
     var lg = Math.max.apply(null, eG.ticks.map(function (t) { return fmtA(t).length; })),
       ld = eD ? Math.max.apply(null, eD.ticks.map(function (t) { return fmtD(t).length; })) : 0;
-    var m = { g: 10 + lg * 6.5, d: eD ? 10 + ld * 6.5 : 12, h: (marges || {}).h || 10, b: (marges || {}).b || 26 };
+    var m = { g: 10 + lg * 6.5, d: eD ? 10 + ld * 6.5 : 12,
+      h: Math.max(titreG || titreD ? 24 : 10, (marges || {}).h || 10), b: ((marges || {}).b || 26) + (titreX ? 17 : 0) };
+    m.g = Math.min(m.g, W / 3); m.d = Math.min(m.d, W / 3);
     var r = { W: W, H: H, x0: m.g, x1: W - m.d, y0: H - m.b, y1: m.h, fmtA: fmtA };
     r.y = function (v) { return r.y0 - (v - eG.min) / (eG.max - eG.min) * (r.y0 - r.y1); };
     r.yD = eD ? function (v) { return r.y0 - (v - eD.min) / (eD.max - eD.min) * (r.y0 - r.y1); } : null;
@@ -907,6 +956,10 @@
       + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
       + txtX(r.x0 - 5, y + 3.5, fmtA(t), 'end'); });
     if (eD) eD.ticks.forEach(function (t) { s += txtX(r.x1 + 5, r.yD(t) + 3.5, fmtD(t), 'start', 'sk-axe-txt sk-axe-droit'); });
+    var limite = (r.x1 - r.x0) / (titreG && titreD ? 2 : 1);
+    if (titreG) s += txtX(r.x0, 13, couper(titreG, limite), 'start', 'sk-axe-titre');
+    if (titreD) s += txtX(r.x1, 13, couper(titreD, limite), 'end', 'sk-axe-titre');
+    if (titreX) s += txtX((r.x0 + r.x1) / 2, H - 5, couper(titreX, limite), 'middle', 'sk-axe-titre');
     r.svg = s;
     return r;
   }
@@ -920,6 +973,7 @@
   // Colonnes cliquables (détail au clic) et infobulle d'une catégorie : une bande invisible par catégorie, sur toute la hauteur.
   function bandes(items, r, xc, larg, o, tip) {
     return items.map(function (it, i) {
+      if (it.lacune) return '';
       return '<rect x="' + (xc(i) - larg / 2).toFixed(1) + '" y="' + r.y1 + '" width="' + larg.toFixed(1) + '" height="' + (r.y0 - r.y1).toFixed(1)
         + '" class="sk-bande' + (o.clic ? ' sk-clic' : '') + '"'
         + attrClic(o, it) + attrTip(tip(it)) + (o.clic ? ' aria-label="' + esc(tip(it).split('\n')[0]) + '"' : '') + '/>';
@@ -933,26 +987,36 @@
     + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
   function svgAxes(r, corps, aria) { return svgRacine('sk-svg sk-axes', r.W, r.H, aria.clic, aria.label) + r.svg + corps + '</svg>'; }
   // Graduations verticales d'un axe x numérique (nuage, bulles) : grille, trait du zéro, valeur sous l'axe.
-  function grilleX(ex, X, r) {
+  function rognerTrace(trace, r, fixe) {
+    if (!fixe) return trace;
+    var w = r.x1 - r.x0, h = r.y0 - r.y1;
+    return '<svg x="' + r.x0 + '" y="' + r.y1 + '" width="' + w + '" height="' + h + '" overflow="hidden"'
+      + ' viewBox="' + [r.x0, r.y1, w, h].join(' ') + '">' + trace + '</svg>';
+  }
+
+  function dansEchelle(v, e) { return !e.fixe || (v >= e.min && v <= e.max); }
+  function grilleX(ex, X, r, fmt) {
     return ex.ticks.map(function (t) { return '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0
       + '" class="' + (t === 0 ? 'sk-axe-zero' : 'sk-grille') + '"/>'
-      + txtX(X(t), r.y0 + 16, r.fmtA(t), 'middle'); }).join('');
+      + txtX(X(t), r.y0 + 16, (fmt || r.fmtA)(t), 'middle'); }).join('');
   }
 
   // Lignes (une courbe par série) et aires (une couche ; empilées avec des séries).
   function htmlCourbes(items, o, aires) {
     if (!items.length) return htmlVide(o);
+    var axes = o.axes || {};
+    items = moisAxes(items, axes.x);
     var S = o.series, empile = aires && S;
-    var val = function (it, s) { return s ? it.series[s.cle] : it.valeur; };
+    var val = function (it, s) { return s ? it.series && it.series[s.cle] : it.valeur; };
     var cumul = items.map(function () { return 0; }), couches = (S || [null]).map(function (s) {
-      return items.map(function (it, i) { var v = val(it, s); if (v == null) return empile ? [cumul[i], cumul[i]] : null;
+      return items.map(function (it, i) { if (it.lacune) return null; var v = val(it, s); if (v == null) return empile ? [cumul[i], cumul[i]] : null;
         var b = empile ? cumul[i] : 0; if (empile) cumul[i] += v; return [b, empile ? cumul[i] : v]; });
     });
     // Bornes de l'axe : les valeurs tracées ; la base (0 ou couche du dessous) ne compte que pour des aires — des lignes de 11 à 15 %
     // gardent un axe resserré au lieu d'être écrasées en haut d'un axe 0 – 15.
     var tout = []; couches.forEach(function (c) { c.forEach(function (p) { if (p) { tout.push(p[1]); if (aires) tout.push(p[0]); } }); });
     if (!tout.length) return htmlVide(o);
-    var eG = echelleY(minListe(tout), maxListe(tout), aires, 5), r = cadre(o, eG, null);
+    var eG = echelleY(minListe(tout), maxListe(tout), aires, 5, axes.y), r = cadre(o, eG, null, { titreX: true });
     var n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
     var coul = function (k) { return S ? (S[k].couleur || o.palette[k % o.palette.length]) : (o.couleur || o.palette[0]); };
     var corps = '';
@@ -978,7 +1042,8 @@
       return it.info ? s + '\n' + it.info : s;
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
-      + svgAxes(r, corps + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(aires ? 'ariaAires' : 'ariaLignes') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip),
+        { clic: o.clic, label: o.T(aires ? 'ariaAires' : 'ariaLignes') });
   }
 
   // Barres VERTICALES (colonnes) — mêmes modes que htmlBarres : 'simple' (négatives sous l'axe zéro), 'empilees', 'cent' ; contigu :
@@ -993,7 +1058,8 @@
     var neg = !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
     var oA = cent || c100 ? Object.assign({}, o, { fmt: function (v) { return Math.round(v) + ' %'; } }) : o;
     var bornes = contigu && items.every(function (it) { return it.classe && isFinite(it.classe.min) && isFinite(it.classe.max); });
-    var r = cadre(oA, echelleY(minListe(vals), maxListe(vals), true, 5), null, { h: 16, b: 26 });
+    var eG = echelleY(minListe(vals), maxListe(vals), true, 5, (o.axes || {}).y);
+    var r = cadre(oA, eG, null, { h: 16, b: 26 });
     var n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
     var bw = contigu ? larg : Math.max(2, Math.min(larg * 0.7, 64)), z = r.y(0), corps = '';
     var rect = function (x, y, h, coul) {
@@ -1042,12 +1108,15 @@
       return texteTip(it, tot, oN);
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
-      + svgAxes(r, corps + axe + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + axe + bandes(items, r, xc, larg, o, tip),
+        { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
   }
 
   // Barres groupées (axe de gauche) et une courbe par série (axe de droite).
   function htmlCombine(items, o) {
     if (!items.length) return htmlVide(o);
+    var axes = o.axes || {};
+    items = moisAxes(items, axes.x);
     var S = o.series, cb = o.couleur || o.palette[0], cl = o.couleurLigne || o.palette[2 % o.palette.length];
     var traces = (S || [null]).map(function (s, j) {
       return {
@@ -1058,8 +1127,9 @@
     });
     var vb = traces.flatMap(function (t) { return t.barres; }).filter(function (v) { return v != null; }).concat([0]);
     var vl = traces.flatMap(function (t) { return t.ligne; }).filter(function (v) { return v != null; });
-    var eG = echelleY(minListe(vb), maxListe(vb), true, 5), eD = vl.length ? echelleY(minListe(vl), maxListe(vl), false, eG.ticks.length - 1) : null;
-    var r = cadre(o, eG, eD), n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
+    var eG = echelleY(minListe(vb), maxListe(vb), true, 5, axes.y);
+    var eD = vl.length ? echelleY(minListe(vl), maxListe(vl), false, eG.ticks.length - 1, axes.yDroite) : null;
+    var r = cadre(o, eG, eD, { titreX: true }), n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
     var z = r.y(0), corps = '', pas = larg * 0.82 / Math.max(1, traces.length), bw = S ? pas * 0.9 : Math.max(2, larg * 0.62);
     traces.forEach(function (t, j) {
       t.barres.forEach(function (v, i) {
@@ -1078,28 +1148,33 @@
       pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
         + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
     });
-    var fL = function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); };
+    var fB = formatAxe(o, axes.y, o.fmtV);
+    var fL = formatAxe(o, axes.yDroite, function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); });
     var tip = function (it) {
       var mesures = S ? o.libBarres + ' / ' + o.libLigne + '\n' + S.map(function (s) {
-        return s.libelle + ' : ' + o.fmtV(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
-      }).join('\n') : o.libBarres + ' : ' + o.fmtV(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
+        return s.libelle + ' : ' + fB(it.series && it.series[s.cle]) + ' / ' + fL(it.series2 && it.series2[s.cle]);
+      }).join('\n') : o.libBarres + ' : ' + fB(it.valeur) + '\n' + o.libLigne + ' : ' + fL(it.valeur2);
       return it.libelle + '\n' + mesures + (it.info ? '\n' + it.info : '');
     };
     var legende = o.legende === false ? '' : htmlLegende(S || [{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o);
     return legende + (S ? '<p class="sk-note">← ' + esc(o.libBarres) + ' · ' + esc(o.libLigne) + ' →</p>' : '')
-      + svgAxes(r, corps + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T('ariaCombine') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe || (eD && eD.fixe)) + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip),
+        { clic: o.clic, label: o.T('ariaCombine') });
   }
 
   // Nuage de points : x et y numériques ligne par ligne, couleur par catégorie (dimension, facultative) ; au-delà de maxPoints,
   // échantillon régulier, signalé sous le graphique.
   function htmlNuage(d, o) {
     var pts = d.points; if (!pts.length) return htmlVide(o);
-    var ex = echelleY(minListe(pts.map(function (p) { return p.x; })), maxListe(pts.map(function (p) { return p.x; })), false, 6);
-    var eY = echelleY(minListe(pts.map(function (p) { return p.y; })), maxListe(pts.map(function (p) { return p.y; })), false, 5);
-    var r = cadre(o, eY, null, { h: 22, b: 40 }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
+    var axes = o.axes || {};
+    var ex = echelleY(minListe(pts.map(function (p) { return p.x; })), maxListe(pts.map(function (p) { return p.x; })), false, 6, axes.x);
+    var eY = echelleY(minListe(pts.map(function (p) { return p.y; })), maxListe(pts.map(function (p) { return p.y; })), false, 5, axes.y);
+    var fmtX = formatAxe(o, axes.x, o.fmt), fmtY = formatAxe(o, axes.y, o.fmt);
+    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
+    var r = cadre(o, eY, null, { h: 22, b: 40, titresY: false }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
     var lib = dico(); d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
-    var s = grilleX(ex, X, r);
+    var s = grilleX(ex, X, r, axes.x ? fmtX : null);
     var rp = pts.length > 1500 ? 1.8 : 3;
     // infobulle : nom du point, puis sa catégorie (couleur) ; avec une série, la couleur suit la série et la dimension reste rappelée
     var entete = function (p) {
@@ -1108,11 +1183,14 @@
       return (p.nom || dl ? (p.nom || dl) + '\n' : '') + (p.nom && dl ? o.libDim + ' : ' + dl + '\n' : '') + o.libSerie + ' : ' + lib[p.g] + '\n';
     };
     pts.forEach(function (p) {
+      if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
+      var tip = entete(p) + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y);
+      if (p.info) tip += '\n' + p.info;
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
-        + (pts.length <= 1500 ? attrTip(entete(p) + o.libX + ' : ' + o.fmt(p.x) + '\n' + o.libY + ' : ' + o.fmt(p.y)) : '') + '/>';
+        + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
     });
     // titres hors de la zone des points
-    s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');
+    s += txtX(r.x1, r.y0 + 33, libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + libY, 'start', 'sk-axe-titre');
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
       + svgAxes(r, s, { clic: false, label: o.T('ariaNuage') })
       + (d.total > pts.length ? '<p class="sk-note">' + esc(o.T('echantillon').replace('{n}', o.fmt(pts.length)).replace('{total}', o.fmt(d.total)))
@@ -1299,20 +1377,24 @@
     // Marge de 8 % autour des valeurs, sans passer sous zéro quand elles sont toutes positives (un PIB n'est jamais négatif).
     var pad = function (l) { var a = minListe(l), b = maxListe(l), m = (b - a || Math.abs(a) || 1) * 0.08;
       return [a >= 0 ? Math.max(0, a - m) : a - m, b + m]; };
-    var px = pad(xs), py = pad(ys), ex = echelleY(px[0], px[1], false, 6), eY = echelleY(py[0], py[1], false, 5);
+    var axes = o.axes || {}, px = pad(xs), py = pad(ys);
+    var ex = echelleY(px[0], px[1], false, 6, axes.x), eY = echelleY(py[0], py[1], false, 5, axes.y);
+    var fmtX = formatAxe(o, axes.x, o.fmtNum), fmtY = formatAxe(o, axes.y, o.fmtNum);
+    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
     // Axes x / y : moyennes de colonnes (chômage, revenu…) ; le format du bloc (format: 'entier', 'euros'…) ne vaut que pour la taille.
-    var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40 }),
+    var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40, titresY: false }),
       X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     // rayon de la plus grande bulle : plus petit quand les bulles sont nombreuses (moins de recouvrements)
     var nb = d.points.length, R = nb > 40 ? Math.max(6, Math.min(16, (r.x1 - r.x0) / 30)) : nb > 10
       ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)),
         rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
-    var s = grilleX(ex, X, r);
+    var s = grilleX(ex, X, r, axes.x ? fmtX : null);
     var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
+      if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
       var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '')
-        + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + o.libX + ' : ' + o.fmtNum(p.x) + '\n' + o.libY + ' : ' + o.fmtNum(p.y) + '\n'
+        + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y) + '\n'
           + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
         + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
@@ -1320,7 +1402,7 @@
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
     });
     s += eti.svg();
-    s += txtX(r.x1, r.y0 + 33, o.libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + o.libY, 'start', 'sk-axe-titre');
+    s += txtX(r.x1, r.y0 + 33, libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + libY, 'start', 'sk-axe-titre');
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
       + svgAxes(r, s, { clic: d.regroupe && o.clic, label: o.T('ariaBulles') })
       + '<p class="sk-note">' + esc(o.T('tailleBulles').replace('{t}', o.libT).replace('{max}', o.fmt(mt))) + '</p>'
@@ -1868,6 +1950,7 @@
       orientation: cfg.orientation === 'verticale' || cfg.orientation === 'horizontale'
         ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
+      axes: cfg.axes || {}, fmtDec: C.fmtDec,
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
