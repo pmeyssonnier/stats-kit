@@ -285,6 +285,19 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     && kc.couleur === '#00897b' && kc.infobulle.length === 1,
     'KPI compte « une fois par client » modifié au formulaire : distinct, couleur et infobulle gardés → ' + JSON.stringify(kc));
 
+  // KPI « Valeurs distinctes » : « Compter une fois par » masqué (sans effet : chaque valeur ne compte déjà qu'une fois) et retiré du JSON
+  await p.click('#btnAjout'); await p.click('#mAjoutKpi');
+  await p.fill('#fJson', JSON.stringify({ type: 'kpi', titre: 'Clients distincts', mesure: { type: 'distinct', champ: 'client', distinct: 'region' } }));
+  await p.waitForFunction(() => document.getElementById('kTitre').value === 'Clients distincts');
+  const kv0 = await p.evaluate(() => document.getElementById('kDistinct').closest('label').hidden);
+  await p.selectOption('#kMesure', 'compte');
+  const kv1 = await p.evaluate(() => document.getElementById('kDistinct').closest('label').hidden);
+  await p.selectOption('#kMesure', 'distinct'); await p.fill('#kTitre', 'Clients (distincts)'); await p.click('#fValider');
+  const kv = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(kv0 === true && kv1 === false && kv.mesure.type === 'distinct' && kv.mesure.champ === 'client' && !('distinct' in kv.mesure),
+    'KPI « Valeurs distinctes » : « Compter une fois par » masqué (affiché pour un compte), distinct retiré dès qu’on modifie la tuile → '
+      + JSON.stringify([kv0, kv1, kv.mesure]));
+
   // KPI : place du libellé (« Libellé : en dessous du chiffre ») → positionLibelle dans la configuration, libellé dans la tuile sous le chiffre
   await p.click('#btnAjout'); await p.click('#mAjoutKpi');
   await p.fill('#kTitre', 'Commandes'); await p.selectOption('#kPosLibelle', 'dessous'); await p.check('#kChiffreCouleur');

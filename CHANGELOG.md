@@ -5,6 +5,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Corrigé
+- Démo, formulaire d'un indicateur : « Compter une fois par » n'est plus proposé avec la mesure « Valeurs distinctes », qui
+  compte déjà chaque valeur une fois (StatsKit ignore `distinct` pour cette mesure) ; il n'est plus écrit dans le JSON, et un
+  `distinct` déjà présent est retiré dès qu'on modifie la tuile au formulaire.
+
 ## [0.12.0] — 2026-12-14
 
 Version des indicateurs, compatible avec la 0.11.0 (seulement des ajouts) : la place du libellé d'un KPI se règle, son chiffre peut prendre la couleur du liseré, et la démo
