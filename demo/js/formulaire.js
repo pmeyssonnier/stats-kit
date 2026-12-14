@@ -98,6 +98,8 @@
       var unSeul = !multi && !$('kDim').value;
       $('kTendance').closest('label').hidden = !unSeul; $('kTendCumul').closest('label').hidden = !unSeul || !$('kTendance').value;
       $('kChamp').closest('label').hidden = $('kMesure').value === 'compte';
+      // « Valeurs distinctes » compte déjà chaque valeur une fois : « Compter une fois par » ne s'applique pas (ignoré par StatsKit)
+      $('kDistinct').closest('label').hidden = $('kMesure').value === 'distinct';
       var cDim = ana().find(function (c) { return c.nom === $('fDim').value; }) || {};
       if (cDim.genre === 'nombre') $('fTop').closest('label').hidden = true;   // colonne numérique : des tranches, pas de top N
       var points = type === 'carte' && $('fCleFond').value === '';
@@ -442,7 +444,8 @@
         k.mesure.champ = champ;
       }
       if (mes === 'part') { var v = $('kValeur').value.trim(); if (!v) return refus('Une part (%) demande la valeur à compter (ex. M).'); k.mesure.valeur = v; }
-      if ($('kDistinct').value) k.mesure.distinct = $('kDistinct').value;   // « compte » compris : nombre de ménages = lignes, une fois par ménage
+      // « compte » compris : nombre de ménages = lignes, une fois par ménage ; pas pour « Valeurs distinctes » (sans effet)
+      if ($('kDistinct').value && mes !== 'distinct') k.mesure.distinct = $('kDistinct').value;
       if (!k.titre) k.titre = mes === 'compte' ? 'Lignes' : champ + ' (' + $('kMesure').selectedOptions[0].textContent.toLowerCase() + ')';
       var autres = lireIndics(); if (autres.erreur) return refus(autres.erreur);
       if (autres.length) {   // plusieurs indicateurs : le 1ᵉʳ est celui des champs principaux (libellé, mesure, décimales, suffixe, format, couleur)
