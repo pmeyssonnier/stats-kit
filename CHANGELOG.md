@@ -5,6 +5,18 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.13.0] — 2026-12-14
+
+Version des barres en %, compatible avec la 0.12.0 (un ajout et un correctif de la démo) : le nombre peut s'écrire avec la part.
+
+Nouveauté de l'API : `affichage` (`barres100`).
+
+### Ajouté
+- Barres en % (`barres100`) : `affichage: 'part' | 'nombre' | 'nombre-part'` — texte de chaque barre : la part (« 56% », défaut
+  inchangé), le nombre (« 34 ») ou les deux (« 34 (56%) », comme la légende de l'anneau), en barres horizontales comme en colonnes
+  (`orientation: 'verticale'`). La longueur de la barre montre toujours la part.
+- Tests : `demo-graphiques` (les trois affichages, horizontal et vertical ; défaut et valeur inconnue → la part).
+
 ### Corrigé
 - Démo, formulaire d'un indicateur : « Compter une fois par » n'est plus proposé avec la mesure « Valeurs distinctes », qui
   compte déjà chaque valeur une fois (StatsKit ignore `distinct` pour cette mesure) ; il n'est plus écrit dans le JSON, et un

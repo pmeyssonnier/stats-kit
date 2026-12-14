@@ -183,6 +183,10 @@ Trois façons de lire des barres avec une série ou des parts :
 | `barres-empilees100` | **100 %**, partagée entre les séries : la **répartition de la série dans la catégorie** (part écrite dans chaque segment quand elle tient) | part de femmes par état civil |
 | `barres100` | la **part de la catégorie dans le total** (une couleur par catégorie) ; avec une `series`, cette part est découpée par série (chaque segment = part du total, légende) | part de chaque état civil dans la population, hommes / femmes |
 
+Texte de chaque barre de `barres100` (0.13.0) : **`affichage: 'part'`** (défaut, « 56% »), **`'nombre'`** (« 34 ») ou
+**`'nombre-part'`** (« 34 (56%) », comme la légende de l'anneau), en barres comme en colonnes. La longueur de la barre montre
+toujours la part ; avec `'nombre'`, la part reste dans l'infobulle. Toute autre valeur : la part.
+
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
 suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe). Au plus **200 intervalles** : un `pas`
