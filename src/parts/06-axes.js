@@ -298,7 +298,7 @@
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
       var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
-      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? (o.nombreEtPart ? '(' + o.fmt(it.valeur) + ') ' : '') + Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? (o.nombreEtPart ? o.fmt(it.valeur) + ' (' + Math.round(v) + ' %)' : Math.round(v) + ' %') : o.fmt(it.valeur), 'middle',
         'sk-axe-txt sk-col-val');
     });
     var axe = '';

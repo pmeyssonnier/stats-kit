@@ -102,7 +102,7 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       rects: d.querySelectorAll('.sk-axes rect[fill="#123456"], .sk-axes rect[fill="#654321"], .sk-axes rect[fill="#abcdef"]').length }; d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
     r.centSans = { legende: d.querySelectorAll('.sk-legende').length, n: d.querySelectorAll('.sk-ligne .sk-barre').length }; d.remove();
-    // nombreEtPart : « (n) p% » devant la part, en barres et en colonnes ; sans l'option, la part seule
+    // nombreEtPart : « n (p%) », le nombre puis la part, en barres et en colonnes ; sans l'option, la part seule
     const vals = el => [...el.querySelectorAll('.sk-ligne .sk-val')].map(x => x.textContent).join('|');
     d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
     r.centDefaut = vals(d); d.remove();
@@ -149,8 +149,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     && proto.centSans.legende === 0 && proto.centSans.n === 2,
     'barres en % avec série : segments par série (part du total), légende, en barres et en colonnes ; sans série inchangé → '
       + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
-  A(proto.centDefaut === '64%|36%' && proto.centNombre === '(7) 64%|(4) 36%' && proto.centNombreV === '(7) 64 %|(4) 36 %',
-    'barres en % : nombreEtPart écrit « (n) p% » en barres et en colonnes ; défaut : la part seule → '
+  A(proto.centDefaut === '64%|36%' && proto.centNombre === '7 (64%)|4 (36%)' && proto.centNombreV === '7 (64 %)|4 (36 %)',
+    'barres en % : nombreEtPart écrit « n (p%) » en barres et en colonnes ; défaut : la part seule → '
       + JSON.stringify({ d: proto.centDefaut, n: proto.centNombre, v: proto.centNombreV }));
   A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2
     && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)

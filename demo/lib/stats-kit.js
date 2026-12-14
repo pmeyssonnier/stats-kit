@@ -70,7 +70,7 @@
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
- *                ; nombreEtPart: true → le nombre entre parenthèses devant la part (« (34) 56% ») ; défaut : la part seule
+ *                ; nombreEtPart: true → le nombre, puis la part entre parenthèses (« 34 (56%) ») ; défaut : la part seule
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
@@ -620,8 +620,8 @@
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
-        // nombreEtPart : le nombre entre parenthèses devant la part, « (34) 56% »
-        val = (o.nombreEtPart ? '(' + o.fmt(it.valeur) + ') ' : '') + pct.toFixed(0) + '%';
+        // nombreEtPart : le nombre, puis la part entre parenthèses, « 34 (56%) » (comme la légende de l'anneau)
+        val = o.nombreEtPart ? o.fmt(it.valeur) + ' (' + pct.toFixed(0) + '%)' : pct.toFixed(0) + '%';
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
@@ -1120,7 +1120,7 @@
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
       var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
-      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? (o.nombreEtPart ? '(' + o.fmt(it.valeur) + ') ' : '') + Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? (o.nombreEtPart ? o.fmt(it.valeur) + ' (' + Math.round(v) + ' %)' : Math.round(v) + ' %') : o.fmt(it.valeur), 'middle',
         'sk-axe-txt sk-col-val');
     });
     var axe = '';

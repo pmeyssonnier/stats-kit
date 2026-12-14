@@ -7,12 +7,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [0.13.0] — 2026-12-14
 
-Version des barres en %, compatible avec la 0.12.0 (un ajout et un correctif de la démo) : le nombre peut s'écrire devant la part.
+Version des barres en %, compatible avec la 0.12.0 (un ajout et un correctif de la démo) : le nombre peut s'écrire avec la part.
 
 Nouveauté de l'API : `nombreEtPart` (`barres100`).
 
 ### Ajouté
-- Barres en % (`barres100`) : `nombreEtPart: true` — le nombre entre parenthèses devant la part (« (34) 56% »), en barres horizontales
+- Barres en % (`barres100`) : `nombreEtPart: true` — le nombre, puis la part entre parenthèses (« 34 (56%) », comme la légende de l'anneau), en barres horizontales
   comme en colonnes (`orientation: 'verticale'`). Défaut inchangé (la part seule).
 - Tests : `demo-graphiques` (nombre et part, horizontal et vertical ; défaut inchangé).
 
