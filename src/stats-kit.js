@@ -70,6 +70,7 @@
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
+ *                ; nombreEtPart: true → le nombre entre parenthèses devant la part (« (34) 56% ») ; défaut : la part seule
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
@@ -103,7 +104,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.12.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
+  var VERSION = '0.13.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
@@ -619,7 +620,8 @@
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
-        val = pct.toFixed(0) + '%';
+        // nombreEtPart : le nombre entre parenthèses devant la part, « (34) 56% »
+        val = (o.nombreEtPart ? '(' + o.fmt(it.valeur) + ') ' : '') + pct.toFixed(0) + '%';
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
@@ -1118,7 +1120,7 @@
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
       var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
-      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? (o.nombreEtPart ? '(' + o.fmt(it.valeur) + ') ' : '') + Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
         'sk-axe-txt sk-col-val');
     });
     var axe = '';
@@ -1971,7 +1973,8 @@
     // fmtV : valeur de la mesure suivie de son unité (« 72 ans »), pour les infobulles ; fmt seul pour les axes
     var uM = typeof m.unite === 'string' && m.unite ? ' ' + m.unite : '';
     return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
-      legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
+      legende: cfg.legende, nombreEtPart: cfg.nombreEtPart === true,
+      ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,

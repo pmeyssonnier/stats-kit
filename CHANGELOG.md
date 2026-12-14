@@ -5,6 +5,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.13.0] — 2026-12-14
+
+Version des barres en %, compatible avec la 0.12.0 (seulement un ajout) : le nombre peut s'écrire devant la part.
+
+Nouveauté de l'API : `nombreEtPart` (`barres100`).
+
+### Ajouté
+- Barres en % (`barres100`) : `nombreEtPart: true` — le nombre entre parenthèses devant la part (« (34) 56% »), en barres horizontales
+  comme en colonnes (`orientation: 'verticale'`). Défaut inchangé (la part seule).
+- Tests : `demo-graphiques` (nombre et part, horizontal et vertical ; défaut inchangé).
+
 ## [0.12.0] — 2026-12-14
 
 Version des indicateurs, compatible avec la 0.11.0 (seulement des ajouts) : la place du libellé d'un KPI se règle, son chiffre peut prendre la couleur du liseré, et la démo
