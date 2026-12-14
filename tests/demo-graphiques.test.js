@@ -102,14 +102,14 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       rects: d.querySelectorAll('.sk-axes rect[fill="#123456"], .sk-axes rect[fill="#654321"], .sk-axes rect[fill="#abcdef"]').length }; d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
     r.centSans = { legende: d.querySelectorAll('.sk-legende').length, n: d.querySelectorAll('.sk-ligne .sk-barre').length }; d.remove();
-    // nombreEtPart : « n (p%) », le nombre puis la part, en barres et en colonnes ; sans l'option, la part seule
-    const vals = el => [...el.querySelectorAll('.sk-ligne .sk-val')].map(x => x.textContent).join('|');
-    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
-    r.centDefaut = vals(d); d.remove();
-    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes, nombreEtPart: true });
-    r.centNombre = vals(d); d.remove();
-    d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', orientation: 'verticale', dimension: { champ: 'c' }, mesure: mes, nombreEtPart: true });
-    r.centNombreV = [...d.querySelectorAll('.sk-col-val')].map(x => x.textContent).join('|'); d.remove();
+    // affichage : 'part' (défaut), 'nombre', 'nombre-part' — en barres et en colonnes ; valeur inconnue → la part
+    const centTextes = (affichage, verticale) => {
+      d = mk(); StatsKit.bloc(d, L, { type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes, affichage,
+        orientation: verticale ? 'verticale' : undefined });
+      const s = [...d.querySelectorAll(verticale ? '.sk-col-val' : '.sk-ligne .sk-val')].map(x => x.textContent).join('|'); d.remove(); return s;
+    };
+    r.centAff = [undefined, 'part', 'nombre', 'nombre-part', 'autre'].map(a => centTextes(a)).join(' / ')
+      + ' // ' + [undefined, 'nombre', 'nombre-part'].map(a => centTextes(a, true)).join(' / ');
     // 3. empilées avec négatifs : piles de part et d'autre de zéro (horizontal et vertical), sans message
     const N = [{ c: 'a', s: 'X', n: 5 }, { c: 'a', s: 'Y', n: -3 }, { c: 'b', s: 'X', n: -2 }, { c: 'b', s: 'Y', n: 4 }];
     const ser2 = { champ: 's', valeurs: { X: { couleur: '#111111' }, Y: { couleur: '#222222' } } };
@@ -149,9 +149,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     && proto.centSans.legende === 0 && proto.centSans.n === 2,
     'barres en % avec série : segments par série (part du total), légende, en barres et en colonnes ; sans série inchangé → '
       + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
-  A(proto.centDefaut === '64%|36%' && proto.centNombre === '7 (64%)|4 (36%)' && proto.centNombreV === '7 (64 %)|4 (36 %)',
-    'barres en % : nombreEtPart écrit « n (p%) » en barres et en colonnes ; défaut : la part seule → '
-      + JSON.stringify({ d: proto.centDefaut, n: proto.centNombre, v: proto.centNombreV }));
+  A(proto.centAff === '64%|36% / 64%|36% / 7|4 / 7 (64%)|4 (36%) / 64%|36% // 64 %|36 % / 7|4 / 7 (64 %)|4 (36 %)',
+    'barres en % : affichage part (défaut) / nombre / nombre-part, en barres et en colonnes ; valeur inconnue → la part → ' + proto.centAff);
   A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2
     && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)
     && !proto.negV.erreur && proto.negV.rects === 4,

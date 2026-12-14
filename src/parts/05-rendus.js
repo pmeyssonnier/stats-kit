@@ -48,6 +48,11 @@
 
   // Barres horizontales — mode : 'simple' (une couleur), 'empilees' (une portion par série), 'empilees100' (portions en % de la
   // barre, qui vaut 100 %), 'cent' (part du total, en %).
+  // Texte d'une barre en % selon o.affichage : 'part' → « 56% », 'nombre' → « 34 », 'nombre-part' → « 34 (56%) » (comme la
+  // légende de l'anneau). La longueur de la barre montre toujours la part.
+  function texteCent(it, part, o) {
+    return o.affichage === 'nombre' ? o.fmt(it.valeur) : o.affichage === 'nombre-part' ? o.fmt(it.valeur) + ' (' + part + ')' : part;
+  }
   function htmlBarres(items, o, mode) {
     if (!items.length) return htmlVide(o);
     if (mode === 'simple' && items.some(function (i) { return i.valeur < 0; })) return htmlDivergentes(items, o);
@@ -78,8 +83,7 @@
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
-        // nombreEtPart : le nombre, puis la part entre parenthèses, « 34 (56%) » (comme la légende de l'anneau)
-        val = o.nombreEtPart ? o.fmt(it.valeur) + ' (' + pct.toFixed(0) + '%)' : pct.toFixed(0) + '%';
+        val = texteCent(it, pct.toFixed(0) + '%', o);
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'

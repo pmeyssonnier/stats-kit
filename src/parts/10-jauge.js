@@ -89,7 +89,8 @@
     // fmtV : valeur de la mesure suivie de son unité (« 72 ans »), pour les infobulles ; fmt seul pour les axes
     var uM = typeof m.unite === 'string' && m.unite ? ' ' + m.unite : '';
     return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
-      legende: cfg.legende, nombreEtPart: cfg.nombreEtPart === true,
+      legende: cfg.legende, // barres en % : texte de chaque barre — 'part' (défaut), 'nombre' ou 'nombre-part' ; toute autre valeur → 'part'
+      affichage: cfg.affichage === 'nombre' || cfg.affichage === 'nombre-part' ? cfg.affichage : 'part',
       ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
