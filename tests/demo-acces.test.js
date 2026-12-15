@@ -249,11 +249,18 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     const orig = XMLSerializer.prototype.serializeToString, vus = [];
     XMLSerializer.prototype.serializeToString = function (n) { const x = orig.call(this, n); vus.push(x); return x; };
     const bloc = document.querySelector('#grille svg[aria-label="Diagramme de flux"]').closest('.sk-bloc');
+    const cadres = document.querySelectorAll('iframe').length;
     try { StatsKit.exporterPng(bloc, 'essai'); } finally { XMLSerializer.prototype.serializeToString = orig; }
+    const styles = (vus[0] || '').match(/ style="[^"]*"/g) || [];
     return { page: !!bloc.querySelector('.sk-sr'), xml: vus.length, dansImage: vus.some(x => /sk-sr/.test(x)),
-      sankey: vus.some(x => /Diagramme de flux/.test(x)) };
+      sankey: vus.some(x => /Diagramme de flux/.test(x)), elements: styles.length,
+      moyen: Math.round(styles.reduce((t, x) => t + x.length, 0) / Math.max(1, styles.length)), cadres: document.querySelectorAll('iframe').length - cadres };
   });
   A(png.page && png.xml === 1 && png.sankey && !png.dansImage, 'image PNG : sans la liste des valeurs (gardée dans la page) → ' + JSON.stringify(png));
+  // Styles copiés dans l'image : seulement ceux qui diffèrent du navigateur ou du parent (avant : ~350 propriétés par élément,
+  // ~12 800 caractères par élément ici, 75 Mo pour un tableau de 500 lignes) ; le cadre vide qui lit les valeurs par défaut est retiré.
+  A(png.elements > 20 && png.moyen < 5000 && png.cadres === 0,
+    'image PNG : styles allégés (' + png.moyen + ' caractères par élément en moyenne sur ' + png.elements + '), cadre de lecture retiré');
 
   await fin();
 })();
