@@ -5,12 +5,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.14.2] — 2026-12-15
+
+Version de correctifs, compatible avec la 0.14.1 (aucun changement d'API) : l'export PNG copie beaucoup moins de styles dans
+l'image, pour un rendu identique. Utile surtout pour les grands tableaux.
+
 ### Modifié
 - **Export PNG plus léger** : seuls les styles utiles sont copiés dans l'image (une valeur égale à celle par défaut du navigateur
   et à celle du parent est omise ; les valeurs par défaut sont lues dans un cadre vide, retiré aussitôt). Avant : ~350 propriétés
   par élément. Mesuré dans Chromium : image intermédiaire (adresse `data:` du SVG) 6 à 8 fois plus petite (tableau de
-  500 lignes × 10 colonnes : 75 Mo → 11 Mo, 8 à 11 s → 4,2 à 4,6 s ; barres 535 → 83 Ko), PNG identiques au pixel près (7 types de graphiques ; 6 blocs de la démo en
-  thème clair et sombre). Si le cadre ne peut être lu, tout est copié comme avant.
+  500 lignes × 10 colonnes : 75 Mo → 11 Mo, 8 à 11 s → 4,2 à 4,6 s ; barres 535 → 83 Ko), PNG identiques au pixel près
+  (7 types de graphiques ; 6 blocs de la démo en thème clair et sombre). Si le cadre ne peut être lu, tout est copié comme avant.
 - L'image reste chargée par une adresse `data:` et non une Blob URL : Chromium « teinte » le canvas d'un SVG à `foreignObject`
   chargé depuis `blob:`, ce qui ferait retomber chaque export sur le fichier SVG (vérifié).
 - Tests : `demo-acces` (styles allégés dans l'image, cadre retiré).
