@@ -186,9 +186,9 @@
     // colonne des noms (taille fixe, en pixels) + fenêtre qui défile ; mêmes hauteurs, donc rangées alignées
     var px = function (w) { return ' width="' + w + '" height="' + Ht + '" style="width:' + w + 'px;height:' + Ht + 'px"'; };
     return leg + '<div class="sk-gantt-defil">'
-      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms')).replace('<svg', '<svg' + px(x0)) + sN + '</svg>'
+      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms'), px(x0)) + sN + '</svg>'
       + '<div class="sk-gantt-fen" tabindex="0" role="region" aria-label="' + esc(o.T('ganttDefil')) + '" data-sk-debut="' + debut + '">'
-      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt')).replace('<svg', '<svg' + px(Wd)) + s + '</svg></div></div>' + note;
+      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt'), px(Wd)) + s + '</svg></div></div>' + note;
   }
 
 

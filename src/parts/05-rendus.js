@@ -16,7 +16,7 @@
   function sommeItems(items) { return items.reduce(function (s, i) { return s + (i.valeur || 0); }, 0); }
   function htmlLegende(series, o, selection) {
     return '<div class="sk-legende' + (selection && selection.size ? ' sk-legende-filtree' : '') + '">' + series.map(function (S, k) {
-      var lib = '<i aria-hidden="true" style="background:' + esc(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle);
+      var lib = '<i aria-hidden="true" style="background:' + cssCouleur(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle);
       return selection
         ? '<button type="button" class="sk-serie" data-sk-serie="' + k + '" aria-pressed="' + selection.has(S.cle) + '">' + lib + '</button>'
         : '<span>' + lib + '</span>';
@@ -63,7 +63,7 @@
       if (mode === 'empilees100') {
         segs = o.series.map(function (S, j) {
           var p = partSerie(it, S), coul = S.couleur || o.palette[j % o.palette.length]; if (!p) return '';
-          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + esc(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
+          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
             + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<span>' + Math.round(p) + ' %</span>' : '') + '</div>';
         }).join('');
         val = o.fmt(it.valeur); tip = texteTip100(it, o);
@@ -78,11 +78,11 @@
         // avec une série : la barre (part de la catégorie dans le total) se partage entre ses valeurs, chacune en % du total
         segs = o.series && it.series ? o.series.map(function (S, j) {
           var w = tot ? (it.series[S.cle] || 0) / tot * 100 : 0; if (!w) return '';
-          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + esc(S.couleur || o.palette[j % o.palette.length])
+          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + cssCouleur(S.couleur || o.palette[j % o.palette.length])
             + ';border-radius:0"'
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
-        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
+        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + cssCouleur(couleurDe(it, k, o)) + '"></div>';
         val = texteCent(it, pct.toFixed(0) + '%', o);
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
@@ -106,7 +106,7 @@
     var etendue = (pos - neg) || 1, zero = -neg / etendue * 100;
     var oN = Object.assign({}, o, { negatifs: true });
     function segment(gauche, largeur, couleur, tip) {
-      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + esc(couleur) + '"'
+      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + cssCouleur(couleur) + '"'
         + (tip ? attrTip(tip) : '') + '></div>';
     }
     return (series && o.legende !== false ? htmlLegende(series, o) : '') + '<div class="sk-divergentes">' + items.map(function (it, k) {
@@ -142,15 +142,15 @@
         + (d.info ? '\n' + d.info : '') + '\n' + o.indice;
       return '<div class="sk-pyr-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, d) + (o.indice ? attrTip(tipLigne) : '') + '>'
         + '<div class="sk-pyr-g"><span class="sk-pyr-n" style="text-align:right">' + (g ? esc(o.fmt(g)) : '') + '</span>'
-        + '<div class="sk-pyr-barre" style="width:' + (g / max * 100).toFixed(1) + '%;background:' + esc(cg) + '"'
+        + '<div class="sk-pyr-barre" style="width:' + (g / max * 100).toFixed(1) + '%;background:' + cssCouleur(cg) + '"'
         + attrTip(d.libelle + ' : ' + o.fmt(g) + ' ' + mot(G, g) + ' (' + pctTxt(g, totG + totD) + ')') + '></div></div>'
         + '<div class="sk-pyr-lbl"' + (o.indice ? '' : attrTip(texteTip(d, totG + totD, o))) + '>' + esc(d.libelle) + '</div>'
-        + '<div class="sk-pyr-d"><div class="sk-pyr-barre" style="width:' + (dr / max * 100).toFixed(1) + '%;background:' + esc(cd) + '"'
+        + '<div class="sk-pyr-d"><div class="sk-pyr-barre" style="width:' + (dr / max * 100).toFixed(1) + '%;background:' + cssCouleur(cd) + '"'
         + attrTip(d.libelle + ' : ' + o.fmt(dr) + ' ' + mot(D, dr) + ' (' + pctTxt(dr, totG + totD) + ')') + '></div>'
         + '<span class="sk-pyr-n">' + (dr ? esc(o.fmt(dr)) : '') + '</span></div></div>';
     }).join('');
-    return '<div class="sk-pyramide"><div class="sk-pyr-tete"><span style="color:' + esc(cg) + '">' + esc(tete(G, totG)) + '</span>'
-      + '<span style="color:' + esc(cd) + '">' + esc(tete(D, totD)) + '</span></div>' + rows + '</div>';
+    return '<div class="sk-pyramide"><div class="sk-pyr-tete"><span style="color:' + cssCouleur(cg) + '">' + esc(tete(G, totG)) + '</span>'
+      + '<span style="color:' + cssCouleur(cd) + '">' + esc(tete(D, totD)) + '</span></div>' + rows + '</div>';
   }
 
   // Anneau SVG : total au centre + légende (un clic sur un segment ou sa ligne de légende ouvre le détail).
@@ -165,7 +165,7 @@
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
       leg += '<div class="sk-leg-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
-        + '<i style="background:' + esc(col) + '"></i>' + esc(it.libelle) + ' — <b>' + esc(o.fmt(it.valeur)) + '</b> (' + pct.toFixed(0) + '%)</div>';
+        + '<i style="background:' + cssCouleur(col) + '"></i>' + esc(it.libelle) + ' — <b>' + esc(o.fmt(it.valeur)) + '</b> (' + pct.toFixed(0) + '%)</div>';
       cum += pct;
     });
     return '<div class="sk-donut"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(o.T('ariaDonut', { n: o.fmt(total) })) + '">' + segs

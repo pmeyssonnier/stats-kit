@@ -5,6 +5,7 @@
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
     el = elem(el); if (!el) return;
+    defs = couleursSures(defs); options = couleursSures(options);   // couleurs illisibles retirées
     var C = contexte(options);
     el.classList.add('sk-kpis');
     el.innerHTML = (defs || []).map(function (d) {
@@ -16,7 +17,7 @@
       // libellé au-dessus ou en dessous du chiffre (défaut : dessous) : positionLibelle de l'indicateur, sinon des options
       var dessus = (d.positionLibelle || (options || {}).positionLibelle) === 'dessus', lbl = '<div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>';
       var enCouleur = d.chiffreEnCouleur != null ? d.chiffreEnCouleur : (options || {}).chiffreEnCouleur;
-      return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
+      return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + cssCouleur(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
         + (dessus ? lbl : '') + '<div class="sk-kpi-val">' + esc(txt) + '</div>' + (dessus ? '' : lbl)
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');

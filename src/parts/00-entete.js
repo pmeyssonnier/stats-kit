@@ -100,6 +100,7 @@
  *   (documentation complète, additivité et accessibilité : README.md du dépôt)
  *   couleur (barres simples), couleurNegative (barres négatives, axe zéro), palette ([couleurs] ou nom de PALETTES : 'defaut',
  *   'daltonisme', 'contrastee', 'vive', 'pastel', 'terre', 'bleus', 'verts', 'chaude', 'viridis', 'gris'), imposerPalette: true (la palette
- *   remplace les couleurs écrites dans la configuration, détail compris), textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc),
- *   preparer(lignes)
+ *   remplace les couleurs écrites dans la configuration, détail compris). Toute couleur s'écrit #hex, nom, rgb()/hsl()…
+ *   ou var(--nom) : une autre (« red; background: … ») est retirée et la couleur par défaut la remplace.
+ *   textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
  */

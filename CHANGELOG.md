@@ -5,6 +5,26 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Sécurité
+- Couleurs de la configuration vérifiées par la bibliothèque (jusqu'ici, seule la démo le faisait) : `#hex`, nom, `rgb()` / `hsl()`…
+  ou `var(--nom)`. Une autre écriture (« `red; background-image: url(…)` ») est retirée — `couleur`, `couleurLigne`,
+  `couleurNegative`, entrées de `couleurs`, `palette`, à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail),
+  `bloc()` comme `indicateurs()` — et la couleur par défaut ou de la palette la remplace : elle ne peut plus ajouter de déclaration
+  CSS dans un attribut `style` (`esc()` n'échappe pas `;`). La configuration reçue n'est pas modifiée ; filet de sécurité au moment
+  d'écrire chaque `style` (gris neutre).
+
+### Corrigé
+- « Top N » sur des centaines de milliers de groupes (une colonne d'identifiants) : plus de « Maximum call stack size exceeded »
+  en réunissant le groupe « Autres ».
+- « Une fois par » (`distinct` d'une mesure) compare les clés en texte, comme le type `distinct` : `1` (cellule nombre) et `'1'`
+  (cellule texte) sont la même valeur (avant : comptées deux fois).
+- Type de graphique absent ou inconnu : message « Type de graphique inconnu « … » : barres, … » au lieu d'un bloc vide (« — »).
+  Texte traduisible `typeInconnu`.
+- Gantt : options de rendu copiées au lieu d'être modifiées ; largeur des deux SVG défilants passée à `svgRacine` (plus de
+  `replace('<svg', …)`). Sans changement visible.
+- Tests : `stats-kit` (« une fois par » 1 / '1', top 5 sur 200 000 identifiants), `demo-graphiques` (couleurs illisibles retirées
+  partout, configuration d'origine intacte, type inconnu).
+
 ### Ajouté
 - Démo : **export d'un tableau de bord à plusieurs jeux**. Les jeux lus par des tuiles (`jeu`) partent dans le même classeur :
   feuilles `donnees_j2` (données) et `configuration_j2` (nom, tuiles, sélecteurs, colonnes dérivées, dictionnaire) pour chacun,

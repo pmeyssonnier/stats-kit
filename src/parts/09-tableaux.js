@@ -71,7 +71,7 @@
     var nd = d.dims.length, max = o.maxLignes || MAX_LIGNES_TABLE, parDefaut = !tri || tri.col == null, prec = null;
     var tete = '<thead><tr>' + d.dims.map(function (dim, i) { return enteteTri(nomDim(dim, i), i, tri, o); }).join('')
       + d.mesures.map(function (m, j) { return enteteTri(m.libelle, nd + j, tri, o, true); }).join('') + '</tr></thead>';
-    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + esc(m.couleur) + '"' : '')
+    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + cssCouleur(m.couleur) + '"' : '')
       + '>' + esc(m.txt(v)) + '</td>'; };
     var corps = d.rangs.slice(0, max).map(function (g) {
       var cel = g.cellules.map(function (c, i) {
@@ -113,7 +113,7 @@
     var ech = o.chaleur ? echelleCouleur(cases.map(function (c) { return c.valeur; }), o) : null;
     var cellule = function (it, cls) {
       var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
-      var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
+      var style = e ? ' style="background:color-mix(in srgb, ' + cssCouleur(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
       var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + (it.info ? '\n' + it.info : '');
       return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
         + '"' + style

@@ -234,6 +234,21 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
     && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
 }
 
+// Correctifs 0.14.1 : « une fois par » compare les clés en texte (1 et '1' : une seule valeur, comme le type 'distinct') ;
+// top N avec des centaines de milliers de groupes dans « Autres » (plus de dépassement de pile)
+{
+  const M = [{ m: 1, v: 1 }, { m: '1', v: 1 }, { m: 2, v: 1 }];
+  A(SK.calculer(M, { type: 'compte', distinct: 'm' }) === 2 && SK.calculer(M, { type: 'distinct', champ: 'm' }) === 2
+    && SK.calculer(M, { type: 'somme', champ: 'v', distinct: 'm' }) === 2,
+    '« une fois par » : 1 (nombre) et « 1 » (texte) = une seule clé, comme pour « distinct »');
+  const big = Array.from({ length: 200000 }, (_x, i) => ({ id: 'k' + i, n: i % 7 === 0 ? 2 : 1 }));
+  let items = null, err = '';
+  try { items = SK.agreger(big, { dimension: { champ: 'id', top: 5 } }); } catch (e) { err = e.message; }
+  const aut = items && items[items.length - 1];
+  A(items && items.length === 6 && aut.estAutres && aut.lignes.length === 199995 && aut.valeur === 199995,
+    'top 5 sur 200 000 identifiants : « Autres » réunit 199 995 lignes, sans dépassement de pile' + (err ? ' → ' + err : ''));
+}
+
 A(SK.esc('<a href="x">l\'&</a>') === '&lt;a href=&quot;x&quot;&gt;l&#39;&amp;&lt;/a&gt;' && SK.esc(null) === '' && SK.esc(0) === '0',
   'esc : & < > " \' échappés, null → chaîne vide');
 

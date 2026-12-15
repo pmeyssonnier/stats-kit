@@ -12,7 +12,7 @@
         it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
         it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
       });
-      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
+      return { items: d.items, html: htmlGantt(d, Object.assign({}, x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
         defilement: x.cf.defilement })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
@@ -34,7 +34,7 @@
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
     // chiffreEnCouleur : le chiffre prend aussi la couleur du liseré (--sk-kpi ; défaut : encre du texte)
-    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '');
+    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + cssCouleur(cf.couleur) + '"' : '');
     // positionLibelle : 'dessus' | 'dessous' — place du libellé par rapport au chiffre. Défaut : un chiffre seul garde son libellé
     // en titre du bloc (au-dessus) ; plusieurs chiffres (mesures, dimension), chacun son libellé dessous. Un chiffre seul en 'dessous' :
     // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).
@@ -46,7 +46,7 @@
       var lbl = lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '', dessus = lib && pos === 'dessus';
       return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + (dessus ? ' sk-lbl-dessus' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
         + (dessus ? lbl : '')
-        + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
+        + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + cssCouleur(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
         + (dessus ? '' : lbl) + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
         + (tendance || '') + '</div>';
     };
@@ -109,7 +109,7 @@
     var aria = C.T('ariaTendance').replace('{debut}', pts[0].libelle).replace('{fin}', pts[n - 1].libelle)
       .replace('{v0}', fmt(pts[0].valeur)).replace('{v1}', fmt(pts[n - 1].valeur));
     return '<svg class="sk-tendance" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(aria) + '"'
-      + ' style="height:' + H + 'px;--sk-tendance:' + esc(coul) + '">'
+      + ' style="height:' + H + 'px;--sk-tendance:' + cssCouleur(coul) + '">'
       + '<polygon class="sk-tendance-aire" points="0,' + y0 + ' ' + ligne + ' ' + W + ',' + y0 + '"/>'
       + '<polyline class="sk-tendance-ligne" points="' + ligne + '"/></svg>';
   }
@@ -123,7 +123,7 @@
     var repere = etiq ? etiq + ' · ' + n : C.T(n === 1 ? 'tendanceN1' : 'tendanceN', { n: n });
     var pct = function (x) { return (x * 100).toFixed(2) + '%'; };
     return '<div class="sk-tendance sk-tendance-barres" role="group" aria-label="' + esc(etiq || C.T('ariaTendanceBarres')) + '"'
-      + ' data-sk-repere="' + esc(repere) + '" style="--sk-tendance:' + esc(coul) + '">'
+      + ' data-sk-repere="' + esc(repere) + '" style="--sk-tendance:' + cssCouleur(coul) + '">'
       + '<div class="sk-tb-zone" style="height:' + H + 'px">'
       + pts.map(function (p, i) {
         var v = fmt(p.valeur), haut = (max - Math.max(p.valeur, 0)) / (max - min), bas = (Math.min(p.valeur, 0) - min) / (max - min);
@@ -166,7 +166,7 @@
   var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, barres100: 1, histogramme: 1 };
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
-    var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
+    var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
     var api = { el: el, items: [], config: cfg };
 
@@ -247,6 +247,9 @@
       // Couple graphique / mesure impossible, ou valeurs négatives dans un graphique de parts : message à la place du graphique,
       // rien de faux n'est dessiné (cf. compatible()).
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
+      // Type absent ou mal écrit : dit, au lieu d'un bloc vide (« — ») sans explication
+      if (!typeDe(cf.type)) { refus(C.T('typeInconnu').replace('{t}', cf.type == null ? '' : String(cf.type))
+        .replace('{types}', Object.keys(TYPES).join(', '))); return; }
       if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif')
         .replace('{m}', (cf.mesure || {}).type)); return; }
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
@@ -329,7 +332,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { selection.clear(); tri = null; cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
+      if (retouche) { selection.clear(); tri = null; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;

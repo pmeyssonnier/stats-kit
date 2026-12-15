@@ -630,5 +630,34 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(nr.gantt100 === '1,25' && nr.gantt1 === '100,25',
     'Gantt : avancement sur 100 (1 → 1 %, 25 → 25 %) ; « sur: 1 » imposé (1 → 100 %, 0,25 → 25 %) → ' + nr.gantt100 + ' | ' + nr.gantt1);
 
+  // Correctifs 0.14.1 : couleur illisible de la configuration (« red; background-image: url(…) ») retirée, à toute profondeur
+  // (couleur, couleurs d'une dimension, palette, seuils de jauge, KPI, indicateurs) : rien n'entre dans un attribut style ; la
+  // couleur de la palette la remplace ; configuration d'origine intacte, et la même quand tout est lisible. Type inconnu : dit.
+  const cs = await p.evaluate(() => {
+    const mk = () => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d); return d; };
+    const mal = 'red; background-image: url(https://exemple.invalid/x.png)', L = [{ g: 'a', v: 3 }, { g: 'b', v: 5 }];
+    const styles = d => [...d.querySelectorAll('[style]')].map(e => e.getAttribute('style')).join(' | '), r = {};
+    const cfgB = { type: 'barres', titre: 'b', couleur: mal, dimension: { champ: 'g', couleurs: { a: mal, b: '#123456' } } };
+    let d = mk(); const api = StatsKit.bloc(d, L, cfgB);
+    r.barres = styles(d); r.intact = cfgB.couleur === mal && cfgB.dimension.couleurs.a === mal; r.copie = api.config !== cfgB; d.remove();
+    const bon = { type: 'barres', titre: 'b', couleur: 'rgb(10, 20, 30)', dimension: { champ: 'g' } };
+    d = mk(); r.meme = StatsKit.bloc(d, L, bon).config === bon; r.bon = /background:rgb\(10, 20, 30\)/.test(styles(d)); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'donut', titre: 'd', palette: [mal, '#00ff00', 'hsl(0 50% 50%)'], dimension: { champ: 'g' } });
+    r.donut = styles(d) + ' ' + [...d.querySelectorAll('circle[stroke]')].map(c => c.getAttribute('stroke')).join(); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'kpi', titre: 'k', couleur: mal, mesure: { type: 'somme', champ: 'v' } }); r.kpi = styles(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'jauge', titre: 'j', max: 10, mesure: { type: 'somme', champ: 'v' },
+      seuils: [{ pourcent: 0, couleur: mal }, { pourcent: 50, couleur: '#2e7d32' }] }); r.jauge = d.innerHTML; d.remove();
+    d = mk(); StatsKit.indicateurs(d, L, [{ libelle: 'i', mesure: { type: 'compte' }, couleur: mal }]); r.ind = styles(d); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'barre', titre: 'x', dimension: { champ: 'g' } });
+    r.inconnu = (d.querySelector('.sk-erreur') || {}).textContent || ''; d.remove();
+    return r;
+  });
+  const tous = [cs.barres, cs.donut, cs.kpi, cs.jauge, cs.ind].join(' ');
+  A(!/url\(|exemple\.invalid|background-image/.test(tous) && /#123456/.test(cs.barres) && cs.intact && cs.copie && cs.meme && cs.bon
+    && /#00ff00/.test(cs.donut) && /#2e7d32/.test(cs.jauge),
+    'couleur illisible (« red; background-image: url(…) ») retirée partout (barres, couleurs, palette, KPI, jauge, indicateurs) ; '
+      + 'couleurs lisibles gardées ; configuration d’origine intacte → ' + JSON.stringify({ barres: cs.barres, kpi: cs.kpi, ind: cs.ind }));
+  A(/^Type de graphique inconnu « barre » : barres, /.test(cs.inconnu), 'type inconnu : message au lieu d’un bloc vide → ' + cs.inconnu);
+
   await fin();
 })();

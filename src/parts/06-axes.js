@@ -192,7 +192,8 @@
     pts.forEach(function (p) { if (!p) { ouvert = false; return; } d += (ouvert ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
       ouvert = true; }); return d; }
   // Racine SVG commune : classes, repère en pixels, rôle (« group » si des éléments sont cliquables, sinon « img ») et nom accessible.
-  function svgRacine(classes, W, H, clic, aria) { return '<svg class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="'
+  // attrs (facultatif) : attributs ajoutés à la balise (ex. largeur et hauteur fixées du Gantt défilant), commençant par une espace.
+  function svgRacine(classes, W, H, clic, aria, attrs) { return '<svg' + (attrs || '') + ' class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="'
     + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
   function svgAxes(r, corps, aria) { return svgRacine('sk-svg sk-axes', r.W, r.H, aria.clic, aria.label) + r.svg + corps + '</svg>'; }
   // Graduations verticales d'un axe x numérique (nuage, bulles) : grille, trait du zéro, valeur sous l'axe.
