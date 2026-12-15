@@ -30,8 +30,10 @@ jobs:
       # Cache absent : navigateur + dépendances système
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright-core install --with-deps chromium
-      # Cache présent : seules les dépendances système (non mises en cache)
+      # Cache présent : seules les dépendances système (non mises en cache). D'habitude 10 à 20 s ; un serveur de paquets
+      # lent l'a déjà bloquée plus de 5 minutes : au-delà de 3 minutes, l'étape échoue (relancer le job) au lieu d'attendre.
       - if: steps.pw-cache.outputs.cache-hit == 'true'
+        timeout-minutes: 3
         run: npx playwright-core install-deps chromium
 
       - run: npm test
