@@ -245,3 +245,17 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-tendance { display: block; width: 100%; margin-top: auto; padding-top: 6px; overflow: visible; }
 .sk-tendance-ligne { fill: none; stroke: var(--sk-tendance); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .sk-tendance-aire { fill: var(--sk-tendance); opacity: .12; stroke: none; }
+/* Mini-barres (tendance.forme 'barres') : une barre-bouton par clé ; la barre choisie est pleine, le repère dessous la décrit */
+.sk-tendance-barres { display: flex; flex-direction: column; }
+.sk-tb-zone { display: flex; gap: 2px; }
+.sk-tb { flex: 1 1 0; min-width: 0; position: relative; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 2px; }
+.sk-tb > span { position: absolute; left: 0; right: 0; min-height: 2px; background: var(--sk-tendance); opacity: .45; border-radius: 2px 2px 0 0; }
+.sk-tb:hover > span { opacity: .7; }
+.sk-tb.sk-actif > span { opacity: 1; }
+.sk-tb:focus-visible { outline: 2px solid var(--sk-tendance); outline-offset: 1px; }
+.sk-tb-pied { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: var(--sk-taille-1); color: var(--sk-encre-2);
+  line-height: 1.3; font-variant-numeric: tabular-nums; }
+.sk-tb-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-tb-choisi .sk-tb-pied { color: var(--sk-encre); }
+.sk-tb-pos { flex: none; }
+@media (pointer: coarse) { .sk-tb-zone { min-height: 44px; } }   /* écran tactile : cibles d'au moins 44 px de haut */

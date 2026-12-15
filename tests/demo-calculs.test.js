@@ -44,6 +44,10 @@ A(S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { d
   && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'regoin' } } }, cols).some(e => /absente/.test(e))
   && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, dimension: { champ: 'region' }, tendance: { dimension: { champ: 'region' } } }, cols).some(e => /chiffre seul/.test(e)),
   'KPI : tendance valide ; colonne absente et KPI à plusieurs chiffres refusés');
+A(S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'region' }, forme: 'barres', etiquette: 'Par région' } }, cols).length === 0
+  && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'region' }, forme: 'camembert' } }, cols).some(e => /forme/.test(e))
+  && S.erreurs({ type: 'kpi', titre: 't', mesure: { type: 'compte' }, tendance: { dimension: { champ: 'region' }, etiquette: 3 } }, cols).some(e => /etiquette/.test(e)),
+  'KPI : mini-barres valides ; forme inconnue et étiquette non textuelle refusées');
 A(S.erreurs({ type: 'donut', titre: 't', dimension: { champ: 'region' }, orientation: 'verticale' }, cols).some(e => /orientation/.test(e)),
   'orientation refusée hors des barres et de l’histogramme');
 A(S.erreurs({ type: 'barres', titre: 't', dimension: { champ: 'region' }, mesure: { type: 'moyenne' } }, cols).length > 0, 'mesure sans sa colonne refusée');

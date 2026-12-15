@@ -432,6 +432,51 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(tc.cs === '1,0 1,4 3,7', 'aires cumul par série : chaque couche cumule ses propres valeurs → ' + tc.cs);
   A(/incompatible/.test(tc.refus), 'cumul d\'une moyenne : refusé (mesure non additive) → ' + tc.refus);
 
+  // ── StatsKit 0.14 : mini-barres (tendance.forme 'barres') : une barre par clé, repère, choix au toucher et au clavier ──
+  const tb = await p.evaluate(() => {
+    const L = [{ e: '001', g: 'G-B', n: 9 }, { e: '000', g: 'G-A', n: 18 }, { e: '002', g: 'G-C', n: 24 }, { e: '001', g: 'G-B', n: 0 }];
+    const lib = { '000': 'G-A', '001': 'G-B <i>', '002': 'G-C' };
+    const d = document.createElement('div'); d.style.width = '240px'; document.body.appendChild(d);
+    StatsKit.bloc(d, L, { type: 'kpi', titre: 'Ménages', mesure: { type: 'somme', champ: 'n' }, couleur: '#00838f',
+      tendance: { dimension: { champ: 'e', libelle: k => lib[k] }, forme: 'barres', etiquette: 'Par enquête' } });
+    const g = d.querySelector('.sk-tendance-barres'), bs = [...g.querySelectorAll('.sk-tb')];
+    const etat = () => ({ txt: g.querySelector('.sk-tb-txt').textContent, b: (g.querySelector('.sk-tb-txt b') || {}).textContent || '',
+      pos: g.querySelector('.sk-tb-pos').textContent, presse: bs.map(b => b.getAttribute('aria-pressed') === 'true' ? 1 : 0).join(''),
+      tab: bs.map(b => b.tabIndex).join(',') });
+    const r = { svg: !!d.querySelector('svg.sk-tendance'), n: bs.length, groupe: g.getAttribute('role') + '|' + g.getAttribute('aria-label'),
+      labels: bs.map(b => b.getAttribute('aria-label')).join(' ; '), hauts: bs.map(b => Math.round(b.firstChild.getBoundingClientRect().height)).join(','),
+      depart: etat(), couleur: g.style.getPropertyValue('--sk-tendance') };
+    bs[2].click(); r.clic = etat();
+    bs[2].focus(); bs[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })); r.fleche = etat();
+    r.focus = document.activeElement === bs[1];
+    bs[1].click(); r.retour = etat();
+    d.remove();
+    // sans étiquette : « n valeurs » ; négatives : barre sous la ligne de zéro ; indicateurs() : même comportement au toucher
+    const d2 = document.createElement('div'); d2.style.width = '240px'; document.body.appendChild(d2);
+    StatsKit.indicateurs(d2, [{ k: 'a', v: 4 }, { k: 'b', v: -2 }], [{ libelle: 'Solde', mesure: { type: 'somme', champ: 'v' }, tendance: { dimension: { champ: 'k' }, forme: 'barres' } }]);
+    const sp = [...d2.querySelectorAll('.sk-tb > span')].map(s => s.getBoundingClientRect()), z = d2.querySelector('.sk-tb-zone').getBoundingClientRect();
+    r.sans = { txt: d2.querySelector('.sk-tb-txt').textContent, aria: d2.querySelector('.sk-tendance-barres').getAttribute('aria-label'),
+      neg: Math.round(sp[1].top) === Math.round(sp[0].bottom) && sp[1].bottom <= z.bottom + 0.5 && sp[0].top >= z.top - 0.5 };
+    d2.querySelectorAll('.sk-tb')[1].click(); r.sans.clic = d2.querySelector('.sk-tb-txt').textContent + ' ' + d2.querySelector('.sk-tb-pos').textContent;
+    d2.remove();
+    return r;
+  });
+  A(!tb.svg && tb.n === 3 && tb.groupe === 'group|Par enquête' && tb.couleur === '#00838f',
+    'mini-barres : une barre (bouton) par clé, groupe nommé par l\'étiquette, couleur du KPI, pas de courbe → ' + tb.n + ' ' + tb.groupe);
+  A(tb.labels === 'G-A : 18 ; G-B <i> : 9 ; G-C : 24', 'mini-barres : ordre des clés (chronologique), libellé et valeur de chaque barre → ' + tb.labels);
+  const [hA, hB, hC] = tb.hauts.split(',').map(Number);
+  A(hC === 30 && hA > hB && hB > 0 && Math.abs(hA / hC - 18 / 24) < 0.1, 'mini-barres : hauteurs proportionnelles depuis zéro (30 px pour la plus grande) → ' + tb.hauts);
+  A(tb.depart.txt === 'Par enquête · 3' && tb.depart.pos === '' && tb.depart.presse === '000' && tb.depart.tab === '0,-1,-1',
+    'mini-barres : repère « Par enquête · 3 », aucune barre choisie, un seul arrêt de tabulation → ' + JSON.stringify(tb.depart));
+  A(tb.clic.b === 'G-C' && tb.clic.txt === 'G-C · 24' && tb.clic.pos === '3 / 3' && tb.clic.presse === '001' && tb.clic.tab === '-1,-1,0',
+    'mini-barres : toucher une barre → clé en gras, valeur et rang dans le repère → ' + JSON.stringify(tb.clic));
+  A(tb.fleche.b === 'G-B <i>' && tb.fleche.pos === '2 / 3' && tb.fleche.presse === '010' && tb.focus,
+    'mini-barres : flèche gauche → barre précédente choisie et focalisée (libellé échappé) → ' + JSON.stringify(tb.fleche));
+  A(tb.retour.txt === 'Par enquête · 3' && tb.retour.presse === '000' && tb.retour.tab === '-1,0,-1',
+    'mini-barres : re-toucher la barre choisie → retour au repère (le focus reste sur elle) → ' + JSON.stringify(tb.retour));
+  A(tb.sans.txt === '2 valeurs' && /une valeur par catégorie/.test(tb.sans.aria) && tb.sans.neg && tb.sans.clic === 'b · -2 2 / 2',
+    'mini-barres sans étiquette (« 2 valeurs ») ; valeur négative sous la ligne de zéro ; indicateurs() : toucher actif → ' + JSON.stringify(tb.sans));
+
   // ── StatsKit 0.12 : place du libellé (positionLibelle) ──
   const pl = await p.evaluate(() => {
     const L = [{ r: 'N', v: 10 }, { r: 'S', v: 5 }];

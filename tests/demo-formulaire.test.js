@@ -316,6 +316,19 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'KPI « Mini-courbe par » ' + colTend + ', cumulée : tendance dans le JSON, mini-courbe sous le chiffre → ' + JSON.stringify(kl.tend));
   A(await p.inputValue('#kPosLibelle') === 'dessous' && await p.inputValue('#kTendance') === colTend && await p.isChecked('#kTendCumul') && await p.isChecked('#kChiffreCouleur'),
     'KPI relu au formulaire : « Libellé » en dessous, mini-courbe, « cumulée » et « Chiffre en couleur » retrouvés');
+  // mini-barres (0.14) : « … en barres » et « … repère » → tendance.forme / etiquette ; barres sous le chiffre ; relus au formulaire
+  await p.selectOption('#kTendForme', 'barres'); await p.fill('#kTendEtiquette', 'Par enquête'); await p.click('#fValider');
+  const kb = await p.evaluate(() => { const l = window.Demo.courant().tuiles, c = document.querySelector('#grille .carte[data-k="' + (l.length - 1) + '"]');
+    return { tend: l[l.length - 1].tendance, barres: c.querySelectorAll('.sk-tendance-barres .sk-tb').length, svg: !!c.querySelector('svg.sk-tendance'),
+      repere: (c.querySelector('.sk-tb-txt') || {}).textContent }; });
+  A(kb.tend.forme === 'barres' && kb.tend.etiquette === 'Par enquête' && kb.tend.cumul === true && kb.barres > 0 && !kb.svg && /^Par enquête · \d+$/.test(kb.repere),
+    'KPI « … en barres » + « … repère » : forme et étiquette dans le JSON, mini-barres et repère sous le chiffre → ' + JSON.stringify(kb));
+  await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.length - 1), 'modifier');
+  A(await p.inputValue('#kTendForme') === 'barres' && await p.inputValue('#kTendEtiquette') === 'Par enquête', 'mini-barres relues au formulaire (forme, repère)');
+  await p.selectOption('#kTendForme', ''); await p.fill('#kTendEtiquette', ''); await p.click('#fValider');
+  const kr = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1].tendance; });
+  A(kr && !('forme' in kr) && !('etiquette' in kr) && kr.cumul === true, 'retour à la courbe : « forme » et « etiquette » retirés du JSON, le reste gardé → ' + JSON.stringify(kr));
+  await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.length - 1), 'modifier');
   await p.selectOption('#kTendance', ''); await p.click('#fValider');
   A(!(await p.evaluate(() => { const l = window.Demo.courant().tuiles; return 'tendance' in l[l.length - 1]; })), 'mini-courbe retirée (« aucune ») : plus de « tendance » dans le JSON');
   await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.length - 1), 'modifier');
