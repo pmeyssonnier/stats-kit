@@ -9,6 +9,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - Tests : `npm test` lance plusieurs suites à la fois (autant que de cœurs, 4 au plus) ; `--jobs=N` règle ce nombre, `--jobs=1`
   revient au mode une par une. La sortie de chaque suite reste d'un bloc et dans le même ordre, le bilan donne la durée totale.
   Sur 4 cœurs : environ 2 minutes au lieu de 4 min 20 s (la plus longue suite, `demo-formulaire`, en prend à elle seule 1 min 45 s).
+- Tests : `demo-formulaire` découpée en deux suites, `demo-formulaire` (graphiques : champs par type, séries, échelles, détail au
+  clic, réglages) et `demo-formulaire-kpi` (aller-retour JSON ↔ formulaire, KPI, titres des axes, unités, jauge), mêmes vérifications.
+  Une attente inutile de 30 s retirée (choix de « Un chiffre par », masqué pour un KPI à plusieurs mesures, qui échouait en silence) :
+  `npm test` (4 suites à la fois) passe d'environ 2 min 5 s à 1 min 20 s, la plus longue suite durant désormais moins de 50 s.
 
 ## [0.14.0] — 2026-12-15
 
