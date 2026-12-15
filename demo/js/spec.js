@@ -28,7 +28,8 @@
  *                                                                  de l'échelle ; pourcent?: true | 'texte' : « 83 % » sous la valeur)
  *     positionLibelle?: 'dessus' | 'dessous',                      (kpi : libellé au-dessus ou en dessous du chiffre)
  *     chiffreEnCouleur?: boolean,                                   (kpi : chiffre de la couleur du liseré)
- *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur? }, (kpi à un chiffre : mini-courbe sous le chiffre)
+ *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur?, forme?: 'ligne'|'barres', etiquette? }, (kpi à un chiffre : mini-courbe
+ *                ou mini-barres sous le chiffre)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
@@ -421,6 +422,8 @@
           if (t.mesures != null || t.dimension != null) e.push('KPI : la mini-courbe (« tendance ») ne s’affiche que sous un chiffre seul (sans « mesures » ni « dimension »).');
           erreursDimension(td.dimension, 'Mini-courbe (tendance)', e, cols);
           if (td.cumul != null && typeof td.cumul !== 'boolean') e.push('KPI : « tendance.cumul », true ou false.');
+          if (td.forme != null && td.forme !== 'ligne' && td.forme !== 'barres') e.push('KPI : « tendance.forme », « ligne » (défaut) ou « barres ».');
+          if (td.etiquette != null && typeof td.etiquette !== 'string') e.push('KPI : « tendance.etiquette », un texte (repère sous les mini-barres).');
         }
       }
       if (t.positionLibelle != null && t.positionLibelle !== 'dessus' && t.positionLibelle !== 'dessous') {

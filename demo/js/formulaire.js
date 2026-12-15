@@ -96,7 +96,7 @@
       $('kDim').closest('label').hidden = multi; if (multi) $('kTop').closest('label').hidden = true;
       // mini-courbe : un chiffre seul (ni plusieurs indicateurs ni « un chiffre par ») ; « cumulée » si une colonne est choisie
       var unSeul = !multi && !$('kDim').value;
-      $('kTendance').closest('label').hidden = !unSeul; $('kTendCumul').closest('label').hidden = !unSeul || !$('kTendance').value;
+      $('kTendance').closest('label').hidden = !unSeul; ['kTendCumul', 'kTendForme', 'kTendEtiquette'].forEach(function (id) { $(id).closest('label').hidden = !unSeul || !$('kTendance').value; });
       $('kChamp').closest('label').hidden = $('kMesure').value === 'compte';
       // « Valeurs distinctes » compte déjà chaque valeur une fois : « Compter une fois par » ne s'applique pas (ignoré par StatsKit)
       $('kDistinct').closest('label').hidden = $('kMesure').value === 'distinct';
@@ -249,8 +249,11 @@
       choix('kPosLibelle', 'positionLibelle'),   // libellé au-dessus / en dessous du chiffre (toute la tuile)
       { id: 'kTendance', cle: 'tendance',   // mini-courbe sous le chiffre : une valeur par clé de la colonne (des dates : ordre chronologique)
         lire: function (k) { if ($('kTendance').value && !k.mesures && !k.dimension) { k.tendance = { dimension: { champ: $('kTendance').value } };
-          if ($('kTendCumul').checked) k.tendance.cumul = true; } },
-        ecrire: function (k) { var td = k.tendance; choisirValeur('kTendance', td && td.dimension ? td.dimension.champ : ''); $('kTendCumul').checked = !!(td && td.cumul); } },
+          if ($('kTendCumul').checked) k.tendance.cumul = true;
+          if ($('kTendForme').value === 'barres') k.tendance.forme = 'barres';   // mini-barres : une barre par valeur (pas une évolution)
+          if ($('kTendEtiquette').value.trim()) k.tendance.etiquette = $('kTendEtiquette').value.trim(); } },
+        ecrire: function (k) { var td = k.tendance; choisirValeur('kTendance', td && td.dimension ? td.dimension.champ : ''); $('kTendCumul').checked = !!(td && td.cumul);
+          $('kTendForme').value = td && td.forme === 'barres' ? 'barres' : ''; $('kTendEtiquette').value = td && td.etiquette != null ? td.etiquette : ''; } },
       { id: 'kCouleur', cle: 'couleur', multi: true,
         lire: function (k) { if ($('kCouleurMode').value === 'unique') k.couleur = couleurDe($('kCouleur')); },
         ecrire: function (k) { $('kCouleurMode').value = k.couleur ? 'unique' : ''; couleurVers($('kCouleur'), k.couleur); } },
@@ -489,7 +492,7 @@
       // mini-courbe : réglages de l'origine (mesure, couleur, hauteur…) gardés si la colonne est la même
       if (k.tendance && orig.tendance && orig.tendance.dimension && orig.tendance.dimension.champ === k.tendance.dimension.champ) {
         r.tendance = Object.assign({}, orig.tendance, k.tendance, { dimension: Object.assign({}, orig.tendance.dimension, k.tendance.dimension) });
-        if (!k.tendance.cumul) delete r.tendance.cumul;
+        ['cumul', 'forme', 'etiquette'].forEach(function (c) { if (k.tendance[c] === undefined) delete r.tendance[c]; });
       }
       // dimension : réglages de l'origine gardés (libellés, « Autres »…) si la colonne est la même
       if (!k.dimension) delete r.dimension;

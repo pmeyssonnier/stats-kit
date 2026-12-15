@@ -21,5 +21,9 @@
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
     infobulle.attacher(el);
+    if (!el.__skTendance) {   // mini-barres (tendance.forme 'barres') : délégation, posée une fois par conteneur
+      el.__skTendance = true;
+      el.addEventListener('click', activerTendance); el.addEventListener('keydown', activerTendance);
+    }
   }
 
