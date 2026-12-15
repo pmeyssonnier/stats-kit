@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Ajouté
+- Démo : **export d'un tableau de bord à plusieurs jeux**. Les jeux lus par des tuiles (`jeu`) partent dans le même classeur :
+  feuilles `donnees_j2` (données) et `configuration_j2` (nom, tuiles, sélecteurs, colonnes dérivées, dictionnaire) pour chacun,
+  ligne `lien` dans `configuration`, et la tuile y lit `j2`. Au réimport, ces jeux sont recréés à la suite du tableau de bord (sans
+  fenêtre « Feuilles à importer ») et les tuiles les lisent ; colonnes vérifiées d'après le jeu lié, colonnes dérivées comprises.
+  Avant : ces tuiles n'étaient pas exportées. Une tuile d'un jeu supprimé reste non exportée, et le message le dit. Un seul niveau :
+  les tuiles d'un jeu lié qui lisent encore un autre jeu ne sont pas exportées. Un classeur ainsi exporté, ouvert par une version
+  précédente de la démo, propose ses feuilles `donnees_j2` comme d'autres feuilles de données.
+- Tests : `demo-multi` (export, réimport, rechargement, colonne dérivée du jeu lié, lien vers une feuille absente).
+
 ### Modifié
 - Tests : `npm test` lance plusieurs suites à la fois (autant que de cœurs, 4 au plus) ; `--jobs=N` règle ce nombre, `--jobs=1`
   revient au mode une par une. La sortie de chaque suite reste d'un bloc et dans le même ordre, le bilan donne la durée totale.
