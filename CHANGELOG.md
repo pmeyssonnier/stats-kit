@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.14.1] — 2026-12-15
+
+Version de correctifs, compatible avec la 0.14.0 (aucun changement d'API) : la bibliothèque vérifie elle-même les couleurs de la
+configuration, et corrige trois cas limites relevés par l'audit technique de la 0.14.0 (top N sur de très nombreux groupes,
+« une fois par » sur des clés nombre / texte, type de graphique inconnu). La démo exporte aussi un tableau de bord à plusieurs jeux,
+et les tests tournent quatre suites à la fois.
+
+Nouveauté de l'API : texte traduisible `typeInconnu`. Une couleur écrite autrement que `#hex`, nom, `rgb()` / `hsl()`… ou
+`var(--nom)` est désormais remplacée par la couleur par défaut ou de la palette.
+
 ### Sécurité
 - Couleurs de la configuration vérifiées par la bibliothèque (jusqu'ici, seule la démo le faisait) : `#hex`, nom, `rgb()` / `hsl()`…
   ou `var(--nom)`. Une autre écriture (« `red; background-image: url(…)` ») est retirée — `couleur`, `couleurLigne`,
