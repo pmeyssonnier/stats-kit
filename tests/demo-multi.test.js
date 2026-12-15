@@ -1,7 +1,7 @@
 /*
  * tests/demo-multi.test.js — démonstration de StatsKit : tuiles de PLUSIEURS jeux dans un même tableau de bord (tuile.jeu).
  * Formulaire (champ « Données »), dessin avec les données et le dictionnaire de l'autre jeu, sélecteurs communs, rechargement,
- * export Excel (tuile d'un autre jeu non exportée), jeu source supprimé. Données fictives.
+ * export Excel du tableau de bord avec le jeu lu par ses tuiles et réimport, jeu source supprimé. Données fictives.
  * Lancer :  CHROMIUM_PATH=… node tests/demo-multi.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
@@ -83,16 +83,64 @@ const { ouvrirDemo } = require('./_demo');
     'onglet Tableau : un onglet par tableau (juin, juillet), lignes de juillet sans les outils du jeu, flèche ← : retour à juin → '
       + JSON.stringify({ tabs, vueJuillet, retour }));
 
-  // Export Excel du tableau de bord de juin : les tuiles de juillet ne sont pas dans la feuille « configuration »
+  // Export Excel du tableau de bord de juin : le jeu lu par sa tuile (juillet) part avec lui (feuilles donnees_j2, configuration_j2),
+  // la tuile y lit « j2 » ; réimporté, le classeur recrée les deux jeux et la tuile lit le nouveau juillet (5 contacts)
+  await p.evaluate(id => { window.Demo.jeux.find(j => j.id === id).champs = { ville: { nom: 'Commune' } }; }, idJuillet);   // dictionnaire de juillet
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
-  await p.waitForFunction(() => /non exportée/.test(document.getElementById('message').textContent));
+  await p.waitForFunction(() => /Export Excel/.test(document.getElementById('message').textContent));
+  const xlsxB64 = require('fs').readFileSync(await dl.path()).toString('base64');
   const ex = await p.evaluate(async b64 => {
     const wb = XLSX.read(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { type: 'array' });
-    return { tuiles: XLSX.utils.sheet_to_json(wb.Sheets.configuration).filter(r => r.genre === 'tuile').map(r => JSON.parse(r.json)).filter(t => t.jeu).length,
+    const conf = n => XLSX.utils.sheet_to_json(wb.Sheets[n]);
+    return { feuilles: wb.SheetNames.join(), tuiles: conf('configuration').filter(r => r.genre === 'tuile').map(r => JSON.parse(r.json).jeu || ''),
+      lien: conf('configuration').filter(r => r.genre === 'lien').map(r => r.json), lignesJ2: conf('donnees_j2').length,
+      nomJ2: conf('configuration_j2').filter(r => r.genre === 'jeu').map(r => JSON.parse(r.json).nom).join(),
       msg: document.getElementById('message').textContent };
-  }, require('fs').readFileSync(await dl.path()).toString('base64'));
-  A(ex.tuiles === 0 && /1 tuile d’un autre jeu de données non exportée : ses données/.test(ex.msg),
-    'export Excel : tuiles d’un autre jeu non exportées, et dit → ' + JSON.stringify(ex));
+  }, xlsxB64);
+  A(/^donnees,configuration,(qualite,)?donnees_j2,configuration_j2$/.test(ex.feuilles) && ex.tuiles.filter(Boolean).join() === 'j2' && ex.lien.length === 1
+    && /"jeu":"j2"/.test(ex.lien[0]) && ex.lignesJ2 === 5 && /juillet/.test(ex.nomJ2) && /Avec le jeu lu par des tuiles : « juillet/.test(ex.msg),
+    'export Excel : le jeu lu par la tuile part avec le tableau de bord (feuilles donnees_j2, configuration_j2 ; tuile → j2) → ' + JSON.stringify(ex));
+  const nJeux = await p.evaluate(() => window.Demo.jeux.length);
+  await p.evaluate(b64 => window.Demo.importer(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'tableau_juin.xlsx')), xlsxB64);
+  const re = await p.evaluate(() => {
+    const j = window.Demo.courant(), t = j.tuiles.find(x => x.titre === 'Contacts de juillet'), lu = t && window.Demo.jeux.find(x => x.id === t.jeu);
+    const c = [...document.querySelectorAll('#grille .carte')].find(x => /Contacts de juillet/.test(x.textContent));
+    return { nom: j.nom, n: window.Demo.jeux.length,
+      lu: lu && { nom: lu.nom, lignes: lu.lignes.length, desc: lu.description, dico: (lu.champs.ville || {}).nom },
+      val: c && c.querySelector('.sk-kpi-val') ? c.querySelector('.sk-kpi-val').textContent : null,
+      dlg: document.getElementById('dlgFeuilles').open, msg: document.getElementById('message').textContent };
+  });
+  A(re.n === nJeux + 2 && /tableau_juin/.test(re.nom) && re.lu && re.lu.lignes === 5 && /juillet/.test(re.lu.nom) && /lu par le tableau de bord/.test(re.lu.desc)
+    && re.lu.dico === 'Commune' && re.val === '5' && !re.dlg && /Avec le jeu lu par ses tuiles : « juillet/.test(re.msg),
+    'réimport du classeur : deux jeux recréés, la tuile lit le nouveau juillet (5 contacts, dictionnaire gardé), sans fenêtre « Feuilles à importer » → ' + JSON.stringify(re));
+  // Classeur écrit à la main : tuile sur une colonne DÉRIVÉE du jeu lié (tranches d'âge, recalculées au réimport) ; une ligne « lien »
+  // vers une feuille absente et la tuile qui la lit sont écartées (comptées)
+  const fab = await p.evaluate(async () => {
+    const wb = XLSX.utils.book_new(), conf = l => XLSX.utils.aoa_to_sheet([['genre', 'json']].concat(l.map(x => [x[0], JSON.stringify(x[1])])));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ x: 1 }]), 'donnees');
+    XLSX.utils.book_append_sheet(wb, conf([['lien', { jeu: 'j2', nom: 'âges' }], ['lien', { jeu: 'j3', nom: 'absent' }],
+      ['tuile', { type: 'barres', titre: 'Par tranche', jeu: 'j2', dimension: { champ: 'tranche' } }],
+      ['tuile', { type: 'kpi', titre: 'Absent', jeu: 'j3', mesure: { type: 'compte' } }]]), 'configuration');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ age: 8 }, { age: 30 }, { age: 35 }, { age: 70 }]), 'donnees_j2');
+    XLSX.utils.book_append_sheet(wb, conf([['jeu', { nom: 'Âges' }],
+      ['colonne', { nom: 'tranche', source: 'age', calcul: 'tranches',
+        classes: [[0, 17, '0 – 17'], [18, 64, '18 – 64'], [65, null, '65 et +']] }]]), 'configuration_j2');
+    await window.Demo.importer(new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'fabrique.xlsx'));
+    const j = window.Demo.courant(), t = j.tuiles.find(x => x.titre === 'Par tranche'), lu = t && window.Demo.jeux.find(x => x.id === t.jeu);
+    const c = [...document.querySelectorAll('#grille .carte')].find(x => /Par tranche/.test(x.textContent));
+    return { tuiles: j.tuiles.map(x => x.titre), lu: lu && lu.nom, barres: c ? c.querySelectorAll('.sk-barre').length : -1,
+      msg: document.getElementById('message').textContent };
+  });
+  A(fab.tuiles.join() === 'Par tranche' && /Âges/.test(fab.lu) && fab.barres === 3 && /2 ligne\(s\) de configuration ignorée/.test(fab.msg),
+    'classeur à la main : tuile sur une colonne dérivée du jeu lié (3 tranches) ; lien vers une feuille absente et sa tuile écartés → ' + JSON.stringify(fab));
+  await p.selectOption('#selJeu', await p.evaluate(() => window.Demo.jeux.find(j => /tableau_juin/.test(j.nom)).id)); await p.waitForTimeout(100);
+  const idRe = await p.evaluate(() => window.Demo.courant().id);
+  await p.reload(); await p.waitForFunction(() => window.Demo && window.Demo.charges); await p.evaluate(() => window.Demo.charges); await p.waitForTimeout(200);
+  await p.selectOption('#selJeu', idRe); await p.waitForTimeout(200);
+  const re2 = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte')].find(x => /Contacts de juillet/.test(x.textContent));
+    return c && c.querySelector('.sk-kpi-val') ? c.querySelector('.sk-kpi-val').textContent : null; });
+  A(re2 === '5', 'tableau de bord réimporté, après rechargement : la tuile lit toujours le jeu lié → ' + re2);
+  await p.selectOption('#selJeu', idJuin); await p.waitForTimeout(100);
 
   // Jeu source supprimé : la tuile le dit (pas d'erreur JS), au lieu de disparaître
   await p.selectOption('#selJeu', idJuillet); await p.waitForTimeout(100);
@@ -101,6 +149,11 @@ const { ouvrirDemo } = require('./_demo');
   const manque = await p.evaluate(() => [...document.querySelectorAll('#grille .carte .erreur')].map(e => e.textContent));
   A(manque.length === 1 && manque.every(t => /introuvable/.test(t)), 'jeu source supprimé : ses tuiles l’indiquent (« introuvable ») → '
     + JSON.stringify(manque));
+  // Export de ce tableau de bord : la tuile d'un jeu introuvable n'est pas exportée, et c'est dit
+  await Promise.all([p.waitForEvent('download'), p.click('#btnXlsx')]);
+  await p.waitForFunction(() => /Export Excel/.test(document.getElementById('message').textContent));
+  const perdue = await p.evaluate(() => document.getElementById('message').textContent);
+  A(/1 tuile d’un jeu introuvable non exportée/.test(perdue) && !/Avec le jeu/.test(perdue), 'export : tuile d’un jeu supprimé non exportée, et dit → ' + perdue);
 
   // Classeur importé en un jeu par feuille : chaque feuille a son onglet dans l'onglet Tableau, même sans tuile qui la lise,
   // et après rechargement ; « Ouvrir ce jeu » affiche la feuille dans la page

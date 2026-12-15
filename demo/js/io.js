@@ -7,12 +7,20 @@
  *       Ancien export (lignes « kpi » : { libelle, mesure, … }) : chaque KPI devient une tuile « kpi », en tête.
  *   lireFeuilles(fichier, choisir) → Promise<[résultats comme lire()]> : classeur à PLUSIEURS feuilles de données → choisir()
  *       (fenêtre de la page) : une ou plusieurs feuilles, un jeu par feuille ou réunies en un jeu (colonne « feuille »).
- *   exporterXlsx(jeu)        → classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
+ *   exporterXlsx(jeu, jeuDe) → Promise<{ lies: [noms], perdues: n }>
+ *                              classeur .xlsx : feuille « donnees » + feuille « configuration » (tuiles, KPI compris, et sélecteurs ;
  *                              colonnes dérivées « colonne » ; dictionnaire du jeu « champ » : { champ, nom?, libelles?, couleurs?,
  *                              ordre? }, une ligne par colonne réglée ; colonne « resume » en clair, ex. « continent › pays : Europe, Asie › Japon »,
  *                              « annee = année de « mois » ») + feuille « hierarchies » + feuille « qualite » (problèmes détectés, ignorée au réimport)
  *                              (une par sélecteur hiérarchique, en blocs : niveaux | lignes | retenu — lecture seule, le réimport
  *                              suit la colonne json de « configuration »).
+ *                              TABLEAU DE BORD À PLUSIEURS JEUX : chaque autre jeu lu par une tuile (t.jeu, retrouvé par jeuDe(id)) est
+ *                              exporté avec lui, sous une référence « j2 », « j3 »… : feuilles « donnees_j2 » (ses données) et
+ *                              « configuration_j2 » (même format : nom, tuiles propres, sélecteurs, colonnes dérivées, dictionnaire) ;
+ *                              ligne « lien » { jeu: 'j2', nom } dans « configuration » ; la tuile y garde jeu: 'j2'. Au réimport (lire,
+ *                              lireFeuilles) : résultat.liens = [{ ref, nom, res }] (res comme lire()), tuiles reliées à leur référence,
+ *                              colonnes vérifiées d'après ce jeu ; la page crée les jeux et remplace la référence par leur identifiant.
+ *                              Tuile d'un jeu introuvable (supprimé) : non exportée (perdues).
  *   chargerXlsx()            → Promise<XLSX> : SheetJS chargé à la demande (adresse lue dans <template id="srcXlsx"> de la page,
  *                              empreinte de version comprise) ; un seul chargement ; après un échec, un nouvel essai est possible.
  * Script CLASSIQUE ; expose window.DemoIO ; dépend de window.DemoSpec, et de window.XLSX (SheetJS) une fois chargé.
@@ -22,6 +30,8 @@
   'use strict';
 
   var FEUILLE_DONNEES = 'donnees', FEUILLE_CONFIG = 'configuration', FEUILLE_HIER = 'hierarchies', FEUILLE_QUALITE = 'qualite';
+  // Feuilles d'un jeu lié (tableau de bord à plusieurs jeux) : « donnees_j2 », « configuration_j2 »…
+  var FEUILLE_LIEE = /^(donnees|configuration)_j\d+$/;
 
   // SheetJS n'est chargé qu'au premier besoin : 930 Ko de moins à l'ouverture de la page. Un <script> ajouté fonctionne aussi en
   // file:// et respecte la CSP (script-src 'self').
@@ -109,8 +119,10 @@
   // Tuiles de la feuille « configuration » : celles qui citent une colonne absente des données sont écartées (comptées).
   // Colonnes dérivées (genre « colonne ») lues en premier : les tuiles peuvent s'en servir. Leur valeur, si la feuille de données
   // l'a aussi (export précédent), est recalculée : la colonne de données du même nom est retirée par lire().
-  function lireConfig(ws, colonnes) {
-    var kpis = [], tuiles = [], selecteurs = [], derivees = [], champs = {}, ignorees = 0, rangs = [], nomJeu = '';
+  // lienCols(ref) (facultatif) : colonnes du jeu lié « ref » (ligne « lien »), null s'il manque ; sans lienCols, une tuile d'un autre jeu
+  // est écartée.
+  function lireConfig(ws, colonnes, lienCols) {
+    var kpis = [], tuiles = [], selecteurs = [], derivees = [], champs = {}, ignorees = 0, rangs = [], nomJeu = '', liens = [];
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
@@ -125,9 +137,16 @@
       if (!DemoSpec.erreursDerivee(d, cols).length && deja.indexOf(d.source) < 0) derivees.push(d); else ignorees++;
     });
     colonnes = base.filter(function (c) { return !derivees.some(function (d) { return d.nom === c; }); }).concat(derivees.map(function (d) { return d.nom; }));
+    // Jeux lus par des tuiles, exportés avec ce tableau de bord (feuilles donnees_<jeu>, configuration_<jeu>) : lus avant les tuiles
+    rangs.filter(function (x) { return x.genre === 'lien'; }).forEach(function (x) {
+      var o = x.obj;
+      if (o && typeof o.jeu === 'string' && /^j\d+$/.test(o.jeu) && liens.indexOf(o.jeu) < 0 && lienCols && lienCols(o.jeu)) liens.push(o.jeu);
+      else ignorees++;
+    });
     rangs.forEach(function (x) {
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
+      if (genre === 'lien') return;   // lu avant les tuiles
       if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80);
         else ignorees++; return; }
       if (genre === 'champ') {   // dictionnaire du jeu : une ligne par colonne réglée
@@ -137,11 +156,15 @@
         return;
       }
       if (genre === 'kpi') { var t = DemoSpec.depuisKpi(obj); if (DemoSpec.valide(t, colonnes)) kpis.push(t); else ignorees++; }   // ancien format
-      else if (genre === 'tuile' && obj && obj.jeu == null && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);   // tuile d'un autre jeu (jeu) : jamais reprise
+      else if (genre === 'tuile' && obj && obj.jeu == null && DemoSpec.valide(obj, colonnes)) tuiles.push(obj);
+      // tuile d'un jeu lié : colonnes vérifiées d'après ce jeu ; d'un autre jeu non exporté (ancien classeur) : jamais reprise
+      else if (genre === 'tuile' && obj && typeof obj.jeu === 'string' && liens.indexOf(obj.jeu) >= 0
+        && DemoSpec.valide(Object.assign({}, obj, { jeu: undefined }), lienCols(obj.jeu))) tuiles.push(obj);
       else if (genre === 'selecteur' && !DemoSpec.erreursSelecteur(obj, colonnes).length) selecteurs.push(obj);
       else ignorees++;
     });
-    return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, champs: champs, ignorees: ignorees, nomJeu: nomJeu };
+    return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, champs: champs, ignorees: ignorees, nomJeu: nomJeu,
+      liens: liens };
   }
 
   // Vraies cellules de date d'Excel (nombre de jours au format date, ou type « d ») → texte « AAAA-MM-JJ » (« AAAA-MM-JJ HH:MM »
@@ -161,7 +184,8 @@
     });
   }
 
-  function feuillesDonnees(wb) { return wb.SheetNames.filter(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE; }); }
+  function feuillesDonnees(wb) { return wb.SheetNames.filter(function (n) { return n !== FEUILLE_CONFIG && n !== FEUILLE_HIER && n !== FEUILLE_QUALITE
+    && !FEUILLE_LIEE.test(n); }); }
   // Feuille lue en { colonnes, lignes } (en-têtes uniques, lignes entièrement vides écartées, dates Excel en texte)
   function lireFeuille(wb, nomF) {
     datesEnTexte(wb.Sheets[nomF], !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904));
@@ -172,12 +196,28 @@
     return { colonnes: entetes, lignes: lignes };
   }
   // Feuille « configuration » appliquée à un résultat (feuille de données principale lue seule)
-  function appliquerConfig(wb, res) {
-    if (wb.SheetNames.indexOf(FEUILLE_CONFIG) < 0) return res;
-    var c = lireConfig(wb.Sheets[FEUILLE_CONFIG], res.colonnes);
+  // nomConfig (interne) : feuille de configuration d'un jeu lié ; ses propres tuiles ne lisent pas d'autre jeu (un seul niveau).
+  function appliquerConfig(wb, res, nomConfig) {
+    var nc = nomConfig || FEUILLE_CONFIG;
+    if (wb.SheetNames.indexOf(nc) < 0) return res;
+    var lies = {};
+    var lienCols = nomConfig ? null : function (ref) {   // jeu lié lu une fois, au premier besoin
+      if (!(ref in lies)) {
+        var fd = 'donnees_' + ref;
+        if (wb.SheetNames.indexOf(fd) < 0) lies[ref] = null;
+        else { var f = lireFeuille(wb, fd);
+          lies[ref] = appliquerConfig(wb, { nom: res.nom + ' — ' + ref, colonnes: f.colonnes, lignes: f.lignes, ignorees: 0, feuille: fd }, 'configuration_' + ref);
+          lies[ref].config = true;   // sans feuille de configuration : sans tuile (jeu lu par le tableau de bord)
+          if (!lies[ref].tuiles) { lies[ref].tuiles = []; lies[ref].selecteurs = []; lies[ref].derivees = []; lies[ref].champs = {}; } }
+      }
+      var l = lies[ref];
+      return l ? l.colonnes.concat(l.derivees.map(function (d) { return d.nom; })) : null;
+    };
+    var c = lireConfig(wb.Sheets[nc], res.colonnes, lienCols);
     // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
     res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.champs = c.champs; res.ignorees = c.ignorees;
     if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
+    if (c.liens.length) res.liens = c.liens.map(function (ref) { return { ref: ref, res: lies[ref] }; });
     // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
     var noms = c.derivees.map(function (d) { return d.nom; });
     if (noms.length) {
@@ -289,20 +329,36 @@
   }
   // Tuiles du jeu lui-même : celles qui lisent un autre jeu (t.jeu) ne sont pas exportées (son identifiant ne vaut que dans ce navigateur)
   function tuilesPropres(jeu) { return (jeu.tuiles || []).filter(function (t) { return t.jeu == null || t.jeu === jeu.id; }); }
-  function exporterXlsx(jeu) { return chargerXlsx().then(function () { ecrireXlsx(jeu); }); }
-  function ecrireXlsx(jeu) {
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
-    var conf = [['genre', 'json', 'resume']]
-      .concat(jeu.renomme ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // jeu renommé : nom repris au réimport
-      // pas celles d'un autre jeu
-      .concat(tuilesPropres(jeu).map(function (t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }))
+  // jeuDe(id) (facultatif) : jeu d'un identifiant, pour exporter les jeux lus par les tuiles (tableau de bord à plusieurs jeux)
+  function exporterXlsx(jeu, jeuDe) { return chargerXlsx().then(function () { return ecrireXlsx(jeu, jeuDe); }); }
+  function tuileConf(t) { return ['tuile', JSON.stringify(t), (t.titre || '') + ' (' + t.type + ')']; }
+  // Lignes de configuration d'un jeu (sans l'en-tête) ; avecNom : nom toujours écrit (jeu lié), sinon seulement s'il a été renommé
+  function lignesConfig(jeu, tuiles, avecNom) {
+    return (jeu.renomme || avecNom ? [['jeu', JSON.stringify({ nom: jeu.nom }), 'nom du jeu : ' + jeu.nom]] : [])   // nom repris au réimport
+      .concat(tuiles.map(tuileConf))
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
       .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; })
         .map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
-    var ws = XLSX.utils.aoa_to_sheet(conf); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
-    XLSX.utils.book_append_sheet(wb, ws, FEUILLE_CONFIG);
+  }
+  function feuilleConfig(wb, lignes, nom) {
+    var ws = XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume']].concat(lignes)); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];
+    XLSX.utils.book_append_sheet(wb, ws, nom);
+  }
+  function ecrireXlsx(jeu, jeuDe) {
+    var wb = XLSX.utils.book_new(), refs = {}, lies = [], perdues = 0;
+    // Jeux lus par les tuiles (dans l'ordre des tuiles) : référence j2, j3… ; tuile d'un jeu introuvable : écartée
+    var tuiles = (jeu.tuiles || []).filter(function (t) {
+      if (t.jeu == null || t.jeu === jeu.id) return true;
+      if (!(t.jeu in refs)) { var a = typeof jeuDe === 'function' ? jeuDe(t.jeu) : null;
+        refs[t.jeu] = a ? 'j' + (lies.length + 2) : null; if (a) lies.push(a); }
+      if (!refs[t.jeu]) perdues++;
+      return !!refs[t.jeu];
+    }).map(function (t) { return t.jeu == null || t.jeu === jeu.id ? t : Object.assign({}, t, { jeu: refs[t.jeu] }); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jeu.lignes, { header: jeu.colonnes }), FEUILLE_DONNEES);
+    var liens = lies.map(function (a, i) { var r = 'j' + (i + 2);
+      return ['lien', JSON.stringify({ jeu: r, nom: a.nom }), 'jeu lu par des tuiles : « ' + a.nom + ' » (feuilles donnees_' + r + ', configuration_' + r + ')']; });
+    feuilleConfig(wb, liens.concat(lignesConfig(jeu, tuiles)), FEUILLE_CONFIG);
     var h = feuilleHier(jeu);
     if (h.length) {
       var wh = XLSX.utils.aoa_to_sheet(h), larg = 0; h.forEach(function (l) { larg = Math.max(larg, l.length); });
@@ -317,7 +373,14 @@
       wq['!cols'] = [{ wch: 8 }, { wch: 18 }, { wch: 30 }, { wch: 8 }, { wch: 90 }, { wch: 50 }];
       XLSX.utils.book_append_sheet(wb, wq, FEUILLE_QUALITE);
     }
+    // Jeux liés : leurs données et leur configuration (leurs tuiles propres ; un seul niveau de liens)
+    lies.forEach(function (a, i) {
+      var r = 'j' + (i + 2);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(a.lignes, { header: a.colonnes }), 'donnees_' + r);
+      feuilleConfig(wb, lignesConfig(a, tuilesPropres(a), true), 'configuration_' + r);
+    });
     XLSX.writeFile(wb, nomFichier(jeu, 'xlsx'));
+    return { lies: lies.map(function (a) { return a.nom; }), perdues: perdues };
   }
 
   root.DemoIO = { feuilleHier: feuilleHier, resumeSel: resumeSel, lire: lire, lireFeuilles: lireFeuilles, parserCsv: parserCsv,

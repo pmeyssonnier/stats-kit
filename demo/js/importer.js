@@ -29,19 +29,32 @@
         ? root.crypto.getRandomValues(new Uint32Array(2)) : [Math.random() * 4294967296, Math.random() * 4294967296];
       return Array.prototype.map.call(c, function (x) { return ('000000' + (x >>> 0).toString(36)).slice(-4); }).join('');
     }
-    // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur
-    function nouveauJeu(r, fichier, lot) {
-      var prop = r.config ? null : DemoAuto.proposer(r.lignes), pris = function (id) { return ctx.jeu(id); }, id;
+    // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur.
+    // Tableau de bord à plusieurs jeux (r.liens : jeux lus par ses tuiles, exportés avec lui) : chaque jeu lié est créé à sa suite
+    // (ajouté à `lies`), et les tuiles qui le lisent prennent son identifiant à la place de la référence du classeur (« j2 »…).
+    function nouveauJeu(r, fichier, lot, lies) {
+      var jeu = fabriquer(r, fichier, lot), ids = {};
+      ctx.jeux().push(jeu);   // dans la liste avant les jeux liés : noms uniques entre eux
+      (r.liens || []).forEach(function (l) {
+        var a = fabriquer(l.res, fichier, lot, jeu.nom); ids[l.ref] = a.id; ctx.jeux().push(a); if (lies) lies.push(a); });
+      jeu.tuiles = jeu.tuiles.map(function (t) { return t.jeu != null && ids[t.jeu] ? Object.assign({}, t, { jeu: ids[t.jeu] }) : t; });
+      return jeu;
+    }
+    // Jeu d'un résultat de lecture (pas encore dans la liste) ; pour : nom du tableau de bord qui lit ce jeu (jeu lié)
+    function fabriquer(r, fichier, lot, pour) {
+      var prop = r.config ? null : DemoAuto.proposer(r.lignes), id;
+      var pris = function (x) { return ctx.jeu(x); };
       ctx.retenir('nImport', ++nImport);
       do id = 'imp' + nImport + '-' + suffixe(); while (pris(id));
       var jeu = { id: id, n: nImport, nom: ctx.nomUnique(r.nomJeu || r.nom + ' (importé)'), renomme: !!r.nomJeu,
         lot: lot || null, description: 'Importé de « ' + fichier.name + ' »'
-          + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '') + '.',
+          + (r.feuille ? ', feuille « ' + r.feuille + ' »' : r.feuilles ? ', feuilles « ' + r.feuilles.join(' », « ') + ' »' : '')
+            + (pour ? ' (jeu lu par le tableau de bord « ' + pour + ' »)' : '') + '.',
             lignes: r.lignes, colonnes: r.colonnes,
         // feuille « configuration » présente : elle fait foi, même vide
         tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],
         derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
-      ctx.appliquerDerivees(jeu); ctx.jeux().push(jeu);
+      ctx.appliquerDerivees(jeu);
       return jeu;
     }
     // Fenêtre « Feuilles à importer » (classeur à plusieurs feuilles de données) → Promise<{ feuilles, reunir } | null>
@@ -85,6 +98,11 @@
           fn: function () { if (ctx.courant() !== jeu) ctx.choisir(jeu); sel.toutAfficher();
             message('Filtre retiré : ' + jeu.lignes.length.toLocaleString('fr-BE') + ' lignes affichées.', 'ok'); } } };
     }
+    // Jeux lus par le tableau de bord, importés avec lui (classeur exporté d'un tableau de bord à plusieurs jeux)
+    function texteLies(lies) {
+      return lies.length ? ' Avec ' + (lies.length > 1 ? 'les ' + lies.length + ' jeux lus' : 'le jeu lu') + ' par ses tuiles : '
+        + lies.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ' lignes)'; }).join(', ') + '.' : '';
+    }
     function importer(fichier) {
       message('Lecture de « ' + fichier.name + ' »…');
       return DemoIO.lireFeuilles(fichier, choisirFeuilles).then(function (liste) {
@@ -92,28 +110,28 @@
         var pleins = liste.filter(function (x) { return x.lignes.length; });
         if (!pleins.length) { message('« ' + fichier.name + ' » ne contient aucune ligne de données.', 'alerte'); return; }
         if (pleins.length > 1) {   // un jeu par feuille : celui de la feuille principale (feuille « configuration ») est affiché, sinon le premier
-          var lot = 'lot-' + suffixe(), crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot); });
+          var lot = 'lot-' + suffixe(), liesLot = [], crees = pleins.map(function (x) { return nouveauJeu(x, fichier, lot, liesLot); });
           var vu = crees[Math.max(0, pleins.findIndex(function (x) { return x.config; }))];
-          ctx.choisir(vu); crees.forEach(function (j) { garder(j, true, true); });
+          ctx.choisir(vu); crees.concat(liesLot).forEach(function (j) { garder(j, true, true); });
           var av = avisFiltre(vu);   // jeu affiché : sa sélection reprise est signalée comme pour une seule feuille, quel que soit l'ordre des feuilles
           message(pleins.reduce(function (t, x) { return t + x.lignes.length; }, 0).toLocaleString('fr-BE') + ' lignes importées en ' + crees.length
             + ' jeux : '
             + crees.map(function (j) { return '« ' + j.nom + ' » (' + j.lignes.length.toLocaleString('fr-BE') + ')'; }).join(', ') + ' ; tuiles '
               + (pleins.some(function (x) { return x.config; })
                 ? 'de la feuille « configuration » pour la feuille principale, proposées automatiquement pour les autres' : 'proposées automatiquement') + '. Choisissez le jeu dans la liste ; onglet Tableau : un onglet par feuille.'
-            + av.texte, av.action ? 'alerte' : 'ok', av.action);
+            + texteLies(liesLot) + av.texte, av.action ? 'alerte' : 'ok', av.action);
           return;
         }
-        var r = pleins[0], jeu = nouveauJeu(r, fichier);
+        var r = pleins[0], lies = [], jeu = nouveauJeu(r, fichier, null, lies);
         ctx.choisir(jeu);
-        garder(jeu, true, true);
+        garder(jeu, true, true); lies.forEach(function (j) { garder(j, true, true); });
         var avis = avisFiltre(jeu);
         message(r.lignes.length.toLocaleString('fr-BE') + ' lignes et ' + r.colonnes.length + ' colonnes importées ; tuiles '
           + (r.config ? 'reprises de la feuille « configuration » (' + r.tuiles.length + ' tuile' + (r.tuiles.length > 1 ? 's' : '')
             + ((r.selecteurs || []).length ? ', ' + r.selecteurs.length + ' sélecteur' + (r.selecteurs.length > 1 ? 's' : '') : '')
               + ((r.derivees || []).length ? ', ' + r.derivees.length + ' colonne' + (r.derivees.length > 1 ? 's dérivées' : ' dérivée') : '')
                 + ')' : 'proposées automatiquement') + (r.ignorees ? ' (' + r.ignorees + ' ligne(s) de configuration ignorée(s))' : '') + '.'
-          + avis.texte, avis.action ? 'alerte' : 'ok', avis.action);
+          + texteLies(lies) + avis.texte, avis.action ? 'alerte' : 'ok', avis.action);
       }).catch(function (err) { message('Import impossible : ' + (err && err.message ? err.message : err), 'alerte'); });
     }
 
@@ -165,8 +183,13 @@
     $('btnXlsx').addEventListener('click', function () {
       var b = this, courant = ctx.courant(); if (!window.XLSX) message('Préparation du module Excel…');
       b.disabled = true;
-      var autres = courant.tuiles.length - DemoIO.tuilesPropres(courant).length;
-      DemoIO.exporterXlsx(courant).then(function () { message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).' + (autres ? ' ' + autres + ' tuile' + (autres > 1 ? 's' : '') + ' d’un autre jeu de données non exportée' + (autres > 1 ? 's : leurs' : ' : ses') + ' données ne sont pas dans ce fichier.' : ''), 'ok'); })
+      DemoIO.exporterXlsx(courant, ctx.jeu).then(function (x) {
+        var n = x.lies.length, p = x.perdues;
+        message('Export Excel : feuille « donnees » + feuille « configuration » (tuiles et sélecteurs).'
+          + (n ? ' Avec ' + (n > 1 ? 'les ' + n + ' jeux lus' : 'le jeu lu') + ' par des tuiles : ' + x.lies.map(function (m) { return '« ' + m + ' »'; }).join(', ')
+            + ' (feuilles « donnees_j2 », « configuration_j2 »' + (n > 1 ? '…' : '') + ') ; réimporté, le tableau de bord les retrouve.' : '')
+          + (p ? ' ' + p + ' tuile' + (p > 1 ? 's' : '') + ' d’un jeu introuvable non exportée' + (p > 1 ? 's' : '') + '.' : ''), p ? 'alerte' : 'ok');
+      })
         .catch(function (err) { message('Export Excel impossible : ' + (err && err.message ? err.message : err), 'alerte'); })
         .then(function () { b.disabled = false; });
     });
