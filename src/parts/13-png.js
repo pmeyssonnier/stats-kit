@@ -1,13 +1,44 @@
   // ── Export PNG d'un élément ──────────────────────────────────────────────────
   // Copie des styles CALCULÉS (variables CSS résolues, thème) dans le clone : l'image ne dépend d'aucune feuille.
+  // Seulement les propriétés utiles : une valeur égale à celle par défaut du navigateur ET à celle du parent est omise (héritée
+  // ou non, le rendu ne change pas). Avant : ~350 propriétés par élément, des dizaines de Mo pour un grand tableau.
   // Hauteurs NON copiées pour les éléments HTML (le SVG garde les siennes) : sans les boutons retirés de l'image, l'en-tête et le
   // bloc reprennent leur hauteur naturelle (sinon un vide reste à la place des boutons, ex. une tuile KPI sur téléphone).
-  function copierStyles(src, dst) {
-    var cs = root.getComputedStyle(src), txt = '';
-    for (var i = 0; i < cs.length; i++) txt += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  // Valeurs par défaut du navigateur, sans les feuilles de la page : lues dans un cadre vide, une fois par balise. null si le cadre
+  // n'est pas lisible (tout est alors copié, comme avant).
+  function stylesParDefaut() {
+    var f = doc.createElement('iframe'), cache = {};
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.setAttribute('style', 'position:absolute;left:-10000px;top:0;width:7px;height:7px;border:0;visibility:hidden');
+    doc.body.appendChild(f);
+    var d, w;
+    try { d = f.contentDocument; w = f.contentWindow; } catch (err) { d = null; }
+    if (!d || !w || !d.body) { f.remove(); return null; }
+    var svg = d.createElementNS(SVG_NS, 'svg'); d.body.appendChild(svg);
+    return {
+      de: function (el) {
+        var cle = (el.namespaceURI || '') + '|' + el.localName;
+        if (!cache[cle]) {
+          var enSvg = el.namespaceURI === SVG_NS, e = enSvg ? d.createElementNS(SVG_NS, el.localName) : d.createElement(el.localName);
+          (enSvg && el.localName !== 'svg' ? svg : d.body).appendChild(e);
+          cache[cle] = valeurs(w.getComputedStyle(e)); e.remove();
+        }
+        return cache[cle];
+      },
+      fin: function () { f.remove(); },
+    };
+  }
+  function valeurs(cs) { var o = {}; for (var i = 0; i < cs.length; i++) o[cs[i]] = cs.getPropertyValue(cs[i]); return o; }
+  function copierStyles(src, dst, defauts, parent) {
+    var v = valeurs(root.getComputedStyle(src)), base = defauts ? defauts.de(src) : null, txt = '';
+    for (var k in v) {
+      if (base && v[k] === base[k] && (parent ? v[k] === parent[k] : true)) continue;
+      txt += k + ':' + v[k] + ';';
+    }
     dst.setAttribute('style', txt);
     var a = src.children, b = dst.children;
-    for (var j = 0; j < a.length && j < b.length; j++) copierStyles(a[j], b[j]);
+    for (var j = 0; j < a.length && j < b.length; j++) copierStyles(a[j], b[j], defauts, v);
   }
   function telechargerBlob(blob, nom) {
     var a = doc.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom;
@@ -21,8 +52,8 @@
     options = options || {};
     cacher();
     var w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight), nom = nomSur(nomFichier);
-    var clone = el.cloneNode(true);
-    copierStyles(el, clone);
+    var clone = el.cloneNode(true), defauts = stylesParDefaut();
+    try { copierStyles(el, clone, defauts); } finally { if (defauts) defauts.fin(); }
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
     clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)
@@ -52,6 +83,7 @@
       telechargerBlob(new Blob([svg], { type: 'image/svg+xml' }), nom + '.svg');
       if (typeof options.auRepli === 'function') options.auRepli(nom + '.svg');
     };
+    // Adresse data: et non Blob URL : Chromium « teinte » le canvas d'un SVG à foreignObject chargé depuis blob: (plus de PNG).
     var img = new Image();
     img.onload = function () {
       try {
