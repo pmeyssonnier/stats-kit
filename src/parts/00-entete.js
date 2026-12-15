@@ -51,8 +51,10 @@
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
  *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
- *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? } → mini-courbe sous un chiffre seul (une valeur
- *                par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante, mesure additive)
+ *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur?, forme?, etiquette? } → mini-courbe sous un chiffre
+ *                seul (une valeur par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante,
+ *                mesure additive) ; forme: 'barres' → mini-barres (une par clé : catégories comparées, pas une évolution), touchables
+ *                (clé, valeur et rang dans le repère) ; etiquette : repère sous les barres (« Par enquête » → « Par enquête · 6 »)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
@@ -70,6 +72,7 @@
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
+ *                ; affichage: 'part' (défaut, « 56% ») | 'nombre' (« 34 ») | 'nombre-part' (« 34 (56%) ») — texte de chaque barre
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides

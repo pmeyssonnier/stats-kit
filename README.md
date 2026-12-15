@@ -183,6 +183,10 @@ Trois façons de lire des barres avec une série ou des parts :
 | `barres-empilees100` | **100 %**, partagée entre les séries : la **répartition de la série dans la catégorie** (part écrite dans chaque segment quand elle tient) | part de femmes par état civil |
 | `barres100` | la **part de la catégorie dans le total** (une couleur par catégorie) ; avec une `series`, cette part est découpée par série (chaque segment = part du total, légende) | part de chaque état civil dans la population, hommes / femmes |
 
+Texte de chaque barre de `barres100` (0.13.0) : **`affichage: 'part'`** (défaut, « 56% »), **`'nombre'`** (« 34 ») ou
+**`'nombre-part'`** (« 34 (56%) », comme la légende de l'anneau), en barres comme en colonnes. La longueur de la barre montre
+toujours la part ; avec `'nombre'`, la part reste dans l'infobulle. Toute autre valeur : la part.
+
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
 suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe). Au plus **200 intervalles** : un `pas`
@@ -426,6 +430,19 @@ StatsKit.bloc('interroges', menages, { type: 'kpi', titre: 'Personnes interrogé
   `couleur` (sinon celle du KPI), `hauteur` (30 px). Sans axe ; un résumé « Évolution : 1 (2026-01-01) → 5 (2026-01-03) » pour
   les lecteurs d'écran (texte `ariaTendance`). Mini-courbe facultative : sans `tendance`, pas de courbe. Dans la démo (0.12.0) : « Mini-courbe par
   [colonne] » et « … cumulée » au formulaire d'un indicateur à un chiffre.
+- **Mini-barres** (0.14.0) : `tendance.forme: 'barres'` dessine une barre par clé, depuis zéro (négatives vers le bas), au lieu de
+  la ligne. À préférer quand les clés sont des **catégories comparées** (une enquête, un site, un lot…) et non des instants : une
+  ligne continue suggérerait une évolution. `tendance.etiquette` écrit un repère sous les barres (« Par enquête » →
+  « Par enquête · 6 » ; sans étiquette : « 6 valeurs »). Chaque barre est un bouton : un toucher, un clic ou les flèches du
+  clavier la choisissent et le repère affiche alors sa clé, sa valeur et son rang (« **2026-90305** · 58   3 / 6 ») ; re-toucher
+  la barre rend le repère. Un seul arrêt de tabulation par mini-barres (flèches, Début, Fin pour se déplacer). Dans la démo :
+  « … en barres » et « … repère » au formulaire.
+
+```js
+// une barre par enquête (ordre chronologique des clés) : on compare des groupes, ce n'est pas une évolution
+StatsKit.bloc('menages', lignes, { type: 'kpi', titre: 'Ménages', mesure: { type: 'compte' },
+  tendance: { dimension: { champ: 'enq', libelle: k => noms[k] }, forme: 'barres', etiquette: 'Par enquête' } });
+```
 
 `StatsKit.indicateurs` (rangée de KPI, sans détail ni PNG) reste disponible :
 
@@ -445,7 +462,7 @@ Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.texte
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
 `doublons`, `cleUnique`, `sankeyMesure`, `negatif`, `tropIntervalles`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`,
 `ariaBulles`, `ariaCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`, `tailleBulles`, `sansDonnee`,
-`horsCarte`. `{n}`, `{m}`, `{cle}`, `{total}`, `{pas}`, `{max}`, `{conseil}`, `{t}`, `{liste}` y sont remplacés.
+`horsCarte`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`. `{n}`, `{m}`, `{cle}`, `{total}`, `{pas}`, `{max}`, `{conseil}`, `{t}`, `{liste}` y sont remplacés.
 
 ## Styles
 
@@ -474,6 +491,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - Légende cliquable : chaque entrée est un bouton dont `aria-pressed` dit si la série est retenue.
 - Anneau : un seul arrêt de tabulation par part (la légende) ; treemap cliquable exposé en `role="group"`.
 - Infobulle au survol, au toucher (lue quelques secondes) et au focus clavier ; Échap la ferme.
+- Mini-barres d'un KPI (`tendance.forme: 'barres'`) : un groupe nommé par l'étiquette (`role="group"`), une barre-bouton par clé
+  (« clé : valeur », `aria-pressed`), un seul arrêt de tabulation (flèches, Début, Fin) ; la barre choisie est décrite en clair
+  dans le repère.
 - **Alternative textuelle** : chaque graphique dessiné en image (`role="img"`) est suivi d'une liste masquée à l'écran
   (classe `.sk-sr`) des valeurs de ses infobulles, lue par les lecteurs d'écran : « Données du graphique « Diagramme de flux » :
   Belgique → Hommes : 1 234 (12 %) ; … ». Au plus 100 éléments, puis « … et N autres éléments ». Pas de liste pour un graphique

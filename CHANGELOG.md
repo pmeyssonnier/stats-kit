@@ -10,6 +10,38 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   revient au mode une par une. La sortie de chaque suite reste d'un bloc et dans le même ordre, le bilan donne la durée totale.
   Sur 4 cœurs : environ 2 minutes au lieu de 4 min 20 s (la plus longue suite, `demo-formulaire`, en prend à elle seule 1 min 45 s).
 
+## [0.14.0] — 2026-12-15
+
+Version des mini-barres, compatible avec la 0.13.0 (seulement des ajouts) : la mini-courbe d'un KPI peut se dessiner en barres
+quand ses points sont des catégories comparées, et non une évolution dans le temps.
+
+Nouveautés de l'API : `tendance.forme` et `tendance.etiquette` (KPI à un chiffre, `StatsKit.indicateurs`).
+
+### Ajouté
+- KPI, mini-courbe : `tendance.forme: 'barres'` — une barre par clé, depuis zéro (négatives vers le bas), dans l'ordre des clés ;
+  la ligne reste le défaut. Une ligne continue entre des groupes de tailles ou de compositions différentes (une enquête par point)
+  se lisait comme une tendance.
+- `tendance.etiquette` : repère sous les barres (« Par enquête · 6 » ; sans étiquette : « 6 valeurs »).
+- Chaque mini-barre est un bouton : toucher, clic ou flèches du clavier la choisissent ; le repère affiche alors sa clé, sa
+  valeur et son rang (« 2026-90305 · 58   3 / 6 ») ; re-toucher rend le repère. Un seul arrêt de tabulation par mini-barres ;
+  groupe nommé par l'étiquette pour les lecteurs d'écran. Écran tactile : zone des barres d'au moins 44 px de haut.
+- Textes traduisibles `ariaTendanceBarres`, `tendanceN`, `tendanceN1`.
+- Démo : « … en barres » et « … repère » au formulaire d'un indicateur ; validation de `tendance.forme` et `tendance.etiquette`.
+- Tests : `demo-graphiques` (barres, hauteurs, repère, toucher, clavier, négatives, `indicateurs()`), `demo-formulaire`
+  (aller-retour du formulaire), `demo-calculs` (validation).
+
+## [0.13.0] — 2026-12-14
+
+Version des barres en %, compatible avec la 0.12.0 (un ajout et un correctif de la démo) : le nombre peut s'écrire avec la part.
+
+Nouveauté de l'API : `affichage` (`barres100`).
+
+### Ajouté
+- Barres en % (`barres100`) : `affichage: 'part' | 'nombre' | 'nombre-part'` — texte de chaque barre : la part (« 56% », défaut
+  inchangé), le nombre (« 34 ») ou les deux (« 34 (56%) », comme la légende de l'anneau), en barres horizontales comme en colonnes
+  (`orientation: 'verticale'`). La longueur de la barre montre toujours la part.
+- Tests : `demo-graphiques` (les trois affichages, horizontal et vertical ; défaut et valeur inconnue → la part).
+
 ### Corrigé
 - Démo, formulaire d'un indicateur : « Compter une fois par » n'est plus proposé avec la mesure « Valeurs distinctes », qui
   compte déjà chaque valeur une fois (StatsKit ignore `distinct` pour cette mesure) ; il n'est plus écrit dans le JSON, et un

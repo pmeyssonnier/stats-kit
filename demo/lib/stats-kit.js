@@ -51,8 +51,10 @@
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
  *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
- *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur? } → mini-courbe sous un chiffre seul (une valeur
- *                par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante, mesure additive)
+ *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur?, forme?, etiquette? } → mini-courbe sous un chiffre
+ *                seul (une valeur par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante,
+ *                mesure additive) ; forme: 'barres' → mini-barres (une par clé : catégories comparées, pas une évolution), touchables
+ *                (clé, valeur et rang dans le repère) ; etiquette : repère sous les barres (« Par enquête » → « Par enquête · 6 »)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par
@@ -70,6 +72,7 @@
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
+ *                ; affichage: 'part' (défaut, « 56% ») | 'nombre' (« 34 ») | 'nombre-part' (« 34 (56%) ») — texte de chaque barre
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
@@ -103,7 +106,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.12.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
+  var VERSION = '0.14.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
@@ -163,6 +166,7 @@
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
     altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
+    ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
@@ -589,6 +593,11 @@
 
   // Barres horizontales — mode : 'simple' (une couleur), 'empilees' (une portion par série), 'empilees100' (portions en % de la
   // barre, qui vaut 100 %), 'cent' (part du total, en %).
+  // Texte d'une barre en % selon o.affichage : 'part' → « 56% », 'nombre' → « 34 », 'nombre-part' → « 34 (56%) » (comme la
+  // légende de l'anneau). La longueur de la barre montre toujours la part.
+  function texteCent(it, part, o) {
+    return o.affichage === 'nombre' ? o.fmt(it.valeur) : o.affichage === 'nombre-part' ? o.fmt(it.valeur) + ' (' + part + ')' : part;
+  }
   function htmlBarres(items, o, mode) {
     if (!items.length) return htmlVide(o);
     if (mode === 'simple' && items.some(function (i) { return i.valeur < 0; })) return htmlDivergentes(items, o);
@@ -619,7 +628,7 @@
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
         }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
-        val = pct.toFixed(0) + '%';
+        val = texteCent(it, pct.toFixed(0) + '%', o);
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
@@ -1118,7 +1127,7 @@
         corps += rect(x, Math.min(y, z), Math.abs(z - y), coul);
       }
       var bord = piles ? (v < 0 ? piles[i].min : piles[i].max) : v;
-      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? Math.round(v) + ' %' : o.fmt(it.valeur), 'middle',
+      if (etiquettes && !c100) corps += txtX(xc(i), r.y(bord) + (v < 0 ? 12 : -4), cent ? texteCent(it, Math.round(v) + ' %', o) : o.fmt(it.valeur), 'middle',
         'sk-axe-txt sk-col-val');
     });
     var axe = '';
@@ -1971,7 +1980,9 @@
     // fmtV : valeur de la mesure suivie de son unité (« 72 ans »), pour les infobulles ; fmt seul pour les axes
     var uM = typeof m.unite === 'string' && m.unite ? ' ' + m.unite : '';
     return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
-      legende: cfg.legende, ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
+      legende: cfg.legende, // barres en % : texte de chaque barre — 'part' (défaut), 'nombre' ou 'nombre-part' ; toute autre valeur → 'part'
+      affichage: cfg.affichage === 'nombre' || cfg.affichage === 'nombre-part' ? cfg.affichage : 'part',
+      ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
       unite: typeof m.unite === 'string' ? m.unite : '', clic: !!(cfg.detail || cfg.auClic || cfg.clic), detail: !!cfg.detail,
@@ -2254,24 +2265,74 @@
   }
   // Mini-courbe sous un KPI : ligne + aire légère, sans axe (hauteur td.hauteur, 30 px) ; décorative pour la souris, résumée pour
   // les lecteurs d'écran (« Évolution : de … à … »). Un seul point : trait plat.
+  // forme: 'barres' → une barre par clé (catégories comparées, pas une évolution) : voir htmlTendanceBarres.
   function htmlTendance(td, lignes, mesureKpi, couleurKpi, C) {
     var pts = pointsTendance(td, lignes, mesureKpi, C).filter(function (p) { return p.valeur != null; });
     if (!pts.length) return '';
-    if (pts.length === 1) pts = [pts[0], pts[0]];
     var vs = pts.map(function (p) { return p.valeur; }), min = Math.min(0, minListe(vs)), max = maxListe(vs);
+    var coul = td.couleur || couleurKpi || 'var(--sk-kpi, currentColor)';
+    var fmt = texteMesure({ mesure: td.mesure || mesureKpi, decimales: td.decimales, suffixe: td.suffixe, format: td.format }, C);
+    if (td.forme === 'barres') return htmlTendanceBarres(pts, td, min, Math.max(0, max), coul, fmt, C);
     if (max === min) max = min + 1;
+    if (pts.length === 1) pts = [pts[0], pts[0]];
     var W = 100, H = num(td.hauteur) || 30, n = pts.length;
     var xy = pts.map(function (p, i) { return [i / (n - 1) * W, H - 1 - (p.valeur - min) / (max - min) * (H - 2)]; });
     var ligne = xy.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' ');
     var y0 = (H - 1 - (0 - min) / (max - min) * (H - 2)).toFixed(2);
-    var coul = td.couleur || couleurKpi || 'var(--sk-kpi, currentColor)';
-    var fmt = texteMesure({ mesure: td.mesure || mesureKpi, decimales: td.decimales, suffixe: td.suffixe, format: td.format }, C);
     var aria = C.T('ariaTendance').replace('{debut}', pts[0].libelle).replace('{fin}', pts[n - 1].libelle)
       .replace('{v0}', fmt(pts[0].valeur)).replace('{v1}', fmt(pts[n - 1].valeur));
     return '<svg class="sk-tendance" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(aria) + '"'
       + ' style="height:' + H + 'px;--sk-tendance:' + esc(coul) + '">'
       + '<polygon class="sk-tendance-aire" points="0,' + y0 + ' ' + ligne + ' ' + W + ',' + y0 + '"/>'
       + '<polyline class="sk-tendance-ligne" points="' + ligne + '"/></svg>';
+  }
+  // Mini-barres (tendance.forme 'barres') : une barre par clé, depuis zéro (négatives vers le bas), dans l'ordre des clés. Chaque barre
+  // est un bouton : toucher, clic ou flèches du clavier la sélectionnent, et le repère sous les barres affiche alors sa clé, sa valeur
+  // et sa position (« 2026-90305 · 58   3 / 6 ») ; re-toucher la barre rend le repère. Repère : tendance.etiquette (« Par enquête »)
+  // suivie du nombre de barres, sinon « n valeurs ». Un seul arrêt de tabulation par mini-barres (tabindex mobile).
+  function htmlTendanceBarres(pts, td, min, max, coul, fmt, C) {
+    if (max === min) max = min + 1;   // toutes les valeurs à 0 : barres plates
+    var n = pts.length, H = num(td.hauteur) || 30, etiq = td.etiquette != null ? String(td.etiquette) : '';
+    var repere = etiq ? etiq + ' · ' + n : C.T(n === 1 ? 'tendanceN1' : 'tendanceN', { n: n });
+    var pct = function (x) { return (x * 100).toFixed(2) + '%'; };
+    return '<div class="sk-tendance sk-tendance-barres" role="group" aria-label="' + esc(etiq || C.T('ariaTendanceBarres')) + '"'
+      + ' data-sk-repere="' + esc(repere) + '" style="--sk-tendance:' + esc(coul) + '">'
+      + '<div class="sk-tb-zone" style="height:' + H + 'px">'
+      + pts.map(function (p, i) {
+        var v = fmt(p.valeur), haut = (max - Math.max(p.valeur, 0)) / (max - min), bas = (Math.min(p.valeur, 0) - min) / (max - min);
+        return '<button type="button" class="sk-tb" data-sk-tb="' + i + '" data-sk-lib="' + esc(p.libelle) + '" data-sk-val="' + esc(v) + '"'
+          + ' aria-pressed="false" tabindex="' + (i === 0 ? 0 : -1) + '" aria-label="' + esc(p.libelle + ' : ' + v) + '">'
+          + '<span style="top:' + pct(haut) + ';bottom:' + pct(bas) + '"></span></button>';
+      }).join('')
+      + '</div><div class="sk-tb-pied"><span class="sk-tb-txt">' + esc(repere) + '</span><span class="sk-tb-pos"></span></div></div>';
+  }
+  // Toucher / clic / clavier sur une mini-barre (délégué : bloc et indicateurs). → true si l'événement visait une mini-barre.
+  function activerTendance(e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-sk-tb]');
+    if (!b) return false;
+    var g = b.closest('.sk-tendance-barres'), bs = g.querySelectorAll('[data-sk-tb]'), i = Number(b.getAttribute('data-sk-tb')), j = i;
+    if (e.type === 'keydown') {
+      var k = e.key;
+      if (k === 'ArrowRight' || k === 'ArrowDown') j = Math.min(bs.length - 1, i + 1);
+      else if (k === 'ArrowLeft' || k === 'ArrowUp') j = Math.max(0, i - 1);
+      else if (k === 'Home') j = 0;
+      else if (k === 'End') j = bs.length - 1;
+      else return true;   // Entrée / Espace : le bouton émet lui-même un clic
+      e.preventDefault();
+    } else if (b.getAttribute('aria-pressed') === 'true') j = -1;   // re-toucher la barre choisie : retour au repère
+    for (var x = 0; x < bs.length; x++) {
+      bs[x].setAttribute('aria-pressed', x === j ? 'true' : 'false'); bs[x].classList.toggle('sk-actif', x === j);
+      bs[x].tabIndex = x === (j < 0 ? i : j) ? 0 : -1;
+    }
+    var txt = g.querySelector('.sk-tb-txt'), pos = g.querySelector('.sk-tb-pos');
+    g.classList.toggle('sk-tb-choisi', j >= 0);
+    if (j < 0) { txt.textContent = g.getAttribute('data-sk-repere'); pos.textContent = ''; return true; }
+    var c = bs[j], lib = document.createElement('b');
+    lib.textContent = c.getAttribute('data-sk-lib');
+    txt.textContent = ''; txt.appendChild(lib); txt.appendChild(document.createTextNode(' · ' + c.getAttribute('data-sk-val')));
+    pos.textContent = (j + 1) + ' / ' + bs.length;
+    if (e.type === 'keydown') c.focus({ preventScroll: true });
+    return true;
   }
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
@@ -2303,6 +2364,7 @@
       var b = el.querySelector('.sk-png');
       if (b) b.addEventListener('click', function () { api.exporterPng(); });
       var activer = function (e) {
+        if (activerTendance(e)) return;   // mini-barres d'un KPI (tendance.forme 'barres')
         var serie = e.type === 'click' && e.target.closest && e.target.closest('[data-sk-serie]');
         if (serie && corps.contains(serie)) {
           var i = Number(serie.getAttribute('data-sk-serie')), cle = seriesLegende[i].cle;
@@ -2474,6 +2536,10 @@
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
     infobulle.attacher(el);
+    if (!el.__skTendance) {   // mini-barres (tendance.forme 'barres') : délégation, posée une fois par conteneur
+      el.__skTendance = true;
+      el.addEventListener('click', activerTendance); el.addEventListener('keydown', activerTendance);
+    }
   }
 
   root.StatsKit = {

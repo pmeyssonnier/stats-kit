@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.12.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
+  var VERSION = '0.14.0';   // numéro de la dernière version publiée ; il ne change qu'au moment de publier (voir README)
   var doc = typeof document !== 'undefined' ? document : null;
 
   // Palette catégorielle stable (15 couleurs contrastées).
@@ -61,6 +61,7 @@
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
     altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
+    ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
