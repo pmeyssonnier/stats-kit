@@ -118,6 +118,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
+| (toute couleur) | `#hex`, nom (`red`), `rgb()` / `hsl()` (et `rgba`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`) ou `var(--nom)` ; une autre écriture (« `red; background: url(…)` ») est retirée de la configuration — la couleur par défaut ou de la palette la remplace — pour que rien d'autre n'entre dans un attribut `style` |
 | `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
 | `legende: false` | sans légende. Avec au moins deux séries (ou deux catégories de nuage / bulles), la légende est **cliquable** : chaque entrée est un bouton (`aria-pressed`) qui ne garde que les séries choisies ; aucune choisie = toutes |
 | `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut), hauteur en pixels ; un nombre > 0 (au plus 10 000), toute autre valeur est ignorée |

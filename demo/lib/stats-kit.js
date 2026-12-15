@@ -100,8 +100,9 @@
  *   (documentation complète, additivité et accessibilité : README.md du dépôt)
  *   couleur (barres simples), couleurNegative (barres négatives, axe zéro), palette ([couleurs] ou nom de PALETTES : 'defaut',
  *   'daltonisme', 'contrastee', 'vive', 'pastel', 'terre', 'bleus', 'verts', 'chaude', 'viridis', 'gris'), imposerPalette: true (la palette
- *   remplace les couleurs écrites dans la configuration, détail compris), textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc),
- *   preparer(lignes)
+ *   remplace les couleurs écrites dans la configuration, détail compris). Toute couleur s'écrit #hex, nom, rgb()/hsl()…
+ *   ou var(--nom) : une autre (« red; background: … ») est retirée et la couleur par défaut la remplace.
+ *   textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
  */
 (function (root) {
   'use strict';
@@ -168,6 +169,7 @@
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
+    typeInconnu: 'Type de graphique inconnu « {t} » : {types}.',
     negatif: 'Valeurs négatives : ce graphique montre des parts d’un total ; des barres simples les affichent de part et d’autre de zéro.',
   };
 
@@ -178,6 +180,48 @@
   var SEP = '\u0001';   // séparateur de clés de flux (Sankey) : ne peut pas figurer dans une valeur de cellule lisible
 
   // ── Utilitaires ──────────────────────────────────────────────────────────────
+  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom)).
+  // Tout autre texte (« red; background-image: url(…) ») est refusé : écrit dans un attribut style, il ajouterait ses propres
+  // déclarations CSS (esc() n'échappe que & < > " ').
+  var COULEUR_CSS = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([\w\s.,%+/-]*\)|var\(--[\w-]+\))$/i;
+  function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
+  // Dans un attribut style : la couleur si elle est sûre, sinon un gris neutre (filet de sécurité : couleursSures() a déjà retiré
+  // les couleurs illisibles de la configuration).
+  function cssCouleur(c) { return couleurSure(c) ? esc(c.trim()) : '#999'; }
+  // Configuration sans ses couleurs illisibles (couleur, couleurLigne, couleurNegative, entrées de couleurs { clé: couleur },
+  // palette [couleurs]), à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail…) : la couleur par défaut ou celle
+  // de la palette les remplace. Copie seulement si quelque chose est retiré (sinon le même objet). Fond de carte et textes : non lus.
+  var CLES_COULEUR = { couleur: 1, couleurLigne: 1, couleurNegative: 1 }, SANS_COULEURS = { fond: 1, geo: 1, textes: 1, lignes: 1 };
+  function couleursSures(x, prof) {
+    prof = prof || 0;
+    if (!x || typeof x !== 'object' || prof > 8) return x;
+    if (Array.isArray(x)) {
+      var t = null;
+      x.forEach(function (v, i) { var n = couleursSures(v, prof + 1); if (n !== v) { t = t || x.slice(); t[i] = n; } });
+      return t || x;
+    }
+    var proto = Object.getPrototypeOf(x);
+    if (proto !== Object.prototype && proto !== null) return x;   // Date, Map, élément… : pas une configuration
+    var r = x, copie = function () { if (r === x) r = Object.assign({}, x); };
+    Object.keys(x).forEach(function (k) {
+      var v = x[k], n;
+      if (SANS_COULEURS[k] || typeof v === 'function') return;
+      if (CLES_COULEUR[k]) { if (v != null && !couleurSure(v)) { copie(); delete r[k]; } return; }
+      if (k === 'couleurs' && v && typeof v === 'object' && !Array.isArray(v)) {
+        var bad = Object.keys(v).filter(function (c) { return v[c] != null && !couleurSure(v[c]); });
+        if (bad.length) { n = Object.assign(Object.create(Object.getPrototypeOf(v)), v); bad.forEach(function (c) { delete n[c]; }); copie(); r[k] = n; }
+        return;
+      }
+      if (k === 'palette' && Array.isArray(v)) {
+        n = v.filter(couleurSure);
+        if (n.length !== v.length) { copie(); if (n.length) r[k] = n; else delete r[k]; }
+        return;
+      }
+      n = couleursSures(v, prof + 1);
+      if (n !== v) { copie(); r[k] = n; }
+    });
+    return r;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -315,7 +359,8 @@
     var type = m.type || 'compte', lire = lecteur(m.champ), src = lignes || [];
     if (m.distinct != null && type !== 'distinct') {
       var cle = lecteur(m.distinct), vus = new Set();
-      src = src.filter(function (r) { var k = cle(r); if (estVide(k)) return true; if (vus.has(k)) return false; vus.add(k); return true; });
+      // clé en texte, comme pour le type 'distinct' : 1 (cellule nombre) et '1' (cellule texte) sont la même valeur
+      src = src.filter(function (r) { var k = cle(r); if (estVide(k)) return true; k = String(k); if (vus.has(k)) return false; vus.add(k); return true; });
     }
     if (type === 'compte') return src.length;
     if (type === 'distinct') { var s = new Set(); src.forEach(function (r) { var v = lire(r); if (!estVide(v)) s.add(String(v)); }); return s.size; }
@@ -447,6 +492,15 @@
       return k;
     };
   }
+  // Lignes de plusieurs groupes réunies (groupe « Autres » d'un top N), une seule copie. Boucle et non [].concat.apply : avec des
+  // centaines de milliers de groupes (top N sur une colonne d'identifiants), apply dépasse la pile d'appels.
+  function lignesDe(groupes) {
+    var n = 0, i, j, k = 0;
+    for (i = 0; i < groupes.length; i++) n += groupes[i].lignes.length;
+    var r = new Array(n);
+    for (i = 0; i < groupes.length; i++) { var l = groupes[i].lignes; for (j = 0; j < l.length; j++) r[k++] = l[j]; }
+    return r;
+  }
   // Agrégation complète d'un bloc : groupement, mesure (par série le cas échéant), tri, « top N + Autres », infobulle.
   function agreger(lignes, cfg, C) {
     cfg = cfg || {}; C = C || contexte(cfg);
@@ -485,7 +539,7 @@
       items = items.filter(function (i) { return garde.has(i); });
       if (dim.autres !== false && reste.length) {
         items.push(finir({ cle: CLE_AUTRES, estAutres: true, libelle: typeof dim.autres === 'string' ? dim.autres : C.T('autres'),
-          lignes: [].concat.apply([], reste.map(function (i) { return i.lignes; })) }));   // une seule copie (pas de concat répété)
+          lignes: lignesDe(reste) }));
       }
     }
     // Mesure dédoublonnée : nombre de clés (ménages…) présentes dans PLUSIEURS cases (catégorie × série). 0 → les valeurs
@@ -561,7 +615,7 @@
   function sommeItems(items) { return items.reduce(function (s, i) { return s + (i.valeur || 0); }, 0); }
   function htmlLegende(series, o, selection) {
     return '<div class="sk-legende' + (selection && selection.size ? ' sk-legende-filtree' : '') + '">' + series.map(function (S, k) {
-      var lib = '<i aria-hidden="true" style="background:' + esc(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle);
+      var lib = '<i aria-hidden="true" style="background:' + cssCouleur(S.couleur || o.palette[k % o.palette.length]) + '"></i>' + esc(S.libelle);
       return selection
         ? '<button type="button" class="sk-serie" data-sk-serie="' + k + '" aria-pressed="' + selection.has(S.cle) + '">' + lib + '</button>'
         : '<span>' + lib + '</span>';
@@ -608,7 +662,7 @@
       if (mode === 'empilees100') {
         segs = o.series.map(function (S, j) {
           var p = partSerie(it, S), coul = S.couleur || o.palette[j % o.palette.length]; if (!p) return '';
-          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + esc(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
+          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
             + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<span>' + Math.round(p) + ' %</span>' : '') + '</div>';
         }).join('');
         val = o.fmt(it.valeur); tip = texteTip100(it, o);
@@ -623,11 +677,11 @@
         // avec une série : la barre (part de la catégorie dans le total) se partage entre ses valeurs, chacune en % du total
         segs = o.series && it.series ? o.series.map(function (S, j) {
           var w = tot ? (it.series[S.cle] || 0) / tot * 100 : 0; if (!w) return '';
-          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + esc(S.couleur || o.palette[j % o.palette.length])
+          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + cssCouleur(S.couleur || o.palette[j % o.palette.length])
             + ';border-radius:0"'
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
-        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + esc(couleurDe(it, k, o)) + '"></div>';
+        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + cssCouleur(couleurDe(it, k, o)) + '"></div>';
         val = texteCent(it, pct.toFixed(0) + '%', o);
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
@@ -651,7 +705,7 @@
     var etendue = (pos - neg) || 1, zero = -neg / etendue * 100;
     var oN = Object.assign({}, o, { negatifs: true });
     function segment(gauche, largeur, couleur, tip) {
-      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + esc(couleur) + '"'
+      return '<div class="sk-barre" style="left:' + gauche.toFixed(1) + '%;width:' + largeur.toFixed(1) + '%;background:' + cssCouleur(couleur) + '"'
         + (tip ? attrTip(tip) : '') + '></div>';
     }
     return (series && o.legende !== false ? htmlLegende(series, o) : '') + '<div class="sk-divergentes">' + items.map(function (it, k) {
@@ -687,15 +741,15 @@
         + (d.info ? '\n' + d.info : '') + '\n' + o.indice;
       return '<div class="sk-pyr-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, d) + (o.indice ? attrTip(tipLigne) : '') + '>'
         + '<div class="sk-pyr-g"><span class="sk-pyr-n" style="text-align:right">' + (g ? esc(o.fmt(g)) : '') + '</span>'
-        + '<div class="sk-pyr-barre" style="width:' + (g / max * 100).toFixed(1) + '%;background:' + esc(cg) + '"'
+        + '<div class="sk-pyr-barre" style="width:' + (g / max * 100).toFixed(1) + '%;background:' + cssCouleur(cg) + '"'
         + attrTip(d.libelle + ' : ' + o.fmt(g) + ' ' + mot(G, g) + ' (' + pctTxt(g, totG + totD) + ')') + '></div></div>'
         + '<div class="sk-pyr-lbl"' + (o.indice ? '' : attrTip(texteTip(d, totG + totD, o))) + '>' + esc(d.libelle) + '</div>'
-        + '<div class="sk-pyr-d"><div class="sk-pyr-barre" style="width:' + (dr / max * 100).toFixed(1) + '%;background:' + esc(cd) + '"'
+        + '<div class="sk-pyr-d"><div class="sk-pyr-barre" style="width:' + (dr / max * 100).toFixed(1) + '%;background:' + cssCouleur(cd) + '"'
         + attrTip(d.libelle + ' : ' + o.fmt(dr) + ' ' + mot(D, dr) + ' (' + pctTxt(dr, totG + totD) + ')') + '></div>'
         + '<span class="sk-pyr-n">' + (dr ? esc(o.fmt(dr)) : '') + '</span></div></div>';
     }).join('');
-    return '<div class="sk-pyramide"><div class="sk-pyr-tete"><span style="color:' + esc(cg) + '">' + esc(tete(G, totG)) + '</span>'
-      + '<span style="color:' + esc(cd) + '">' + esc(tete(D, totD)) + '</span></div>' + rows + '</div>';
+    return '<div class="sk-pyramide"><div class="sk-pyr-tete"><span style="color:' + cssCouleur(cg) + '">' + esc(tete(G, totG)) + '</span>'
+      + '<span style="color:' + cssCouleur(cd) + '">' + esc(tete(D, totD)) + '</span></div>' + rows + '</div>';
   }
 
   // Anneau SVG : total au centre + légende (un clic sur un segment ou sa ligne de légende ouvre le détail).
@@ -710,7 +764,7 @@
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
       leg += '<div class="sk-leg-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
-        + '<i style="background:' + esc(col) + '"></i>' + esc(it.libelle) + ' — <b>' + esc(o.fmt(it.valeur)) + '</b> (' + pct.toFixed(0) + '%)</div>';
+        + '<i style="background:' + cssCouleur(col) + '"></i>' + esc(it.libelle) + ' — <b>' + esc(o.fmt(it.valeur)) + '</b> (' + pct.toFixed(0) + '%)</div>';
       cum += pct;
     });
     return '<div class="sk-donut"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(o.T('ariaDonut', { n: o.fmt(total) })) + '">' + segs
@@ -1021,7 +1075,8 @@
     pts.forEach(function (p) { if (!p) { ouvert = false; return; } d += (ouvert ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
       ouvert = true; }); return d; }
   // Racine SVG commune : classes, repère en pixels, rôle (« group » si des éléments sont cliquables, sinon « img ») et nom accessible.
-  function svgRacine(classes, W, H, clic, aria) { return '<svg class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="'
+  // attrs (facultatif) : attributs ajoutés à la balise (ex. largeur et hauteur fixées du Gantt défilant), commençant par une espace.
+  function svgRacine(classes, W, H, clic, aria, attrs) { return '<svg' + (attrs || '') + ' class="' + classes + '" viewBox="0 0 ' + W + ' ' + H + '" role="'
     + (clic ? 'group' : 'img') + '" aria-label="' + esc(aria) + '">'; }
   function svgAxes(r, corps, aria) { return svgRacine('sk-svg sk-axes', r.W, r.H, aria.clic, aria.label) + r.svg + corps + '</svg>'; }
   // Graduations verticales d'un axe x numérique (nuage, bulles) : grille, trait du zéro, valeur sous l'axe.
@@ -1748,9 +1803,9 @@
     // colonne des noms (taille fixe, en pixels) + fenêtre qui défile ; mêmes hauteurs, donc rangées alignées
     var px = function (w) { return ' width="' + w + '" height="' + Ht + '" style="width:' + w + 'px;height:' + Ht + 'px"'; };
     return leg + '<div class="sk-gantt-defil">'
-      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms')).replace('<svg', '<svg' + px(x0)) + sN + '</svg>'
+      + svgRacine('sk-svg sk-gantt-noms', x0, Ht, o.clic, o.T('ariaGanttNoms'), px(x0)) + sN + '</svg>'
       + '<div class="sk-gantt-fen" tabindex="0" role="region" aria-label="' + esc(o.T('ganttDefil')) + '" data-sk-debut="' + debut + '">'
-      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt')).replace('<svg', '<svg' + px(Wd)) + s + '</svg></div></div>' + note;
+      + svgRacine('sk-svg sk-axes sk-gantt', Wd, Ht, o.clic, o.T('ariaGantt'), px(Wd)) + s + '</svg></div></div>' + note;
   }
 
 
@@ -1827,7 +1882,7 @@
     var nd = d.dims.length, max = o.maxLignes || MAX_LIGNES_TABLE, parDefaut = !tri || tri.col == null, prec = null;
     var tete = '<thead><tr>' + d.dims.map(function (dim, i) { return enteteTri(nomDim(dim, i), i, tri, o); }).join('')
       + d.mesures.map(function (m, j) { return enteteTri(m.libelle, nd + j, tri, o, true); }).join('') + '</tr></thead>';
-    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + esc(m.couleur) + '"' : '')
+    var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + cssCouleur(m.couleur) + '"' : '')
       + '>' + esc(m.txt(v)) + '</td>'; };
     var corps = d.rangs.slice(0, max).map(function (g) {
       var cel = g.cellules.map(function (c, i) {
@@ -1869,7 +1924,7 @@
     var ech = o.chaleur ? echelleCouleur(cases.map(function (c) { return c.valeur; }), o) : null;
     var cellule = function (it, cls) {
       var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
-      var style = e ? ' style="background:color-mix(in srgb, ' + esc(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
+      var style = e ? ' style="background:color-mix(in srgb, ' + cssCouleur(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
       var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + (it.info ? '\n' + it.info : '');
       return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
         + '"' + style
@@ -2185,7 +2240,7 @@
         it.info = lignesInfo(it.lignes, x.cf.infobulle, x.C);
         it.barres.forEach(function (b) { b.info = it.barres.length > 1 ? lignesInfo([b.r], x.cf.infobulle, x.C) : it.info; });
       });
-      return { items: d.items, html: htmlGantt(d, Object.assign(x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
+      return { items: d.items, html: htmlGantt(d, Object.assign({}, x.o, { langue: x.C.langue, aujourdhui: x.cf.aujourdhui,
         defilement: x.cf.defilement })) };
     },
     heatmap: function (x) { var it = preparerHeatmap(x.lignes, x.cf, x.C); return { items: it, html: htmlHeatmap(it, x.o) }; },
@@ -2207,7 +2262,7 @@
     var texteDe = function (d) { return texteMesure(d, C); };
     var txt = texteDe(cf);
     // chiffreEnCouleur : le chiffre prend aussi la couleur du liseré (--sk-kpi ; défaut : encre du texte)
-    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + esc(cf.couleur) + '"' : '');
+    var style = (cf.chiffreEnCouleur ? ' data-sk-chiffre="couleur"' : '') + (cf.couleur ? ' style="--sk-kpi:' + cssCouleur(cf.couleur) + '"' : '');
     // positionLibelle : 'dessus' | 'dessous' — place du libellé par rapport au chiffre. Défaut : un chiffre seul garde son libellé
     // en titre du bloc (au-dessus) ; plusieurs chiffres (mesures, dimension), chacun son libellé dessous. Un chiffre seul en 'dessous' :
     // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).
@@ -2219,7 +2274,7 @@
       var lbl = lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '', dessus = lib && pos === 'dessus';
       return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + (dessus ? ' sk-lbl-dessus' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
         + (dessus ? lbl : '')
-        + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + esc(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
+        + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + cssCouleur(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
         + (dessus ? '' : lbl) + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
         + (tendance || '') + '</div>';
     };
@@ -2282,7 +2337,7 @@
     var aria = C.T('ariaTendance').replace('{debut}', pts[0].libelle).replace('{fin}', pts[n - 1].libelle)
       .replace('{v0}', fmt(pts[0].valeur)).replace('{v1}', fmt(pts[n - 1].valeur));
     return '<svg class="sk-tendance" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(aria) + '"'
-      + ' style="height:' + H + 'px;--sk-tendance:' + esc(coul) + '">'
+      + ' style="height:' + H + 'px;--sk-tendance:' + cssCouleur(coul) + '">'
       + '<polygon class="sk-tendance-aire" points="0,' + y0 + ' ' + ligne + ' ' + W + ',' + y0 + '"/>'
       + '<polyline class="sk-tendance-ligne" points="' + ligne + '"/></svg>';
   }
@@ -2296,7 +2351,7 @@
     var repere = etiq ? etiq + ' · ' + n : C.T(n === 1 ? 'tendanceN1' : 'tendanceN', { n: n });
     var pct = function (x) { return (x * 100).toFixed(2) + '%'; };
     return '<div class="sk-tendance sk-tendance-barres" role="group" aria-label="' + esc(etiq || C.T('ariaTendanceBarres')) + '"'
-      + ' data-sk-repere="' + esc(repere) + '" style="--sk-tendance:' + esc(coul) + '">'
+      + ' data-sk-repere="' + esc(repere) + '" style="--sk-tendance:' + cssCouleur(coul) + '">'
       + '<div class="sk-tb-zone" style="height:' + H + 'px">'
       + pts.map(function (p, i) {
         var v = fmt(p.valeur), haut = (max - Math.max(p.valeur, 0)) / (max - min), bas = (Math.min(p.valeur, 0) - min) / (max - min);
@@ -2339,7 +2394,7 @@
   var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, barres100: 1, histogramme: 1 };
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
-    var cfg = config || {}, C, corps, zoneDetail, actif = null, sous = null;
+    var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
     var api = { el: el, items: [], config: cfg };
 
@@ -2420,6 +2475,9 @@
       // Couple graphique / mesure impossible, ou valeurs négatives dans un graphique de parts : message à la place du graphique,
       // rien de faux n'est dessiné (cf. compatible()).
       var refus = function (txt) { api.items = []; corps.innerHTML = legende + '<p class="sk-erreur">' + esc(txt) + '</p>'; };
+      // Type absent ou mal écrit : dit, au lieu d'un bloc vide (« — ») sans explication
+      if (!typeDe(cf.type)) { refus(C.T('typeInconnu').replace('{t}', cf.type == null ? '' : String(cf.type))
+        .replace('{types}', Object.keys(TYPES).join(', '))); return; }
       if (!compatible(cf.type, cf.mesure || {}, o.series)) { refus(C.T(cf.type === 'sankey' ? 'sankeyMesure' : 'nonAdditif')
         .replace('{m}', (cf.mesure || {}).type)); return; }
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
@@ -2502,7 +2560,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { selection.clear(); tri = null; cfg = api.config = Object.assign({}, cfg, retouche); monter(); }
+      if (retouche) { selection.clear(); tri = null; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;
@@ -2520,6 +2578,7 @@
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
     el = elem(el); if (!el) return;
+    defs = couleursSures(defs); options = couleursSures(options);   // couleurs illisibles retirées
     var C = contexte(options);
     el.classList.add('sk-kpis');
     el.innerHTML = (defs || []).map(function (d) {
@@ -2531,7 +2590,7 @@
       // libellé au-dessus ou en dessous du chiffre (défaut : dessous) : positionLibelle de l'indicateur, sinon des options
       var dessus = (d.positionLibelle || (options || {}).positionLibelle) === 'dessus', lbl = '<div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>';
       var enCouleur = d.chiffreEnCouleur != null ? d.chiffreEnCouleur : (options || {}).chiffreEnCouleur;
-      return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + esc(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
+      return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + cssCouleur(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
         + (dessus ? lbl : '') + '<div class="sk-kpi-val">' + esc(txt) + '</div>' + (dessus ? '' : lbl)
         + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');

@@ -1,4 +1,46 @@
   // ── Utilitaires ──────────────────────────────────────────────────────────────
+  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom)).
+  // Tout autre texte (« red; background-image: url(…) ») est refusé : écrit dans un attribut style, il ajouterait ses propres
+  // déclarations CSS (esc() n'échappe que & < > " ').
+  var COULEUR_CSS = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([\w\s.,%+/-]*\)|var\(--[\w-]+\))$/i;
+  function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
+  // Dans un attribut style : la couleur si elle est sûre, sinon un gris neutre (filet de sécurité : couleursSures() a déjà retiré
+  // les couleurs illisibles de la configuration).
+  function cssCouleur(c) { return couleurSure(c) ? esc(c.trim()) : '#999'; }
+  // Configuration sans ses couleurs illisibles (couleur, couleurLigne, couleurNegative, entrées de couleurs { clé: couleur },
+  // palette [couleurs]), à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail…) : la couleur par défaut ou celle
+  // de la palette les remplace. Copie seulement si quelque chose est retiré (sinon le même objet). Fond de carte et textes : non lus.
+  var CLES_COULEUR = { couleur: 1, couleurLigne: 1, couleurNegative: 1 }, SANS_COULEURS = { fond: 1, geo: 1, textes: 1, lignes: 1 };
+  function couleursSures(x, prof) {
+    prof = prof || 0;
+    if (!x || typeof x !== 'object' || prof > 8) return x;
+    if (Array.isArray(x)) {
+      var t = null;
+      x.forEach(function (v, i) { var n = couleursSures(v, prof + 1); if (n !== v) { t = t || x.slice(); t[i] = n; } });
+      return t || x;
+    }
+    var proto = Object.getPrototypeOf(x);
+    if (proto !== Object.prototype && proto !== null) return x;   // Date, Map, élément… : pas une configuration
+    var r = x, copie = function () { if (r === x) r = Object.assign({}, x); };
+    Object.keys(x).forEach(function (k) {
+      var v = x[k], n;
+      if (SANS_COULEURS[k] || typeof v === 'function') return;
+      if (CLES_COULEUR[k]) { if (v != null && !couleurSure(v)) { copie(); delete r[k]; } return; }
+      if (k === 'couleurs' && v && typeof v === 'object' && !Array.isArray(v)) {
+        var bad = Object.keys(v).filter(function (c) { return v[c] != null && !couleurSure(v[c]); });
+        if (bad.length) { n = Object.assign(Object.create(Object.getPrototypeOf(v)), v); bad.forEach(function (c) { delete n[c]; }); copie(); r[k] = n; }
+        return;
+      }
+      if (k === 'palette' && Array.isArray(v)) {
+        n = v.filter(couleurSure);
+        if (n.length !== v.length) { copie(); if (n.length) r[k] = n; else delete r[k]; }
+        return;
+      }
+      n = couleursSures(v, prof + 1);
+      if (n !== v) { copie(); r[k] = n; }
+    });
+    return r;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];

@@ -6,7 +6,8 @@
     var type = m.type || 'compte', lire = lecteur(m.champ), src = lignes || [];
     if (m.distinct != null && type !== 'distinct') {
       var cle = lecteur(m.distinct), vus = new Set();
-      src = src.filter(function (r) { var k = cle(r); if (estVide(k)) return true; if (vus.has(k)) return false; vus.add(k); return true; });
+      // clé en texte, comme pour le type 'distinct' : 1 (cellule nombre) et '1' (cellule texte) sont la même valeur
+      src = src.filter(function (r) { var k = cle(r); if (estVide(k)) return true; k = String(k); if (vus.has(k)) return false; vus.add(k); return true; });
     }
     if (type === 'compte') return src.length;
     if (type === 'distinct') { var s = new Set(); src.forEach(function (r) { var v = lire(r); if (!estVide(v)) s.add(String(v)); }); return s.size; }
@@ -138,6 +139,15 @@
       return k;
     };
   }
+  // Lignes de plusieurs groupes réunies (groupe « Autres » d'un top N), une seule copie. Boucle et non [].concat.apply : avec des
+  // centaines de milliers de groupes (top N sur une colonne d'identifiants), apply dépasse la pile d'appels.
+  function lignesDe(groupes) {
+    var n = 0, i, j, k = 0;
+    for (i = 0; i < groupes.length; i++) n += groupes[i].lignes.length;
+    var r = new Array(n);
+    for (i = 0; i < groupes.length; i++) { var l = groupes[i].lignes; for (j = 0; j < l.length; j++) r[k++] = l[j]; }
+    return r;
+  }
   // Agrégation complète d'un bloc : groupement, mesure (par série le cas échéant), tri, « top N + Autres », infobulle.
   function agreger(lignes, cfg, C) {
     cfg = cfg || {}; C = C || contexte(cfg);
@@ -176,7 +186,7 @@
       items = items.filter(function (i) { return garde.has(i); });
       if (dim.autres !== false && reste.length) {
         items.push(finir({ cle: CLE_AUTRES, estAutres: true, libelle: typeof dim.autres === 'string' ? dim.autres : C.T('autres'),
-          lignes: [].concat.apply([], reste.map(function (i) { return i.lignes; })) }));   // une seule copie (pas de concat répété)
+          lignes: lignesDe(reste) }));
       }
     }
     // Mesure dédoublonnée : nombre de clés (ménages…) présentes dans PLUSIEURS cases (catégorie × série). 0 → les valeurs
