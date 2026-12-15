@@ -1,11 +1,13 @@
   // ── Utilitaires ──────────────────────────────────────────────────────────────
-  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom)).
-  // Tout autre texte (« red; background-image: url(…) ») est refusé : écrit dans un attribut style, il ajouterait ses propres
-  // déclarations CSS (esc() n'échappe que & < > " ').
-  var COULEUR_CSS = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([\w\s.,%+/-]*\)|var\(--[\w-]+\))$/i;
+  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom),
+  // var(--nom, couleur simple)). Tout autre texte est refusé : « red; background-image: url(…) » ajouterait ses propres
+  // déclarations dans un attribut style (esc() n'échappe que & < > " '), « url(…) » dans fill / stroke ferait charger une adresse.
+  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
+  var COULEUR_CSS = new RegExp('^(?:' + COULEUR_SIMPLE + '|var\\(--[\\w-]+(?:\\s*,\\s*(?:' + COULEUR_SIMPLE + '))?\\s*\\))$', 'i');
   function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
-  // Dans un attribut style : la couleur si elle est sûre, sinon un gris neutre (filet de sécurité : couleursSures() a déjà retiré
-  // les couleurs illisibles de la configuration).
+  // Au moment d'écrire une couleur (attribut style, fill, stroke, dégradé) : la couleur si elle est sûre, sinon un gris neutre.
+  // Filet de sécurité : bloc() et indicateurs() ont déjà retiré les couleurs illisibles de la configuration (couleursSures), mais
+  // dessiner() reçoit des items déjà calculés, avec leurs propres couleurs.
   function cssCouleur(c) { return couleurSure(c) ? esc(c.trim()) : '#999'; }
   // Configuration sans ses couleurs illisibles (couleur, couleurLigne, couleurNegative, entrées de couleurs { clé: couleur },
   // palette [couleurs]), à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail…) : la couleur par défaut ou celle

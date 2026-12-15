@@ -2,7 +2,8 @@
   // Repère en pixels (viewBox = largeur réelle du bloc) : texte net et lisible quelle que soit la taille. Axe des y « arrondi »
   // (pas de 1, 2 ou 5 × 10ⁿ) qui contient toujours 0 pour des barres ou des aires ; valeurs négatives sous l'axe zéro.
   function pasRond(brut) {
-    var p = Math.pow(10, Math.floor(Math.log10(brut || 1)));
+    brut = Math.abs(brut) || 1;   // écart attendu > 0 ; 0, NaN ou négatif ne cassent pas l'échelle
+    var p = Math.pow(10, Math.floor(Math.log10(brut)));
     return [1, 2, 2.5, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; }) || 10 * p;
   }
   function echelleY(min, max, avecZero, n, axe) {
@@ -238,12 +239,12 @@
         tron.forEach(function (t) {
           var d = chemin(t.map(function (i) { return [xc(i), r.y(c[i][1])]; }))
             + t.slice().reverse().map(function (i) { return 'L' + xc(i).toFixed(1) + ' ' + r.y(empile ? c[i][0] : 0).toFixed(1); }).join('') + 'Z';
-          corps += '<path d="' + d + '" fill="' + esc(coul(k)) + '" fill-opacity="' + (empile ? 0.85 : 0.3) + '" stroke="none"/>';
+          corps += '<path d="' + d + '" fill="' + cssCouleur(coul(k)) + '" fill-opacity="' + (empile ? 0.85 : 0.3) + '" stroke="none"/>';
         });
       }
-      corps += '<path d="' + chemin(haut) + '" fill="none" stroke="' + esc(coul(k)) + '" stroke-width="2" stroke-linejoin="round"/>';
+      corps += '<path d="' + chemin(haut) + '" fill="none" stroke="' + cssCouleur(coul(k)) + '" stroke-width="2" stroke-linejoin="round"/>';
       if (!aires || n <= 40) haut.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
-        + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
+        + (n > 40 ? 1.5 : 2.8) + '" fill="' + cssCouleur(coul(k)) + '"/>'; });
     });
     var tip = function (it) {
       var s = it.libelle + (S ? '' : ' : ' + o.fmtV(it.valeur));
@@ -274,7 +275,7 @@
     var bw = contigu ? larg : Math.max(2, Math.min(larg * 0.7, 64)), z = r.y(0), corps = '';
     var rect = function (x, y, h, coul) {
       return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '"'
-        + (contigu ? ' class="sk-col-contigu"' : (S ? '' : ' rx="2"')) + ' fill="' + esc(coul) + '"/>';
+        + (contigu ? ' class="sk-col-contigu"' : (S ? '' : ' rx="2"')) + ' fill="' + cssCouleur(coul) + '"/>';
     };
     var etiquettes = items.every(function (it) { return String(o.fmt(it.valeur)).length * 6.2 + 4 <= larg; });
     items.forEach(function (it, i) {
@@ -291,7 +292,7 @@
           var y1 = r.y(cum + w), h = r.y(cum) - y1, coul = s.couleur || o.palette[j % o.palette.length];
           corps += rect(x, y1, h, coul);
           if (c100 && h >= 14 && bw >= 30) corps += '<text x="' + xc(i).toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1)
-            + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(coul) + '">' + Math.round(w) + ' %</text>';
+            + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(cssCouleur(coul)) + '">' + Math.round(w) + ' %</text>';
           cum += w;
         });
       } else {
@@ -348,15 +349,15 @@
         var coul = S ? t.couleur : v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cb;
         corps += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="'
           + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
-          + esc(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
+          + cssCouleur(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
       });
     });
     if (eD) traces.forEach(function (t) {
       var pts = t.ligne.map(function (v, i) { return v == null ? null : [xc(i), r.yD(v)]; });
       if (!pts.some(Boolean)) return;
-      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + esc(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
+      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + cssCouleur(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
       pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
-        + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
+        + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + cssCouleur(t.couleur) + '"/>'; });
     });
     var fB = formatAxe(o, axes.y, o.fmtV);
     var fL = formatAxe(o, axes.yDroite, function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); });
@@ -396,7 +397,7 @@
       if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
       var tip = entete(p) + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y);
       if (p.info) tip += '\n' + p.info;
-      s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
+      s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + cssCouleur(coul[p.g]) + '" fill-opacity="0.75"'
         + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
     });
     // titres hors de la zone des points

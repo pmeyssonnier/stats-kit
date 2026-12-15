@@ -659,5 +659,37 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + 'couleurs lisibles gardées ; configuration d’origine intacte → ' + JSON.stringify({ barres: cs.barres, kpi: cs.kpi, ind: cs.ind }));
   A(/^Type de graphique inconnu « barre » : barres, /.test(cs.inconnu), 'type inconnu : message au lieu d’un bloc vide → ' + cs.inconnu);
 
+  // dessiner() reçoit des items déjà calculés, sans passer par couleursSures() : le filet cssCouleur() doit suffire, dans les
+  // attributs style comme dans fill / stroke (« url(…) » y ferait charger une adresse). var(--nom, couleur) reste lisible :
+  // la mini-courbe d'un KPI sans couleur garde la couleur du KPI (« var(--sk-kpi, currentColor) », gris en 0.14.0 → #69).
+  const dz = await p.evaluate(() => {
+    const mal = 'url(https://exemple.invalid/x.svg#p)', mal2 = 'red; background-image: url(https://exemple.invalid/x.png)';
+    const items = [{ cle: 'a', libelle: 'A', valeur: 3, couleur: mal }, { cle: 'b', libelle: 'B', valeur: -2, couleur: mal2 },
+      { cle: 'c', libelle: 'C', valeur: 5 }], r = {};
+    ['barres', 'donut', 'treemap', 'histogramme', 'lignes', 'aires'].forEach(t => {
+      const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d);
+      StatsKit.dessiner(d, t, t === 'donut' || t === 'treemap' ? items.filter(i => i.valeur > 0) : items,
+        { couleur: mal, couleurNegative: mal2, palette: [mal, mal2] });
+      r[t] = d.innerHTML; d.remove();
+    });
+    const d = document.createElement('div'); document.body.appendChild(d);
+    StatsKit.bloc(d, [{ j: '1', v: 2 }, { j: '2', v: 5 }], { type: 'kpi', titre: 'k', mesure: { type: 'somme', champ: 'v' },
+      tendance: { dimension: { champ: 'j' }, mesure: { type: 'somme', champ: 'v' } } });
+    r.tendance = [...d.querySelectorAll('[style*="--sk-tendance"]')].map(e => e.getAttribute('style')).join(); d.remove();
+    const s = document.createElement('div'); document.body.appendChild(s);
+    StatsKit.bloc(s, [{ a: 'x', b: 'y' }, { a: 'x', b: 'z' }], { type: 'sankey', titre: 's', niveaux: [{ champ: 'a' }, { champ: 'b' }] });
+    r.sankey = { svg: !!s.querySelector('svg'), aria: s.querySelectorAll('svg rect[aria-label]').length, sr: s.querySelectorAll('.sk-sr li').length };
+    s.remove();
+    return r;
+  });
+  const bad = Object.keys(dz).filter(t => typeof dz[t] === 'string' && t !== 'tendance' && /url\(|exemple\.invalid|background-image/.test(dz[t]));
+  A(!bad.length && ['barres', 'donut', 'treemap', 'histogramme', 'lignes', 'aires'].every(t => /#999/.test(dz[t])),
+    'dessiner() : couleur illisible des items et options (« url(…) », « red; background-image… ») remplacée par du gris, en style, '
+      + 'fill et stroke (barres, anneau, carte proportionnelle, histogramme en colonnes, courbes, aires) → ' + (bad.join() || 'ok'));
+  A(/--sk-tendance:var\(--sk-kpi, currentColor\)/.test(dz.tendance),
+    'KPI sans couleur : mini-courbe à la couleur du KPI (var(--sk-kpi, currentColor)), pas grise → ' + dz.tendance);
+  A(dz.sankey.svg && dz.sankey.aria === 0 && dz.sankey.sr > 0,
+    'Sankey : nœuds sans aria-label (muets sous role="img"), valeurs dans la liste .sk-sr → ' + JSON.stringify(dz.sankey));
+
   await fin();
 })();

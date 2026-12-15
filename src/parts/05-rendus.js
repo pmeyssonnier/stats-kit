@@ -63,14 +63,14 @@
       if (mode === 'empilees100') {
         segs = o.series.map(function (S, j) {
           var p = partSerie(it, S), coul = S.couleur || o.palette[j % o.palette.length]; if (!p) return '';
-          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
+          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(cssCouleur(coul)) + ';border-radius:0"'
             + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<span>' + Math.round(p) + ' %</span>' : '') + '</div>';
         }).join('');
         val = o.fmt(it.valeur); tip = texteTip100(it, o);
       } else if (mode === 'empilees') {
         segs = o.series.map(function (S, j) {
           return '<div class="sk-barre" style="width:' + ((it.series[S.cle] || 0) / max * 100).toFixed(1) + '%;background:'
-            + esc(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"></div>';
+            + cssCouleur(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"></div>';
         }).join('');
         val = o.fmt(it.valeur);
       } else if (mode === 'cent') {
@@ -87,7 +87,7 @@
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
-          + esc(it.couleur || o.couleur || o.palette[0]) + '"></div>';
+          + cssCouleur(it.couleur || o.couleur || o.palette[0]) + '"></div>';
         val = o.fmt(it.valeur);   // null → « — »
       }
       return '<div class="sk-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
@@ -161,7 +161,7 @@
     data.forEach(function (it, k) {
       var pct = it.valeur / total * 100, col = couleurDe(it, k, o);
       var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
-      segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + esc(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
+      segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + cssCouleur(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
       leg += '<div class="sk-leg-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
@@ -207,7 +207,7 @@
     if (!data.length) return htmlVide(o);
     var e = o.echelle || 1, W = 100, H = (o.ratio || 56) * e, total = sommeItems(data);
     var svg = squarify(data, W, H).map(function (r) {
-      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(col);
+      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(cssCouleur(col));
       var inkStroke = ink === '#fff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)';
       var cx = (r.x + r.w / 2).toFixed(2), cy = r.y + r.h / 2;
       var name = String(r.d.libelle), num2 = String(o.fmt(r.d.valeur)), txt;
@@ -224,9 +224,9 @@
           + fsv.toFixed(2) + '" style="paint-order:stroke" stroke="' + inkStroke + '" stroke-width="0.15">' + esc(num2) + '</text>';
       }
       var tip = texteTip(r.d, total, o);
-      return '<g' + (o.clic ? ' class="sk-clic"' : '') + attrClic(o, r.d) + attrTip(tip) + ' aria-label="' + esc(tip) + '">'
+      return '<g' + (o.clic ? ' class="sk-clic"' : '') + attrClic(o, r.d) + attrTip(tip) + (o.clic ? ' aria-label="' + esc(tip) + '"' : '') + '>'
         + '<rect x="' + r.x.toFixed(2) + '" y="' + r.y.toFixed(2) + '" width="' + r.w.toFixed(2) + '" height="' + r.h.toFixed(2) + '" fill="'
-          + esc(col) + '" class="sk-tuile"/>' + txt + '</g>';
+          + cssCouleur(col) + '" class="sk-tuile"/>' + txt + '</g>';
     }).join('');
     // Tuiles cliquables : role="group" (sous role="img", les boutons seraient invisibles des lecteurs d'écran).
     return svgRacine('sk-svg', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
@@ -257,7 +257,7 @@
           var ht2 = v / (pb[kb].count || 1) * pb[kb].h, y2 = pb[kb].y + (usedB[kb] || 0); usedB[kb] = (usedB[kb] || 0) + ht2;
           var x1 = colX[i] + NW, x2 = colX[i + 1], xm = (x1 + x2) / 2;
           flows += '<path d="M' + x1 + ',' + y1 + ' C' + xm + ',' + y1 + ' ' + xm + ',' + y2 + ' ' + x2 + ',' + y2 + ' L' + x2 + ',' + (y2 + ht)
-            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a))
+            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + cssCouleur(coul(A, ka, a))
               + '" fill-opacity="0.35"'
             + (o.infobulleRubans === false
               ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmtV(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
@@ -272,8 +272,8 @@
       return c.ordre.map(function (k, j) {
         var p = pos[i].p[k], tip = c.libelles[k] + ' : ' + o.fmt(p.count) + ' (' + pctTxt(p.count, pos[i].tot) + ')';
         return '<rect x="' + x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + NW + '" height="' + Math.max(0.4, p.h).toFixed(2) + '" fill="'
-          + esc(coul(c, k, j)) + '"'
-          + attrTip(tip) + ' aria-label="' + esc(tip) + '"></rect>'
+          + cssCouleur(coul(c, k, j)) + '"'
+          + attrTip(tip) + '></rect>'   // pas d'aria-label : muet sous role="img", la liste .sk-sr reprend l'infobulle
           + '<text x="' + tx.toFixed(2) + '" y="' + (p.y + p.h / 2).toFixed(2) + '" text-anchor="' + ancre
             + '" dominant-baseline="middle" font-size="' + FS.toFixed(2) + '" fill="currentColor"' + (classique ? '' : ' class="sk-sankey-txt"')
           + attrTip(tip) + '>' + esc(c.libelles[k]) + '</text>';
