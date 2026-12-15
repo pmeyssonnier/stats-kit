@@ -168,10 +168,10 @@
           + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
           + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (info ? '\n' + info : '');
         s += '<g' + attrTip(tip) + attrClicSouris(o, it) + (o.clic ? ' class="sk-clic"' : '') + '>'
-          + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"'
+          + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + cssCouleur(c) + '"'
             + (b.av != null ? ' fill-opacity="0.35"' : '') + '/>'
           + (b.av ? '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + (w * b.av).toFixed(1) + '" height="' + bh
-            + '" rx="3" fill="' + esc(c) + '"/>' : '')
+            + '" rx="3" fill="' + cssCouleur(c) + '"/>' : '')
           + '</g>';
       });
     });

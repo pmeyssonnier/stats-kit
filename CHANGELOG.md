@@ -8,20 +8,25 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [0.14.1] — 2026-12-15
 
 Version de correctifs, compatible avec la 0.14.0 (aucun changement d'API) : la bibliothèque vérifie elle-même les couleurs de la
-configuration, et corrige trois cas limites relevés par l'audit technique de la 0.14.0 (top N sur de très nombreux groupes,
-« une fois par » sur des clés nombre / texte, type de graphique inconnu). La démo exporte aussi un tableau de bord à plusieurs jeux,
-et les tests tournent quatre suites à la fois.
+configuration et protège chaque endroit où une couleur est écrite (y compris pour `dessiner()`). Elle corrige aussi trois cas
+limites relevés par l'audit technique de la 0.14.0 (top N sur de très nombreux groupes, « une fois par » sur des clés nombre /
+texte, type de graphique inconnu). La démo exporte un tableau de bord à plusieurs jeux, et les tests tournent quatre suites à la fois.
 
-Nouveauté de l'API : texte traduisible `typeInconnu`. Une couleur écrite autrement que `#hex`, nom, `rgb()` / `hsl()`… ou
-`var(--nom)` est désormais remplacée par la couleur par défaut ou de la palette.
+Nouveauté de l'API : texte traduisible `typeInconnu`. Une couleur écrite autrement que `#hex`, nom, `rgb()` / `hsl()`…,
+`var(--nom)` ou `var(--nom, couleur)` est désormais remplacée par la couleur par défaut ou de la palette (gris pour `dessiner()`).
 
 ### Sécurité
-- Couleurs de la configuration vérifiées par la bibliothèque (jusqu'ici, seule la démo le faisait) : `#hex`, nom, `rgb()` / `hsl()`…
-  ou `var(--nom)`. Une autre écriture (« `red; background-image: url(…)` ») est retirée — `couleur`, `couleurLigne`,
+- Couleurs de la configuration vérifiées par la bibliothèque (jusqu'ici, seule la démo le faisait) : `#hex`, nom, `rgb()` / `hsl()`…,
+  `var(--nom)` ou `var(--nom, couleur)`. Une autre écriture (« `red; background-image: url(…)` ») est retirée — `couleur`, `couleurLigne`,
   `couleurNegative`, entrées de `couleurs`, `palette`, à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail),
   `bloc()` comme `indicateurs()` — et la couleur par défaut ou de la palette la remplace : elle ne peut plus ajouter de déclaration
-  CSS dans un attribut `style` (`esc()` n'échappe pas `;`). La configuration reçue n'est pas modifiée ; filet de sécurité au moment
-  d'écrire chaque `style` (gris neutre).
+  CSS dans un attribut `style` (`esc()` n'échappe pas `;`). La configuration reçue n'est pas modifiée.
+- Filet de sécurité au moment d'écrire **chaque** couleur (gris neutre si elle n'est pas lisible) : attributs `style`, mais aussi
+  `fill` et `stroke` des SVG et dégradé de l'échelle (barres, anneau, carte proportionnelle, Sankey, colonnes, courbes, aires,
+  barres + ligne, nuage, heatmap, bulles, carte, Gantt, jauge). Il protège `StatsKit.dessiner()`, qui reçoit des items déjà
+  calculés sans passer par la vérification de la configuration : une couleur d'item « `url(…)` » faisait charger cette adresse
+  (dans `fill` / `stroke`), et « `red; background-image: url(…)` » ajoutait sa déclaration dans le `style` des barres simples et
+  empilées.
 
 ### Corrigé
 - « Top N » sur des centaines de milliers de groupes (une colonne d'identifiants) : plus de « Maximum call stack size exceeded »
@@ -32,8 +37,17 @@ Nouveauté de l'API : texte traduisible `typeInconnu`. Une couleur écrite autre
   Texte traduisible `typeInconnu`.
 - Gantt : options de rendu copiées au lieu d'être modifiées ; largeur des deux SVG défilants passée à `svgRacine` (plus de
   `replace('<svg', …)`). Sans changement visible.
-- Tests : `stats-kit` (« une fois par » 1 / '1', top 5 sur 200 000 identifiants), `demo-graphiques` (couleurs illisibles retirées
-  partout, configuration d'origine intacte, type inconnu).
+- Mini-courbe ou mini-barres d'un KPI sans couleur : de nouveau à la couleur du KPI (`var(--sk-kpi, currentColor)`), et non grises
+  (régression de la vérification des couleurs ci-dessus, avant publication).
+- Pas des graduations (`pasRond`) : un écart nul, négatif ou non numérique donne un pas de 1 au lieu de `NaN` (aucun appel actuel
+  ne passe un écart négatif ; protection).
+- Sankey et carte proportionnelle non cliquable : plus d'`aria-label` sur leurs éléments, muets sous `role="img"`. Les lecteurs
+  d'écran lisent les valeurs dans la liste masquée qui suit le graphique, comme avant.
+- README : liste complète des textes traduisibles (53 clés, dont `typeInconnu`, `ariaGantt`, `ariaTable`, `ariaJauge`, `cible`…
+  21 manquaient) et de leurs paramètres ; `multiplicateur` d'un axe : seul `100` (affichage en %) est pris en compte.
+- Tests : `stats-kit` (« une fois par » 1 / '1', top 5 sur 200 000 identifiants, aucune couleur écrite par `esc()` seul),
+  `demo-graphiques` (couleurs illisibles retirées partout, configuration d'origine intacte, type inconnu, `dessiner()` avec des
+  couleurs d'items illisibles, mini-courbe à la couleur du KPI, nœuds du Sankey).
 
 ### Ajouté
 - Démo : **export d'un tableau de bord à plusieurs jeux**. Les jeux lus par des tuiles (`jeu`) partent dans le même classeur :

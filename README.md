@@ -113,7 +113,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `niveaux` | Sankey : `[dimension, dimension, …]`, une colonne par dimension |
 | `colonnes` | heatmap : la dimension des colonnes (les lignes sont `dimension`) |
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
-| `axes` | axes numériques : `{ x, y, yDroite }`, chacun `{ titre?, unite?, decimales?, min?, max?, multiplicateur? }` ; `x: { periode: 'mois' }` (courbes, aires, barres + ligne) ; voir *Graphiques à axes* |
+| `axes` | axes numériques : `{ x, y, yDroite }`, chacun `{ titre?, unite?, decimales?, min?, max?, multiplicateur? }` (`multiplicateur` : `100` pour afficher une part en %, toute autre valeur est ignorée) ; `x: { periode: 'mois' }` (courbes, aires, barres + ligne) ; voir *Graphiques à axes* |
 | `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date). Axe du temps : jours, semaines ou mois selon la période, l’année au-dessus des mois si la place manque ; sous 48 px par mois (téléphone), noms fixes et calendrier qui défile, ouvert sur aujourd’hui (`defilement: false` pour tout tasser) |
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
@@ -461,9 +461,13 @@ StatsKit.indicateurs('kpis', lignes, [
 
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
-`doublons`, `cleUnique`, `sankeyMesure`, `negatif`, `tropIntervalles`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`,
-`ariaBulles`, `ariaCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`, `tailleBulles`, `sansDonnee`,
-`horsCarte`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`. `{n}`, `{m}`, `{cle}`, `{total}`, `{pas}`, `{max}`, `{conseil}`, `{t}`, `{liste}` y sont remplacés.
+`cleUnique`, `doublons`, `sankeyMesure`, `negatif`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`, `ariaBulles`,
+`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `echantillon`,
+`horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
+`avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
+`altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `ariaJauge`, `cible`, `jaugeBornes`,
+`typeInconnu`.
+`{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}` y sont remplacés.
 
 ## Styles
 

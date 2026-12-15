@@ -17,7 +17,7 @@
   }
   function htmlEchelle(ech, o, extra) {
     if (ech.vide) return '';
-    var deg = (ech.min < 0 ? esc(ech.neg) + ' 0%, transparent 50%, ' : 'transparent 0%, ') + esc(ech.base) + ' 100%';
+    var deg = (ech.min < 0 ? cssCouleur(ech.neg) + ' 0%, transparent 50%, ' : 'transparent 0%, ') + cssCouleur(ech.base) + ' 100%';
     return '<div class="sk-echelle"><span>' + esc(o.fmt(ech.min)) + '</span><i style="background:linear-gradient(90deg,' + deg + ')"></i><span>'
       + esc(o.fmt(ech.max)) + '</span>'
       + (extra || '') + '</div>';
@@ -104,7 +104,7 @@
       s += '<rect x="' + (x + 0.75).toFixed(1) + '" y="' + (y + 0.75).toFixed(1) + '" width="' + Math.max(1, cw - 1.5).toFixed(1) + '" height="'
         + (ch - 1.5).toFixed(1) + '" rx="2"'
         + ' class="sk-case' + (o.clic && c.lignes.length ? ' sk-clic' : '') + '"'
-          + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
+          + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (c.lignes.length ? attrClic(o, c) : '') + attrTip(tip) + '/>';
       var t = c.valeur == null ? '' : String(o.fmt(c.valeur));
       if (t && t.length * 6.2 + 4 <= cw && ch >= 16) s += '<text x="' + (x + cw / 2).toFixed(1) + '" y="' + (y + ch / 2 + 3.5).toFixed(1)
@@ -197,8 +197,8 @@
       var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '')
         + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y) + '\n'
           + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
-      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
-        + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + cssCouleur(coul)
+        + '" fill-opacity="0.55" stroke="' + cssCouleur(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
     });
@@ -291,7 +291,7 @@
       var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
       var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
-        + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
+        + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
           + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
             ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
@@ -304,8 +304,8 @@
       d.points.slice().sort(function (a, z) { return Math.abs(z.item.valeur) - Math.abs(a.item.valeur); }).forEach(function (p) {
         var q = P(p.p), it = p.item, rr = Math.max(2.5, Math.sqrt(Math.abs(it.valeur) / mt) * R),
           coul = it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (o.couleur || p.couleur || o.palette[0]);
-        s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
-          + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
+        s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + cssCouleur(coul)
+          + '" fill-opacity="0.6" stroke="' + cssCouleur(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '')
             + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
         eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
