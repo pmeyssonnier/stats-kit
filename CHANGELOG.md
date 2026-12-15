@@ -5,6 +5,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Modifié
+- Tests : `npm test` lance plusieurs suites à la fois (autant que de cœurs, 4 au plus) ; `--jobs=N` règle ce nombre, `--jobs=1`
+  revient au mode une par une. La sortie de chaque suite reste d'un bloc et dans le même ordre, le bilan donne la durée totale.
+  Sur 4 cœurs : environ 2 minutes au lieu de 4 min 20 s (la plus longue suite, `demo-formulaire`, en prend à elle seule 1 min 45 s).
+
 ### Corrigé
 - Démo, formulaire d'un indicateur : « Compter une fois par » n'est plus proposé avec la mesure « Valeurs distinctes », qui
   compte déjà chaque valeur une fois (StatsKit ignore `distinct` pour cette mesure) ; il n'est plus écrit dans le JSON, et un
