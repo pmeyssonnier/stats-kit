@@ -602,7 +602,8 @@ Scripts de la démo (`demo/js/`, scripts classiques) : `spec.js` (format JSON, v
 ```sh
 npm install
 npm run lint                     # ESLint, 0 erreur / 0 avertissement (lignes de 160 caractères au plus, chaînes exclues)
-npm test                         # toutes les suites, une par une, avec un bilan (vérifications, échecs, durée)
+npm test                         # toutes les suites, 4 à la fois au plus (selon les cœurs), avec un bilan (vérifications, échecs, durée)
+node tests/lancer.js --jobs=1    # une suite à la fois (débogage) ; --jobs=N : N suites à la fois
 npm run test:calculs             # seulement les calculs, sans navigateur (moins d'une seconde)
 node tests/lancer.js demo-jeux   # une ou plusieurs suites nommées ; ou directement : node tests/demo-jeux.test.js
 npm run demo                     # après une modification de src/ ou de la démo : assemblage de src/parts/, copie dans demo/lib/ + empreintes ?v=…

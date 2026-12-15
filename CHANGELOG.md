@@ -5,6 +5,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Modifié
+- Tests : `npm test` lance plusieurs suites à la fois (autant que de cœurs, 4 au plus) ; `--jobs=N` règle ce nombre, `--jobs=1`
+  revient au mode une par une. La sortie de chaque suite reste d'un bloc et dans le même ordre, le bilan donne la durée totale.
+  Sur 4 cœurs : environ 2 minutes au lieu de 4 min 20 s (la plus longue suite, `demo-formulaire`, en prend à elle seule 1 min 45 s).
+
 ## [0.14.0] — 2026-12-15
 
 Version des mini-barres, compatible avec la 0.13.0 (seulement des ajouts) : la mini-courbe d'un KPI peut se dessiner en barres
