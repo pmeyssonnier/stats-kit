@@ -40,9 +40,9 @@
     var s = '<path d="' + arc(0, 1, R) + '" class="sk-jauge-piste" stroke-width="' + ep + '" fill="none"/>';
     j.seuils.forEach(function (z, k) {
       var fin = k + 1 < j.seuils.length ? j.seuils[k + 1].valeur : j.max, t0 = u(z.valeur), t1 = u(fin);
-      if (t1 > t0) s += '<path d="' + arc(t0, t1, R + ep / 2 + 5) + '" stroke="' + esc(z.couleur) + '" stroke-width="5" fill="none"/>';
+      if (t1 > t0) s += '<path d="' + arc(t0, t1, R + ep / 2 + 5) + '" stroke="' + cssCouleur(z.couleur) + '" stroke-width="5" fill="none"/>';
     });
-    if (tv > 0) s += '<path d="' + arc(0, tv, R) + '" stroke="' + esc(coul) + '" stroke-width="' + ep + '" fill="none"/>';
+    if (tv > 0) s += '<path d="' + arc(0, tv, R) + '" stroke="' + cssCouleur(coul) + '" stroke-width="' + ep + '" fill="none"/>';
     if (j.cible != null) {
       var a = xy(u(j.cible), R - ep / 2 - 4), b = xy(u(j.cible), R + ep / 2 + 4);
       s += '<line x1="' + a[0].toFixed(2) + '" y1="' + a[1].toFixed(2) + '" x2="' + b[0].toFixed(2) + '" y2="' + b[1].toFixed(2) + '" class="sk-jauge-cible"/>';

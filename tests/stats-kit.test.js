@@ -15,6 +15,14 @@ const { StatsKit: SK } = require('../src/stats-kit.js');
     + ' fragments de src/parts/ (« npm run assembler » après une modification)');
 }
 
+// Toute couleur écrite (style, fill, stroke, dégradé) passe par cssCouleur() : jamais esc() seul, qui laisse « ; » et « url( ».
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../src/stats-kit.js'), 'utf8');
+  const re = /(fill|stroke)="'\s*\+\s*esc\(|(background|color|--sk-[\w-]+):'\s*\+\s*esc\(|esc\(ech\./g, vus = src.match(re) || [];
+  A(!vus.length && (src.match(/cssCouleur\(/g) || []).length >= 40,
+    'couleurs écrites via cssCouleur() (style, fill, stroke, dégradé), aucune par esc() seul → ' + vus.join(' | '));
+}
+
 const L = [
   { hh: 'a', taille: 3, sexe: 'M', age: 40, pays: 'BEL', montant: '12,5' },
   { hh: 'a', taille: 3, sexe: 'F', age: 38, pays: 'BEL', montant: 10 },

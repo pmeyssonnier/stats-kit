@@ -180,13 +180,15 @@
   var SEP = '\u0001';   // séparateur de clés de flux (Sankey) : ne peut pas figurer dans une valeur de cellule lisible
 
   // ── Utilitaires ──────────────────────────────────────────────────────────────
-  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom)).
-  // Tout autre texte (« red; background-image: url(…) ») est refusé : écrit dans un attribut style, il ajouterait ses propres
-  // déclarations CSS (esc() n'échappe que & < > " ').
-  var COULEUR_CSS = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([\w\s.,%+/-]*\)|var\(--[\w-]+\))$/i;
+  // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom),
+  // var(--nom, couleur simple)). Tout autre texte est refusé : « red; background-image: url(…) » ajouterait ses propres
+  // déclarations dans un attribut style (esc() n'échappe que & < > " '), « url(…) » dans fill / stroke ferait charger une adresse.
+  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
+  var COULEUR_CSS = new RegExp('^(?:' + COULEUR_SIMPLE + '|var\\(--[\\w-]+(?:\\s*,\\s*(?:' + COULEUR_SIMPLE + '))?\\s*\\))$', 'i');
   function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
-  // Dans un attribut style : la couleur si elle est sûre, sinon un gris neutre (filet de sécurité : couleursSures() a déjà retiré
-  // les couleurs illisibles de la configuration).
+  // Au moment d'écrire une couleur (attribut style, fill, stroke, dégradé) : la couleur si elle est sûre, sinon un gris neutre.
+  // Filet de sécurité : bloc() et indicateurs() ont déjà retiré les couleurs illisibles de la configuration (couleursSures), mais
+  // dessiner() reçoit des items déjà calculés, avec leurs propres couleurs.
   function cssCouleur(c) { return couleurSure(c) ? esc(c.trim()) : '#999'; }
   // Configuration sans ses couleurs illisibles (couleur, couleurLigne, couleurNegative, entrées de couleurs { clé: couleur },
   // palette [couleurs]), à toute profondeur (dimension, niveaux, séries, seuils, mesures, détail…) : la couleur par défaut ou celle
@@ -662,14 +664,14 @@
       if (mode === 'empilees100') {
         segs = o.series.map(function (S, j) {
           var p = partSerie(it, S), coul = S.couleur || o.palette[j % o.palette.length]; if (!p) return '';
-          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(coul) + ';border-radius:0"'
+          return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + cssCouleur(coul) + ';color:' + encreSur(cssCouleur(coul)) + ';border-radius:0"'
             + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<span>' + Math.round(p) + ' %</span>' : '') + '</div>';
         }).join('');
         val = o.fmt(it.valeur); tip = texteTip100(it, o);
       } else if (mode === 'empilees') {
         segs = o.series.map(function (S, j) {
           return '<div class="sk-barre" style="width:' + ((it.series[S.cle] || 0) / max * 100).toFixed(1) + '%;background:'
-            + esc(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"></div>';
+            + cssCouleur(S.couleur || o.palette[j % o.palette.length]) + ';border-radius:0"></div>';
         }).join('');
         val = o.fmt(it.valeur);
       } else if (mode === 'cent') {
@@ -686,7 +688,7 @@
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
         segs = it.valeur == null ? '' : '<div class="sk-barre" style="width:' + (Math.max(0, it.valeur) / max * 100).toFixed(1) + '%;background:'
-          + esc(it.couleur || o.couleur || o.palette[0]) + '"></div>';
+          + cssCouleur(it.couleur || o.couleur || o.palette[0]) + '"></div>';
         val = o.fmt(it.valeur);   // null → « — »
       }
       return '<div class="sk-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
@@ -760,7 +762,7 @@
     data.forEach(function (it, k) {
       var pct = it.valeur / total * 100, col = couleurDe(it, k, o);
       var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(0) + '%)' + (it.info ? '\n' + it.info : '');
-      segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + esc(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
+      segs += '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + cssCouleur(col) + '" stroke-width="6"' + (o.clic ? ' class="sk-clic"' : '')
         + ' stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + (25 - cum).toFixed(2) + '"'
         + attrClicSouris(o, it) + attrTip(tip) + '></circle>';
       leg += '<div class="sk-leg-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
@@ -806,7 +808,7 @@
     if (!data.length) return htmlVide(o);
     var e = o.echelle || 1, W = 100, H = (o.ratio || 56) * e, total = sommeItems(data);
     var svg = squarify(data, W, H).map(function (r) {
-      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(col);
+      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(cssCouleur(col));
       var inkStroke = ink === '#fff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)';
       var cx = (r.x + r.w / 2).toFixed(2), cy = r.y + r.h / 2;
       var name = String(r.d.libelle), num2 = String(o.fmt(r.d.valeur)), txt;
@@ -823,9 +825,9 @@
           + fsv.toFixed(2) + '" style="paint-order:stroke" stroke="' + inkStroke + '" stroke-width="0.15">' + esc(num2) + '</text>';
       }
       var tip = texteTip(r.d, total, o);
-      return '<g' + (o.clic ? ' class="sk-clic"' : '') + attrClic(o, r.d) + attrTip(tip) + ' aria-label="' + esc(tip) + '">'
+      return '<g' + (o.clic ? ' class="sk-clic"' : '') + attrClic(o, r.d) + attrTip(tip) + (o.clic ? ' aria-label="' + esc(tip) + '"' : '') + '>'
         + '<rect x="' + r.x.toFixed(2) + '" y="' + r.y.toFixed(2) + '" width="' + r.w.toFixed(2) + '" height="' + r.h.toFixed(2) + '" fill="'
-          + esc(col) + '" class="sk-tuile"/>' + txt + '</g>';
+          + cssCouleur(col) + '" class="sk-tuile"/>' + txt + '</g>';
     }).join('');
     // Tuiles cliquables : role="group" (sous role="img", les boutons seraient invisibles des lecteurs d'écran).
     return svgRacine('sk-svg', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
@@ -856,7 +858,7 @@
           var ht2 = v / (pb[kb].count || 1) * pb[kb].h, y2 = pb[kb].y + (usedB[kb] || 0); usedB[kb] = (usedB[kb] || 0) + ht2;
           var x1 = colX[i] + NW, x2 = colX[i + 1], xm = (x1 + x2) / 2;
           flows += '<path d="M' + x1 + ',' + y1 + ' C' + xm + ',' + y1 + ' ' + xm + ',' + y2 + ' ' + x2 + ',' + y2 + ' L' + x2 + ',' + (y2 + ht)
-            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + esc(coul(A, ka, a))
+            + ' C' + xm + ',' + (y2 + ht) + ' ' + xm + ',' + (y1 + ht) + ' ' + x1 + ',' + (y1 + ht) + ' Z" fill="' + cssCouleur(coul(A, ka, a))
               + '" fill-opacity="0.35"'
             + (o.infobulleRubans === false
               ? '' : attrTip(A.libelles[ka] + ' → ' + B.libelles[kb] + ' : ' + o.fmtV(v) + ' (' + pctTxt(v, pos[i].tot) + ')')) + '/>';
@@ -871,8 +873,8 @@
       return c.ordre.map(function (k, j) {
         var p = pos[i].p[k], tip = c.libelles[k] + ' : ' + o.fmt(p.count) + ' (' + pctTxt(p.count, pos[i].tot) + ')';
         return '<rect x="' + x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" width="' + NW + '" height="' + Math.max(0.4, p.h).toFixed(2) + '" fill="'
-          + esc(coul(c, k, j)) + '"'
-          + attrTip(tip) + ' aria-label="' + esc(tip) + '"></rect>'
+          + cssCouleur(coul(c, k, j)) + '"'
+          + attrTip(tip) + '></rect>'   // pas d'aria-label : muet sous role="img", la liste .sk-sr reprend l'infobulle
           + '<text x="' + tx.toFixed(2) + '" y="' + (p.y + p.h / 2).toFixed(2) + '" text-anchor="' + ancre
             + '" dominant-baseline="middle" font-size="' + FS.toFixed(2) + '" fill="currentColor"' + (classique ? '' : ' class="sk-sankey-txt"')
           + attrTip(tip) + '>' + esc(c.libelles[k]) + '</text>';
@@ -885,7 +887,8 @@
   // Repère en pixels (viewBox = largeur réelle du bloc) : texte net et lisible quelle que soit la taille. Axe des y « arrondi »
   // (pas de 1, 2 ou 5 × 10ⁿ) qui contient toujours 0 pour des barres ou des aires ; valeurs négatives sous l'axe zéro.
   function pasRond(brut) {
-    var p = Math.pow(10, Math.floor(Math.log10(brut || 1)));
+    brut = Math.abs(brut) || 1;   // écart attendu > 0 ; 0, NaN ou négatif ne cassent pas l'échelle
+    var p = Math.pow(10, Math.floor(Math.log10(brut)));
     return [1, 2, 2.5, 5, 10].map(function (m) { return m * p; }).find(function (x) { return x >= brut; }) || 10 * p;
   }
   function echelleY(min, max, avecZero, n, axe) {
@@ -1121,12 +1124,12 @@
         tron.forEach(function (t) {
           var d = chemin(t.map(function (i) { return [xc(i), r.y(c[i][1])]; }))
             + t.slice().reverse().map(function (i) { return 'L' + xc(i).toFixed(1) + ' ' + r.y(empile ? c[i][0] : 0).toFixed(1); }).join('') + 'Z';
-          corps += '<path d="' + d + '" fill="' + esc(coul(k)) + '" fill-opacity="' + (empile ? 0.85 : 0.3) + '" stroke="none"/>';
+          corps += '<path d="' + d + '" fill="' + cssCouleur(coul(k)) + '" fill-opacity="' + (empile ? 0.85 : 0.3) + '" stroke="none"/>';
         });
       }
-      corps += '<path d="' + chemin(haut) + '" fill="none" stroke="' + esc(coul(k)) + '" stroke-width="2" stroke-linejoin="round"/>';
+      corps += '<path d="' + chemin(haut) + '" fill="none" stroke="' + cssCouleur(coul(k)) + '" stroke-width="2" stroke-linejoin="round"/>';
       if (!aires || n <= 40) haut.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
-        + (n > 40 ? 1.5 : 2.8) + '" fill="' + esc(coul(k)) + '"/>'; });
+        + (n > 40 ? 1.5 : 2.8) + '" fill="' + cssCouleur(coul(k)) + '"/>'; });
     });
     var tip = function (it) {
       var s = it.libelle + (S ? '' : ' : ' + o.fmtV(it.valeur));
@@ -1157,7 +1160,7 @@
     var bw = contigu ? larg : Math.max(2, Math.min(larg * 0.7, 64)), z = r.y(0), corps = '';
     var rect = function (x, y, h, coul) {
       return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '"'
-        + (contigu ? ' class="sk-col-contigu"' : (S ? '' : ' rx="2"')) + ' fill="' + esc(coul) + '"/>';
+        + (contigu ? ' class="sk-col-contigu"' : (S ? '' : ' rx="2"')) + ' fill="' + cssCouleur(coul) + '"/>';
     };
     var etiquettes = items.every(function (it) { return String(o.fmt(it.valeur)).length * 6.2 + 4 <= larg; });
     items.forEach(function (it, i) {
@@ -1174,7 +1177,7 @@
           var y1 = r.y(cum + w), h = r.y(cum) - y1, coul = s.couleur || o.palette[j % o.palette.length];
           corps += rect(x, y1, h, coul);
           if (c100 && h >= 14 && bw >= 30) corps += '<text x="' + xc(i).toFixed(1) + '" y="' + (y1 + h / 2 + 3.5).toFixed(1)
-            + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(coul) + '">' + Math.round(w) + ' %</text>';
+            + '" text-anchor="middle" class="sk-seg-txt" fill="' + encreSur(cssCouleur(coul)) + '">' + Math.round(w) + ' %</text>';
           cum += w;
         });
       } else {
@@ -1231,15 +1234,15 @@
         var coul = S ? t.couleur : v < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : cb;
         corps += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(y, z).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="'
           + Math.max(0.5, Math.abs(z - y)).toFixed(1) + '" rx="2" fill="'
-          + esc(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
+          + cssCouleur(coul) + '"' + (S ? ' fill-opacity="0.55"' : '') + '/>';
       });
     });
     if (eD) traces.forEach(function (t) {
       var pts = t.ligne.map(function (v, i) { return v == null ? null : [xc(i), r.yD(v)]; });
       if (!pts.some(Boolean)) return;
-      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + esc(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
+      corps += '<path d="' + chemin(pts) + '" fill="none" stroke="' + cssCouleur(t.couleur) + '" stroke-width="2.2" stroke-linejoin="round"/>';
       pts.forEach(function (p) { if (p) corps += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="'
-        + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + esc(t.couleur) + '"/>'; });
+        + (S && n * S.length > 120 ? 1.5 : 2.8) + '" fill="' + cssCouleur(t.couleur) + '"/>'; });
     });
     var fB = formatAxe(o, axes.y, o.fmtV);
     var fL = formatAxe(o, axes.yDroite, function (v) { return v == null || !o.fmtLigne ? o.fmt(v) : o.fmtLigne(v); });
@@ -1279,7 +1282,7 @@
       if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
       var tip = entete(p) + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y);
       if (p.info) tip += '\n' + p.info;
-      s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + esc(coul[p.g]) + '" fill-opacity="0.75"'
+      s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + cssCouleur(coul[p.g]) + '" fill-opacity="0.75"'
         + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
     });
     // titres hors de la zone des points
@@ -1309,7 +1312,7 @@
   }
   function htmlEchelle(ech, o, extra) {
     if (ech.vide) return '';
-    var deg = (ech.min < 0 ? esc(ech.neg) + ' 0%, transparent 50%, ' : 'transparent 0%, ') + esc(ech.base) + ' 100%';
+    var deg = (ech.min < 0 ? cssCouleur(ech.neg) + ' 0%, transparent 50%, ' : 'transparent 0%, ') + cssCouleur(ech.base) + ' 100%';
     return '<div class="sk-echelle"><span>' + esc(o.fmt(ech.min)) + '</span><i style="background:linear-gradient(90deg,' + deg + ')"></i><span>'
       + esc(o.fmt(ech.max)) + '</span>'
       + (extra || '') + '</div>';
@@ -1396,7 +1399,7 @@
       s += '<rect x="' + (x + 0.75).toFixed(1) + '" y="' + (y + 0.75).toFixed(1) + '" width="' + Math.max(1, cw - 1.5).toFixed(1) + '" height="'
         + (ch - 1.5).toFixed(1) + '" rx="2"'
         + ' class="sk-case' + (o.clic && c.lignes.length ? ' sk-clic' : '') + '"'
-          + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
+          + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (c.lignes.length ? attrClic(o, c) : '') + attrTip(tip) + '/>';
       var t = c.valeur == null ? '' : String(o.fmt(c.valeur));
       if (t && t.length * 6.2 + 4 <= cw && ch >= 16) s += '<text x="' + (x + cw / 2).toFixed(1) + '" y="' + (y + ch / 2 + 3.5).toFixed(1)
@@ -1489,8 +1492,8 @@
       var tip = (p.libelle ? p.libelle + '\n' : '') + (p.groupe ? o.libDim + ' : ' + p.groupe + '\n' : '')
         + (p.serie ? o.libSerie + ' : ' + p.serie + '\n' : '') + libX + ' : ' + fmtX(p.x) + '\n' + libY + ' : ' + fmtY(p.y) + '\n'
           + o.libT + ' : ' + o.fmt(p.t) + (p.item && p.item.info ? '\n' + p.item.info : '');
-      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
-        + '" fill-opacity="0.55" stroke="' + esc(coul) + '" stroke-width="1"'
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + cssCouleur(coul)
+        + '" fill-opacity="0.55" stroke="' + cssCouleur(coul) + '" stroke-width="1"'
         + (p.item && o.clic ? ' class="sk-clic"' + attrClic(o, p.item) : '') + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
       eti.ajouter(cx, cy, rr, etiq ? couper(p.libelle, 120) : '');
     });
@@ -1583,7 +1586,7 @@
       var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
       var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
-        + (e ? ' fill="' + esc(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
+        + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
           + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) : (choro && nom
             ? attrTip(nom + ' : ' + o.T('sansDonnee')) : '')) + '/>';
@@ -1596,8 +1599,8 @@
       d.points.slice().sort(function (a, z) { return Math.abs(z.item.valeur) - Math.abs(a.item.valeur); }).forEach(function (p) {
         var q = P(p.p), it = p.item, rr = Math.max(2.5, Math.sqrt(Math.abs(it.valeur) / mt) * R),
           coul = it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (o.couleur || p.couleur || o.palette[0]);
-        s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + esc(coul)
-          + '" fill-opacity="0.6" stroke="' + esc(coul) + '"'
+        s += '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + cssCouleur(coul)
+          + '" fill-opacity="0.6" stroke="' + cssCouleur(coul) + '"'
           + (d.items.length && o.clic ? ' class="sk-clic"' + attrClic(o, it) : '')
             + attrTip(valT(it.libelle, it.valeur) + (it.info ? '\n' + it.info : '')) + '/>';
         eti.ajouter(q[0], q[1], rr, etiq ? couper(it.libelle, 110) : '');
@@ -1785,10 +1788,10 @@
           + ' – ' + fmtD(b.b) + ' (' + o.T('jours').replace('{n}', o.fmtNum(jours)) + ')'
           + (b.av != null ? '\n' + o.T('avancement').replace('{n}', Math.round(b.av * 100)) : '') + (info ? '\n' + info : '');
         s += '<g' + attrTip(tip) + attrClicSouris(o, it) + (o.clic ? ' class="sk-clic"' : '') + '>'
-          + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + esc(c) + '"'
+          + '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3" fill="' + cssCouleur(c) + '"'
             + (b.av != null ? ' fill-opacity="0.35"' : '') + '/>'
           + (b.av ? '<rect x="' + xa.toFixed(1) + '" y="' + (cy - bh / 2) + '" width="' + (w * b.av).toFixed(1) + '" height="' + bh
-            + '" rx="3" fill="' + esc(c) + '"/>' : '')
+            + '" rx="3" fill="' + cssCouleur(c) + '"/>' : '')
           + '</g>';
       });
     });
@@ -1986,9 +1989,9 @@
     var s = '<path d="' + arc(0, 1, R) + '" class="sk-jauge-piste" stroke-width="' + ep + '" fill="none"/>';
     j.seuils.forEach(function (z, k) {
       var fin = k + 1 < j.seuils.length ? j.seuils[k + 1].valeur : j.max, t0 = u(z.valeur), t1 = u(fin);
-      if (t1 > t0) s += '<path d="' + arc(t0, t1, R + ep / 2 + 5) + '" stroke="' + esc(z.couleur) + '" stroke-width="5" fill="none"/>';
+      if (t1 > t0) s += '<path d="' + arc(t0, t1, R + ep / 2 + 5) + '" stroke="' + cssCouleur(z.couleur) + '" stroke-width="5" fill="none"/>';
     });
-    if (tv > 0) s += '<path d="' + arc(0, tv, R) + '" stroke="' + esc(coul) + '" stroke-width="' + ep + '" fill="none"/>';
+    if (tv > 0) s += '<path d="' + arc(0, tv, R) + '" stroke="' + cssCouleur(coul) + '" stroke-width="' + ep + '" fill="none"/>';
     if (j.cible != null) {
       var a = xy(u(j.cible), R - ep / 2 - 4), b = xy(u(j.cible), R + ep / 2 + 4);
       s += '<line x1="' + a[0].toFixed(2) + '" y1="' + a[1].toFixed(2) + '" x2="' + b[0].toFixed(2) + '" y2="' + b[1].toFixed(2) + '" class="sk-jauge-cible"/>';
