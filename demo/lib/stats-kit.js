@@ -1329,7 +1329,8 @@
   // est omise (le nom reste dans l'infobulle) plutôt que d'être écrite sur une bulle voisine.
   function etiquettes(W, H, xMin) {   // W, H : l'étiquette reste dans le dessin (jamais coupée au bord) ; xMin : ne pas couvrir l'axe y
     var bulles = [], demandes = [], dedans = function (b) { return !W || (b.x0 >= (xMin || 2) && b.x1 <= W - 2 && b.y0 >= 0 && b.y1 <= H); };
-    var separees = function (b, a) { return b.x1 <= a.x0 || b.x0 >= a.x1 || b.y1 <= a.y0 || b.y0 >= a.y1; };
+    // 3 px entre deux étiquettes : deux noms voisins ne se lisent pas comme un seul (« OmanBrunei »)
+    var separees = function (b, a) { return b.x1 + 3 <= a.x0 || b.x0 >= a.x1 + 3 || b.y1 <= a.y0 || b.y0 >= a.y1; };
     // une bulle gêne si le rectangle coupe son cercle élargi (point du rectangle le plus proche du centre à moins du rayon + 4)
     // 4 px d'écart : une étiquette ne colle pas à la bulle voisine
     var horsBulle = function (b, c) { var dx = Math.max(b.x0 - c.x, 0, c.x - b.x1), dy = Math.max(b.y0 - c.y, 0, c.y - b.y1);
@@ -1338,16 +1339,17 @@
       ajouter: function (cx, cy, rr, txt) { bulles.push({ x: cx, y: cy, r: rr }); if (txt) demandes.push({ x: cx, y: cy, r: rr, t: txt }); },
       svg: function () {
         var poses = [], s = '';
-        demandes.forEach(function (d) {
-          var w = String(d.t).length * 6.2, h = 12, places = [[d.x + d.r + 3, d.y - h / 2, 'start'], [d.x - d.r - 3 - w, d.y - h / 2, 'end'],
+        demandes.forEach(function (d, i) {
+          var w = String(d.t).length * 6.6, h = 12, places = [[d.x + d.r + 3, d.y - h / 2, 'start'], [d.x - d.r - 3 - w, d.y - h / 2, 'end'],
             [d.x - w / 2, d.y - d.r - 2 - h, 'middle'], [d.x - w / 2, d.y + d.r + 2, 'middle'],
             [d.x + d.r * 0.7 + 2, d.y - d.r * 0.7 - h, 'start'], [d.x + d.r * 0.7 + 2, d.y + d.r * 0.7, 'start'],
             [d.x - d.r * 0.7 - 2 - w, d.y - d.r * 0.7 - h, 'end'],
               [d.x - d.r * 0.7 - 2 - w, d.y + d.r * 0.7, 'end']].map(function (p) { return { x0: p[0], y0: p[1], x1: p[0] + w, y1: p[1] + h, a: p[2] }; });
           var libre = function (b) { return dedans(b) && poses.every(function (a) { return separees(b, a); }); };
           var b = places.filter(function (p) { return libre(p) && bulles.every(function (c) { return (c.x === d.x && c.y === d.y) || horsBulle(p, c); }); })[0];
-          // peu d'étiquettes (≤ 8) : chacune compte, on accepte alors de couvrir une bulle voisine plutôt que de la taire
-          if (!b && demandes.length <= 8) b = places.filter(libre)[0];
+          // peu d'étiquettes (≤ 8), ou l'une des 5 plus grandes bulles (demandes rangées de la plus grande à la plus petite :
+          // l'Inde au milieu d'un amas) : chacune compte, on accepte alors de couvrir une bulle voisine plutôt que de la taire
+          if (!b && (demandes.length <= 8 || i < 5)) b = places.filter(libre)[0];
           if (!b) return;
           poses.push(b);
           s += txtX(b.a === 'start' ? b.x0 : b.a === 'end' ? b.x1 : d.x, b.y1 - 2.5, d.t, b.a, 'sk-axe-txt sk-bulle-txt');
@@ -1486,7 +1488,8 @@
       ? Math.max(8, Math.min(26, (r.x1 - r.x0) / 20)) : Math.max(10, Math.min(36, (r.x1 - r.x0) / 14)),
         rayon = function (t) { return Math.max(2, Math.sqrt(Math.abs(t) / mt) * R); };
     var s = grilleX(ex, X, r, axes.x ? fmtX : null);
-    var etiq = (d.regroupe || d.noms) && pts.length <= 40, eti = etiquettes(r.W, r.H, r.x0 + 2);   // noms écrits jusqu'à 40 bulles
+    // noms écrits quel que soit le nombre de bulles : posés de la plus grande à la plus petite, chacun seulement s'il a une place libre
+    var etiq = d.regroupe || d.noms, eti = etiquettes(r.W, r.H, r.x0 + 2);
     pts.slice().sort(function (a, b) { return Math.abs(b.t) - Math.abs(a.t); }).forEach(function (p) {
       if (!dansEchelle(p.x, ex) || !dansEchelle(p.y, eY)) return;
       var cx = X(p.x), cy = r.y(p.y), rr = rayon(p.t), coul = p.t < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : p.couleur;
@@ -1604,7 +1607,7 @@
     if (!choro) {
       var mt = maxListe(d.points.map(function (p) { return Math.abs(p.item.valeur); })) || 1,
         R = d.points.length > 10 ? Math.max(6, Math.min(22, W / 26)) : Math.max(8, Math.min(30, W / 18)),
-          etiq = d.points.length <= 40 && d.items.length, eti = etiquettes(W, H);
+          etiq = d.items.length, eti = etiquettes(W, H);   // comme les bulles : tous les points, selon la place libre
       d.points.slice().sort(function (a, z) { return Math.abs(z.item.valeur) - Math.abs(a.item.valeur); }).forEach(function (p) {
         var q = P(p.p), it = p.item, rr = Math.max(2.5, Math.sqrt(Math.abs(it.valeur) / mt) * R),
           coul = it.valeur < 0 ? (o.couleurNegative || 'var(--sk-negatif)') : (o.couleur || p.couleur || o.palette[0]);

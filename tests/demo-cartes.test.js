@@ -184,14 +184,17 @@ const { ouvrirDemo } = require('./_demo');
   await p.locator('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')),
     'jeu D : clic sur un pays → espérance de vie année par année');
-  // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté jusqu'à 40 bulles
+  // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté quel que soit le
+  // nombre de bulles (171 pays), seulement là où ils ont la place ; la plus grande bulle est toujours nommée
   const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[1],
     l = window.Demo.courant().lignes.filter(r => String(r.annee) === '2025');
     const tips = [...c.querySelectorAll('.sk-axes circle')].map(e => e.getAttribute('data-sk-tip') || '');
+    const noms = [...c.querySelectorAll('.sk-bulle-txt')].map(e => e.textContent);
     return { premier: tips[0], pays: [...new Set(l.map(r => r.pays))], ok: tips.every(t => /\nContinent : /.test(t)),
-      etiq: c.querySelectorAll('.sk-bulle-txt').length }; });
-  A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.etiq === 0,
-    'bulles par pays : infobulle « pays » puis « Continent : … », sans noms écrits au-delà de 40 bulles → ' + JSON.stringify(tipD.premier));
+      bulles: tips.length, etiq: noms.length, grande: noms.includes(tips[0].split('\n')[0]) }; });
+  A(tipD.ok && tipD.pays.includes(tipD.premier.split('\n')[0]) && tipD.bulles > 40 && tipD.etiq >= 5 && tipD.etiq < tipD.bulles && tipD.grande,
+    'bulles par pays : infobulle « pays » puis « Continent : … » ; au-delà de 40 bulles, noms écrits là où ils ont la place, '
+    + 'dont la plus grande bulle → ' + JSON.stringify({ premier: tipD.premier.split('\n')[0], bulles: tipD.bulles, noms: tipD.etiq }));
 
   await fin();
 })();
