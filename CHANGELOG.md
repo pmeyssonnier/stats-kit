@@ -21,6 +21,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Tests plus rapides** : l'aide `tuile()` des tests ouvrait le menu ⋯ pendant un défilement (celui d'un enregistrement,
+  ou celui de Playwright amenant le bouton à l'écran) ; l'évènement « scroll », qui arrive une image plus tard, refermait le menu
+  et chaque relance coûtait environ 2 s (11 relances sur 15 dans `demo-formulaire-kpi`). Le bouton est maintenant amené à l'écran,
+  puis la page attendue immobile, avant le clic. `demo-formulaire-kpi` passe de 43 à 19 s seule, `demo-formulaire` de 35 à 21 s.
+  `npm test` lance aussi les suites les plus longues du dernier passage en premier. Sur 4 cœurs : environ 79 s → 65 s.
 - **Export PNG des graphiques à clés composées** (heatmap, tableau croisé, bulles par série, et toute case ou bulle cliquable
   qui croise deux valeurs) : il échouait dans tous les navigateurs et retombait sur un fichier SVG qui ne s'ouvrait pas non
   plus. Le séparateur interne de ces clés (`\u0001`, dans `data-sk-cle`) est interdit en XML : l'image intermédiaire était
