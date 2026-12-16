@@ -88,6 +88,26 @@ const { ouvrirDemo } = require('./_demo');
   A(/XXX/.test(lim.hors) && lim.ok === 2 && lim.neg, 'carte : code sans zone signalé (« XXX »), valeur négative en couleur négative → ' + JSON.stringify(lim));
   A(lim.cases === 4 && lim.vides === 1, 'heatmap (moyenne) : case sans ligne laissée grise (2 × 2, une vide)');
   A(lim.videBulles, 'bulles sans données : message « rien à afficher »');
+  // cadrageSans : la Russie reste dessinée et colorée mais le cadrage ne la suit plus (la France occupe alors plus de place) ;
+  // une liste qui exclut tout est ignorée ; une valeur qui n'est pas une liste aussi. Fond réglable par --sk-carte-fond.
+  const cs = await p.evaluate(() => {
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const L = [{ p: 'FRA', v: 3 }, { p: 'RUS', v: 5 }, { p: 'DEU', v: 4 }];
+    const largeur = sans => { StatsKit.bloc(d, L, Object.assign({ type: 'carte', titre: 't', fond: DemoFonds.monde.geo, cleFond: 'iso3',
+      dimension: { champ: 'p' }, mesure: { type: 'somme', champ: 'v' } }, sans === undefined ? {} : { cadrageSans: sans }));
+      const z = [...d.querySelectorAll('path.sk-zone-ok')], fra = z.find(e => /France/.test(e.textContent || e.getAttribute('aria-label') || ''));
+      return { w: Math.round((fra || z[0]).getBBox().width), ok: z.length }; };
+    const r = { base: largeur(), sans: largeur(['RUS']), tout: largeur(['RUS', 'FRA', 'DEU']), mauvais: largeur('RUS') };
+    d.style.setProperty('--sk-carte-fond', 'rgb(1, 2, 3)'); largeur(['RUS']);
+    r.fond = getComputedStyle(d.querySelector('path.sk-zone:not([fill])')).fill;
+    r.err = [['RUS'], 'RUS', [1]].map(c => window.DemoSpec.erreurs({ type: 'carte', titre: 't', fond: 'monde', cleFond: 'iso3',
+      dimension: { champ: 'pays' }, cadrageSans: c }).filter(e => /cadrageSans/.test(e)).length);
+    d.remove(); return r;
+  });
+  A(cs.sans.ok === 3 && cs.sans.w > cs.base.w * 2 && cs.tout.w === cs.base.w && cs.mauvais.w === cs.base.w,
+    'carte : cadrageSans [RUS] cadre sur la France et l’Allemagne (Russie toujours colorée) ; liste qui exclut tout ou non-liste ignorée → ' + JSON.stringify(cs));
+  A(cs.fond === 'rgb(1, 2, 3)', 'carte : les zones sans valeur prennent --sk-carte-fond → ' + cs.fond);
+  A(cs.err.join() === '0,1,1', 'validation : cadrageSans = liste de textes → ' + cs.err.join());
   // ── Jeu D : indicateurs par pays (cartes, bulles, heatmaps) ──
   await p.selectOption('#selJeu', 'D'); await p.waitForFunction(() => /1 ?710 lignes/.test(document.getElementById('resume').textContent.replace(/\s/g, ' ')));
   const jd = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')];

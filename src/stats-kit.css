@@ -165,14 +165,15 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-case.sk-actif, .sk-zone.sk-actif, circle.sk-actif { stroke: var(--sk-accent); stroke-width: 2.5; }
 /* Carte : zones sans donnée en gris, frontières couleur du fond ; bulles par-dessus */
 .sk-carte { overflow: hidden; }
-.sk-zone:not([fill]) { fill: var(--sk-piste); }
-.sk-zone { stroke: var(--sk-surface); stroke-width: .7; stroke-linejoin: round; }
+/* Fond de carte : --sk-carte-fond (zones sans donnée et pays du fond) et --sk-carte-trait (frontières), réglables par la page */
+.sk-zone:not([fill]) { fill: var(--sk-carte-fond, var(--sk-piste)); }
+.sk-zone { stroke: var(--sk-carte-trait, var(--sk-surface)); stroke-width: .7; stroke-linejoin: round; }
 .sk-bulle-txt { fill: var(--sk-encre-2); paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; stroke-linejoin: round; }   /* halo : lisible sur une bulle ou une frontière */
 /* Échelle de couleur (heatmap, carte) : min ▭ max, « sans donnée » */
 .sk-echelle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--sk-taille-1); color: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
 .sk-echelle > i { width: 120px; height: 10px; border-radius: 3px; border: 1px solid var(--sk-bordure); }
 .sk-sans { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
-.sk-sans i { width: 12px; height: 10px; border-radius: 2px; background: var(--sk-piste); border: 1px solid var(--sk-bordure); }
+.sk-sans i { width: 12px; height: 10px; border-radius: 2px; background: var(--sk-carte-fond, var(--sk-piste)); border: 1px solid var(--sk-bordure); }
 /* Histogramme horizontal : lignes jointives */
 .sk-contigu .sk-ligne { margin-bottom: 0; border-radius: 0; }
 .sk-contigu .sk-piste { border-radius: 0; height: 18px; }

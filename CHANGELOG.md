@@ -5,6 +5,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Ajouté
+- Carte : `cadrageSans: ['RUS']` — zones (valeurs de `cleFond`) ou points (valeurs de la dimension) dessinés mais ignorés par
+  le cadrage. Ex. l'Europe filtrée ne s'étire plus jusqu'au Pacifique : la Russie reste colorée, coupée au bord. Si la liste
+  exclut tout, elle est ignorée.
+- Variables CSS `--sk-carte-fond` (zones sans valeur, pastille « sans donnée » ; défaut : couleur de piste, inchangé) et
+  `--sk-carte-trait` (frontières ; défaut : couleur de surface).
+- Démo : fond de carte plus soutenu (`#d9e0d6` en thème clair, `#33443c` en sombre), mieux visible sur un écran d'ordinateur ;
+  la tuile « Espérance de vie » du jeu D ne cadre pas sur la Russie.
+
 ### Corrigé
 - Tableau croisé avec `chaleur` dans un navigateur sans `color-mix()` : les cases foncées gardent un texte de couleur normale
   (il était blanc sur un fond resté clair, donc illisible).

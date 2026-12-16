@@ -538,7 +538,7 @@
       { type: 'kpi', titre: 'Accès à internet (moyenne)', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
       // Graphiques
       { type: 'carte', titre: 'Espérance de vie', sousTitre: 'Moyenne 2016 – 2025 par pays ; cliquer un pays : année par année', large: true,
-        fond: 'monde', cleFond: 'iso3', dimension: { champ: 'iso3', libelles: {} },
+        fond: 'monde', cleFond: 'iso3', cadrageSans: ['RUS'], dimension: { champ: 'iso3', libelles: {} },
           mesure: { type: 'moyenne', champ: 'esperance_vie', unite: 'ans' }, format: 'decimal',
         palette: 'verts', infobulle: [{ type: 'moyenne', champ: 'pib_hab', decimales: 0, libelle: 'PIB / hab. moyen : {n} €' }],
         detail: { type: 'lignes', titre: 'année par année', dimension: { champ: 'annee' }, mesure: { type: 'moyenne', champ: 'esperance_vie' } } },
