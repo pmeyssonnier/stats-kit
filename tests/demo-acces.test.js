@@ -261,6 +261,31 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   // ~12 800 caractères par élément ici, 75 Mo pour un tableau de 500 lignes) ; le cadre vide qui lit les valeurs par défaut est retiré.
   A(png.elements > 20 && png.moyen < 5000 && png.cadres === 0,
     'image PNG : styles allégés (' + png.moyen + ' caractères par élément en moyenne sur ' + png.elements + '), cadre de lecture retiré');
+  // Clés composées (\u0001 dans data-sk-cle : heatmap, croisé, bulles par série, Sankey) : l'image reste du XML valide, donc un
+  // PNG, pas le repli SVG (avant : SVG illisible pour tous les navigateurs, repli sur un fichier SVG qui ne s'ouvrait pas non plus)
+  const cles = await p.evaluate(async () => {
+    const noms = [], replis = [], xml = [], orig = HTMLAnchorElement.prototype.click, ser = XMLSerializer.prototype.serializeToString;
+    HTMLAnchorElement.prototype.click = function () { if (/^Essai_/.test(this.download)) noms.push(this.download); else if (!this.download) orig.call(this); };
+    XMLSerializer.prototype.serializeToString = function (n) { const x = ser.call(this, n); xml.push(x); return x; };
+    const d = document.createElement('div'); d.style.width = '500px'; document.body.appendChild(d);
+    const L = [{ a: 'x', b: 'y', v: 1 }, { a: 'x', b: 'z', v: 2 }, { a: 'w', b: 'y', v: 3 }];
+    const types = [['heatmap', { dimension: { champ: 'a' }, colonnes: { champ: 'b' } }],
+      ['croise', { dimension: { champ: 'a' }, colonnes: { champ: 'b' }, chaleur: true }], ['sankey', { source: { champ: 'a' }, cible: { champ: 'b' } }]];
+    let avant = 0;
+    try {
+      for (const [type, c] of types) {
+        StatsKit.bloc(d, L, Object.assign({ type, titre: 'Essai ' + type, mesure: { type: 'somme', champ: 'v' }, auClic: () => {},
+          auRepli: n => replis.push(n) }, c)).exporterPng();
+        for (let i = 0; i < 100 && noms.length + replis.length === avant; i++) await new Promise(r => setTimeout(r, 50));
+        avant = noms.length + replis.length;
+      }
+    } finally { HTMLAnchorElement.prototype.click = orig; XMLSerializer.prototype.serializeToString = ser; d.remove(); }
+    // cases et rubans cliquables : leur clé composée (\u0001) est bien dans le XML avant nettoyage
+    // eslint-disable-next-line no-control-regex -- caractères de contrôle voulus
+    return { noms, replis, cles: xml.filter(x => /data-sk-cle="[^"]*\u0001/.test(x)).length };
+  });
+  A(cles.noms.join() === 'Essai_heatmap.png,Essai_croise.png,Essai_sankey.png' && cles.replis.length === 0 && cles.cles >= 2,
+    'image PNG : clés composées (heatmap, croisé, Sankey) retirées du XML de l’image : PNG et non repli SVG → ' + JSON.stringify(cles));
 
   await fin();
 })();
