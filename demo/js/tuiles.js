@@ -1,14 +1,16 @@
 /* demo/js/tuiles.js — ACTIONS SUR LES TUILES de l'onglet Graphiques (grille #grille, menu « ⋯ » #menuTuile).
  *   DemoTuiles.installer(ctx) → { fermerMenu(rendre) } :
- *     menu « ⋯ » d'une tuile : Modifier, Dupliquer, Image (PNG), Données (CSV), Pleine / Demi-largeur, Supprimer (après
+ *     menu « ⋯ » d'une tuile : Plein écran, Modifier, Dupliquer, Image (PNG), Données (CSV), Pleine / Demi-largeur (pas sur
+ *       téléphone : une seule colonne, rien ne changerait), Supprimer (après
  *       confirmation) ; sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Début / Fin, Échap, clic à côté.
+ *     plein écran : la tuile redessinée sur toute la fenêtre (#plein) ; « Fermer », Échap ou « retour » du téléphone la referment.
  *     poignée ⠿ : glisser (souris, doigt, stylet) ou flèches du clavier pour déplacer la tuile.
  *     Chaque action (suppression, duplication, déplacement) laisse un message avec « Annuler ».
  *   ctx (app.js) : courant(), choisir(jeu), garderConfig(jeu), rendu(), message(), confirmer(titre, texte, ok, fn),
  *     apis() (tuiles dessinées : { api, lignes, conf } par position), modules.form.
  * Script CLASSIQUE ; expose window.DemoTuiles ; dépend de DemoSpec.
  */
-/* global DemoSpec */
+/* global DemoSpec, StatsKit */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -110,6 +112,7 @@
       else if (b.dataset.png != null) { var p = document.querySelector('#grille .carte[data-k="' + b.dataset.png + '"] .sk-png'); if (p) p.click(); }
       else if (b.dataset.csv != null) csvTuile(+b.dataset.csv);
       else if (b.dataset.largeur != null) largeurTuile(+b.dataset.largeur);
+      else if (b.dataset.plein != null) ouvrirPlein(+b.dataset.plein);
       else if (b.dataset.menuTuile != null) ouvrirMenuTuile(b);
     }
     // Données d'une tuile en CSV (« ; », virgule décimale, BOM pour Excel) : ce que montre le graphique (une ligne par catégorie,
@@ -146,6 +149,66 @@
       ctx.garderConfig(courant()); rendu();
       var b = document.querySelector('#grille [data-menu-tuile="' + k + '"]'); if (b) b.focus();
     }
+    // Plein écran : la tuile REDESSINÉE dans un calque qui couvre la fenêtre (mêmes lignes, même configuration ; mise en page à
+    // la taille de l'écran, et non une image agrandie), avec ses rappels de filtre et de jeu ; le reste de la page est inerte.
+    // Fermer : bouton, Échap, ou « retour » du téléphone (une entrée d'historique est ajoutée à l'ouverture). Rotation de l'écran ou
+    // nouvelle largeur de fenêtre : redessinée à la nouvelle taille.
+    var plein = null, inertes = [], minuteurPlein = 0;
+    function dessinerPlein() {
+      var a = ctx.apis()[plein.k], b = $('pleinBloc'), src = document.querySelector('#grille .carte[data-k="' + plein.k + '"] > .bloc');
+      if (!a) { fermerPlein(true); return; }
+      b.innerHTML = ''; b.setAttribute('style', (src && src.getAttribute('style')) || '');
+      var kpi = src && src.parentNode.style.getPropertyValue('--sk-kpi'); $('pleinBloc').parentNode.style.setProperty('--sk-kpi', kpi || '');
+      b.parentNode.style.maxWidth = '';
+      StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf));
+      ajusterHauteurPlein(b, a);
+      var tete = b.querySelector('.sk-entete');
+      if (tete && src) Array.from(src.querySelectorAll(':scope > .tuile-filtre, :scope > .tuile-source')).reverse()
+        .forEach(function (n) { tete.parentNode.insertBefore(n.cloneNode(true), tete.nextSibling); });
+      plein.largeur = window.innerWidth;
+    }
+    // Graphique à proportions fixes (carte, nuage…) plus haut que la fenêtre : on le redessine plus étroit pour qu'il tienne sans défiler.
+    // Un graphique dont la hauteur ne dépend pas de la largeur (barres, tableau) n'y gagne rien : on garde alors la pleine largeur.
+    function ajusterHauteurPlein(b, a) {
+      var corps = b.closest('.plein-corps'), carte = b.parentNode, svg = b.querySelector('svg.sk-svg');
+      var px = function (el, p) { return parseFloat(getComputedStyle(el)[p]) || 0; };
+      var marge = px(carte, 'paddingTop') + px(carte, 'paddingBottom') + px(corps, 'paddingTop') + px(corps, 'paddingBottom') + 4;
+      var trop = b.offsetHeight + marge - corps.clientHeight;
+      if (!svg || trop <= 0) return;
+      var h = svg.getBoundingClientRect().height, w = carte.offsetWidth;
+      if (h - trop < 180) return;
+      var avant = b.offsetHeight;
+      carte.style.maxWidth = Math.max(320, Math.floor(w * (h - trop) / h)) + 'px';
+      b.innerHTML = ''; StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf));
+      if (b.offsetHeight >= avant - 4) { carte.style.maxWidth = ''; b.innerHTML = ''; StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf)); }
+    }
+    function ouvrirPlein(k) {
+      var t = courant().tuiles[k]; if (!t || !ctx.apis()[k] || plein) return;
+      plein = { k: k };
+      $('plein').setAttribute('aria-label', 'Plein écran : ' + (t.titre || t.type));
+      inertes = Array.from(document.body.children).filter(function (el) { return el.id !== 'plein' && !el.inert && el.tagName !== 'SCRIPT'; });
+      inertes.forEach(function (el) { el.inert = true; });
+      $('plein').hidden = false; document.documentElement.classList.add('plein-ouvert');
+      dessinerPlein(); $('pleinFermer').focus();
+      history.pushState({ skPlein: true }, '');
+    }
+    function fermerPlein(parHistorique) {
+      if (!plein) return;
+      if (!parHistorique && history.state && history.state.skPlein) {   // retirer l'entrée d'historique : « popstate » referme
+        var ouvert = plein; history.back(); setTimeout(function () { if (plein === ouvert) fermerPlein(true); }, 400); return;
+      }
+      var k = plein.k; plein = null; clearTimeout(minuteurPlein);
+      $('plein').hidden = true; $('pleinBloc').innerHTML = ''; document.documentElement.classList.remove('plein-ouvert');
+      inertes.forEach(function (el) { el.inert = false; }); inertes = [];
+      focusTuile(k, 'menu-tuile');
+    }
+    $('pleinFermer').addEventListener('click', function () { fermerPlein(false); });
+    window.addEventListener('popstate', function () { if (plein) fermerPlein(true); });
+    document.addEventListener('keydown', function (e) { if (plein && e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); fermerPlein(false); } });
+    window.addEventListener('resize', function () {
+      if (!plein || window.innerWidth === plein.largeur) return;
+      clearTimeout(minuteurPlein); minuteurPlein = setTimeout(function () { if (plein) dessinerPlein(); }, 150);
+    });
     $('grille').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) actionTuile(b); });
     // Menu « ⋯ » d'une tuile : sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Échap.
     var menuDe = null;
@@ -159,13 +222,17 @@
       fermerMenuTuile(false);
       var k = b.dataset.menuTuile, m = $('menuTuile'), t = courant().tuiles[+k] || {}, nom = t.titre || t.type || '';
       var chiffre = t.type === 'kpi' && !t.dimension && !t.mesures, png = !!document.querySelector('#grille .carte[data-k="' + k + '"] .sk-png');
+      // téléphone (grille d'une seule colonne, voir app.css) : « Pleine largeur » ne changerait rien, l'entrée est retirée
+      var etroit = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
       m.setAttribute('aria-label', 'Actions de la tuile « ' + nom + ' »');
-      m.innerHTML = '<button type="button" role="menuitem" data-modifier="' + k + '"><span aria-hidden="true">✏️</span> Modifier</button>'
+      m.innerHTML = (chiffre || !ctx.apis()[+k] ? '' : '<button type="button" role="menuitem" data-plein="' + k
+          + '"><span aria-hidden="true">⛶</span> Plein écran</button>')
+        + '<button type="button" role="menuitem" data-modifier="' + k + '"><span aria-hidden="true">✏️</span> Modifier</button>'
         + '<button type="button" role="menuitem" data-dupliquer="' + k + '"><span aria-hidden="true">⧉</span> Dupliquer</button>'
         + (png ? '<button type="button" role="menuitem" data-png="' + k + '"><span aria-hidden="true">⬇</span> Image (PNG)</button>' : '')
         + (chiffre || !ctx.apis()[+k] ? '' : '<button type="button" role="menuitem" data-csv="' + k
           + '"><span aria-hidden="true">⬇</span> Données (CSV)</button>')
-        + (chiffre ? '' : '<button type="button" role="menuitem" data-largeur="' + k + '"><span aria-hidden="true">' + (t.large ? '⇥' : '⤢')
+        + (chiffre || etroit ? '' : '<button type="button" role="menuitem" data-largeur="' + k + '"><span aria-hidden="true">' + (t.large ? '⇥' : '⤢')
           + '</span> ' + (t.large ? 'Demi-largeur' : 'Pleine largeur') + '</button>')
         + '<hr role="separator">'
         + '<button type="button" role="menuitem" data-supprimer="' + k + '" class="menu-suppr"><span aria-hidden="true">✕</span> Supprimer</button>';
