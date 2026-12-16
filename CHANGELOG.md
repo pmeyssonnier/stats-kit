@@ -11,6 +11,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   la fenêtre est rétréci pour tenir sans défiler ; il est redessiné quand on tourne le téléphone. Infobulles et clics restent
   actifs (l'infobulle passe au-dessus du calque). Échap, « ✕ Fermer » ou le bouton retour du navigateur (ou du téléphone)
   referment, et le focus revient au « ⋯ » de la tuile. Pas proposé pour un KPI à un seul chiffre.
+- **Démo : plein écran en paysage sur Android** : sur un téléphone tenu droit, un graphique nettement plus large que haut
+  (courbes, aires, combiné, nuage, bulles, histogramme, carte du monde ; pas une jauge) s'ouvre en vrai plein écran du
+  navigateur et passe en paysage. L'infobulle est logée dans la vue pour rester visible. Le retour d'Android, « ✕ Fermer » ou
+  le retour du navigateur referment la vue et rendent l'orientation. Si le navigateur refuse le paysage (iPad) ou le plein écran
+  (iPhone), la vue reste le calque habituel.
 
 ### Modifié
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.

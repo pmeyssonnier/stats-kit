@@ -27,10 +27,11 @@ async function importerCsv(p) {
 
 // opts.fondsALaDemande : ne pas précharger les fonds de carte (js/fonds.js) ; sinon ils sont chargés dès l'ouverture, pour que
 // les suites lisent les cartes aussitôt un jeu choisi (le chargement à la demande est vérifié par demo-ouverture).
+// opts.contexte : options du contexte Playwright (ex. un téléphone : devices['Pixel 7']) à la place de la fenêtre 1280 × 900.
 async function ouvrirDemo(opts) {
   const srv = await serve();
   const b = await chromium.launch({ executablePath: EXEC, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const ctx = await b.newContext(Object.assign({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }, opts && opts.contexte));
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   const URL_DEMO = srv.url + '/demo/index.html', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skdemo-'));
