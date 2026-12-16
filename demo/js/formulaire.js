@@ -65,7 +65,9 @@
       return '<option value="">' + esc(vide) + '</option>' + Object.keys(StatsKit.PALETTES)
         .map(function (k) { return '<option value="' + esc(k) + '">' + esc(PALETTES_LIB[k] || k) + '</option>'; }).join('');
     }
-    function apercu(el, nom) { el.innerHTML = nom && StatsKit.PALETTES[nom] ? StatsKit.PALETTES[nom].slice(0, 8)
+    // Nom de palette connu : clé propre de StatsKit.PALETTES (« constructor », « toString »… hérités du prototype refusés)
+    function paletteConnue(nom) { return typeof nom === 'string' && Object.prototype.hasOwnProperty.call(StatsKit.PALETTES, nom); }
+    function apercu(el, nom) { el.innerHTML = paletteConnue(nom) ? StatsKit.PALETTES[nom].slice(0, 8)
       .map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('') : ''; }
     // Champs du formulaire selon le type, d'après ses « champs » dans le registre de StatsKit : data-champ="x" (affiché si le type
     // lit x), data-sans-champ="x" (affiché s'il ne le lit pas). Nuage / bulles → axes x / y ; bulles → taille (ou regroupement) ;
@@ -183,7 +185,7 @@
       { id: 'fPalette', cle: 'palette', groupe: 'apparence',   // palette nommée ; une liste de couleurs (JSON) n'est pas affichée
         vide: function () { $('fPalette').value = ''; apercu($('apercuFPalette'), ''); },
         lire: function (t) { if ($('fPalette').value) t.palette = $('fPalette').value; },
-        ecrire: function (t) { $('fPalette').value = typeof t.palette === 'string' && StatsKit.PALETTES[t.palette] ? t.palette : '';
+        ecrire: function (t) { $('fPalette').value = paletteConnue(t.palette) ? t.palette : '';
           apercu($('apercuFPalette'), $('fPalette').value); } },
       { id: 'fCadrage', cle: 'cadrage', groupe: 'carte',
         lire: function (t) { if ($('fCadrage').value) t.cadrage = $('fCadrage').value; },

@@ -132,8 +132,15 @@
     var m = $('message'); m.textContent = txt || ''; m.className = 'message' + (genre ? ' ' + genre : ''); m.hidden = !txt;
     if (action) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'lien'; b.textContent = action.libelle;
-      b.addEventListener('click', function () { action.fn(); }); m.appendChild(document.createTextNode(' ')); m.appendChild(b);
+      b.addEventListener('click', function () { action.fn(); focusSiPerdu(); }); m.appendChild(document.createTextNode(' ')); m.appendChild(b);
     }
+  }
+  // Focus perdu (l'élément qui l'avait a disparu : tuile supprimée, bouton « Annuler » remplacé par le message suivant) : il va
+  // sur le bouton du message (« Annuler »), sinon sur le message lui-même, lu par les lecteurs d'écran ; Tab repart de là.
+  function focusSiPerdu() {
+    var a = document.activeElement, m = $('message');
+    if ((a && a !== document.body && a.isConnected) || m.hidden) return;
+    var b = m.querySelector('button'); if (b) b.focus(); else { m.tabIndex = -1; m.focus(); }
   }
 
   // ── Sélecteur de jeu ─────────────────────────────────────────────────────────
@@ -363,13 +370,14 @@
 
   // Confirmation (fenêtre modale) : `fn` n'est appelée que sur « Supprimer » (aussitôt, au clic) ; Échap ou « Annuler » ne font
   // rien et rendent le focus au bouton d'origine. Le focus va d'abord sur « Annuler » : Entrée par réflexe ne supprime rien.
+  // Après « Supprimer », si le bouton d'origine a disparu et que `fn` n'a pas placé le focus : « Annuler » du message (focusSiPerdu).
   var aConfirmer = null, retourConfirmer = null;
   function confirmer(titre, texte, ok, fn) {
     var d = $('dlgConfirmer'); $('confTitre').textContent = titre; $('confTexte').textContent = texte; $('confOk').textContent = ok;
     aConfirmer = fn; retourConfirmer = document.activeElement; d.returnValue = ''; d.showModal(); $('confNon').focus();
   }
   $('confOk').addEventListener('click',
-    function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); });
+    function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); focusSiPerdu(); });
   $('dlgConfirmer').addEventListener('close', function () {
     if (aConfirmer) { aConfirmer = null; if (retourConfirmer && retourConfirmer.isConnected) retourConfirmer.focus(); }
   });
@@ -464,7 +472,8 @@
     });
   }
   $('selPalette').innerHTML = form.optionsPalette('Couleurs des tuiles');
-  function palette(nom) { palettePage = nom && StatsKit.PALETTES[nom] ? nom : ''; $('selPalette').value = palettePage;
+  // Palette de la page : seulement un nom de StatsKit.PALETTES (pas « constructor » ou « toString », hérités : préférence abîmée)
+  function palette(nom) { palettePage = typeof nom === 'string' && Object.prototype.hasOwnProperty.call(StatsKit.PALETTES, nom) ? nom : ''; $('selPalette').value = palettePage;
     form.apercu($('apercuPalette'), palettePage); $('lblDico').hidden = !palettePage; }
   $('selPalette').addEventListener('change', function () { palette(this.value); retenir('palette', palettePage); rendu(); });
   $('chkDico').addEventListener('change', function () { garderDico = this.checked; retenir('couleursDico', garderDico); rendu(); });
