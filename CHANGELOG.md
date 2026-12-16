@@ -5,6 +5,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Corrigé
+- Tableau croisé avec `chaleur` dans un navigateur sans `color-mix()` : les cases foncées gardent un texte de couleur normale
+  (il était blanc sur un fond resté clair, donc illisible).
+- Démo : une palette « constructor » ou « toString » gardée dans les préférences du navigateur (valeur abîmée) bloquait
+  l'ouverture de la page (aucune tuile) ; seules les palettes de StatsKit sont acceptées, les autres sont ignorées.
+- Démo : après « Supprimer » dans la confirmation d'une tuile, le focus n'était plus nulle part (le bouton « ⋯ » d'origine a
+  disparu) ; il va sur « Annuler » du message. Après un « Annuler » du message, il va sur le message, lu par les lecteurs d'écran.
+
+### Documentation
+- README (Styles) : navigateurs où tout s'affiche (Chrome / Edge 111, Firefox 121, Safari 16.2) et ce qui change avant.
+
 ## [0.14.2] — 2026-12-15
 
 Version de correctifs, compatible avec la 0.14.1 (aucun changement d'API) : l'export PNG copie beaucoup moins de styles dans

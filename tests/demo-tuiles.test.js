@@ -204,9 +204,12 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     bande: document.querySelector('#grille > .bande-kpi').children.length }));
   A(supK.n === 16 && supK.bande === 5 && /Tuile « Chiffre d'affaires » supprimée/.test(supK.msg),
     '✕ KPI : supprimé (5 chiffres dans la bande), message avec « Annuler »');
+  A(await p.evaluate(() => document.activeElement === document.querySelector('#message button')),
+    '✕ KPI : le « ⋯ » d\'origine a disparu → focus sur « Annuler » du message (pas perdu sur la page)');
   await p.click('#message button');
   A(await p.evaluate(() => window.Demo.courant().tuiles.length === 17 && window.Demo.courant().tuiles[1].titre === "Chiffre d'affaires"
     && /rétablie/.test(document.getElementById('message').textContent)), 'Annuler : KPI rétabli à sa place');
+  A(await p.evaluate(() => document.activeElement.id === 'message'), 'Annuler : bouton remplacé par le message → focus sur le message (lu)');
   const tk = () => p.evaluate(() => window.Demo.courant().tuiles.slice(0, 3).map(t => t.titre));
   const k0 = await tk();
   await p.focus('#grille [data-deplacer="0"]'); await p.keyboard.press('ArrowRight');

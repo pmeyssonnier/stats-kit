@@ -210,6 +210,8 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table .sk-repete { color: var(--sk-encre-3); }
 .sk-table .sk-case-vide { color: var(--sk-encre-3); }
 .sk-table td.sk-fonce { color: #fff; }
+/* Navigateur sans color-mix() (fond des cases d'un tableau croisé « chaleur » ignoré) : texte normal, pas blanc sur fond clair */
+@supports not (background: color-mix(in srgb, red 50%, transparent)) { .sk-table td.sk-fonce { color: inherit; } }
 .sk-tri { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }
 .sk-tri:hover { color: var(--sk-accent); }
 .sk-tri:focus-visible, .sk-table [data-sk-cle]:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 1px; border-radius: 2px; }

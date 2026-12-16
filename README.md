@@ -482,6 +482,11 @@ Tailles de texte : `--sk-taille-1` à `--sk-taille-5` reprennent l'échelle de l
 14, 16 px par défaut ; 1 : axes, légendes, notes ; 2 : texte des blocs ; 5 : titres) ; rien sous 11 px. Hors échelle : les chiffres
 des indicateurs et les étiquettes dessinées dans le repère d'un graphique (treemap, Sankey, jauge), proportionnés à leur place.
 
+Navigateurs : tout s'affiche avec Chrome / Edge 111, Firefox 121 et Safari 16.2 ou plus récents. Plus anciens, deux détails
+seulement changent : sans `color-mix()`, les cases d'un tableau croisé avec `chaleur` n'ont pas de couleur de fond (les nombres
+restent lisibles, en couleur de texte normale) ; sans `:has()`, l'espacement des légendes et des cellules agrandies au toucher
+reprend sa valeur par défaut.
+
 Jetons de la démo (`demo/app.css`, en tête) : couleurs `--c-*` (deux thèmes), rayons `--rayon-*`, espacements `--esp-1` à
 `--esp-5` (4, 6, 8, 12, 16 px), tailles de texte `--taille-1` à `--taille-5` (11, 12, 13, 14, 16 px) et `--taille-icone`
 (20 px, pictogrammes des boutons de menu), ombres `--ombre-*`, couleurs du bandeau d'accueil `--intro-*` (toujours foncé). Les rares

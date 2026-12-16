@@ -90,5 +90,16 @@ const { ouvrirDemo } = require('./_demo');
   A(jt.rayons === '4px 6px 8px 10px' && jt.esp === '8px' && jt.avant === '10px' && jt.suit === '3px' && jt.repli === '6px' && jt.memeRayon,
     'jetons : rayons et espacements de la démo ; un indicateur StatsKit suit --rayon-l de la page, et retombe sur 6 px sans jeton ; tuile KPI et graphique : même rayon → ' + JSON.stringify(jt));
 
+  // Préférence abîmée : palette « constructor » / « toString » (héritées du prototype, pas des palettes) → ignorée, la page s'ouvre
+  for (const nom of ['constructor', 'toString']) {
+    const cx = await b.newContext({ viewport: { width: 1280, height: 900 } }), px = await cx.newPage(), e = [];
+    px.on('pageerror', x => e.push(x.message));
+    await cx.addInitScript(n => localStorage.setItem('statskit-demo.prefs', JSON.stringify({ palette: n })), nom);
+    await px.goto(srv.url + '/demo/index.html'); await px.waitForFunction(() => document.querySelectorAll('#grille .carte').length > 0, null, { timeout: 5000 }).catch(() => {});
+    const r = await px.evaluate(() => ({ cartes: document.querySelectorAll('#grille .carte').length, pal: document.getElementById('selPalette').value }));
+    A(e.length === 0 && r.cartes > 0 && r.pal === '', 'palette « ' + nom + ' » gardée par erreur : ignorée, tuiles dessinées → ' + JSON.stringify(r) + ' ' + e.join(' | '));
+    await cx.close();
+  }
+
   await fin();
 })();
