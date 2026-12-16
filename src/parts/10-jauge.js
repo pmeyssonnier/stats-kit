@@ -109,7 +109,10 @@
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libTx: !!((cfg.taille || {}).libelle || cfg.libelleTaille),
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
+      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m),
+      cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee, cleFond: cfg.cleFond,
+      cadrageSans: Array.isArray(cfg.cadrageSans) ? cfg.cadrageSans.filter(function (c) { return typeof c === 'string' || typeof c === 'number'; })
+        .map(String) : [] };
   }
   function elem(el) { return typeof el === 'string' ? (doc && doc.getElementById(el)) : el; }
 

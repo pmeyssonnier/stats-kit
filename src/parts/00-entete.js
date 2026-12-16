@@ -68,7 +68,8 @@
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
- *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
+ *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond' ; cadrageSans: [clés] (zones ou
+ *                points dessinés mais pas suivis par le cadre : ex. ['RUS'], l'Europe sans la Sibérie)
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)

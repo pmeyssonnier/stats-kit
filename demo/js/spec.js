@@ -35,6 +35,7 @@
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
  *     fond?: 'monde' | 'belgique' (DemoFonds), cleFond?: propriété des zones, lat?: { champ }, lon?: { champ }, cadrage?: 'donnees' | 'fond',
  *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))
+ *     cadrageSans?: [clés]                                         (carte : zones ou points dessinés mais ignorés par le cadrage, ex. ['RUS'])
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
@@ -396,6 +397,8 @@
           + Object.keys(f.cles).join(', ') + ').');
       }
       if (t.cadrage != null && t.cadrage !== 'donnees' && t.cadrage !== 'fond') e.push('« cadrage » : « donnees » ou « fond ».');
+      if (t.cadrageSans != null && (!Array.isArray(t.cadrageSans) || t.cadrageSans.some(function (c) { return !texte(c); })))
+        e.push('« cadrageSans » : une liste de clés de zones ou de points (ex. ["RUS"]).');
     } else if (t.type === 'gantt') {   // une rangée par valeur de la dimension, une barre par ligne de debut à fin
       erreursDimension(t.dimension, 'Tâches (une rangée par valeur)', e, cols);
       [['debut', 'début'], ['fin', 'fin']].forEach(function (a) {

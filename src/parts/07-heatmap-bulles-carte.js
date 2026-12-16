@@ -215,7 +215,8 @@
   //   choroplèthe — dimension dont les valeurs sont celles de la propriété `cleFond` des zones (ex. iso3 : BEL, FRA…) ; plusieurs
   //                 zones peuvent partager une valeur (provinces d'une même région) ; zone sans donnée en gris ;
   //   points      — lat / lon (colonnes) : une bulle par catégorie de la dimension (position moyenne) ou par ligne, surface = mesure.
-  // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond).
+  // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond) ; cadrageSans : clés des zones (cleFond) ou
+  // des points (dimension) dessinées mais ignorées par le cadre (ex. ['RUS'] : l'Europe sans s'étirer jusqu'au Pacifique).
   function merc(lon, lat) { lat = Math.max(-85, Math.min(85, lat)); return [lon, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI]; }
   function anneaux(g) { return !g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? [].concat.apply([], g.coordinates) : []; }
   // Contours PRINCIPAUX d'une zone, pour le cadrage : les polygones d'au moins 20 % de la surface du plus grand. Les îles et
@@ -265,12 +266,19 @@
     var b = [Infinity, Infinity, -Infinity, -Infinity],
       etendre = function (p) { var m = merc(p[0], p[1]); b[0] = Math.min(b[0], m[0]); b[1] = Math.min(b[1], m[1]); b[2] = Math.max(b[2], m[0]);
         b[3] = Math.max(b[3], m[1]); };
-    var parFond = o.cadrage === 'fond' || (!choro && !d.points.length);
-    d.feats.forEach(function (f) {
-      if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
-      else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
-    });
-    if (!choro) d.points.forEach(function (p) { etendre(p.p); });
+    var parFond = o.cadrage === 'fond' || (!choro && !d.points.length), sans = dico(),
+      cleZone = function (f) { var v = f.properties && f.properties[d.cle || o.cleFond || 'id']; return v == null ? null : String(v); };
+    (o.cadrageSans || []).forEach(function (c) { sans[c] = 1; });
+    var cadrer = function (exclure) {
+      d.feats.forEach(function (f) {
+        if (exclure && sans[cleZone(f)]) return;
+        if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+        else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+      });
+      if (!choro) d.points.forEach(function (p) { if (!(exclure && sans[p.item.cle])) etendre(p.p); });
+    };
+    cadrer(true);
+    if (!isFinite(b[0])) cadrer(false);   // toutes les zones exclues du cadre : cadre ordinaire plutôt que rien
     if (!isFinite(b[0])) return htmlVide(o);
     // Points seuls (une commune, quelques villes proches) : au moins ~1,5° de longitude autour d'eux, pour voir le fond autour.
     if (!choro && !parFond) {

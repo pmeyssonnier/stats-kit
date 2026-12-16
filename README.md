@@ -115,7 +115,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `x`, `y`, `taille`, `regrouper` | nuage et bulles : `{ champ, libelle? }` ; bulles : `taille` (surface) par ligne, ou `regrouper: true` (une bulle par catégorie) |
 | `axes` | axes numériques : `{ x, y, yDroite }`, chacun `{ titre?, unite?, decimales?, min?, max?, multiplicateur? }` (`multiplicateur` : `100` pour afficher une part en %, toute autre valeur est ignorée) ; `x: { periode: 'mois' }` (courbes, aires, barres + ligne) ; voir *Graphiques à axes* |
 | `debut`, `fin`, `avancement`, `aujourdhui` | Gantt : colonnes de dates `{ champ }` (voir `lireDate`), avancement `{ champ, sur? }` (0–1 ou 0–100 % pour toute la colonne : 100 dès qu’une valeur dépasse 1, ou `sur: 1 | 100` ; échelle fixée au premier dessin, `maj` la garde), trait du jour (`true` ou une date). Axe du temps : jours, semaines ou mois selon la période, l’année au-dessus des mois si la place manque ; sous 48 px par mois (téléphone), noms fixes et calendrier qui défile, ouvert sur aujourd’hui (`defilement: false` pour tout tasser) |
-| `fond`, `cleFond`, `lat`, `lon`, `cadrage` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` |
+| `fond`, `cleFond`, `lat`, `lon`, `cadrage`, `cadrageSans` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` ; clés des zones ou points que le cadrage ignore (ex. `['RUS']`) |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
 | (toute couleur) | `#hex`, nom (`red`), `rgb()` / `hsl()` (et `rgba`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`) ou `var(--nom)` ; une autre écriture (« `red; background: url(…)` ») est retirée de la configuration — la couleur par défaut ou de la palette la remplace — pour que rien d'autre n'entre dans un attribut `style` |
@@ -311,13 +311,18 @@ StatsKit.bloc('monde', lignes, { type: 'carte', fond: geojsonMonde, cleFond: 'is
 // Carte en points : une bulle par catégorie (position moyenne) ou par ligne, surface = mesure ; fond facultatif.
 StatsKit.bloc('be', lignes, { type: 'carte', fond: geojsonBelgique, lat: { champ: 'lat' }, lon: { champ: 'lon' },
   dimension: { champ: 'commune' }, mesure: { type: 'somme', champ: 'naissances' }, cadrage: 'fond' });
+// L'Europe sans s'étirer jusqu'au Pacifique : la Russie reste dessinée et colorée, mais le cadrage ne la suit pas.
+StatsKit.bloc('europe', lignesEurope, { type: 'carte', fond: geojsonMonde, cleFond: 'iso3', dimension: { champ: 'pays' },
+  cadrageSans: ['RUS'] });
 ```
 
 - Échelle de couleur : intensité de `couleur` (ou de la 1ʳᵉ couleur de la palette), du minimum au maximum quand toutes les
   valeurs sont positives (contraste maximal) ; divergente autour de zéro avec des négatives (`couleurNegative`). Légende
   dégradée « min ▭ max » (et « sans donnée » sur une carte).
 - Carte : projection de Mercator ; cadrage sur les zones qui ont une donnée (`'donnees'`, défaut) ou sur tout le fond
-  (`'fond'`). Une valeur de la dimension absente du fond est signalée sous la carte (« 1 valeur(s) sans zone… »).
+  (`'fond'`). `cadrageSans: ['RUS']` exclut des zones (valeurs de `cleFond`) ou des points (valeurs de la dimension) du
+  cadrage : ils restent dessinés, coupés au bord si besoin ; si la liste exclut tout, elle est ignorée. Une valeur de la
+  dimension absente du fond est signalée sous la carte (« 1 valeur(s) sans zone… »).
 - StatsKit n'embarque **aucun fond** : `fond` est un objet GeoJSON (`FeatureCollection` de `Polygon` / `MultiPolygon`).
   La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
   `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py` et chargés à la
@@ -474,6 +479,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `stats-kit.css` reprend les jetons de la page hôte quand ils existent (`--c-texte`, `--c-surface`, `--c-accent`,
 `--c-danger`…) et propose sinon ses propres valeurs ; thème sombre sous `:root[data-theme="dark"]`. Variables utiles :
 `--sk-lbl` (largeur des libellés des barres), `--sk-negatif` (barres négatives), `--sk-kpi` (liseré d'un indicateur) ;
+`--sk-carte-fond` (zones d'une carte sans valeur, et la pastille « sans donnée » ; par défaut la couleur de piste) et
+`--sk-carte-trait` (frontières ; par défaut la couleur de surface) ;
 `--z-infobulle` (plan de l'infobulle, 400 par défaut : à placer au-dessus des fenêtres et menus de la page hôte).
 Rayons : `--sk-rayon-xs`, `--sk-rayon`, `--sk-rayon-m`, `--sk-rayon-l` reprennent les jetons de forme de la page
 (`--rayon-xs` 4 px, `--rayon-s` 6 px, `--rayon-m` 8 px, `--rayon-l` 10 px par défaut) : une page aux angles plus ronds ou plus

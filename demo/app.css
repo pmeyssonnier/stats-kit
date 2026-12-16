@@ -20,6 +20,8 @@
   --intro-texte: #f6f7ee; --intro-texte-2: #dae8df; --intro-vif: #e0edb8; --intro-boite: #102b24; --intro-champ: #19382e; --intro-saisie: #fff;
   --intro-trait: #7c9a8b; --intro-focus: #ffba78; --intro-bord: #ffffff24; --intro-bord-boite: #ffffff3d; --intro-rayure: #ffffff0f;
   --intro-survol: #ffffff14; --intro-appui: #ffffff1f;
+  /* Fond des cartes (pays sans valeur), un ton plus soutenu que la piste pour rester visible sur un écran clair */
+  --sk-carte-fond: #d9e0d6;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -27,6 +29,7 @@
   --c-bordure: #3a4b41; --c-accent: #acd7bc; --c-entete: #162f27; --c-sur-plein: #fff;
   --c-focus: #ffba78; --c-plein: #abd6ba; --c-plein-hover: #bfe7ce; --c-encre-bouton: #15291e; --c-ombre: none;
   --serie-h: #7986cb; --serie-f: #ef5e8c; --c-ok: #b7e0bd; --c-ok-fond: #1b3a24; --c-alerte: #ffcc80; --c-alerte-fond: #3a2c10;
+  --sk-carte-fond: #33443c;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }   /* l’attribut hidden l’emporte sur display: grid / flex des panneaux */

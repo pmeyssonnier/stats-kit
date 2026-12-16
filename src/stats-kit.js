@@ -68,7 +68,8 @@
  *                une barre par ligne, rangées triées par date de début (ou dimension.ordre) ; clic sur une rangée → détail
  *   carte      : fond: GeoJSON (FeatureCollection de polygones ; projection de Mercator) ; choroplèthe : dimension dont les valeurs sont
  *                celles de la propriété cleFond des zones ; ou points : lat: { champ }, lon: { champ } (une bulle par catégorie de la
- *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond'
+ *                dimension, ou par ligne ; surface = mesure) ; cadrage: 'donnees' (défaut) | 'fond' ; cadrageSans: [clés] (zones ou
+ *                points dessinés mais pas suivis par le cadre : ex. ['RUS'], l'Europe sans la Sibérie)
  *   barres-empilees100 : barres empilées à 100 % — chaque barre vaut 100 % et se partage entre les valeurs de la série (répartition
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
@@ -1510,7 +1511,8 @@
   //   choroplèthe — dimension dont les valeurs sont celles de la propriété `cleFond` des zones (ex. iso3 : BEL, FRA…) ; plusieurs
   //                 zones peuvent partager une valeur (provinces d'une même région) ; zone sans donnée en gris ;
   //   points      — lat / lon (colonnes) : une bulle par catégorie de la dimension (position moyenne) ou par ligne, surface = mesure.
-  // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond).
+  // cadrage : 'donnees' (zones renseignées ou points ; défaut) ou 'fond' (tout le fond) ; cadrageSans : clés des zones (cleFond) ou
+  // des points (dimension) dessinées mais ignorées par le cadre (ex. ['RUS'] : l'Europe sans s'étirer jusqu'au Pacifique).
   function merc(lon, lat) { lat = Math.max(-85, Math.min(85, lat)); return [lon, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI]; }
   function anneaux(g) { return !g ? [] : g.type === 'Polygon' ? g.coordinates : g.type === 'MultiPolygon' ? [].concat.apply([], g.coordinates) : []; }
   // Contours PRINCIPAUX d'une zone, pour le cadrage : les polygones d'au moins 20 % de la surface du plus grand. Les îles et
@@ -1560,12 +1562,19 @@
     var b = [Infinity, Infinity, -Infinity, -Infinity],
       etendre = function (p) { var m = merc(p[0], p[1]); b[0] = Math.min(b[0], m[0]); b[1] = Math.min(b[1], m[1]); b[2] = Math.max(b[2], m[0]);
         b[3] = Math.max(b[3], m[1]); };
-    var parFond = o.cadrage === 'fond' || (!choro && !d.points.length);
-    d.feats.forEach(function (f) {
-      if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
-      else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
-    });
-    if (!choro) d.points.forEach(function (p) { etendre(p.p); });
+    var parFond = o.cadrage === 'fond' || (!choro && !d.points.length), sans = dico(),
+      cleZone = function (f) { var v = f.properties && f.properties[d.cle || o.cleFond || 'id']; return v == null ? null : String(v); };
+    (o.cadrageSans || []).forEach(function (c) { sans[c] = 1; });
+    var cadrer = function (exclure) {
+      d.feats.forEach(function (f) {
+        if (exclure && sans[cleZone(f)]) return;
+        if (parFond) anneaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+        else if (choro && d.par[cleDe(f)]) contoursPrincipaux(f.geometry).forEach(function (a) { a.forEach(etendre); });
+      });
+      if (!choro) d.points.forEach(function (p) { if (!(exclure && sans[p.item.cle])) etendre(p.p); });
+    };
+    cadrer(true);
+    if (!isFinite(b[0])) cadrer(false);   // toutes les zones exclues du cadre : cadre ordinaire plutôt que rien
     if (!isFinite(b[0])) return htmlVide(o);
     // Points seuls (une commune, quelques villes proches) : au moins ~1,5° de longitude autour d'eux, pour voir le fond autour.
     if (!choro && !parFond) {
@@ -2058,7 +2067,10 @@
       libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libTx: !!((cfg.taille || {}).libelle || cfg.libelleTaille),
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m), cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee };
+      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m),
+      cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee, cleFond: cfg.cleFond,
+      cadrageSans: Array.isArray(cfg.cadrageSans) ? cfg.cadrageSans.filter(function (c) { return typeof c === 'string' || typeof c === 'number'; })
+        .map(String) : [] };
   }
   function elem(el) { return typeof el === 'string' ? (doc && doc.getElementById(el)) : el; }
 
