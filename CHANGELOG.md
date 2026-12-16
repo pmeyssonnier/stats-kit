@@ -5,6 +5,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Ajouté
+- **Démo : plein écran d'une tuile** (menu ⋯ › « ⛶ Plein écran », sur ordinateur comme sur téléphone) : le graphique est
+  redessiné sur toute la fenêtre, avec son titre, sa note de filtre et son bouton d'image. Une carte ou un nuage plus haut que
+  la fenêtre est rétréci pour tenir sans défiler ; il est redessiné quand on tourne le téléphone. Infobulles et clics restent
+  actifs (l'infobulle passe au-dessus du calque). Échap, « ✕ Fermer » ou le bouton retour du navigateur (ou du téléphone)
+  referment, et le focus revient au « ⋯ » de la tuile. Pas proposé pour un KPI à un seul chiffre.
+
+### Modifié
+- **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
+
 ### Corrigé
 - **Export PNG des graphiques à clés composées** (heatmap, tableau croisé, bulles par série, et toute case ou bulle cliquable
   qui croise deux valeurs) : il échouait dans tous les navigateurs et retombait sur un fichier SVG qui ne s'ouvrait pas non

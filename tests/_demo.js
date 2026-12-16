@@ -55,7 +55,7 @@ async function ouvrirDemo(opts) {
 }
 
 // Action d'une tuile par son menu « ⋯ » : `cible` = rang de la tuile (nombre) ou sélecteur de sa carte ; action = modifier, dupliquer,
-// supprimer, png, csv, largeur.
+// supprimer, png, csv, largeur, plein.
 async function tuile(p, cible, action) {
   const b = typeof cible === 'number' ? '#grille [data-menu-tuile="' + cible + '"]' : cible + ' [data-menu-tuile]';
   // le menu se ferme quand la page défile (défilement en douceur après un enregistrement) : nouvel essai s'il s'est refermé

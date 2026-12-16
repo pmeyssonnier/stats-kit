@@ -23,10 +23,11 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
       pied: !!c.querySelector('.pied, textarea'), aria: t.querySelector('[data-menu-tuile]').getAttribute('aria-label') }; });
   A(ico.ordre.join(' ') === '⠿ ⋯' && ico.gauche && ico.hors && !ico.pied && /Actions de la tuile/.test(ico.aria),
     'tuile : ⠿ à gauche devant le titre, « ⋯ » en haut à droite (hors image PNG), plus de JSON ni de boutons en pied → ' + ico.ordre.join(' '));
-  // Menu « ⋯ » d'un graphique : Modifier, Dupliquer, Image, Données (CSV), Pleine largeur, Supprimer ; CSV = ce que montre le graphique
+  // Menu « ⋯ » d'un graphique : Plein écran, Modifier, Dupliquer, Image, Données (CSV), Pleine largeur, Supprimer ; CSV = ce que montre le graphique
   await p.click('#grille [data-menu-tuile="0"]');
   const mg = await p.evaluate(() => [...document.querySelectorAll('#menuTuile [role=menuitem]')].map(b => b.textContent.trim()).join(' | '));
-  A(mg === '✏️ Modifier | ⧉ Dupliquer | ⬇ Image (PNG) | ⬇ Données (CSV) | ⤢ Pleine largeur | ✕ Supprimer', 'menu « ⋯ » d’un graphique : 6 actions → ' + mg);
+  A(mg === '⛶ Plein écran | ✏️ Modifier | ⧉ Dupliquer | ⬇ Image (PNG) | ⬇ Données (CSV) | ⤢ Pleine largeur | ✕ Supprimer',
+    'menu « ⋯ » d’un graphique : 7 actions → ' + mg);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#menuTuile [data-csv]')]);
   const csv = require('fs').readFileSync(await dl.path(), 'utf8');
   A(dl.suggestedFilename() === 'Chiffre_d_affaires_par_categorie.csv' && csv.charCodeAt(0) === 0xfeff && /^\ufeff[^\n]*;total\r\n/.test(csv)
@@ -38,6 +39,42 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   await tuile(p, 0, 'largeur');
   A(lg.t === true && lg.c && lg.f === '0' && !await p.evaluate(() => window.Demo.courant().tuiles[0].large),
     '⋯ › Pleine largeur puis Demi-largeur : la tuile s’élargit puis revient, focus gardé sur « ⋯ » → ' + JSON.stringify(lg));
+
+  // ⋯ › Plein écran : la tuile redessinée sur toute la fenêtre, au-dessus d'une page inerte ; l'infobulle reste visible au-dessus du calque ;
+  // Échap, « ✕ Fermer » ou le retour du navigateur referment, focus rendu au « ⋯ »
+  await tuile(p, 0, 'plein');
+  const pl = await p.evaluate(() => { const c = document.getElementById('plein'), s = c.querySelector('#pleinBloc');
+    return { vu: !c.hidden, titre: c.querySelector('.sk-titre') && c.querySelector('.sk-titre').textContent, w: s && Math.round(s.getBoundingClientRect().width),
+      inerte: document.querySelector('main').inert, focus: document.activeElement.id, etat: history.state && history.state.skPlein,
+      dans: c.querySelector('.plein-carte').getBoundingClientRect().bottom <= innerHeight }; });
+  A(pl.vu && pl.titre === "Chiffre d'affaires par catégorie" && pl.w > 900 && pl.inerte && pl.focus === 'pleinFermer' && pl.etat && pl.dans,
+    '⋯ › Plein écran : graphique redessiné en grand, page derrière inerte, focus sur « Fermer », entrée d’historique → ' + JSON.stringify(pl));
+  await p.hover('#pleinBloc [data-sk-cle]');
+  A(await p.evaluate(() => { const t = document.getElementById('skTip'); return !!t && t.classList.contains('sk-montre')
+    && +getComputedStyle(t).zIndex > +getComputedStyle(document.getElementById('plein')).zIndex; }), 'plein écran : infobulle affichée au-dessus du calque');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => document.getElementById('plein').hidden && !(history.state && history.state.skPlein));
+  A(await p.evaluate(() => !document.querySelector('main').inert && document.activeElement.dataset.menuTuile === '0'
+    && !document.getElementById('pleinBloc').children.length), 'Échap : plein écran refermé, page de nouveau active, focus rendu au « ⋯ »');
+  await tuile(p, 0, 'plein'); await p.goBack();
+  await p.waitForFunction(() => document.getElementById('plein').hidden);
+  A(await p.evaluate(() => /index\.html/.test(location.href) && document.activeElement.dataset.menuTuile === '0'),
+    'retour du navigateur : referme le plein écran sans quitter la démo');
+  await tuile(p, 0, 'plein'); await p.click('#pleinFermer');
+  await p.waitForFunction(() => document.getElementById('plein').hidden && !(history.state && history.state.skPlein));
+  A(true, '« ✕ Fermer » : plein écran refermé, entrée d’historique retirée');
+  // Téléphone : la grille n'a qu'une colonne, « Pleine largeur » n'y change rien → absent du menu ; le plein écran reste proposé
+  await p.setViewportSize({ width: 412, height: 839 });
+  await tuile(p, 0, 'plein');
+  const tel = await p.evaluate(() => { const s = document.querySelector('#pleinBloc');
+    return { w: s && Math.round(s.getBoundingClientRect().width) }; });
+  await p.click('#pleinFermer'); await p.waitForFunction(() => document.getElementById('plein').hidden);
+  await p.click('#grille [data-menu-tuile="0"]');
+  const mt = await p.evaluate(() => [...document.querySelectorAll('#menuTuile [role=menuitem]')].map(b => b.textContent.trim()).join(' | '));
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 1280, height: 900 });
+  A(mt === '⛶ Plein écran | ✏️ Modifier | ⧉ Dupliquer | ⬇ Image (PNG) | ⬇ Données (CSV) | ✕ Supprimer' && tel.w > 300 && tel.w < 412,
+    'téléphone : menu sans « Pleine largeur », plein écran à la largeur de l’écran → ' + mt + ' / ' + tel.w);
 
   // ✏️ → fenêtre pré-remplie (onglet Formulaire) ; Enregistrer remplace la tuile, réglages fins gardés
   await tuile(p, '#grille .carte:nth-child(2)', 'modifier');

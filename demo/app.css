@@ -498,6 +498,15 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); outline-offse
 .menu-tuile { position: fixed; z-index: 60; min-width: 190px; padding: 4px; display: grid; background: var(--c-surface); border: 1px solid var(--c-bordure);
   border-radius: var(--rayon-m, 10px); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 .menu-tuile[hidden] { display: none; }
+/* Plein écran d'une tuile : calque sur toute la fenêtre, sous l'infobulle de StatsKit (--z-infobulle : 400) ; la page derrière ne défile pas */
+.plein-ecran { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; background: var(--c-fond); }
+.plein-ecran[hidden] { display: none; }
+html.plein-ouvert { overflow: hidden; }
+.plein-barre { flex: none; display: flex; justify-content: flex-end; padding: 8px 12px; border-bottom: 1px solid var(--c-bordure); background: var(--c-surface); }
+.plein-barre .bouton { min-height: 44px; }
+.plein-corps { flex: 1; min-height: 0; overflow: auto; padding: 14px clamp(8px, 3vw, 32px); }
+.plein-carte { max-width: 1600px; min-height: 100%; margin: 0 auto; box-sizing: border-box; }
+.carte.plein-carte .sk-png { display: flex; }   /* image PNG : le bouton de StatsKit, la tuile en plein écran n'a pas de menu ⋯ */
 .menu-tuile button { min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 6px; background: transparent;
   color: var(--c-texte); font: inherit; text-align: left; cursor: pointer; }
 .menu-tuile button:hover, .menu-tuile button:focus-visible { background: var(--c-surface-2); }
