@@ -59,8 +59,13 @@ async function ouvrirDemo(opts) {
 // supprimer, png, csv, largeur, plein.
 async function tuile(p, cible, action) {
   const b = typeof cible === 'number' ? '#grille [data-menu-tuile="' + cible + '"]' : cible + ' [data-menu-tuile]';
-  // le menu se ferme quand la page défile (défilement en douceur après un enregistrement) : nouvel essai s'il s'est refermé
+  // Le menu se ferme quand la page défile ; or l'évènement « scroll » arrive une image APRÈS le défilement : celui d'un enregistrement
+  // (en douceur) ou celui de Playwright amenant « ⋯ » à l'écran refermerait le menu à peine ouvert. Donc : « ⋯ » amené à l'écran
+  // d'abord, puis attente d'une page immobile (3 images de suite) avant le clic ; nouvel essai s'il s'est refermé quand même.
   for (let i = 0; ; i++) {
+    await p.$eval(b, el => { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: 'center' }); });
+    await p.evaluate(() => new Promise(r => { let y = NaN, n = 0;
+      (function f() { if (scrollY === y) { if (++n >= 3) return r(); } else { n = 0; y = scrollY; } requestAnimationFrame(f); })(); }));
     if (await p.isVisible('#menuTuile')) await p.keyboard.press('Escape');
     await p.click(b);
     try { await p.click('#menuTuile [data-' + action + ']', { timeout: 1500 }); return; } catch (e) { if (i >= 3) throw e; await p.waitForTimeout(400); }

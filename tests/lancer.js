@@ -4,7 +4,8 @@
  *     node tests/lancer.js --calculs       seulement les suites sans navigateur (quelques dixièmes de seconde)
  *     node tests/lancer.js demo-jeux …     seulement les suites nommées (nom de fichier, sans .test.js)
  *     node tests/lancer.js --jobs=1        une suite à la fois (débogage) ; --jobs=N : N à la fois
- * Par défaut : autant de suites à la fois que de cœurs, 4 au plus. Chaque suite garde son processus, son Chromium, son port
+ * Par défaut : autant de suites à la fois que de cœurs, 4 au plus, les plus longues du dernier passage d'abord (tests/.durees.json).
+ * Chaque suite garde son processus, son Chromium, son port
  * éphémère et ses dossiers temporaires ; sa sortie est affichée d'un bloc, dans l'ordre de la liste, dès qu'elle est finie.
  * Code de sortie 1 si une suite échoue. Les suites restent lançables seules : node tests/<suite>.test.js
  */
@@ -17,7 +18,14 @@ const CALCULS = ['stats-kit', 'demo-calculs'];   // sans navigateur
 const DEMO = fs.readdirSync(__dirname).filter(f => /^demo-.*\.test\.js$/.test(f)).map(f => f.replace(/\.test\.js$/, ''))
   .filter(n => !CALCULS.includes(n)).sort((a, b) => (a === 'demo-base' ? -1 : b === 'demo-base' ? 1 : a.localeCompare(b)));
 const args = process.argv.slice(2), noms = args.filter(a => !a.startsWith('--'));
-const suites = noms.length ? noms : args.includes('--calculs') ? CALCULS : CALCULS.concat(DEMO);
+// Les plus longues d'abord (durées du dernier passage, gardées dans tests/.durees.json, non suivi par git) : une longue suite lancée
+// en dernier finirait seule pendant que les autres processus attendent. Sans durées connues : l'ordre de la liste.
+const FDUREES = path.join(__dirname, '.durees.json');
+let durees = {};
+try { durees = JSON.parse(fs.readFileSync(FDUREES, 'utf8')) || {}; } catch (e) { /* premier passage */ }
+const suites = (noms.length ? noms : args.includes('--calculs') ? CALCULS : CALCULS.concat(DEMO))
+  .map((n, i) => ({ n, i })).sort((a, b) => ((durees[b.n] || 0) - (durees[a.n] || 0)) || a.i - b.i).map(x => x.n);
+const ordreAffiche = noms.length ? noms : args.includes('--calculs') ? CALCULS : CALCULS.concat(DEMO);
 
 const optJobs = args.find(a => a.startsWith('--jobs='));
 const jobs = optJobs ? parseInt(optJobs.slice(7), 10) : Math.min(4, (os.availableParallelism ? os.availableParallelism() : os.cpus().length) || 1);
@@ -63,11 +71,15 @@ async function principal() {
   const ouvrier = async () => {
     while (suivante < suites.length) {
       const i = suivante++;
-      bilan[i] = await lancer(suites[i]);
+      bilan[ordreAffiche.indexOf(suites[i])] = await lancer(suites[i]);   // affichage : dans l'ordre de la liste, pas d'exécution
       afficher();
     }
   };
   await Promise.all(Array.from({ length: Math.min(jobs, suites.length) }, ouvrier));
+
+  // durées gardées pour le prochain passage (suites réussies seulement : une suite arrêtée tôt fausserait l'ordre)
+  bilan.forEach(b => { if (b.code === 0 && !b.saute) durees[b.n] = b.ms; });
+  try { fs.writeFileSync(FDUREES, JSON.stringify(durees, null, 1) + '\n'); } catch (e) { /* dossier en lecture seule : ordre par défaut */ }
 
   console.log('\n── Bilan ──');
   bilan.forEach(b => console.log((b.code === 0 ? '✓' : '✗') + ' ' + b.n.padEnd(22) + String(b.ok).padStart(4) + ' vérifications'
