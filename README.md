@@ -538,6 +538,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   sous-onglet retenu). **Menu ⋯** de chaque tuile : plein écran, modifier, dupliquer, image PNG, données CSV, pleine / demi-largeur (pas sur téléphone, où
   la grille n'a qu'une colonne), supprimer. **Plein écran** redessine le graphique sur toute la fenêtre (une carte ou un nuage est
   rétréci pour tenir sans défiler) ; infobulles, clics et export PNG restent actifs ; Échap, « ✕ Fermer » ou le retour du navigateur referment.
+  Sur un téléphone Android tenu droit, un graphique nettement plus large que haut (courbes, aires, nuage, bulles, histogramme,
+  carte du monde) passe en vrai plein écran et en paysage ; l'orientation est rendue à la fermeture. iPhone et iPad gardent le calque
+  (le navigateur ne permet pas de forcer le paysage) : il suffit de tourner l'appareil, le graphique est redessiné.
 - **Colonnes dérivées** (onglet Tableau › Colonnes dérivées, « + Ajouter », ✏️ pour modifier) : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
   calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…) ; **tranches** d'une colonne de
   nombres (bornes « 15 ; 25 ; 35 », unité « ans » : « 0 – 14 ans » … « 75 ans et + », bornes d'âge proposées) ; **pays**,

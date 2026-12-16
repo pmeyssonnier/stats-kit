@@ -153,7 +153,44 @@
     // la taille de l'écran, et non une image agrandie), avec ses rappels de filtre et de jeu ; le reste de la page est inerte.
     // Fermer : bouton, Échap, ou « retour » du téléphone (une entrée d'historique est ajoutée à l'ouverture). Rotation de l'écran ou
     // nouvelle largeur de fenêtre : redessinée à la nouvelle taille.
-    var plein = null, inertes = [], minuteurPlein = 0;
+    // Téléphone tenu droit + graphique nettement plus large que haut (carte du monde, courbes…) : en plus, VRAI plein écran du navigateur et passage en
+    // paysage (Android). iPhone (pas de plein écran hors vidéo) et iPad (orientation non verrouillable) refusent : le calque reste seul.
+    var plein = null, inertes = [], minuteurPlein = 0, guetteBulle = null;
+    function veutPaysage(k) {
+      var s = document.querySelector('#grille .carte[data-k="' + k + '"] > .bloc svg.sk-svg'), r = s && s.getBoundingClientRect();
+      // nettement plus large que haut (courbes, aires, nuage, bulles, histogramme, carte du monde) ; une jauge n'y gagne rien
+      return !!(r && r.height && r.width / r.height >= 1.4 && (courant().tuiles[k] || {}).type !== 'jauge' && $('plein').requestFullscreen && screen.orientation && screen.orientation.lock
+        && matchMedia('(pointer: coarse) and (max-width: 760px) and (orientation: portrait)').matches);
+    }
+    function versPaysage() {
+      var el = $('plein'), ouvert = plein;
+      el.requestFullscreen({ navigationUI: 'hide' }).then(function () {
+        if (plein !== ouvert || document.fullscreenElement !== el) return;
+        ouvert.navigateur = true;
+        return screen.orientation.lock('landscape');
+      }).catch(function () { if (plein === ouvert) { ouvert.sortieVoulue = true; quitterPleinEcranNavigateur(); } });
+    }
+    function quitterPleinEcranNavigateur() {
+      try { screen.orientation.unlock(); } catch (e) { /* rien à déverrouiller */ }
+      return document.fullscreenElement ? document.exitFullscreen().catch(function () {}) : Promise.resolve();
+    }
+    // L'infobulle de StatsKit est posée sur <html> : sous le plein écran du navigateur (couche supérieure), elle serait cachée.
+    // On la loge dans le calque tant qu'il est en plein écran (y compris si StatsKit ne la crée qu'ensuite), puis on la rend.
+    function logerBulle(dedans) {
+      var t = document.getElementById('skTip');
+      if (guetteBulle) { guetteBulle.disconnect(); guetteBulle = null; }
+      if (dedans) {
+        if (t) $('plein').appendChild(t);
+        guetteBulle = new MutationObserver(function () { var n = document.getElementById('skTip'); if (n && n.parentNode === document.documentElement) $('plein').appendChild(n); });
+        guetteBulle.observe(document.documentElement, { childList: true });
+      } else if (t && t.parentNode !== document.documentElement) document.documentElement.appendChild(t);
+    }
+    document.addEventListener('fullscreenchange', function () {
+      var dedans = !!plein && document.fullscreenElement === $('plein');
+      logerBulle(dedans);
+      // sortie du plein écran par l'utilisateur (retour d'Android, geste) : le calque se referme avec
+      if (!dedans && plein && plein.navigateur && !plein.sortieVoulue) fermerPlein(false);
+    });
     function dessinerPlein() {
       var a = ctx.apis()[plein.k], b = $('pleinBloc'), src = document.querySelector('#grille .carte[data-k="' + plein.k + '"] > .bloc');
       if (!a) { fermerPlein(true); return; }
@@ -189,6 +226,7 @@
       inertes = Array.from(document.body.children).filter(function (el) { return el.id !== 'plein' && !el.inert && el.tagName !== 'SCRIPT'; });
       inertes.forEach(function (el) { el.inert = true; });
       $('plein').hidden = false; document.documentElement.classList.add('plein-ouvert');
+      if (veutPaysage(k)) versPaysage();   // dans le geste (clic du menu) : sinon le navigateur refuse
       dessinerPlein(); $('pleinFermer').focus();
       history.pushState({ skPlein: true }, '');
     }
@@ -197,7 +235,10 @@
       if (!parHistorique && history.state && history.state.skPlein) {   // retirer l'entrée d'historique : « popstate » referme
         var ouvert = plein; history.back(); setTimeout(function () { if (plein === ouvert) fermerPlein(true); }, 400); return;
       }
-      var k = plein.k; plein = null; clearTimeout(minuteurPlein);
+      var k = plein.k, nav = plein.navigateur; plein = null; clearTimeout(minuteurPlein);
+      // la sortie du plein écran du navigateur retire le focus : on le rend au « ⋯ » une fois qu'elle est faite
+      if (nav || document.fullscreenElement) quitterPleinEcranNavigateur().then(function () { if (!plein) focusTuile(k, 'menu-tuile'); });
+      logerBulle(false);
       $('plein').hidden = true; $('pleinBloc').innerHTML = ''; document.documentElement.classList.remove('plein-ouvert');
       inertes.forEach(function (el) { el.inert = false; }); inertes = [];
       focusTuile(k, 'menu-tuile');
