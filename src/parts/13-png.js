@@ -76,7 +76,11 @@
         if (f && f !== 'rgba(0, 0, 0, 0)' && f !== 'transparent') { fond = f; break; }
       }
     }
-    var xml = new XMLSerializer().serializeToString(clone);
+    // Caractères interdits en XML 1.0 retirés : les clés composées (cases d'une heatmap ou d'un croisé, bulles par série, flux
+    // du Sankey) sont séparées par \u0001 / \u0002 dans data-sk-cle ; gardés, ils rendaient le SVG illisible, l'image ne se
+    // chargeait dans aucun navigateur et l'export retombait sur un fichier SVG qui ne s'ouvrait pas non plus.
+    // eslint-disable-next-line no-control-regex -- caractères de contrôle voulus
+    var xml = new XMLSerializer().serializeToString(clone).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="100%" height="100%">'
       + xml + '</foreignObject></svg>';
     var replierSvg = function () {

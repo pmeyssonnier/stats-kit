@@ -5,6 +5,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Corrigé
+- **Export PNG des graphiques à clés composées** (heatmap, tableau croisé, bulles par série, et toute case ou bulle cliquable
+  qui croise deux valeurs) : il échouait dans tous les navigateurs et retombait sur un fichier SVG qui ne s'ouvrait pas non
+  plus. Le séparateur interne de ces clés (`\u0001`, dans `data-sk-cle`) est interdit en XML : l'image intermédiaire était
+  refusée. Les caractères interdits en XML sont retirés de l'image (pas de la page). Vérifié dans Chromium, Firefox et
+  WebKit (moteur de Safari) : les 119 tuiles des cinq jeux de la démo, thèmes clair et sombre, s'exportent en PNG, aux mêmes
+  dimensions et identiques à l'œil d'un navigateur à l'autre (seul le lissage des polices diffère).
+
 ## [0.15.0] — 2026-12-16
 
 Version mineure, compatible avec la 0.14.2 : une option de carte (`cadrageSans`) et deux variables CSS (`--sk-carte-fond`,
