@@ -5,6 +5,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.15.0] — 2026-12-16
+
+Version mineure, compatible avec la 0.14.2 : une option de carte (`cadrageSans`) et deux variables CSS (`--sk-carte-fond`,
+`--sk-carte-trait`) s'ajoutent ; rien ne change sans elles. Un seul changement visible sans rien régler : un nuage de bulles ou
+une carte en points de plus de 40 éléments écrit désormais les noms qui ont la place (avant : aucun).
+
 ### Ajouté
 - Carte : `cadrageSans: ['RUS']` — zones (valeurs de `cleFond`) ou points (valeurs de la dimension) dessinés mais ignorés par
   le cadrage. Ex. l'Europe filtrée ne s'étire plus jusqu'au Pacifique : la Russie reste colorée, coupée au bord. Si la liste
