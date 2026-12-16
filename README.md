@@ -293,7 +293,7 @@ de détail. Le mode « Catégories » reste le réglage par défaut.
 StatsKit.bloc('heat', lignes, { type: 'heatmap', dimension: { champ: 'commune' }, colonnes: { champ: 'mois' },
   mesure: { type: 'moyenne', champ: 'chomage_pct' }, palette: 'chaude' });
 // Bulles : un nuage dont la SURFACE suit une 3ᵉ colonne (une bulle par ligne) ; etiquette = nom de chaque bulle (infobulle,
-// et écrit à côté jusqu'à 40 bulles), la dimension (couleur) étant rappelée dessous (« region : Flandre ») — de même pour un nuage.
+// et écrit à côté quand il a la place), la dimension (couleur) étant rappelée dessous (« region : Flandre ») — de même pour un nuage.
 StatsKit.bloc('bul', lignes, { type: 'bulles', x: { champ: 'chomage_pct' }, y: { champ: 'revenu_median' }, taille: { champ: 'population' },
   dimension: { champ: 'region' }, etiquette: { champ: 'commune' } });
 // … ou une bulle par catégorie : x, y = moyennes, surface = mesure, cliquable (détail).
@@ -327,7 +327,8 @@ StatsKit.bloc('europe', lignesEurope, { type: 'carte', fond: geojsonMonde, cleFo
   La démonstration en fournit deux, simplifiés depuis Natural Earth (domaine public) : `demo/fonds/monde.js` (pays :
   `iso3`, `nom`) et `demo/fonds/belgique.js` (`province`, `region`), produits par `outils/fabriquer-fonds.py` et chargés à la
   demande (`demo/js/fonds.js`, dont le catalogue reprend leur en-tête : à mettre à jour avec un nouveau fond).
-- Bulles et points : étiquettes (≤ 40 bulles) posées sans chevauchement ni sur une autre bulle, sinon omises au-delà de 8 (le nom reste dans l'infobulle) ;
+- Bulles et points : étiquettes posées de la plus grande bulle à la plus petite, quel que soit leur nombre, sans chevauchement ni sur une autre bulle,
+  sinon omises (le nom reste dans l'infobulle) — sauf jusqu'à 8 étiquettes, et pour les 5 plus grandes bulles, qui peuvent couvrir une bulle voisine ;
   note « Surface des bulles : … (la plus grande : …) ».
 
 ## Diagramme de Gantt

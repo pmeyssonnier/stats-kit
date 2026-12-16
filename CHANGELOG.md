@@ -15,6 +15,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   la tuile « Espérance de vie » du jeu D ne cadre pas sur la Russie.
 
 ### Corrigé
+- Bulles et carte en points : les noms n'étaient écrits qu'à 40 bulles ou moins (Europe : 40 pays, noms écrits ; Asie : 45,
+  aucun nom, pas même la Chine ou l'Inde). Le seuil est retiré : les noms sont posés de la plus grande bulle à la plus petite,
+  chacun seulement s'il a une place libre (le nom reste dans l'infobulle). Les 5 plus grandes bulles sont toujours nommées
+  s'il reste une place sans autre nom, quitte à couvrir une petite bulle voisine (l'Inde au milieu d'un amas). Deux noms
+  voisins gardent 3 px d'écart (« Oman » et « Brunei » se lisaient « OmanBrunei »).
 - Tableau croisé avec `chaleur` dans un navigateur sans `color-mix()` : les cases foncées gardent un texte de couleur normale
   (il était blanc sur un fond resté clair, donc illisible).
 - Démo : une palette « constructor » ou « toString » gardée dans les préférences du navigateur (valeur abîmée) bloquait
