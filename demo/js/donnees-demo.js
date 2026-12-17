@@ -1,11 +1,13 @@
-/* demo/js/donnees-demo.js — les cinq jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
+/* demo/js/donnees-demo.js — les six jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
  * Fabriqués ici par un générateur pseudo-aléatoire à GRAINE FIXE : la page est identique à chaque ouverture ; aucune donnée réelle, aucun fichier lu.
  *   A. une population (champs de type enquête : ménage, sexe, âge, nationalité, état civil) ;
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
  *   C. des indicateurs communaux mensuels (valeurs négatives, séries dans le temps) ;
- *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps).
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E] } ; un jeu = { id, nom, description, lignes, tuiles } (les KPI sont des tuiles de type
- * « kpi »).
+ *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps) ;
+ *   E. le planning d'un projet (diagramme de Gantt) ;
+ *   F. le suivi d'une enquête (une ligne par ménage, comme la feuille « Détail ménages » de statbel-app) : statuts et time to do.
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E, F] } ; un jeu = { id, nom, description, lignes, tuiles }
+ * (les KPI sont des tuiles de type « kpi »).
  */
 (function (root) {
   'use strict';
@@ -681,5 +683,62 @@
     ],
   };
 
-  root.DemoDonnees = { jeux: [A, B, C, D, E] };
+  // ── Jeu F : suivi d'une enquête fictive (une ligne par ménage) ──
+  // Colonnes de la feuille « Détail ménages » de statbel-app (en partie) : enquête, période (début, fin), méthode, ménage, statut,
+  // realise (0 / 1), date du statut, visites. Time to do : jours entre le début de la période et la date de réalisation (colonne dérivée).
+  var ENQUETES_F = [
+    ['Enquête A – Gand', '2026-09-07', '2026-10-04', 'CAPI'], ['Enquête B – Liège', '2026-09-21', '2026-10-18', 'CAPI'],
+    ['Enquête C – Namur', '2026-10-05', '2026-11-01', 'CATI/CAWI']];
+  var STATUTS_F = { 'Réalisé': '#2e7d32', Refus: '#c62828', Absent: '#f9a825', 'Déménagé': '#6a1b9a', 'Non contacté': '#9e9e9e' };
+  var iso = function (t) { return new Date(t).toISOString().slice(0, 10); };
+  var menagesF = [];
+  ENQUETES_F.forEach(function (e, k) {
+    var t0 = Date.parse(e[1]), jours = Math.round((Date.parse(e[2]) - t0) / 864e5);
+    for (var i = 1; i <= 40; i++) {
+      var st = tirer({ 'Réalisé': 70, Refus: 12, Absent: 8, 'Déménagé': 4, 'Non contacté': 6 });
+      // délai : la plupart des ménages vus dans les deux premières semaines, quelques-uns tard dans la période (vague C plus rapide)
+      var delai = Math.min(jours, Math.floor(Math.pow(alea(), k === 2 ? 2.2 : 1.5) * (jours + 1)));
+      menagesF.push({ enquete: e[0], periode_debut: e[1], periode_fin: e[2], methode: e[3], menage: 'M' + (k + 1) + String(i).padStart(2, '0'),
+        statut: st, realise: st === 'Réalisé' ? 1 : 0, date_statut: st === 'Non contacté' ? '' : iso(t0 + delai * 864e5),
+        nb_visites: st === 'Non contacté' ? 0 : entre(1, st === 'Réalisé' ? 3 : 4) });
+    }
+  });
+  var REALISES = { champ: 'realise', valeur: 1 };
+  var F = {
+    id: 'F', nom: 'F — suivi d’enquête (fictif)',
+    description: 'Une ligne par ménage, comme l’export « Détail ménages » de statbel-app : statuts par enquête, et le time to do (jours entre le début de la période et la réalisation).',
+    lignes: menagesF,
+    derivees: [{ nom: 'time_to_do', source: 'date_statut', calcul: 'jours', debut: 'periode_debut' }],
+    champs: {
+      enquete: { nom: 'Enquête' }, methode: { nom: 'Méthode' }, time_to_do: { nom: 'Time to do (jours)' },
+      statut: { nom: 'Statut', couleurs: STATUTS_F, ordre: Object.keys(STATUTS_F) },
+      realise: { nom: 'Réalisé', valeurs: { 1: { libelle: 'Réalisé', couleur: '#2e7d32' }, 0: { libelle: 'Non réalisé', couleur: '#9e9e9e' } }, ordre: ['1', '0'] },
+    },
+    tuiles: [
+      // Indicateurs (KPI)
+      { type: 'kpi', titre: 'Ménages', mesure: { type: 'compte' }, sousTexte: 'sur 3 enquêtes' },
+      { type: 'kpi', titre: 'Réalisés', mesure: { type: 'part', champ: 'realise', valeur: 1 }, decimales: 0, suffixe: ' %', couleur: '#2e7d32' },
+      // Time to do : le délai moyen ; dessous, la médiane et le nombre de ménages comptés (réalisés datés), comme dans statbel-app
+      { type: 'kpi', titre: '⏱️ Time to do', mesure: { type: 'moyenne', champ: 'time_to_do' }, decimales: 1, suffixe: ' j', filtre: REALISES,
+        couleur: '#ef6c00', chiffreEnCouleur: true, sousTexte: 'médiane {mediane} · {n} ménages',
+        info: 'Délai moyen, en jours, entre le début de la période de l’enquête et la date où le ménage a été réalisé. Ménages réalisés seulement.' },
+      { type: 'kpi', titre: 'Visites par ménage', mesure: { type: 'moyenne', champ: 'nb_visites' }, decimales: 1, sousTexte: 'de {min} à {max} visites' },
+      // Graphiques
+      { type: 'donut', titre: 'Statuts', sousTitre: 'Cliquer un statut : par enquête', dimension: { champ: 'statut' },
+        detail: { type: 'barres', titre: 'par enquête', dimension: { champ: 'enquete' } } },
+      { type: 'barres', titre: 'Time to do par enquête', sousTitre: 'Délai moyen des ménages réalisés, en jours ; cliquer : par méthode',
+        filtre: REALISES, dimension: { champ: 'enquete' }, mesure: { type: 'moyenne', champ: 'time_to_do', unite: 'j' }, format: 'decimal', couleur: '#ef6c00',
+        largeurLibelles: 130,
+        infobulle: [{ type: 'mediane', champ: 'time_to_do', libelle: 'Médiane : {n} j' }, { type: 'compte', libelle: '{n} ménages réalisés' }],
+        detail: { type: 'barres', titre: 'par méthode', dimension: { champ: 'methode' } } },
+      { type: 'histogramme', titre: 'Répartition des délais', sousTitre: 'Ménages réalisés par semaine écoulée depuis le début de la période',
+        filtre: REALISES, dimension: { champ: 'time_to_do', pas: 7 }, mesure: { type: 'compte', unite: 'ménages' }, couleur: '#ef6c00', large: true,
+        axes: { y: { titre: 'Ménages', decimales: 0 } },
+        detail: { type: 'barres', titre: 'par enquête', dimension: { champ: 'enquete' } } },
+      { type: 'barres-empilees100', titre: 'Statuts par enquête', sousTitre: 'Répartition des ménages de chaque enquête', large: true, largeurLibelles: 130,
+        dimension: { champ: 'enquete' }, series: { champ: 'statut' } },
+    ],
+  };
+
+  root.DemoDonnees = { jeux: [A, B, C, D, E, F] };
 })(typeof window !== 'undefined' ? window : globalThis);

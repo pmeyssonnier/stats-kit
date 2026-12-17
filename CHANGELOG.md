@@ -6,6 +6,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Démo : jeu F — suivi d'enquête (fictif)** : 120 ménages de trois enquêtes, avec les colonnes de la feuille « Détail ménages »
+  de statbel-app (période, méthode, statut, `realise`, date du statut, visites). Il montre le KPI « ⏱️ Time to do » sans rien
+  importer : délai moyen des ménages réalisés, et dessous la médiane et le nombre de ménages, sur la colonne dérivée
+  `time_to_do`. Aussi : statuts (anneau, barres 100 % par enquête), time to do par enquête, répartition des délais par semaine.
 - **Démo : time to do** (jours entre le début de la période et la réalisation). Nouveau calcul de colonne dérivée « Jours depuis
   une autre date » : la date de début est lue dans une autre colonne de la même ligne (`{ nom: 'time_to_do', source: 'date_statut',
   calcul: 'jours', debut: 'periode_debut' }`) ; 0 le même jour, cellule vide si une date manque ou si la fin précède le début.

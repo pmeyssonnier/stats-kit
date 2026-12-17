@@ -202,5 +202,18 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     return li ? (li.querySelector('input').disabled ? 'bloquée · ' : '') + li.textContent.replace(/\s+/g, ' ') : ''; });
   await p.keyboard.press('Escape');
   A(/^bloquée · .*Utilisée par colonne dérivée « time_to_do »/.test(tC), 'la colonne de début (periode_debut) sert à « time_to_do » : elle ne peut pas être retirée → ' + tC);
+
+  // ── Jeu F (livré) : suivi d'enquête, KPI time to do déjà en place, rien à proposer ──
+  await choisirJeu(p, 'F'); await p.click('#tGraphes');
+  await p.waitForFunction(() => Array.from(document.querySelectorAll('#grille .carte-kpi')).some(c => /Time to do/.test(c.textContent)));
+  const tJ = await p.evaluate(() => { const j = window.Demo.courant(), v = j.lignes.filter(r => r.realise === 1).map(r => r.time_to_do).sort((a, b) => a - b);
+    const k = v.length >> 1, moy = v.reduce((a, b) => a + b, 0) / v.length, med = v.length % 2 ? v[k] : (v[k - 1] + v[k]) / 2;
+    const fr = (x, d) => x.toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const attendu = fr(moy, 1) + ' j' + 'médiane ' + med.toLocaleString('fr-BE', { maximumFractionDigits: 1 }) + ' j · ' + v.length + ' ménages';
+    const kpi = Array.from(document.querySelectorAll('#grille .carte-kpi')).find(c => /Time to do/.test(c.textContent)).textContent.replace(/\s+/g, ' ');
+    return { ok: kpi.indexOf(attendu) >= 0, attendu, kpi, bandeau: document.getElementById('propositions').hidden,
+      vides: j.lignes.filter(r => r.realise === 1 && r.time_to_do === '').length }; });
+  A(tJ.ok && tJ.bandeau && tJ.vides === 0, 'jeu F : KPI « ⏱️ Time to do » (moyenne, médiane, ménages) recalculé à l’identique, rien à proposer → '
+    + JSON.stringify(tJ));
   await fin();
 })();

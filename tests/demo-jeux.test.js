@@ -218,8 +218,8 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));
   await p.click('#mRetablir'); await p.waitForTimeout(200);
   const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
-  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 6
-    && sp6.visible && /\(1\)/.test(sp6.txt) && /^A,B,C,D,E,imp1-\w{8},imp2-\w{8}$/.test(sp7),
+  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 7
+    && sp6.visible && /\(1\)/.test(sp6.txt) && /^A,B,C,D,E,F,imp1-\w{8},imp2-\w{8}$/.test(sp7),
       'jeu livré : renommé et retiré gardés après rechargement (jeux importés gardés aussi) ; « Rétablir » le remet à sa place → '
         + JSON.stringify([sp5, sp6, sp7]));
   // Au moins un jeu : supprimer le dernier est refusé
