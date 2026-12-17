@@ -67,14 +67,14 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
   A(vide.cartes === 0 && vide.kpis === 0 && /460 lignes/.test(vide.resume) && /\(0 tuile\)/.test(vide.msg),
     'export puis réimport sans tuile : 0 tuile (feuille « configuration » vide respectée) → ' + vide.msg);
 
-  // Tactile : cibles d'au moins 44 px, sur les cinq jeux livrés
+  // Tactile : cibles d'au moins 44 px, sur les six jeux livrés
   {
     const ct = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
       const pt = await ct.newPage();
     await pt.goto(srv.url + '/demo/index.html'); await pt.waitForSelector('#grille .carte:not(.carte-kpi)');
     await pt.evaluate(() => Promise.all(Object.keys(DemoCartes.CATALOGUE).map(DemoCartes.charger)));
     const petits = [], vus = {};
-    for (const j of ['A', 'B', 'C', 'D', 'E']) {
+    for (const j of ['A', 'B', 'C', 'D', 'F', 'E']) {   // E (Gantt) en dernier : vérifié ensuite
       await pt.selectOption('#selJeu', j); await pt.waitForFunction(id => Demo.courant().id === id && !document.querySelector('#grille .attente-fond'), j);
       petits.push(...await pt.evaluate(j => [...document.querySelectorAll('button, select, [role="button"]')].filter(e => { const r = e.getBoundingClientRect();
         // Zones d'une carte, bulles et éléments d'un treemap : leur taille EST la donnée (exception « essentielle » de WCAG 2.5.8),
@@ -89,7 +89,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
         .filter(c => document.querySelector('#grille ' + c)).map(c => [c, j])), j));
     }
     A(!petits.length && Object.keys(vus).length === 5,
-      'tactile (390 px, jeux A à E) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
+      'tactile (390 px, jeux A à F) : boutons, listes et icônes ≥ 44 px ; lignes de barres, pyramide, légende en liste, cases de heatmap et rangées de Gantt ≥ 44 px de haut → '
       + (petits.length ? petits.join(', ') : JSON.stringify(vus)));
     // Gantt sur téléphone (jeu E, dernier ouvert) : noms fixes, calendrier défilant gradué par mois, rangées alignées,
     // aucun libellé de l'axe coupé ni chevauchant, fenêtre ouverte sur « aujourd'hui »

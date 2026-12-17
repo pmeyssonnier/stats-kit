@@ -1,6 +1,6 @@
 /*
  * tests/demo-aller-retour.test.js — démonstration de StatsKit : stabilité du formulaire. Pour CHAQUE tuile (graphique ou KPI) des
- * jeux A à E : ✏️ puis « Enregistrer » sans rien toucher → JSON strictement identique (réglages inconnus du formulaire compris).
+ * jeux A à F : ✏️ puis « Enregistrer » sans rien toucher → JSON strictement identique (réglages inconnus du formulaire compris).
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-aller-retour.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
@@ -8,7 +8,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
-  for (const j of ['A', 'B', 'C', 'D', 'E']) {
+  for (const j of ['A', 'B', 'C', 'D', 'E', 'F']) {
     await choisirJeu(p, j);
     // chaque tuile s'ouvre dans le formulaire de son objet (graphique ou indicateur) ; tous deux doivent rendre le JSON intact
     for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-menu-tuile', '#grille .carte']]) {

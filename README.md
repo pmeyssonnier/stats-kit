@@ -10,7 +10,7 @@ diagramme de Gantt, indicateurs (KPI), jauge, table, tableau croisé — avec d�
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
 
 **Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
-`main`) ou `demo/index.html` en double-clic — cinq jeux de données fictifs, toutes les sortes de graphiques, filtres simples ou
+`main`) ou `demo/index.html` en double-clic — six jeux de données fictifs (dont F, un suivi d'enquête avec le KPI « ⏱️ Time to do »), toutes les sortes de graphiques, filtres simples ou
 hiérarchiques, import CSV ou Excel, export Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
@@ -534,7 +534,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   mensuels de 31 communes belges : soldes négatifs, séries dans le temps, hiérarchie région → province → commune en bulles,
   barres et cartes de Belgique ; axes réglés : barres + ligne à deux axes titrés, revenu médian en € entre deux bornes) et D (171 pays × 10 années, sous-continent déduit du code ISO3, sélecteur continent › sous-continent › pays : carte du monde, capitales, bulles PIB / espérance de vie /
   population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie, histogramme de l'espérance de vie en 2025) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
-  responsable, charge par phase, jauge de la charge réalisée sur la charge totale).
+  responsable, charge par phase, jauge de la charge réalisée sur la charge totale) et F (suivi d'enquête, une ligne par ménage
+  comme l'export « Détail ménages » de statbel-app : statuts par enquête, KPI « ⏱️ Time to do » — délai moyen, et dessous
+  « médiane 9 j · 90 ménages » — sur la colonne dérivée `time_to_do`, time to do par enquête, répartition des délais).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
@@ -666,8 +668,8 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
 | `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
-| `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
-| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
+| `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à F : ✏️ puis Enregistrer sans retouche = JSON identique |
+| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à F), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
