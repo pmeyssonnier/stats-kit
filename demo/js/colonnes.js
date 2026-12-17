@@ -19,7 +19,7 @@
   // Pourquoi une colonne ne peut pas être retirée : [] si rien ne s'en sert.
   // tous (facultatif) : tous les jeux, pour compter les tuiles d'autres tableaux de bord qui lisent ce jeu.
   function usages(jeu, c, libSel, tous) {
-    return DemoDerivees.usages(jeu, c, libSel, tous).concat((jeu.derivees || []).filter(function (d) { return d.source === c; })
+    return DemoDerivees.usages(jeu, c, libSel, tous).concat((jeu.derivees || []).filter(function (d) { return d.source === c || d.debut === c; })
       .map(function (d) { return 'colonne dérivée « ' + d.nom + ' »'; }));
   }
   function valeurs(jeu, c) { return jeu.reserve && Object.prototype.hasOwnProperty.call(jeu.reserve, c)

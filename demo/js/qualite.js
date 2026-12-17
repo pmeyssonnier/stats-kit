@@ -41,12 +41,13 @@
       L.forEach(function (r) { var v = r[c]; if (vide(v)) manq.push(r); else vals.push([v, r]); });
       // Colonne dérivée : cellules vides alors que la source est remplie (date illisible, nombre hors des tranches, pays inconnu)
       if (d) {
-        var nc = manq.filter(function (r) { return !vide(r[d.source]); });
+        var nc = manq.filter(function (r) { return !vide(r[d.source]) && (d.calcul !== 'jours' || !vide(r[d.debut])); });
         if (nc.length) {
           ajouter({ id: 'derivee:' + c, gravite: 'alerte', colonne: c, titre: 'Colonne dérivée non calculée',
             detail: nc.length + ' ligne(s) où « ' + d.source + ' » est rempli mais ne donne pas de valeur ('
               + (d.calcul === 'tranches' ? 'nombre illisible ou hors des tranches' : d.calcul === 'pays' || d.calcul === 'sous_continent'
-                || d.calcul === 'continent' ? 'pays inconnu' : 'date ou période illisible') + ').',
+                || d.calcul === 'continent' ? 'pays inconnu' : d.calcul === 'jours' ? 'date illisible, ou avant la date de début « ' + d.debut + ' »'
+                : 'date ou période illisible') + ').',
             exemples: exemples(nc.map(function (r) { return r[d.source]; })), lignes: nc });
         }
         return;   // le reste vaut pour la source

@@ -7,7 +7,10 @@
  *       - colonnes dérivées sous-continent et continent d'un pays (code ou nom), sauf si le jeu en a déjà une ;
  *       - sélecteur hiérarchique continent › sous-continent › pays ;
  *       - sexe (M / F, H / F, 1 / 2, Homme / Femme…) : libellés « Hommes », « Femmes » et couleurs ;
- *       - âge (nombres entiers de 0 à 120) : colonne de tranches d'âge (0 – 14 ans, 15 – 24 ans… 75 ans et +).
+ *       - âge (nombres entiers de 0 à 120) : colonne de tranches d'âge (0 – 14 ans, 15 – 24 ans… 75 ans et +) ;
+ *       - time to do (export d'enquête Statbel : « periode_debut » et « date_statut », ou des colonnes de dates semblables) : colonne
+ *         dérivée des jours entre le début et la réalisation et tuile KPI « ⏱️ Time to do » (délai moyen ; dessous, la médiane et le
+ *         nombre de ménages comptés), sur les réalisés si une colonne « realise » (0 / 1) existe.
  *     Une proposition ignorée (« Ne plus proposer ») ne revient pas : son id est gardé dans jeu.ignorees.
  *   installer(ctx) → { bandeau(), listeChamps() } : bandeau « Réglages proposés » (au-dessus des filtres) et fenêtre « Libellés et
  *     couleurs » (onglet Tableau). ctx (fourni par app.js) : courant(), reanalyser(jeu), garderConfig(jeu), rendu(), message(txt, genre,
@@ -27,6 +30,9 @@
   };
   var GENRE_SEXE = { H: { libelle: 'Hommes', couleur: '#1a237e' }, F: { libelle: 'Femmes', couleur: '#c2185b' } };
   var NOM_SEXE = /^(sexe|genre|sex|gender)$/i, NOM_AGE = /^(age|âge)(_|$)|(^|_)(age|âge)$/i;
+  // Time to do : colonne du début (« periode_debut », « debut_vague », « start_date »…) puis de la réalisation, par ordre de préférence
+  var NOM_DEBUT = /(^|_)(d[ée]but|start|begin)(_|$)/i;
+  var NOM_FIN = [/r[ée]alis/i, /^date_statut$/i, /^date$/i, /(^|_)date(_|$)(?!.*(d[ée]but|fin|start|end))/i];
 
   function echantillon(jeu, c) {
     var v = []; jeu.lignes.some(function (r) { var x = r[c]; if (x !== '' && x != null) v.push(x); return v.length >= 2000; }); return v;
@@ -123,6 +129,35 @@
         appliquer: function (j) { if (!(j.derivees || []).some(function (x) { return x.nom === nom; })) j.derivees = (j.derivees || [])
           .concat([{ nom: nom, source: c, calcul: 'tranches', classes: classes }]); } });
     });
+    // Time to do : une date de début (« periode_debut », « debut »…) et une date de réalisation (« date_statut », « date_realisation »…)
+    var jours = function (c) {
+      var v = echantillon(jeu, c); return v.length >= 5 && v.filter(function (x) { return DemoSpec.jourDe(x) != null; }).length >= v.length * 0.8;
+    };
+    var datesJ = base.filter(jours), deb = datesJ.filter(function (c) { return NOM_DEBUT.test(c); })[0];
+    var fin = deb && NOM_FIN.map(function (re) { return datesJ.filter(function (c) { return c !== deb && re.test(c); })[0]; }).filter(Boolean)[0];
+    if (fin && !(jeu.derivees || []).some(function (d) { return d.calcul === 'jours'; })) {
+      var nomT = nomLibre(jeu, 'time_to_do', 'time_to_do_' + fin);
+      var real = base.filter(function (c) { return /^r[ée]alis[ée]e?s?$/i.test(c); }).filter(function (c) {
+        var d = distinctes(echantillon(jeu, c)); return d.length && d.every(function (x) { return x === '0' || x === '1'; }); })[0];
+      var unite = base.some(function (c) { return /m[ée]nage/i.test(c); }) ? 'ménages' : 'lignes';
+      if (nomT) {
+        ajouter({ id: 'ttd:' + fin, texte: 'Time to do : colonne « ' + nomT + ' » (jours de « ' + deb + ' » à « ' + fin + ' ») et tuile KPI'
+          + ' (délai moyen, médiane et nombre de ' + unite + ')' + (real ? ', des seules lignes « ' + real + ' » = 1' : ''),
+          appliquer: function (j) {
+            if (!(j.derivees || []).some(function (x) { return x.nom === nomT; })) j.derivees = (j.derivees || [])
+              .concat([{ nom: nomT, source: fin, calcul: 'jours', debut: deb }]);
+            // un chiffre : le délai moyen ; dessous, la médiane et le nombre de ménages comptés (datés), comme dans statbel-app
+            var kpi = { type: 'kpi', titre: '⏱️ Time to do', mesure: { type: 'moyenne', champ: nomT }, decimales: 1, suffixe: ' j',
+              couleur: '#ef6c00', chiffreEnCouleur: true, sousTexte: 'médiane {mediane} · {n} ' + unite,
+              info: 'Délai moyen, en jours, entre « ' + deb + ' » et « ' + fin + ' »' + (real ? ', des lignes « ' + real + ' » = 1' : '')
+                + ' ; celles sans date, ou terminées avant le début, ne sont pas comptées.' };
+            if (real) kpi.filtre = { champ: real, valeur: 1 };
+            var ts = (j.tuiles || []).slice(), k = 0;
+            while (k < ts.length && ts[k].type === 'kpi') k++;
+            ts.splice(k, 0, kpi); j.tuiles = ts;
+          } });
+      }
+    }
     return out;
   }
 
@@ -148,8 +183,8 @@
       majOk();
     }
     function majOk() { $('propOk').disabled = !$('propListe').querySelector('input:checked'); }
-    function instantane(j) { return { champs: j.champs, derivees: j.derivees, selecteurs: j.selecteurs, ignorees: j.ignorees }; }
-    function retablir(j, a) { j.champs = a.champs; j.derivees = a.derivees; j.selecteurs = a.selecteurs; j.ignorees = a.ignorees;
+    function instantane(j) { return { champs: j.champs, derivees: j.derivees, selecteurs: j.selecteurs, ignorees: j.ignorees, tuiles: j.tuiles }; }
+    function retablir(j, a) { j.champs = a.champs; j.derivees = a.derivees; j.selecteurs = a.selecteurs; j.ignorees = a.ignorees; j.tuiles = a.tuiles;
       ctx.appliquerDerivees(j); ctx.reanalyser(j); ctx.garderConfig(j); ctx.rendu(); }
     $('propListe').addEventListener('change', majOk);
     $('propOk').addEventListener('click', function () {

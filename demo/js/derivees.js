@@ -3,7 +3,8 @@
  *   Calculs (sans état) : colonnesBase(jeu), derivationsValides(liste, base), appliquer(jeu), usages(jeu, nom, libSel?, tous?).
  *     appliquer() retire aussi les colonnes de jeu.retirees (valeurs gardées à part dans jeu.reserve, rétablies si on les remet).
  *     Calculées sur chaque ligne du jeu, placées juste après leur colonne source ; refaites à chaque changement (les anciennes sont
- *     d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée).
+ *     d'abord retirées). La source est une colonne des données (pas une autre colonne dérivée) ; le calcul 'jours' lit aussi la
+ *     colonne debut de la même ligne (time to do : jours entre la date de début et celle de la source).
  *   installer(ctx) → { listeDerivees, retirerDerivee } : fenêtre « Créer une colonne dérivée » et liste de l'onglet Tableau.
  *     ctx (fourni par app.js) : courant(), reanalyser(jeu), garderConfig(jeu), rendu(), message(txt, genre, action), libSelecteur(s).
  *   tranchesProposees(nom, valeurs) → { bornes, unite, entiers, debut } : tranches proposées pour une colonne de nombres (âge : 15, 25…
@@ -43,7 +44,7 @@
     });
     var cols = base.filter(function (c) { return ret.indexOf(c) < 0; });
     (jeu.derivees || []).forEach(function (d) {
-      jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source], d); });
+      jeu.lignes.forEach(function (r) { r[d.nom] = DemoSpec.deriver(d.calcul, r[d.source], d, r); });
       var i = cols.indexOf(d.source) + 1;
       while (i < cols.length && (jeu.derivees || []).some(function (x) { return x.nom === cols[i] && x.source === d.source; })) i++;
       cols.splice(i, 0, d.nom);
@@ -82,6 +83,11 @@
     function echantillon(col) {
       var v = []; ctx.courant().lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 500; }); return v;
     }
+    // Colonnes de dates au jour près (80 % des valeurs renseignées) : sources et débuts possibles du calcul 'jours'
+    function datesJour(col) {
+      var v = echantillon(col); return v.length > 0 && v.filter(function (x) { return DemoSpec.jourDe(x) != null; }).length >= v.length * 0.8;
+    }
+    function debutsPossibles(src) { return colonnesBase(ctx.courant()).filter(function (c) { return c !== src && datesJour(c); }); }
     function calculsPossibles(col) {
       var v = echantillon(col); if (!v.length) return [];
       var nombres = v.filter(function (x) { return DemoSpec.nombre(x) != null; }).length >= v.length * 0.8, distincts = new Set(v.map(String)).size;
@@ -90,6 +96,7 @@
         var fam = DemoSpec.DERIVATIONS[c].famille;
         if (fam === 'nombre') return nombres && distincts >= 3 && !pays;
         if (fam === 'pays') return !!pays && !(c === 'pays' && pays === 'nom');   // des noms de pays : pas de « nom du pays »
+        if (fam === 'jours') return datesJour(col) && debutsPossibles(col).length > 0;   // une autre colonne de dates pour le début
         // des nombres seuls ne sont des années que s'ils sont peu nombreux (un revenu de 1 961 € n'est pas une année), comme pour le détail
         if (v.every(function (x) { return typeof x === 'number'; }) && distincts > 60) return false;
         return v.filter(function (x) { return DemoSpec.deriver(c, x) !== ''; }).length >= v.length * 0.8;
@@ -112,6 +119,7 @@
         var b = lireBornes($('derBornes').value), v = echantillon(d.source).map(DemoSpec.nombre).filter(function (x) { return x != null; });
         d.classes = b ? DemoSpec.classesDepuisBornes(b, v.length ? Math.min.apply(null, v) : null, v.every(Number.isInteger), $('derUnite').value) : null;
       }
+      if (d.calcul === 'jours') d.debut = $('derDebut').value;
       return d;
     }
     function majDerivee(changeNom) {
@@ -119,8 +127,14 @@
       $('derCalcul').innerHTML = possibles.map(function (c) { return '<option value="' + c + '">' + esc(DemoSpec.DERIVATIONS[c].libelle)
         + '</option>'; }).join('');
       if (possibles.indexOf(avant) >= 0) $('derCalcul').value = avant;
-      var tr = $('derCalcul').value === 'tranches';
-      $('derTranches').hidden = !tr;
+      var tr = $('derCalcul').value === 'tranches', jr = $('derCalcul').value === 'jours';
+      $('derTranches').hidden = !tr; $('derJours').hidden = !jr;
+      if (jr) {   // date de début : une autre colonne de dates (« debut », « periode_debut »… proposée d'abord)
+        var debs = debutsPossibles(src), avantDeb = $('derDebut').value;
+        $('derDebut').innerHTML = debs.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+        if (debs.indexOf(avantDeb) >= 0) $('derDebut').value = avantDeb;
+        else { var deb = debs.filter(function (c) { return /d[ée]but|start|begin/i.test(c); })[0]; if (deb) $('derDebut').value = deb; }
+      }
       if (changeNom && tr) {   // source ou calcul changé : tranches proposées pour cette colonne
         var p = tranchesProposees(src, echantillon(src));
         $('derBornes').value = p ? p.bornes.map(function (x) { return x.toLocaleString('fr-BE'); }).join(' ; ') : ''; $('derUnite').value = p ? p.unite : '';
@@ -134,12 +148,17 @@
       if (err.length) etat.textContent = err[0];
       else {
         var vus = new Map();
-        ctx.courant().lignes.forEach(function (r) { var x = DemoSpec.deriver(d.calcul, r[d.source], d); if (!vus.has(x)) vus.set(x, r[d.source]); });
-        var vides = vus.has('') ? ctx.courant().lignes.filter(function (r) { return DemoSpec.deriver(d.calcul, r[d.source], d) === ''; }).length : 0;
-        var ex = Array.from(vus.keys()).filter(function (x) { return x !== ''; }).slice(0, 3).map(function (x) { return vus.get(x) + ' → ' + x; });
+        var deJours = d.calcul === 'jours', ent = function (r) { return deJours ? r[d.debut] + ' → ' + r[d.source] : r[d.source]; };
+        ctx.courant().lignes.forEach(function (r) { var x = DemoSpec.deriver(d.calcul, r[d.source], d, r); if (!vus.has(x)) vus.set(x, ent(r)); });
+        var vides = vus.has('') ? ctx.courant().lignes.filter(function (r) { return DemoSpec.deriver(d.calcul, r[d.source], d, r) === ''; }).length : 0;
+        var ex = Array.from(vus.keys()).filter(function (x) { return x !== ''; }).slice(0, 3).map(function (x) {
+          return vus.get(x) + ' → ' + x + (deJours ? ' j' : ''); });
         etat.innerHTML = '<p class="der-apercu">' + esc(ex.join(' · ')) + '</p><p class="der-apercu">' + (vus.size - (vides ? 1 : 0))
           + ' valeur(s) différente(s)'
-          + (vides ? ' ; ' + vides.toLocaleString('fr-BE') + ' ligne(s) sans valeur lisible : cellule vide' : '') + '.</p>';
+          + (vides ? ' ; ' + vides.toLocaleString('fr-BE') + ' ligne(s) sans valeur lisible' + (deJours ? ' ou terminée(s) avant le début' : '')
+            + ' : cellule vide' : '') + '.'
+          + (deJours ? ' Pour le time to do des seuls ménages réalisés : une tuile KPI « moyenne » de cette colonne, filtrée (ex. realise = 1).' : '')
+          + '</p>';
       }
       $('derOk').disabled = !!err.length;
     }
@@ -167,6 +186,7 @@
           u = /^[-\d\s.,\u202f\u00a0]+(.*?) et \+$/.exec(der);
         $('derBornes').value = cl.filter(function (c) { return c[0] != null; }).map(function (c) { return Number(c[0]).toLocaleString('fr-BE'); }).join(' ; ');
         $('derUnite').value = u ? u[1].trim() : '';
+        if (d.calcul === 'jours') $('derDebut').innerHTML = '<option value="' + esc(d.debut) + '">' + esc(d.debut) + '</option>';
         majDerivee(false); $('derNom').value = d.nom; majDerivee(false);
       }
       $('dlgDerivee').showModal();
@@ -177,6 +197,7 @@
     $('derNom').addEventListener('input', function () { majDerivee(false); });
     $('derBornes').addEventListener('input', function () { majDerivee(false); });
     $('derUnite').addEventListener('input', function () { majDerivee(false); });
+    $('derDebut').addEventListener('change', function () { majDerivee(false); });
     $('dlgDerivee').addEventListener('close', function () {
       if ($('dlgDerivee').returnValue !== 'oui') { if (retourDer && retourDer.isConnected) retourDer.focus(); return; }
       var d = derEnCours(), jeu = ctx.courant();
@@ -224,6 +245,7 @@
     }
     // Une carte par colonne dérivée : nom, calcul et valeurs (ex. « age → 0 – 14 ans, 15 – 24 ans… »), ✏️ modifier, ✕ supprimer
     function apercu(d) {
+      if (d.calcul === 'jours') return d.debut + ' → ' + d.source + ' : jours (time to do)';
       if (d.calcul === 'tranches' && Array.isArray(d.classes)) return d.source + ' → ' + d.classes.map(function (c) { return c[2]; }).join(', ');
       return d.source + ' → ' + ((DemoSpec.DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase();
     }
@@ -235,7 +257,7 @@
             + '">✏️</button>'
           + '<button type="button" class="tuile-ico der-x" data-der="' + i + '" title="Supprimer" aria-label="Supprimer la colonne dérivée '
             + esc(d.nom) + '">✕</button></li>';
-      }).join('') : '<li class="outil-vide">Aucune colonne dérivée. « + Ajouter » en crée une (tranches, année, continent…).</li>';
+      }).join('') : '<li class="outil-vide">Aucune colonne dérivée. « + Ajouter » en crée une (tranches, année, continent, time to do…).</li>';
     }
     $('listeDerivees').addEventListener('click', function (e) {
       var m = e.target.closest('[data-der-mod]'); if (m) { ouvrirDerivee(+m.dataset.derMod); return; }

@@ -249,6 +249,7 @@
         ecrire: function (k) { $('kSuffixe').value = k.suffixe ? k.suffixe.replace(/^ /, '') : ''; } },
       Object.assign(choix('kFormat', 'format'), { multi: true }),
       choix('kPosLibelle', 'positionLibelle'),   // libellé au-dessus / en dessous du chiffre (toute la tuile)
+      texte('kSousTexte', 'sousTexte'),   // texte sous le chiffre : {mediane}, {n}… recalculés (DemoSpec.versConfig)
       { id: 'kTendance', cle: 'tendance',   // mini-courbe sous le chiffre : une valeur par clé de la colonne (des dates : ordre chronologique)
         lire: function (k) { if ($('kTendance').value && !k.mesures && !k.dimension) { k.tendance = { dimension: { champ: $('kTendance').value } };
           if ($('kTendCumul').checked) k.tendance.cumul = true;
