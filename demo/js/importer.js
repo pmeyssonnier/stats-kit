@@ -162,7 +162,7 @@
           if ((g.n || 0) > nImport) ctx.retenir('nImport', nImport = g.n);
           var okDer = Array.isArray(c.derivees) && DemoDerivees.derivationsValides(c.derivees, jeu.colonnes)
             && Array.isArray(c.retirees) && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0
-              && !c.derivees.some(function (d) { return d.source === x; }); });
+              && !c.derivees.some(function (d) { return d.source === x || d.debut === x; }); });
           if (okDer) { jeu.derivees = c.derivees; jeu.retirees = c.retirees; }
           ctx.appliquerDerivees(jeu);
           var ok = okDer && Array.isArray(c.tuiles) && c.tuiles.every(function (t) { return ctx.tuileGardeeValide(t, jeu); })

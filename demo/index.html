@@ -312,7 +312,8 @@
   <form method="dialog">
     <h2 id="derTitre">Créer une colonne dérivée</h2>
     <p id="derAide">Une nouvelle colonne calculée sur chaque ligne : l’année ou le trimestre d’une date (« 2025-03 »), des tranches d’une
-      colonne de nombres (âges : « 0 – 14 ans », « 15 – 24 ans »…), ou le nom, le sous-continent et le continent d’un code pays (« BEL »).
+      colonne de nombres (âges : « 0 – 14 ans », « 15 – 24 ans »…), le nom, le sous-continent et le continent d’un code pays (« BEL »),
+      ou les jours entre deux dates (time to do : début de la période → date de réalisation).
       Elle sert ensuite dans les tuiles (graphiques et KPI), les sélecteurs et les hiérarchies, et elle est gardée avec la configuration.</p>
     <div class="champs der-champs">
       <label>À partir de <select id="derSource"></select></label>
@@ -320,6 +321,9 @@
       <div id="derTranches" class="der-tranches" hidden>
         <label>Bornes (début de chaque tranche, sauf la première) <input id="derBornes" type="text" autocomplete="off" spellcheck="false" placeholder="15 ; 25 ; 35 ; 45"></label>
         <label>Unité (facultatif) <input id="derUnite" type="text" autocomplete="off" maxlength="20" placeholder="ans"></label>
+      </div>
+      <div id="derJours" class="der-tranches" hidden>
+        <label>Date de début (les jours sont comptés depuis cette date) <select id="derDebut"></select></label>
       </div>
       <label>Nom de la colonne <input id="derNom" type="text" autocomplete="off" spellcheck="false" maxlength="40"></label>
     </div>
@@ -407,7 +411,7 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=6464b06af3"></script>
 <script src="js/pays.js?v=d508b5916e"></script>
-<script src="js/spec.js?v=ac284009bd"></script>
+<script src="js/spec.js?v=3aaff7e12e"></script>
 <script src="js/auto.js?v=e198048376"></script>
 <script src="js/io.js?v=154a2ef75f"></script>
 <script src="js/tableau.js?v=5d8050bd5e"></script>
@@ -418,15 +422,15 @@
 <script src="js/form-detail.js?v=861505197b"></script>
 <script src="js/formulaire.js?v=2af171c100"></script>
 <script src="js/selecteurs.js?v=ceffe5bdc8"></script>
-<script src="js/dictionnaire.js?v=5ff4db1ebf"></script>
-<script src="js/colonnes.js?v=a0aa80a18f"></script>
-<script src="js/qualite.js?v=ce2ee8a885"></script>
+<script src="js/dictionnaire.js?v=3de8688293"></script>
+<script src="js/colonnes.js?v=310b2a2fac"></script>
+<script src="js/qualite.js?v=2bf8119858"></script>
 <script src="js/stockage.js?v=15e563e729"></script>
-<script src="js/derivees.js?v=2c9a08f54c"></script>
-<script src="js/importer.js?v=99e5deef17"></script>
+<script src="js/derivees.js?v=f05689493f"></script>
+<script src="js/importer.js?v=87c5dcde8c"></script>
 <script src="js/tuiles.js?v=0940379fbe"></script>
 <script src="js/onglet-tableau.js?v=95514f246f"></script>
 <script src="js/donnees-demo.js?v=fdb12d3c6c"></script>
-<script src="js/app.js?v=143fa6fba1"></script>
+<script src="js/app.js?v=2db9cfb14f"></script>
 </body>
 </html>

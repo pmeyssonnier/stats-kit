@@ -69,7 +69,7 @@
     var okDer = c && (c.derivees == null || (Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)))
       && (c.retirees == null || (Array.isArray(c.retirees)
         && c.retirees.every(function (x) { return jeu.colonnes.indexOf(x) >= 0 && !(c.derivees || o.derivees)
-          .some(function (d) { return d.source === x; }); })));
+          .some(function (d) { return d.source === x || d.debut === x; }); })));
     jeu.derivees = okDer && c.derivees ? c.derivees : o.derivees; jeu.retirees = okDer && c.retirees ? c.retirees : o.retirees; appliquerDerivees(jeu);
     var ok = okDer && Array.isArray(c.tuiles)
       && c.tuiles.every(function (t) { return tuileGardeeValide(t, jeu); })

@@ -60,7 +60,10 @@
  *   comme date ;
  *   'tranches' (groupes d'une colonne de nombres : classes: [[min, max|null, libellé], …], comme une dimension ; la colonne prend le
  *   libellé de la tranche, et les tranches gardent leur ordre partout) ;
- *   'pays', 'sous_continent', 'continent' (d'après un code pays ISO3 ou ISO2, ou un nom de pays : js/pays.js, DemoPays).
+ *   'pays', 'sous_continent', 'continent' (d'après un code pays ISO3 ou ISO2, ou un nom de pays : js/pays.js, DemoPays) ;
+ *   'jours' (« time to do » : nombre de jours entre la date de la colonne debut et celle de la source, sur la même ligne, ex.
+ *   { nom: 'time_to_do', source: 'date_statut', calcul: 'jours', debut: 'periode_debut' } ; 0 = le jour même ; des dates au jour
+ *   près — « 2025-03-15 », « 15/03/2025 », une date Excel — pas un mois ni une année ; fin avant le début → cellule vide).
  *   Valeur illisible → cellule vide.
  * Dictionnaire du jeu (« champs », une entrée par colonne, réglée UNE fois pour toutes les tuiles, les sélecteurs et le tableau) :
  *   { colonne: { nom?: 'Nationalité' (nom affiché au lieu de la colonne), libelles?: { valeur: libellé }, couleurs?: { valeur: couleur },
@@ -569,7 +572,8 @@
   }
 
   // ── Colonnes dérivées ──────────────────────────────────────────────────────
-  // famille : 'date' (colonne de dates ou de mois), 'nombre' (tranches d'une colonne de nombres), 'pays' (code ou nom de pays)
+  // famille : 'date' (colonne de dates ou de mois), 'nombre' (tranches d'une colonne de nombres), 'pays' (code ou nom de pays),
+  //   'jours' (écart en jours entre deux colonnes de dates au jour près : la source, la fin, et la colonne debut)
   var DERIVATIONS = {
     annee: { libelle: 'Année (2025)', nom: 'annee', famille: 'date' },
     trimestre: { libelle: 'Trimestre (2025 T1)', nom: 'trimestre', famille: 'date' },
@@ -579,6 +583,7 @@
     pays: { libelle: 'Nom du pays (BEL → Belgique)', nom: 'pays_nom', famille: 'pays' },
     sous_continent: { libelle: 'Sous-continent (Europe de l’Ouest, Proche-Orient…)', nom: 'sous_continent', famille: 'pays' },
     continent: { libelle: 'Continent (Europe, Asie…)', nom: 'continent', famille: 'pays' },
+    jours: { libelle: 'Jours depuis une autre date (time to do : début → réalisation)', nom: 'time_to_do', famille: 'jours' },
   };
   // Tranche d'un nombre (même règle que StatsKit : tranches contiguës ; une valeur entre la fin d'une tranche et le début de la
   // suivante va dans la première ; égale au début de la suivante, dans la suivante) → son libellé, '' si hors tranches ou illisible.
@@ -610,9 +615,22 @@
     else return null;
     return m >= 1 && m <= 12 ? { a: +x[1], m: m } : null;
   }
+  // Date au jour près → millisecondes UTC à minuit (StatsKit.lireDate) ; null pour un mois (« 2025-03 »), une année ou une valeur illisible.
+  function jourDe(v) {
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1000 && v <= 9999) return null;
+    if (typeof v === 'string' && /^\s*\d{4}(?:[-/.]\d{1,2})?\s*$/.test(v)) return null;
+    var x = root.StatsKit ? root.StatsKit.lireDate(v) : null; return x ? x.getTime() : null;
+  }
+  // Jours entre deux dates (0 = le même jour) ; '' si l'une est illisible ou si la fin précède le début.
+  function ecartJours(debut, fin) {
+    var a = jourDe(debut), b = jourDe(fin);
+    return a == null || b == null || b < a ? '' : Math.round((b - a) / 864e5);
+  }
   // Valeur dérivée d'une cellule ('' si la cellule ne donne pas cette information : « 2025 » n'a pas de trimestre).
-  function deriver(calcul, v, d) {
+  // r : la ligne entière (calcul 'jours' : la date de début est lue dans sa colonne d.debut).
+  function deriver(calcul, v, d, r) {
     if (calcul === 'tranches') return tranche(v, d && d.classes);
+    if (calcul === 'jours') return d && r ? ecartJours(r[d.debut], v) : jourDe(v) != null ? 0 : '';
     if (calcul === 'pays' || calcul === 'sous_continent' || calcul === 'continent') {
       var pa = root.DemoPays ? root.DemoPays.chercher(v) : null;
       return !pa ? '' : calcul === 'pays' ? pa.nom : calcul === 'continent' ? pa.continent : pa.sousContinent;
@@ -636,9 +654,15 @@
     else if (cols && cols.indexOf(d.source) < 0) e.push('Colonne dérivée : la colonne source « ' + d.source + ' » n’existe pas.');
     if (!propre(DERIVATIONS, d.calcul)) e.push('Colonne dérivée : calcul inconnu (' + Object.keys(DERIVATIONS).join(', ') + ').');
     else if (d.calcul === 'tranches') erreursClasses(d.classes, 'Colonne dérivée (tranches)', e);
+    else if (d.calcul === 'jours') {
+      if (!texte(d.debut)) e.push('Colonne dérivée (jours) : la colonne de la date de début (debut) manque.');
+      else if (d.debut === d.source) e.push('Colonne dérivée (jours) : la date de début doit être une autre colonne que la source.');
+      else if (cols && cols.indexOf(d.debut) < 0) e.push('Colonne dérivée (jours) : la colonne de début « ' + d.debut + ' » n’existe pas.');
+    }
     return e;
   }
   function resumeDerivee(d) {
+    if (d.calcul === 'jours') return d.nom + ' = jours de « ' + d.debut + ' » à « ' + d.source + ' »';
     return d.nom + ' = ' + ((DERIVATIONS[d.calcul] || {}).libelle || d.calcul).replace(/ \(.*\)$/, '').toLowerCase() + ' de « ' + d.source + ' »'
       + (d.calcul === 'tranches' && Array.isArray(d.classes) ? ' (' + d.classes.length + ' tranches)' : '');
   }
@@ -669,7 +693,7 @@
 
   root.DemoSpec = { entreeChamp: entreeChamp, champsDuJeu: champsDuJeu, avecChamps: avecChamps, libelleValeur: libelleValeur, nomColonne: nomColonne,
     erreursChamps: erreursChamps, resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche,
-      nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee,
+      jourDe: jourDe, nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee,
         resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig,
           lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur,
             format: format, fond: fond };

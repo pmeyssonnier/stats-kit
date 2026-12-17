@@ -118,6 +118,19 @@ A(S.deriver('annee', '2025-05') === 2025 && S.deriver('trimestre', '2025-05') ==
   'deriver : année, trimestre, semestre, mois d’un mois « 2025-05 »');
 A(S.deriver('semestre', '2025 T3') === '2025 S2' && S.deriver('trimestre', 2025) === '' && S.deriver('annee', '') === '',
   'deriver : semestre d’un trimestre ; information absente → vide');
+const ttd = { nom: 'time_to_do', source: 'date_statut', calcul: 'jours', debut: 'periode_debut' };
+A(S.deriver('jours', '15/03/2026', ttd, { periode_debut: '2026-03-01' }) === 14 && S.deriver('jours', '2026-03-01', ttd, { periode_debut: '01/03/2026' }) === 0
+  && S.deriver('jours', 46100, ttd, { periode_debut: '2026-01-01' }) === 77,
+  'deriver jours (time to do) : 14 jours, 0 le même jour, date Excel (numéro de série) lue');
+A(S.deriver('jours', '2026-02-15', ttd, { periode_debut: '2026-03-01' }) === '' && S.deriver('jours', '2026-03', ttd, { periode_debut: '2026-03-01' }) === ''
+  && S.deriver('jours', '', ttd, { periode_debut: '2026-03-01' }) === '' && S.deriver('jours', '2026-03-05', ttd, { periode_debut: '' }) === '',
+  'deriver jours : fin avant le début, un mois (pas un jour), une date vide → cellule vide');
+A(S.erreursDerivee(ttd, ['date_statut', 'periode_debut']).length === 0
+  && S.erreursDerivee(Object.assign({}, ttd, { debut: undefined }), ['date_statut']).length === 1
+  && S.erreursDerivee(Object.assign({}, ttd, { debut: 'date_statut' }), ['date_statut']).length === 1
+  && S.erreursDerivee(ttd, ['date_statut']).length === 1
+  && S.resumeDerivee(ttd) === 'time_to_do = jours de « periode_debut » à « date_statut »',
+  'colonne dérivée jours : début obligatoire, autre que la source, existant ; résumé');
 A(S.erreursDerivee({ nom: 'annee', source: 'mois', calcul: 'annee' }, cols).length === 0, 'colonne dérivée valide');
 A(S.erreursDerivee({ nom: 'ca', source: 'mois', calcul: 'annee' }, cols).length === 1
   && S.erreursDerivee({ nom: 'x', source: 'date', calcul: 'annee' }, cols).length === 1

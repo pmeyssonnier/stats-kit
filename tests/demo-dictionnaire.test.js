@@ -1,7 +1,9 @@
 /*
  * tests/demo-dictionnaire.test.js — démonstration de StatsKit : dictionnaire du jeu et détection automatique :
  * bandeau de propositions (sous-continent, continent, hiérarchie), « Appliquer », « Annuler », « Ne plus proposer » ;
- * fenêtre « Libellés et couleurs » (nom, libellé, ordre) suivie par les tuiles ; tranches dérivées ; export Excel (lignes « champ »).
+ * fenêtre « Libellés et couleurs » (nom, libellé, ordre) suivie par les tuiles ; tranches dérivées ; export Excel (lignes « champ ») ;
+ * time to do (export d'enquête fictif : periode_debut, date_statut, realise) : proposition (colonne, tuile KPI, histogramme), valeurs
+ * affichées, « Annuler », création à la main (calcul « Jours depuis une autre date »), colonne de début protégée.
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-dictionnaire.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
@@ -152,5 +154,48 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
     'jeu D : colonne « sous_continent » déduite, rien à proposer ; codes ISO3 → « Remplir avec les noms des pays » (BEL → Belgique) → '
       + JSON.stringify({ dD, dP, dL }));
   A(await p.evaluate(() => !window.Demo.courant().champs.iso3), 'Échap : fenêtre fermée sans rien enregistrer');
+
+  // ── Time to do : export d'enquête fictif (une ligne par ménage) ──
+  // 40 ménages ; 32 réalisés, du 5 au 24 janvier (0 à 19 jours après le début du 5 janvier) → délai moyen 10 j ; 8 non réalisés sans date
+  const csvTtd = 'enquete;periode_debut;periode_fin;menage;statut;realise;date_statut\n' + Array.from({ length: 40 }, (_, i) =>
+    ['LFS', '05/01/2026', '01/02/2026', 'M' + (100 + i), i % 5 ? 'Réalisé' : 'Refus', i % 5 ? 1 : 0,
+      i % 5 ? String(5 + i % 20).padStart(2, '0') + '/01/2026' : ''].join(';')).join('\n');
+  await p.setInputFiles('#fichier', { name: 'enquete.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + csvTtd) });
+  await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
+  const tP = await p.evaluate(() => Array.from(document.querySelectorAll('#propListe li')).map(li => li.textContent.trim()).filter(t => /Time to do/.test(t)));
+  A(tP.length === 1 && tP[0].indexOf('« time_to_do » (jours de « periode_debut » à « date_statut »)') > 0 && /« realise » = 1/.test(tP[0]),
+    'time to do : proposé d’après periode_debut et date_statut, filtré sur realise = 1 → ' + JSON.stringify(tP));
+  await p.click('#tGraphes'); await p.click('#propositions summary');
+  await p.evaluate(() => document.querySelectorAll('#propListe input').forEach(i => { i.checked = /^ttd:/.test(i.value); }));
+  await p.click('#propOk');
+  await p.waitForFunction(() => Array.from(document.querySelectorAll('#grille .carte')).some(c => /répartition des délais/.test(c.textContent)
+    && c.querySelector('svg')) && Array.from(document.querySelectorAll('#grille .carte-kpi')).some(c => /Time to do/.test(c.textContent)));
+  const tA = await p.evaluate(() => { const j = window.Demo.courant(), k = Array.from(document.querySelectorAll('#grille .carte-kpi'))
+    .find(c => /Time to do/.test(c.textContent));
+  return { v: j.lignes.slice(0, 6).map(r => r.time_to_do), kpi: k ? k.textContent.replace(/\s+/g, ' ') : '',
+    histo: Array.from(document.querySelectorAll('#grille .carte')).some(c => /répartition des délais/.test(c.textContent) && c.querySelector('svg')),
+    filtres: j.tuiles.filter(t => /Time to do/.test(t.titre)).map(t => t.filtre && t.filtre.champ + '=' + t.filtre.valeur) }; });
+  A(tA.v.join() === ',1,2,3,4,' && /10,0 j\s*Délai moyen\s*10,0 j\s*Délai médian/.test(tA.kpi) && tA.histo
+    && tA.filtres.join() === 'realise=1,realise=1',
+    'time to do appliqué : jours par ménage (vide si non daté), KPI moyen et médian 10,0 j sur les réalisés, histogramme dessiné → ' + JSON.stringify(tA));
+  await p.click('#message button');
+  await p.waitForFunction(() => !window.Demo.courant().colonnes.includes('time_to_do'));
+  A(await p.evaluate(() => !window.Demo.courant().tuiles.some(t => /Time to do/.test(t.titre || ''))), '« Annuler » : colonne et tuiles du time to do retirées');
+  // À la main : onglet Tableau › Colonnes dérivées › « + Ajouter », source date_statut, calcul « Jours depuis… », début proposé
+  await outil(p, 'derivees'); await p.click('#btnDerivee');
+  await p.selectOption('#derSource', 'date_statut'); await p.selectOption('#derCalcul', 'jours');
+  const tM = await p.evaluate(() => ({ deb: document.getElementById('derDebut').value, vu: !document.getElementById('derJours').hidden,
+    nom: document.getElementById('derNom').value, etat: document.getElementById('derEtat').textContent,
+    debuts: Array.from(document.getElementById('derDebut').options).map(o => o.value) }));
+  A(tM.vu && tM.deb === 'periode_debut' && tM.debuts.join() === 'periode_debut,periode_fin' && tM.nom === 'time_to_do'
+    && /05\/01\/2026 → 06\/01\/2026 → 1 j/.test(tM.etat) && /8 ligne\(s\) sans valeur lisible ou terminée\(s\) avant le début/.test(tM.etat),
+  'création à la main : date de début proposée (periode_debut), aperçu « début → fin → jours », lignes sans date comptées → ' + JSON.stringify(tM));
+  await p.click('#derOk');
+  await p.waitForFunction(() => window.Demo.courant().colonnes.includes('time_to_do'));
+  await outil(p, 'colonnes'); await p.click('#btnColonnes');
+  const tC = await p.evaluate(() => { const li = document.querySelector('#colListe li[data-col="periode_debut"]');
+    return li ? (li.querySelector('input').disabled ? 'bloquée · ' : '') + li.textContent.replace(/\s+/g, ' ') : ''; });
+  await p.keyboard.press('Escape');
+  A(/^bloquée · .*Utilisée par colonne dérivée « time_to_do »/.test(tC), 'la colonne de début (periode_debut) sert à « time_to_do » : elle ne peut pas être retirée → ' + tC);
   await fin();
 })();

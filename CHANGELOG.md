@@ -6,6 +6,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Démo : time to do** (jours entre le début de la période et la réalisation). Nouveau calcul de colonne dérivée « Jours depuis
+  une autre date » : la date de début est lue dans une autre colonne de la même ligne (`{ nom: 'time_to_do', source: 'date_statut',
+  calcul: 'jours', debut: 'periode_debut' }`) ; 0 le même jour, cellule vide si une date manque ou si la fin précède le début.
+  À l'import d'un export d'enquête Statbel (`periode_debut`, `date_statut`, `realise`), le bandeau propose la colonne, une tuile
+  KPI « ⏱️ Time to do » (délai moyen et médian) et un histogramme des délais par semaine, filtrés sur `realise` = 1. La colonne de
+  début est protégée comme une source (retrait, configuration gardée, réimport). Onglet Qualité : dates illisibles ou fin avant
+  le début signalées.
 - **Démo : plein écran d'une tuile** (menu ⋯ › « ⛶ Plein écran », sur ordinateur comme sur téléphone) : le graphique est
   redessiné sur toute la fenêtre, avec son titre, sa note de filtre et son bouton d'image. Une carte ou un nuage plus haut que
   la fenêtre est rétréci pour tenir sans défiler ; il est redessiné quand on tourne le téléphone. Infobulles et clics restent

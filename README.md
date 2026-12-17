@@ -546,7 +546,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - **Colonnes dérivées** (onglet Tableau › Colonnes dérivées, « + Ajouter », ✏️ pour modifier) : année, trimestre (« 2025 T1 »), semestre ou numéro du mois
   calculés d'après une colonne de dates ou de mois (« 2025-03 », « 15/03/2025 », « 2025 T1 »…) ; **tranches** d'une colonne de
   nombres (bornes « 15 ; 25 ; 35 », unité « ans » : « 0 – 14 ans » … « 75 ans et + », bornes d'âge proposées) ; **pays**,
-  **sous-continent** ou **continent** d'après un code ISO3 / ISO2 ou un nom de pays. Avec aperçu. La colonne sert
+  **sous-continent** ou **continent** d'après un code ISO3 / ISO2 ou un nom de pays ; **jours depuis une autre date** (« time to do » :
+  jours entre la date de début, prise dans une autre colonne de la même ligne, et la date de la source ; 0 le même jour ; vide si
+  une date manque ou si la fin précède le début ; dates au jour près, une date Excel comprise). Avec aperçu. La colonne sert
   ensuite comme les autres (tuiles, sélecteurs), ses valeurs dans leur ordre naturel (tranches, sous-continents) ; elle est gardée avec la configuration et exportée dans la feuille
   `configuration` (ligne `colonne`), puis recalculée au réimport. ✕ la retire, sauf si une tuile ou un sélecteur s'en sert.
 - **Dictionnaire du jeu** (onglet Tableau › Libellés et couleurs, une pastille par colonne) : pour une colonne, un nom affiché (« Sexe »), un libellé
@@ -559,7 +561,10 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   (ou `libelles` / `couleurs` à part) ; les tuiles ne citent plus que la colonne : `dimension: { champ: 'sexe' }`.
 - **Détection automatique** : un bandeau « 💡 N réglages proposés » liste ce qui manque au jeu, d'après ses colonnes : noms des
   pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
-  libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge. À accepter tous ou au choix (« Appliquer », puis
+  libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge, et le **time to do** d'un export d'enquête (colonnes
+  `periode_debut` et `date_statut`, ou une date de début et une de réalisation semblables) : colonne `time_to_do`, tuile KPI
+  « ⏱️ Time to do » (délai moyen et médian, en jours) et histogramme des délais par semaine, limités aux lignes `realise` = 1
+  quand cette colonne existe. À accepter tous ou au choix (« Appliquer », puis
   « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
 - **Colonnes du jeu** (onglet Tableau › Colonnes, « ☰ Choisir les colonnes… ») : décocher les colonnes inutiles pour les retirer du jeu (tableau,
   formulaires, sélecteurs, analyse, export) ; recherche, « Décocher les colonnes vides ». Une colonne utilisée par une tuile,
@@ -647,7 +652,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | Suite (`tests/`) | Contenu |
 |---|---|
 | `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types (table, tableau croisé, jauge compris), `compatible`, échappement |
-| `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées dont tranches et pays), conversion, dates, tuiles proposées, référentiel des pays, dictionnaire, propositions |
+| `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées dont tranches, pays et jours entre deux dates), conversion, dates, tuiles proposées, référentiel des pays, dictionnaire, propositions |
 | `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau (tri, `aria-sort`, focus) ; couleurs du JSON, usages d'une colonne, export CSV sans formule, colonnes « constructor » à l'import, codes pays UK / EL |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
@@ -660,7 +665,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
-| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
+| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI, histogramme, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |
