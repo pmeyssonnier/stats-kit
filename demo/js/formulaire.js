@@ -624,6 +624,8 @@
     // JSON de la fenêtre : une tuile valide, de l'objet du formulaire ouvert (un KPI reste un KPI, un graphique un graphique ;
     // pour changer d'objet, supprimer la tuile et en ajouter une autre).
     function erreursJson(t) {
+      // Colonnes du jeu de la page : une tuile qui lit un autre jeu (« jeu » dans le JSON) est vérifiée sur les colonnes de CE jeu
+      // (DemoSpec.erreurs les prend alors elle-même). Pas src() : le JSON modifié à la main peut avoir retiré ou changé « jeu ».
       var errs = DemoSpec.erreurs(t, ctx.courant().colonnes);
       if (!errs.length && genreDe(t) !== genreDlg) errs = [genreDlg === 'kpi'
         ? 'Ce formulaire est celui d’un indicateur : « type » doit rester « kpi ».' : 'Pour un indicateur (KPI), ajoutez une tuile « Indicateur ».'];
