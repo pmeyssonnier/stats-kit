@@ -95,6 +95,8 @@
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
+ *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque
+ *                colonne sur la diagonale ; dimension ou series (couleur, légende cliquable), etiquette, maxPoints (800 : échantillon au-delà)
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,

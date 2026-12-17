@@ -714,5 +714,35 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
   A(dz.sankey.svg && dz.sankey.aria === 0 && dz.sankey.sr > 0,
     'Sankey : nœuds sans aria-label (muets sous role="img"), valeurs dans la liste .sk-sr → ' + JSON.stringify(dz.sankey));
 
+  // Matrice de nuages : un nuage par paire (n × (n − 1) cases), histogramme sur la diagonale, légende qui filtre, valeur illisible
+  // écartée de ses seules paires, infobulles (point, intervalle), refus sous 2 variables, échantillon au-delà de maxPoints
+  const mat = await p.evaluate(() => {
+    const mk = () => { const d = document.createElement('div'); d.style.width = '700px'; document.body.appendChild(d); return d; };
+    const L = Array.from({ length: 30 }, (_, i) => ({ a: i, b: i % 7, c: 30 - i, g: ['u', 'v', 'w'][i % 3], n: 'p' + i }));
+    L[0].c = 'x';   // ligne 0 : pas de c → absente des 4 cases qui lisent c, présente dans a × b
+    let d = mk(); StatsKit.bloc(d, L, { type: 'matrice', titre: 'm', variables: [{ champ: 'a', libelle: 'Alpha' }, 'b', 'c'],
+      dimension: { champ: 'g' }, etiquette: { champ: 'n' } });
+    const r = { cercles: d.querySelectorAll('svg.sk-matrice circle').length, cases: d.querySelectorAll('.sk-mat-case').length,
+      boutons: d.querySelectorAll('.sk-legende .sk-serie').length, aria: d.querySelector('svg.sk-matrice').getAttribute('aria-label'),
+      tip: d.querySelector('circle[data-sk-tip]').getAttribute('data-sk-tip'),
+      hist: d.querySelector('.sk-bande[data-sk-tip]').getAttribute('data-sk-tip'), sr: d.querySelectorAll('.sk-sr li').length };
+    d.querySelector('[data-sk-serie="1"]').click(); r.filtre = d.querySelectorAll('svg.sk-matrice circle').length; d.remove();
+    // nuage coloré par une dimension, sans série : infobulle « nom / g : u / a / c », sans ligne « : u » en double
+    d = mk(); StatsKit.bloc(d, L.slice(1), { type: 'nuage', titre: 'n', x: { champ: 'a' }, y: { champ: 'c' }, dimension: { champ: 'g' }, etiquette: { champ: 'n' } });
+    r.nuage = d.querySelector('circle[data-sk-tip]').getAttribute('data-sk-tip'); d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'matrice', titre: 'm', variables: ['a'] }); r.refus = d.querySelector('.sk-erreur').textContent; d.remove();
+    d = mk(); StatsKit.bloc(d, L, { type: 'matrice', titre: 'm', variables: ['a', 'b'], maxPoints: 10 });
+    r.ech = { cercles: d.querySelectorAll('circle').length, note: d.querySelector('.sk-note').textContent }; d.remove();
+    return r;
+  });
+  A(mat.cases === 9 && mat.cercles === 6 * 30 - 4 && mat.boutons === 3 && mat.filtre === 6 * 10,
+    'matrice : 3 × 3 cases, 6 nuages (30 points ; ligne sans « c » absente des 4 cases qui la lisent), légende qui filtre (« v » : 10 points × 6) → ' + JSON.stringify(mat));
+  A(mat.aria === 'Matrice de nuages de points : Alpha, b, c' && /^p\d+\ng : [uvw]\n(Alpha|b|c) : [\d,]+\n(Alpha|b|c) : [\d,]+$/.test(mat.tip)
+    && /^Alpha : [\d,]+ – [\d,]+ : \d+\nu : \d+/.test(mat.hist) && mat.sr > 0,
+    'matrice : nom accessible, infobulle du point (nom, catégorie, x, y) et de l’intervalle (comptes par catégorie), alternative textuelle');
+  A(/de 2 à 8 colonnes/.test(mat.refus) && mat.ech.cercles === 20 && /10 points sur 30/.test(mat.ech.note),
+    'matrice : refus avec une seule variable ; échantillon de 10 points sur 30 (maxPoints), signalé');
+  A(/^p1\ng : v\na : 1\nc : 29$/.test(mat.nuage), 'nuage coloré sans série : infobulle sans ligne « : catégorie » en double → ' + JSON.stringify(mat.nuage));
+
   await fin();
 })();

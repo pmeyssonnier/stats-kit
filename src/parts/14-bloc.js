@@ -3,6 +3,11 @@
   // Dessin des types à préparation propre : x = { lignes, cf, C, o, filtrer, S (séries ou null) } → { items, html } ou { refus }.
   var DESSINS = {
     nuage: function (x) { return { items: [], html: htmlNuage(preparerNuage(x.lignes, x.cf, x.C, x.filtrer, x.S), x.o) }; },
+    matrice: function (x) {
+      var n = variablesMatrice(x.cf).length;
+      if (n < 2 || n > MATRICE_MAX) return { refus: x.C.T('matriceVariables', { n: n, max: MATRICE_MAX }) };
+      return { items: [], html: htmlMatrice(preparerMatrice(x.lignes, x.cf, x.C, x.filtrer, x.S), x.o) };
+    },
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
       var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);

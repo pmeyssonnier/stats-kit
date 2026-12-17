@@ -172,6 +172,39 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   const vide = await p.evaluate(() => [document.getElementById('fXLib').value, document.getElementById('fYLib').value]);
   await p.click('#fAnnuler'); await p.waitForTimeout(300);
   A(vide[0] === '' && vide[1] === '', 'formulaire bulles : autre colonne choisie → son titre repart du nom de la colonne → ' + JSON.stringify(vide));
+  // Matrice (jeu D) : colonnes cochées préremplies depuis la tuile ; une décochée → retirée, les autres gardent leur libellé ;
+  // nouvelle tuile : 4 premières colonnes numériques cochées ; moins de 2 → refus ; validation JSON
+  const kMx = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'matrice'));
+  await tuile(p, kMx, 'modifier'); await p.click('#tDonnees');
+  const mx0 = await p.evaluate(() => ({ coches: [...document.querySelectorAll('#fVars input:checked')].map(c => c.value),
+    vis: document.getElementById('fVars').offsetParent !== null, x: document.getElementById('fX').closest('label').offsetParent !== null,
+    dim: document.getElementById('lblDim').textContent }));
+  await p.uncheck('#fVars input[value="population_m"]'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const mx1 = await p.evaluate(k => { const t = window.Demo.courant().tuiles[k];
+    const c = [...document.querySelectorAll('#grille .carte')].find(x => x.querySelector('svg.sk-matrice'));
+    return { v: t.variables, cases: c.querySelectorAll('.sk-mat-case').length, dim: t.dimension.champ, filtre: !!t.filtre }; }, kMx);
+  A(mx0.vis && !mx0.x && mx0.dim === 'Couleur des points' && mx0.coches.sort().join() === 'esperance_vie,internet_pct,pib_hab,population_m'
+    && mx1.v.map(v => v.champ + '=' + v.libelle).join() === 'pib_hab=PIB / hab. (€),esperance_vie=Espérance de vie (ans),internet_pct=Internet (%)'
+    && mx1.cases === 9 && mx1.dim === 'continent' && mx1.filtre,
+    'formulaire matrice : colonnes cochées depuis la tuile ; population décochée → 3 × 3 cases ; ordre, libellés, couleur et filtre gardés → '
+      + JSON.stringify([mx0, mx1]));
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'matrice');
+  const mx2 = await p.evaluate(() => [...document.querySelectorAll('#fVars input:checked')].length);
+  for (const c of await p.$$('#fVars input:checked')) await c.uncheck();
+  await p.check('#fVars input[value="pib_hab"]'); await p.click('#fValider');
+  const mx3 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.check('#fVars input[value="esperance_vie"]'); await p.click('#fValider'); await p.waitForTimeout(400);
+  const mx4 = await p.evaluate(() => { const l = window.Demo.courant().tuiles; return l[l.length - 1]; });
+  A(mx2 === 4 && /cochez de 2 à 6/.test(mx3) && mx4.type === 'matrice' && mx4.large && mx4.titre === 'pib_hab × esperance_vie'
+    && mx4.variables.map(v => v.champ).join() === 'pib_hab,esperance_vie',
+    'formulaire matrice (ajout) : 4 colonnes cochées d’office ; une seule → refus ; deux → tuile « pib_hab × esperance_vie » → ' + JSON.stringify(mx4));
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  const vMx = await p.evaluate(() => [DemoSpec.erreurs({ type: 'matrice', variables: ['a'] }, ['a']),
+    DemoSpec.erreurs({ type: 'matrice', variables: ['a', { champ: 'a' }, { champ: 'z' }, {}] }, ['a']),
+    DemoSpec.erreurs({ type: 'matrice', variables: ['a', { champ: 'b', libelle: 'B' }] }, ['a', 'b'])]);
+  A(vMx[0].some(e => /de 2 à 6/.test(e)) && vMx[1].some(e => /deux fois/.test(e)) && vMx[1].some(e => /« z » absente/.test(e))
+    && vMx[1].some(e => /variable 4 n’a pas de colonne/.test(e)) && vMx[2].length === 0,
+    'validation JSON matrice : moins de 2 colonnes, doublon, colonne absente, variable sans champ → erreurs ; tuile correcte acceptée → ' + JSON.stringify(vMx));
   // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
   const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));
   await tuile(p, kM, 'modifier'); await p.click('#tDonnees');

@@ -128,9 +128,9 @@ const { ouvrirDemo } = require('./_demo');
       parNiveau: c[8].querySelectorAll('.sk-axes circle').length, legNiveau: [...c[8].querySelectorAll('.sk-legende .sk-serie')].map(b => b.textContent),
       attendus: new Set(D.filter(r => String(r.annee) === '2025').map(r => r.continent + '|' + r.niveau_revenu)).size };
   });
-  A(jd.n === 13 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
+  A(jd.n === 14 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
     && ['FIN', 'DNK', 'BOL', 'HND', 'GTM', 'NIC', 'ECU'].every(c => jd.codes.includes(c)),
-    'jeu D : 13 tuiles (dont table, tableau croisé, jauge, histogramme), ' + jd.nPays
+    'jeu D : 14 tuiles (dont table, tableau croisé, jauge, histogramme, matrice), ' + jd.nPays
       + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
   A(jd.pays === jd.nPays && !jd.hors && jd.capitales === jd.nPays, 'jeu D : carte du monde — chaque code ISO3 trouve son pays, une capitale placée par pays');
   A(jd.bulles === jd.nPays && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5,

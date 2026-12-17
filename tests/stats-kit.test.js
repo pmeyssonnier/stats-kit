@@ -216,10 +216,10 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
 // ── Registre des types (StatsKit.types) ──
 {
   const T = SK.types, noms = Object.keys(T),
-    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format'];
+    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format', 'matrice'];
   const FAMILLES = ['categories', 'axes', 'points', 'flux', 'grille', 'carte', 'temps', 'chiffres', 'tableau'];
-  A(noms.length === 21 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,bulles,heatmap,carte,gantt,kpi,jauge,table,croise',
-    'registre : les 21 types, dans l’ordre de présentation → ' + noms.join());
+  A(noms.length === 22 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,matrice,bulles,heatmap,carte,gantt,kpi,jauge,table,croise',
+    'registre : les 22 types, dans l’ordre de présentation → ' + noms.join());
   A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs)
     && T[k].champs.every(c => CHAMPS.includes(c))),
     'registre : chaque type a un libellé, une famille connue et des champs du vocabulaire');

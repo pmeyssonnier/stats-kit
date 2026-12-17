@@ -100,6 +100,18 @@
           if (v.serie) t.series = toutesSeries(v.serie);
           return '';
         } },
+      matrice: { points: true, reglages: ['variables'],   // un nuage par paire de colonnes cochées, histogramme sur la diagonale
+        dim: function (e) { return e.serie ? 'Catégorie (infobulle)' : 'Couleur des points'; },
+        lire: function (t, v) {
+          var vars = [].map.call(document.querySelectorAll('#fVars input:checked'), function (c) { return { champ: c.value }; });
+          if (vars.length < 2 || vars.length > 6) return 'Matrice : cochez de 2 à 6 colonnes numériques.';
+          t.variables = vars; t.large = true;
+          if (sansTitre(v)) t.titre = vars.map(function (c) { return c.champ; }).join(' × ');
+          if (v.dim) t.dimension = { champ: v.dim };
+          var pb = autreQue('Matrice', v); if (pb) return pb;
+          if (v.serie) t.series = toutesSeries(v.serie);
+          return '';
+        } },
       bulles: { colonnes: ['x', 'y', 'taille'], reglages: ['regrouper'],
         // surface = une 3ᵉ colonne (une bulle par ligne) ou la mesure (une bulle par catégorie de la dimension)
         dim: function (e) { return e.parLigne ? (e.serie ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par'; },
