@@ -54,7 +54,7 @@
   // tous (facultatif) : tous les jeux ; les tuiles des AUTRES tableaux de bord qui lisent ce jeu (t.jeu) comptent aussi.
   function usagesColonne(jeu, nom, libSel, tous) {
     var cite = function (o) { var trouve = false;
-      JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre') trouve = true; return v; }); return trouve; };
+      JSON.stringify(o, function (k, v) { if (v === nom && k !== 'libelle' && k !== 'titre' && k !== 'sousTitre' && !(k === 'valeur' && this && this.champ != null)) trouve = true; return v; }); return trouve; };
     var lib = function (t) { return (t.type === 'kpi' ? 'KPI « ' : 'tuile « ') + (t.titre || t.type) + ' »'; };
     return jeu.tuiles.filter(function (t) { return (t.jeu == null || t.jeu === jeu.id) && cite(t); }).map(lib)
       .concat((jeu.selecteurs || []).filter(cite).map(function (x) { return 'sélecteur « ' + (libSel ? libSel(x) : '') + ' »'; }))

@@ -17,7 +17,7 @@
 /* global StatsKit, DemoSpec, DemoPays, DemoDerivees */
 (function (root) {
   'use strict';
-  var $ = function (id) { return document.getElementById(id); }, esc = StatsKit ? StatsKit.esc : String;
+  var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
   var propre = function (o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); };
 
   // ── Propositions ───────────────────────────────────────────────────────────
@@ -232,8 +232,10 @@
     }
     function apercuCouleurs() {
       var l = Array.from($('chValeurs').children);
-      $('chApercu').innerHTML = l.map(function (li) { return '<i style="flex:' + (+li.dataset.n || 1)
-        + (li.dataset.coul ? ';background:' + li.dataset.coul : '') + '"></i>'; }).join('');
+      // Propriétés posées une à une (une couleur illisible est ignorée par le navigateur, rien n'entre dans du HTML)
+      $('chApercu').replaceChildren.apply($('chApercu'), l.map(function (li) {
+        var i = document.createElement('i'); i.style.flex = String(+li.dataset.n || 1); if (li.dataset.coul) i.style.background = li.dataset.coul; return i;
+      }));
       $('chApercu').hidden = !l.length;
     }
     $('chValeurs').addEventListener('input', function (e) {   // choisir une couleur l'impose

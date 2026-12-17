@@ -247,7 +247,10 @@
   function objet(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function texte(v) { return typeof v === 'string' && v.trim() !== ''; }
   function nombreOuNul(v) { return v == null || (typeof v === 'number' && isFinite(v)); }
-  var COULEUR = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([^()]*\)|var\(--[\w-]+\))$/i;
+  // Même règle que StatsKit (COULEUR_CSS, src/parts/02-utilitaires.js) : pas de « ; » ni de « : » dans rgb() / hsl(), mots-clés
+  // CSS (inherit…) refusés, var(--nom) avec une couleur de repli.
+  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|(?!(?:inherit|initial|unset|revert)\\b)[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
+  var COULEUR = new RegExp('^(?:' + COULEUR_SIMPLE + '|var\\(--[\\w-]+(?:\\s*,\\s*(?:' + COULEUR_SIMPLE + '))?\\s*\\))$', 'i');
   function couleur(v) { return typeof v === 'string' && COULEUR.test(v.trim()); }
 
   // Colonne citée mais absente du jeu de données (faute de frappe, tuile d'un autre fichier) : la tuile serait vide ou fausse.

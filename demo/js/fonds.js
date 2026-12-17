@@ -33,7 +33,7 @@
     if (charge(nom)) return Promise.resolve(fonds[nom]);
     if (enCours[nom]) return enCours[nom];
     var p = enCours[nom] = new Promise(function (ok, ko) {
-      var g = document.getElementById('srcFonds'), modele = g && g.content.querySelector('script[data-fond="' + nom + '"]');
+      var g = document.getElementById('srcFonds'), modele = g && g.content.querySelector('script[data-fond="' + CSS.escape(String(nom)) + '"]');
       if (!modele) { ko(new Error('fond de carte « ' + nom + ' » introuvable dans la page.')); return; }
       var s = document.createElement('script'); s.src = modele.getAttribute('src');
       s.onload = function () { if (charge(nom)) ok(fonds[nom]); else ko(new Error('fond de carte « ' + nom + ' » illisible.')); };
