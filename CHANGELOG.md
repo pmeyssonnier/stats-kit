@@ -21,6 +21,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo, « Annuler » d'une suppression de jeu** : cliqué deux fois de suite, il rétablissait le jeu deux fois (deux entrées du même
+  jeu dans la liste). Le bouton d'action d'un message ne s'exécute plus qu'une fois, et la restauration ne remet pas un jeu déjà
+  présent. Menus déroulants : un seul écouteur de clic sur la page pour tous les menus.
 - **Démo, référentiel des pays** : le Royaume-Uni et la Grèce avaient pour code ISO2 un texte `^GB$|^UK$` / `^GR$|^EL$` au lieu de
   `GB` / `GR` : « GB » et « GR » n'étaient pas reconnus (colonne dérivée pays, contrôle de qualité), et le code ISO2 rendu était
   ce texte. Codes ISO2 corrigés ; « UK » et « EL » (codes d'Eurostat) reconnus comme alias.

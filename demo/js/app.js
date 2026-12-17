@@ -38,7 +38,8 @@
   // Ancien format (liste « kpis » à part) : converti (DemoSpec.migrer, les KPI deviennent des tuiles en tête).
   var CLE_CONFIG = 'statskit-demo.config';
   // Tuile d'un autre jeu (t.jeu) : colonnes de ce jeu pour la validation (js/spec.js) ; undefined tant que les jeux importés ne
-  // sont pas rechargés (le jeu peut être l'un d'eux, js/importer.js), null s'il n'existe pas.
+  // sont pas rechargés (le jeu peut être l'un d'eux, js/importer.js), null s'il n'existe pas. Appelée avant que imp et jeux (déclarés
+  // plus bas) soient prêts, pendant la lecture des configurations gardées : « imp && … && jeux » rend alors undefined (non vérifié).
   DemoSpec.colonnesJeu = function (id) {
     var j = trouverJeu(id);
     return j ? j.colonnes : imp && imp.charges() && jeux ? null : undefined;
@@ -132,7 +133,10 @@
     var m = $('message'); m.textContent = txt || ''; m.className = 'message' + (genre ? ' ' + genre : ''); m.hidden = !txt;
     if (action) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'lien'; b.textContent = action.libelle;
-      b.addEventListener('click', function () { action.fn(); focusSiPerdu(); }); m.appendChild(document.createTextNode(' ')); m.appendChild(b);
+      // une seule fois : un 2ᵉ clic (double clic, clic répété avant que le message soit remplacé) ne refait pas l'action
+      var fait = false;
+      b.addEventListener('click', function () { if (fait) return; fait = true; b.disabled = true; action.fn(); focusSiPerdu(); });
+      m.appendChild(document.createTextNode(' ')); m.appendChild(b);
     }
   }
   // Focus perdu (l'élément qui l'avait a disparu : tuile supprimée, bouton « Annuler » remplacé par le message suivant) : il va
@@ -157,6 +161,11 @@
   // ── Menu ⋯ du jeu : Renommer, Supprimer, Rétablir les jeux de démonstration (flèches, Échap, clic à côté) ──
   // Menu déroulant (bouton aria-haspopup + liste role="menu") : flèches, Début / Fin, Échap (focus rendu au bouton), Tab, clic à côté.
   // avant() prépare les entrées à l'ouverture. Sert au menu ⋯ du jeu et au bouton « + Ajouter une tuile » (Indicateur ou Graphique).
+  // Clic à côté d'un menu ouvert : un seul écouteur sur la page pour tous les menus (MENUS), qui referme ceux dont le clic est sorti.
+  var MENUS = [];
+  document.addEventListener('click', function (e) {
+    MENUS.forEach(function (m) { if (!m.liste.hidden && !m.liste.contains(e.target) && !m.bouton.contains(e.target)) m.fermer(false); });
+  });
   function menuDeroulant(bouton, liste, avant) {
     function items() { return Array.prototype.filter.call(liste.querySelectorAll('[role="menuitem"]'), function (b) { return !b.hidden; }); }
     function ouvrir() {
@@ -185,7 +194,7 @@
     liste.addEventListener('focusout', function (e) {
       if (!liste.hidden && e.relatedTarget && !liste.contains(e.relatedTarget) && !bouton.contains(e.relatedTarget)) fermer(false);
     });
-    document.addEventListener('click', function (e) { if (!liste.hidden && !liste.contains(e.target) && !bouton.contains(e.target)) fermer(false); });
+    MENUS.push({ bouton: bouton, liste: liste, fermer: fermer });
     return { fermer: fermer };
   }
   function preparerMenuJeu() {
@@ -210,6 +219,7 @@
     jeux.splice(k, 1); if (!importe(jeu)) { masques.push(jeu); garderNomsMasques(); } else DemoStockage.oublier(jeu.id);
     choisir(jeux[Math.max(0, k - 1)]); $('selJeu').focus();
     message('Jeu « ' + jeu.nom + ' » supprimé.', 'ok', { libelle: 'Annuler', fn: function () {
+      if (jeux.indexOf(jeu) >= 0) return;   // déjà rétabli (ex. « Rétablir les jeux de démonstration » entre-temps)
       var m = masques.indexOf(jeu); if (m >= 0) masques.splice(m, 1);
       if (nomPris(jeu.nom, jeu)) jeu.nom = nomUnique(jeu.nom);
       jeux.splice(Math.min(k, jeux.length), 0, jeu); garderNomsMasques(); if (importe(jeu)) imp.garder(jeu, true);
@@ -279,7 +289,9 @@
     });
     return { texte: 'Chargement du fond de carte…' };
   }
-  var apis = [];   // tuiles dessinées, par position : { api, lignes, conf } (menu ⋯ › Données (CSV), js/tuiles.js)
+  // Tuiles dessinées, par position : { api, lignes, conf } (menu ⋯ › Données (CSV), js/tuiles.js). La liste est REMPLACÉE à chaque
+  // rendu : les modules la relisent par ctx.apis() à chaque usage, sans la garder dans une variable.
+  var apis = [];
   function rendu() {
     sel.viderCache();
     var page = sel.lignesPour(null), nf = page.length !== courant.lignes.length || sel.actifs().length;
@@ -511,5 +523,6 @@
   choisir(courant);
   jeuVoulu = voulu;   // un jeu importé voulu est choisi à son chargement, si l'on n'a pas choisi un autre jeu entre-temps
   window.Demo.charges = imp.recharger();   // promesse : nombre de jeux importés rechargés (tests)
+  // Après le premier rendu, exprès : ce message d'information remplace un éventuel message du rendu (moins utile au démarrage).
   if (ajoutsExemples.length) message('Nouvelles tuiles d’exemple ajoutées à vos tableaux de bord (jeu ' + ajoutsExemples.join(' ; jeu ') + ').', 'ok');
 })();
