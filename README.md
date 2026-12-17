@@ -257,7 +257,10 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
   dimension: { champ: 'region' } });
 // Matrice de nuages : un nuage par paire de colonnes (2 à 8), l'histogramme de chaque colonne sur la diagonale (empilé par catégorie).
 // Même couleur (dimension ou series), légende cliquable et etiquette que le nuage ; au-delà de maxPoints (800), échantillon signalé.
-// Graduations abrégées (150 k, 2 M) ; une ligne sans valeur lisible dans une colonne n'est absente que des cases de cette colonne.
+// Graduations abrégées (150 k, 2 M) ; une ligne sans valeur lisible dans une colonne compte dans les autres histogrammes et n'est
+// absente que des nuages qui lisent cette colonne. Infobulles des points écrites au survol (aucune limite de nombre) ; résumé pour
+// les lecteurs d'écran (chaque colonne : n, min, médiane, max ; chaque paire : corrélation) ; cases d'au moins 48 px : sur une tuile
+// étroite, la grille défile à l'horizontale (zone focusable, nommée).
 StatsKit.bloc('paires', lignes, { type: 'matrice', variables: [{ champ: 'pib_hab', libelle: 'PIB / hab.' }, 'esperance_vie', 'internet_pct'],
   dimension: { champ: 'continent' }, etiquette: { champ: 'pays' } });
 ```
@@ -477,7 +480,7 @@ StatsKit.indicateurs('kpis', lignes, [
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
 `cleUnique`, `doublons`, `sankeyMesure`, `negatif`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`, `ariaBulles`,
-`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `echantillon`,
+`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `echantillon`,
 `horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `ariaJauge`, `cible`, `jaugeBornes`,
@@ -667,7 +670,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles, refus, échantillon), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |

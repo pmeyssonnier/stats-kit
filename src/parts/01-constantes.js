@@ -51,6 +51,8 @@
     horsCarte: '{n} valeur(s) sans zone sur la carte : {liste}.',
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     ariaMatrice: 'Matrice de nuages de points : {vars}',
+    matriceResume: 'Résumé de la matrice ({n} lignes) :', matriceVariable: '{v} : {n} valeurs, de {min} à {max}, médiane {med}',
+    matricePaire: '{y} selon {x} : corrélation {r} ({n} paires)', matriceDefil: 'Matrice de nuages : faire défiler à l’horizontale',
     matriceVariables: 'Matrice : choisissez de 2 à {max} colonnes numériques (variables) ; {n} reçue(s).',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',

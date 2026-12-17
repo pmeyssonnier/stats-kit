@@ -724,13 +724,31 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       dimension: { champ: 'g' }, etiquette: { champ: 'n' } });
     const r = { cercles: d.querySelectorAll('svg.sk-matrice circle').length, cases: d.querySelectorAll('.sk-mat-case').length,
       boutons: d.querySelectorAll('.sk-legende .sk-serie').length, aria: d.querySelector('svg.sk-matrice').getAttribute('aria-label'),
-      tip: d.querySelector('circle[data-sk-tip]').getAttribute('data-sk-tip'),
+      tip: d.querySelector('svg.sk-matrice').skTipf(d.querySelector('circle[data-sk-tipf]')),
       hist: d.querySelector('.sk-bande[data-sk-tip]').getAttribute('data-sk-tip'), sr: d.querySelectorAll('.sk-sr li').length };
     d.querySelector('[data-sk-serie="1"]').click(); r.filtre = d.querySelectorAll('svg.sk-matrice circle').length; d.remove();
     // nuage coloré par une dimension, sans série : infobulle « nom / g : u / a / c », sans ligne « : u » en double
     d = mk(); StatsKit.bloc(d, L.slice(1), { type: 'nuage', titre: 'n', x: { champ: 'a' }, y: { champ: 'c' }, dimension: { champ: 'g' }, etiquette: { champ: 'n' } });
     r.nuage = d.querySelector('circle[data-sk-tip]').getAttribute('data-sk-tip'); d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'matrice', titre: 'm', variables: ['a'] }); r.refus = d.querySelector('.sk-erreur').textContent; d.remove();
+    // valeur manquante dans une seule colonne : comptée dans l'histogramme de l'autre (A = 1 deux fois)
+    d = mk(); StatsKit.bloc(d, [{ A: 1, B: 2 }, { A: 1, B: '' }], { type: 'matrice', titre: 'm', variables: ['A', 'B'] });
+    r.histoA = d.querySelector('.sk-bande[data-sk-tip]').getAttribute('data-sk-tip'); r.cerclesAB = d.querySelectorAll('circle').length; d.remove();
+    // 301 lignes × 6 colonnes : toutes les infobulles (au survol), résumé accessible (colonnes, corrélations)
+    const G = Array.from({ length: 301 }, (_, i) => ({ a: i, b: 2 * i, c: i % 11, d: i % 13, e: i % 5, f: 300 - i }));
+    d = mk(); StatsKit.bloc(d, G, { type: 'matrice', titre: 'm', variables: ['a', 'b', 'c', 'd', 'e', 'f'] });
+    const sv = d.querySelector('svg.sk-matrice'), cs = [...d.querySelectorAll('circle[data-sk-tipf]')];
+    r.g = { cercles: d.querySelectorAll('circle').length, tips: cs.filter(c => sv.skTipf(c)).length, dernier: sv.skTipf(cs[cs.length - 1]),
+      resume: [...d.querySelectorAll('.sk-sr-fixe li')].map(l => l.textContent) };
+    d.remove();
+    // tuile étroite (304 px) : cases d'au moins 48 px, la grille défile dans une fenêtre (région nommée, atteignable au clavier)
+    d = mk(); d.style.width = '304px'; StatsKit.bloc(d, G, { type: 'matrice', titre: 'm', variables: ['a', 'b', 'c', 'd', 'e', 'f'] });
+    const fen = d.querySelector('.sk-mat-fen'), s2 = d.querySelector('svg.sk-matrice');
+    const fins = [...s2.querySelectorAll('.sk-mat-case')].map(x => +x.getAttribute('x') + +x.getAttribute('width'));
+    r.etroit = { fen: !!fen, tab: fen && fen.tabIndex, nom: fen && fen.getAttribute('aria-label'), larg: fen && fen.clientWidth,
+      defile: fen && fen.scrollWidth > fen.clientWidth, vb: +s2.getAttribute('viewBox').split(' ')[2], fin: Math.max(...fins),
+      cases: Math.min(...[...s2.querySelectorAll('.sk-mat-case')].map(x => +x.getAttribute('width'))) };
+    d.style.width = '700px'; StatsKit.bloc(d, G, { type: 'matrice', titre: 'm', variables: ['a', 'b', 'c'] }); r.large = !d.querySelector('.sk-mat-fen'); d.remove();
     d = mk(); StatsKit.bloc(d, L, { type: 'matrice', titre: 'm', variables: ['a', 'b'], maxPoints: 10 });
     r.ech = { cercles: d.querySelectorAll('circle').length, note: d.querySelector('.sk-note').textContent }; d.remove();
     return r;
@@ -742,6 +760,17 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'matrice : nom accessible, infobulle du point (nom, catégorie, x, y) et de l’intervalle (comptes par catégorie), alternative textuelle');
   A(/de 2 à 8 colonnes/.test(mat.refus) && mat.ech.cercles === 20 && /10 points sur 30/.test(mat.ech.note),
     'matrice : refus avec une seule variable ; échantillon de 10 points sur 30 (maxPoints), signalé');
+  A(mat.histoA === 'A : 1 – 1,2 : 2' && mat.cerclesAB === 2,
+    'matrice : une ligne sans B compte dans l’histogramme de A (2 valeurs), mais pas dans les nuages A × B (1 point × 2 cases) → ' + JSON.stringify([mat.histoA, mat.cerclesAB]));
+  A(mat.g.cercles === 30 * 301 && mat.g.tips === mat.g.cercles && /^e : 0\nf : 0$/.test(mat.g.dernier)
+    && mat.g.resume.length === 6 + 15 && mat.g.resume[0] === 'a : 301 valeurs, de 0 à 300, médiane 150'
+    && mat.g.resume.includes('b selon a : corrélation 1,00 (301 paires)') && mat.g.resume.includes('f selon a : corrélation -1,00 (301 paires)'),
+    'matrice : 301 lignes × 6 colonnes → les 9 030 points ont leur infobulle (écrite au survol) ; résumé accessible (6 colonnes, 15 corrélations) → '
+      + JSON.stringify([mat.g.cercles, mat.g.tips, mat.g.dernier, mat.g.resume.slice(0, 2)]));
+  A(mat.etroit.fen && mat.etroit.tab === 0 && /défiler/.test(mat.etroit.nom) && mat.etroit.defile && mat.etroit.fin <= mat.etroit.vb
+    && mat.etroit.cases >= 48 && mat.large,
+    'matrice dans 304 px : cases ≥ 48 px, grille entière dans le SVG, défilement horizontal (région nommée, focusable) ; tuile large : pas de défilement → '
+      + JSON.stringify(mat.etroit));
   A(/^p1\ng : v\na : 1\nc : 29$/.test(mat.nuage), 'nuage coloré sans série : infobulle sans ligne « : catégorie » en double → ' + JSON.stringify(mat.nuage));
 
   await fin();

@@ -96,7 +96,8 @@
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque
- *                colonne sur la diagonale ; dimension ou series (couleur, légende cliquable), etiquette, maxPoints (800 : échantillon au-delà)
+ *                colonne sur la diagonale ; dimension ou series (couleur, légende cliquable), etiquette, maxPoints (800 : échantillon au-delà) ;
+ *                infobulles des points écrites au survol, résumé accessible, défilement horizontal sur tuile étroite
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
@@ -160,6 +161,8 @@
     horsCarte: '{n} valeur(s) sans zone sur la carte : {liste}.',
     ariaLignes: 'Courbes', ariaAires: 'Aires', ariaCombine: 'Barres et ligne', ariaNuage: 'Nuage de points',
     ariaMatrice: 'Matrice de nuages de points : {vars}',
+    matriceResume: 'Résumé de la matrice ({n} lignes) :', matriceVariable: '{v} : {n} valeurs, de {min} à {max}, médiane {med}',
+    matricePaire: '{y} selon {x} : corrélation {r} ({n} paires)', matriceDefil: 'Matrice de nuages : faire défiler à l’horizontale',
     matriceVariables: 'Matrice : choisissez de 2 à {max} colonnes numériques (variables) ; {n} reçue(s).',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',
@@ -1320,7 +1323,8 @@
     // Réutilise la préparation du nuage (groupes, couleurs, séries) : x = numéro de la ligne, d'où ses valeurs (null si illisible)
     var vals = [], gardees = (lignes || []).filter(function (r) {
       var v = lv.map(function (l) { return num(l(r)); });
-      if (v.filter(function (x) { return x != null; }).length < 2) return false;   // au moins une paire à placer
+      // une seule valeur lisible suffit pour l'histogramme de sa colonne ; chaque nuage n'en place que les lignes qui ont ses deux valeurs
+      if (!v.some(function (x) { return x != null; })) return false;
       vals.push(v); return true;
     }), rang = new Map(gardees.map(function (r, i) { return [r, i]; }));
     var base = Object.assign({}, cfg, { type: 'matrice', x: { champ: function (r) { return rang.get(r); } }, y: { champ: function () { return 0; } },
@@ -1343,25 +1347,51 @@
       });
       return bins;
     });
+    // résumé accessible (indépendant des infobulles) : chaque colonne (n, min, médiane, max), chaque paire (corrélation de Pearson)
+    var stats = vars.map(function (v, j) {
+      var l = pts.map(function (p) { return p.v[j]; }).filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
+      var m = l.length, med = m ? (m % 2 ? l[(m - 1) / 2] : (l[m / 2 - 1] + l[m / 2]) / 2) : null;
+      return { n: m, min: m ? l[0] : null, max: m ? l[m - 1] : null, med: med };
+    }), paires = [];
+    for (var a = 0; a < vars.length; a++) for (var b2 = a + 1; b2 < vars.length; b2++) paires.push(correlation(pts, a, b2));
     var total = pts.length, max = cfg.maxPoints || 800;
     if (total > max) { var pasE = total / max, ech = []; for (var i = 0; i < max; i++) ech.push(pts[Math.floor(i * pasE)]); pts = ech; }
-    return { vars: vars, points: pts, total: total, groupes: d.groupes, libDim: d.libDim, serie: d.serie, echelles: echelles, histos: histos };
+    return { vars: vars, points: pts, total: total, groupes: d.groupes, libDim: d.libDim, serie: d.serie, echelles: echelles, histos: histos,
+      stats: stats, paires: paires };
   }
+  // Corrélation de Pearson des colonnes a et b sur les points qui ont les deux valeurs (null : moins de 3 paires ou colonne constante)
+  function correlation(pts, a, b) {
+    var xs = [], ys = [];
+    pts.forEach(function (p) { if (p.v[a] != null && p.v[b] != null) { xs.push(p.v[a]); ys.push(p.v[b]); } });
+    var n = xs.length, mx = 0, my = 0, sxy = 0, sxx = 0, syy = 0, k;
+    if (n < 3) return { a: a, b: b, n: n, r: null };
+    for (k = 0; k < n; k++) { mx += xs[k]; my += ys[k]; } mx /= n; my /= n;
+    for (k = 0; k < n; k++) { var dx = xs[k] - mx, dy = ys[k] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+    return { a: a, b: b, n: n, r: sxx && syy ? sxy / Math.sqrt(sxx * syy) : null };
+  }
+  // → { html, tip(el) } : les infobulles des points sont écrites au survol (data-sk-tipf = « point,rangée,colonne »), quel que soit
+  // leur nombre ; au-dessous d'une largeur minimale de case, la grille défile à l'horizontale dans la tuile.
   function htmlMatrice(d, o) {
     var n = d.vars.length, pts = d.points;
-    if (!pts.length) return htmlVide(o);
-    var W = Math.max(240, Math.round(o.largeur || 520)), ecart = n > 4 ? 6 : 10;
+    if (!pts.length) return { html: htmlVide(o) };
+    var W = Math.max(240, Math.round(o.largeur || 520)), ecart = n > 4 ? 6 : 10, CMIN = 48;
     // graduations courtes : 150 k, 2 M (cases étroites)
     var fmt = function (v) { var a = Math.abs(v); return a >= 1e6 ? o.fmtNum(v / 1e6) + ' M' : a >= 1e4 ? o.fmtNum(v / 1e3) + ' k' : o.fmtNum(v); };
     var lgT = Math.max.apply(null, d.echelles.map(function (e) { return e ? Math.max.apply(null, e.ticks.map(function (t) { return fmt(t).length; })) : 1; }));
     var mG = 20 + 8 + lgT * 6.2, mD = 10, mH = 6, mB = 16 + 18;
-    var c = Math.max(40, (W - mG - mD - ecart * (n - 1)) / n), ch = o.hauteur ? Math.max(40, (o.hauteur - mH - mB - ecart * (n - 1)) / n)
-      : Math.min(c, 170);
+    // écran étroit : cases d'au moins CMIN px, la grille (plus large que la tuile) défile à l'horizontale
+    var c = (W - mG - mD - ecart * (n - 1)) / n, defile = c < CMIN;
+    if (defile) { c = CMIN; W = Math.ceil(mG + mD + n * c + ecart * (n - 1)); }
+    var ch = o.hauteur ? Math.max(CMIN, (o.hauteur - mH - mB - ecart * (n - 1)) / n) : Math.min(c, 170);
     var H = Math.round(mH + mB + n * ch + ecart * (n - 1));
     var X0 = function (j) { return mG + j * (c + ecart); }, Y0 = function (i) { return mH + i * (ch + ecart); };
     var coul = dico(), lib = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; lib[g.cle] = g.libelle; });
-    var rp = pts.length > 400 ? 1.6 : 2.3, tips = pts.length <= 300, s = '';
-    var entete = function (p) { return entetePoint(p, d, o, lib); };
+    var rp = pts.length > 400 ? 1.6 : 2.3, s = '';
+    var tip = function (el) {
+      var k = String(el.getAttribute('data-sk-tipf') || '').split(',').map(Number), p = pts[k[0]];
+      if (!p || !d.vars[k[1]] || !d.vars[k[2]]) return '';
+      return entetePoint(p, d, o, lib) + d.vars[k[2]].libelle + ' : ' + fmt(p.v[k[2]]) + '\n' + d.vars[k[1]].libelle + ' : ' + fmt(p.v[k[1]]);
+    };
     for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) {
       var x0 = X0(j), y0 = Y0(i), ex = d.echelles[j], ey = d.echelles[i];
       s += '<rect x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + c.toFixed(1) + '" height="' + ch.toFixed(1) + '" class="sk-mat-case"/>';
@@ -1389,11 +1419,10 @@
             + '" class="sk-bande"' + attrTip(tip) + '/>';
         });
       } else {
-        var lx = d.vars[j].libelle, ly = d.vars[i].libelle;
-        pts.forEach(function (p) {
+        pts.forEach(function (p, k) {
           var vx = p.v[j], vy = p.v[i]; if (vx == null || vy == null) return;
           s += '<circle cx="' + X(vx).toFixed(1) + '" cy="' + Y(vy).toFixed(1) + '" r="' + rp + '" fill="' + cssCouleur(coul[p.g])
-            + '" fill-opacity="0.7"' + (tips ? attrTip(entete(p) + lx + ' : ' + fmt(vx) + '\n' + ly + ' : ' + fmt(vy)) : '') + '/>';
+            + '" fill-opacity="0.7" data-sk-tipf="' + k + ',' + i + ',' + j + '"/>';
         });
       }
       // graduations : y à gauche de la 1ʳᵉ colonne (la diagonale garde l'échelle de sa rangée), x sous la dernière rangée
@@ -1417,10 +1446,19 @@
         + esc(couper(v.libelle, ch)) + '</text>';
     });
     var aria = o.T('ariaMatrice', { vars: d.vars.map(function (v) { return v.libelle; }).join(', ') });
-    return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
-      + svgRacine('sk-svg sk-matrice', W, H, false, aria) + s + '</svg>'
+    var svg = svgRacine('sk-svg sk-matrice', W, H, false, aria, defile ? ' width="' + W + '" height="' + H + '"' : '') + s + '</svg>';
+    // résumé pour les lecteurs d'écran (sk-sr-fixe : gardé par alternatives()), sur toutes les lignes, échantillon ou non
+    var fr = function (r) { return r == null ? '—' : o.fmtDec(r, 2); };
+    var resume = '<div class="sk-sr sk-sr-fixe"><p>' + esc(o.T('matriceResume', { n: o.fmtNum(d.total) })) + '</p><ul>'
+      + d.vars.map(function (v, j) { var st = d.stats[j]; return '<li>' + esc(o.T('matriceVariable', { v: v.libelle, n: o.fmtNum(st.n),
+        min: st.n ? o.fmtNum(st.min) : '—', max: st.n ? o.fmtNum(st.max) : '—', med: st.n ? o.fmtNum(st.med) : '—' })) + '</li>'; }).join('')
+      + d.paires.map(function (q) { return '<li>' + esc(o.T('matricePaire', { x: d.vars[q.a].libelle, y: d.vars[q.b].libelle, r: fr(q.r),
+        n: o.fmtNum(q.n) })) + '</li>'; }).join('') + '</ul></div>';
+    return { tip: tip, html: (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
+      + (defile ? '<div class="sk-mat-fen" tabindex="0" role="region" aria-label="' + esc(o.T('matriceDefil')) + '">' + svg + '</div>' : svg)
+      + resume
       + (d.total > pts.length ? '<p class="sk-note">' + esc(o.T('echantillon').replace('{n}', o.fmt(pts.length)).replace('{total}', o.fmt(d.total)))
-        + '</p>' : '');
+        + '</p>' : '') };
   }
   // ── Heatmap, bulles, carte ───────────────────────────────────────────────────────────────────────────────────────────
   // Échelle de couleur d'une valeur : intensité (opacité) de la couleur de base, de 0 au maximum ; valeurs de part et d'autre de 0
@@ -2227,7 +2265,8 @@
   // son nom).
   var ALT_MAX = 100;
   function alternatives(racine, C) {
-    [].forEach.call(racine.querySelectorAll('.sk-sr'), function (x) { x.remove(); });
+    // .sk-sr-fixe : résumé écrit par le dessin lui-même (matrice), gardé
+    [].forEach.call(racine.querySelectorAll('.sk-sr:not(.sk-sr-fixe)'), function (x) { x.remove(); });
     [].forEach.call(racine.querySelectorAll('svg[role="img"]'), function (svg) {
       if (svg.closest('.sk-donut, .sk-jauge')) return;
       var vus = new Set(), l = [];
@@ -2252,10 +2291,16 @@
     }
     return bulle;
   }
+  // Porteur d'une infobulle : data-sk-tip (texte écrit), ou data-sk-tipf (texte calculé au survol par la fonction skTipf de son SVG :
+  // matrice de nuages, des milliers de points sans texte dans la page).
   function porteur(cible) {
     if (!cible || !cible.closest || cible.closest('button')) return null;
-    var p = cible.closest('[data-sk-tip]');
-    return p && zones.some(function (z) { return z.isConnected && z.contains(p); }) ? p : null;
+    var p = cible.closest('[data-sk-tip], [data-sk-tipf]');
+    return p && zones.some(function (z) { return z.isConnected && z.contains(p); }) && texteBulle(p) ? p : null;
+  }
+  function texteBulle(p) {
+    if (p.hasAttribute('data-sk-tip')) return p.getAttribute('data-sk-tip');
+    var s = p.closest('svg'); return s && typeof s.skTipf === 'function' ? s.skTipf(p) : '';
   }
   function montrer(texte, x, y, annoncer) {
     var b = laBulle();
@@ -2273,19 +2318,19 @@
     doc.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'mouse') return;
       var p = porteur(e.target);
-      if (p) montrer(p.getAttribute('data-sk-tip'), e.clientX, e.clientY, false); else cacher();
+      if (p) montrer(texteBulle(p), e.clientX, e.clientY, false); else cacher();
     }, { passive: true });
     doc.addEventListener('pointerup', function (e) {
       if (e.pointerType === 'mouse') return;   // doigt / stylet : pas de survol → lecture au toucher
       var p = porteur(e.target);
       if (!p) { cacher(); return; }
-      montrer(p.getAttribute('data-sk-tip'), e.clientX, e.clientY, true);
+      montrer(texteBulle(p), e.clientX, e.clientY, true);
       clearTimeout(minuteur); minuteur = setTimeout(cacher, 4000);
     });
     doc.addEventListener('focusin', function (e) {
       var p = porteur(e.target);
       if (!p) return;   // un focus ailleurs (ex. celui qui suit un toucher) ne referme pas la bulle qu'on vient d'ouvrir
-      var r = p.getBoundingClientRect(); montrer(p.getAttribute('data-sk-tip'), r.left + Math.min(r.width, 40), r.top, true);
+      var r = p.getBoundingClientRect(); montrer(texteBulle(p), r.left + Math.min(r.width, 40), r.top, true);
     });
     ['scroll', 'resize'].forEach(function (ev) { root.addEventListener(ev, cacher, { passive: true }); });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') cacher(); });
@@ -2426,7 +2471,9 @@
     matrice: function (x) {
       var n = variablesMatrice(x.cf).length;
       if (n < 2 || n > MATRICE_MAX) return { refus: x.C.T('matriceVariables', { n: n, max: MATRICE_MAX }) };
-      return { items: [], html: htmlMatrice(preparerMatrice(x.lignes, x.cf, x.C, x.filtrer, x.S), x.o) };
+      var r = htmlMatrice(preparerMatrice(x.lignes, x.cf, x.C, x.filtrer, x.S), x.o);
+      // infobulles des points écrites au survol (infobulle : data-sk-tipf + fonction tipf du SVG)
+      return { items: [], html: r.html, apres: function (corps) { var s = corps.querySelector('svg.sk-matrice'); if (s && r.tip) s.skTipf = r.tip; } };
     },
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
@@ -2683,6 +2730,7 @@
         var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
         if (d.refus) { api.items = []; refus(d.refus); return; }
         api.items = d.items; corps.innerHTML = legende + d.html;
+        if (d.apres) d.apres(corps);
         // Gantt défilant : fenêtre placée d'abord sur aujourd'hui
         [].forEach.call(corps.querySelectorAll('.sk-gantt-fen[data-sk-debut]'), function (f) { f.scrollLeft = +f.getAttribute('data-sk-debut'); });
         return;

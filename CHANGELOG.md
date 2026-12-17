@@ -10,7 +10,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   colonnes numériques) : un nuage pour chaque paire de colonnes, et sur la diagonale l'histogramme de la colonne, empilé par
   catégorie. Comme le nuage : couleur par `dimension` ou `series`, légende cliquable qui filtre toutes les cases, `etiquette`
   dans l'infobulle des points. Au-delà de `maxPoints` (800), échantillon régulier signalé. Une ligne sans valeur lisible dans une
-  colonne n'est retirée que des cases de cette colonne. Moins de 2 ou plus de 8 colonnes : message à la place du graphique.
+  colonne compte dans les histogrammes des autres colonnes et n'est retirée que des nuages qui lisent cette colonne. Infobulles des
+  points écrites au survol, quel que soit leur nombre (attribut `data-sk-tipf`, texte calculé par le graphique). Pour les lecteurs
+  d'écran, un résumé : chaque colonne (nombre de valeurs, minimum, médiane, maximum) et chaque paire (corrélation de Pearson).
+  Cases d'au moins 48 px : sur une tuile étroite (téléphone), la grille défile à l'horizontale dans une zone focusable et nommée.
+  Moins de 2 ou plus de 8 colonnes : message à la place du graphique.
   Démo : exemple dans le jeu D (PIB, espérance de vie, internet, population par pays, couleur = continent) ; au formulaire, une
   case à cocher par colonne numérique (2 à 6) ; à la modification, les colonnes gardées conservent leur place et leur libellé.
 - **Démo : jeu F — suivi d'enquête (fictif)** : 120 ménages de trois enquêtes, avec les colonnes de la feuille « Détail ménages »
