@@ -289,7 +289,8 @@ de détail. Le mode « Catégories » reste le réglage par défaut.
 
 ```js
 // Heatmap : un tableau croisé coloré — lignes = dimension, colonnes = « colonnes » ; couleur = mesure (toute mesure,
-// moyenne comprise : rien ne s'additionne). Valeur écrite dans la case quand elle tient ; case sans ligne grise.
+// moyenne comprise : rien ne s'additionne). Valeur écrite dans la case quand elle tient, en blanc sur une case intense d'une
+// couleur foncée (en foncé sur une couleur claire : jaune…, comme encreSur) ; case sans ligne grise.
 StatsKit.bloc('heat', lignes, { type: 'heatmap', dimension: { champ: 'commune' }, colonnes: { champ: 'mois' },
   mesure: { type: 'moyenne', champ: 'chomage_pct' }, palette: 'chaude' });
 // Bulles : un nuage dont la SURFACE suit une 3ᵉ colonne (une bulle par ligne) ; etiquette = nom de chaque bulle (infobulle,
@@ -380,7 +381,7 @@ StatsKit.bloc('indemnite', lignes, { type: 'jauge', titre: 'Indemnité nette', m
   signale ; `totaux: false` retire le total. Clic sur une ligne → détail.
 - **Tableau croisé** : toute mesure (moyenne comprise) ; totaux de ligne, de colonne et général calculés chacun sur ses
   lignes (`totaux: false` pour les retirer) ; case sans ligne grisée ; `chaleur: true` colore les cases (légende de couleur,
-  `palette`). Clic sur une case ou un total → détail sur ses lignes.
+  `palette` ; texte des cases intenses en blanc, sauf sur une couleur claire). Clic sur une case ou un total → détail sur ses lignes.
 - **Jauge** : `min` (0 par défaut), `max` (100 pour une part, sinon la valeur arrondie au-dessus : 734 → 1 000), ou une
   mesure `max: { type, champ }` calculée sur les mêmes lignes (ex. le potentiel) ;
   `seuils: [{ valeur, couleur, libelle? }]` (la valeur prend la couleur de sa zone ; `{ pourcent: 80, couleur }` : à 80 % de
@@ -535,7 +536,8 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
 - **Onglet Tableau** : sous-onglets Données, Colonnes dérivées, Libellés et couleurs, Colonnes et Qualité (compteur sur chacun,
-  sous-onglet retenu). **Menu ⋯** de chaque tuile : plein écran, modifier, dupliquer, image PNG, données CSV, pleine / demi-largeur (pas sur téléphone, où
+  sous-onglet retenu). **Menu ⋯** de chaque tuile : plein écran, modifier, dupliquer, image PNG, données CSV (un texte qui commence par `=`, `+`, `-` ou `@` y est précédé d'une
+  apostrophe, pour qu'un tableur ne l'exécute pas comme formule), pleine / demi-largeur (pas sur téléphone, où
   la grille n'a qu'une colonne), supprimer. **Plein écran** redessine le graphique sur toute la fenêtre (une carte ou un nuage est
   rétréci pour tenir sans défiler) ; infobulles, clics et export PNG restent actifs ; Échap, « ✕ Fermer » ou le retour du navigateur referment.
   Sur un téléphone Android tenu droit, un graphique nettement plus large que haut (courbes, aires, nuage, bulles, histogramme,
@@ -574,8 +576,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   anglais reconnus aussi) et 25 sous-continents de la classification de l'ONU, adaptée : Amérique du Nord, Amérique centrale,
   Caraïbes, Amérique du Sud ; l'Asie de l'Ouest partagée en Proche-Orient, Moyen-Orient (Iran compris) et Caucase ; Afrique du
   Nord, de l'Ouest, centrale, de l'Est, australe ; Europe du Nord, de l'Ouest, du Sud, de l'Est ; Asie centrale, de l'Est, du
-  Sud-Est, du Sud ; Australie et Nouvelle-Zélande, Mélanésie, Micronésie, Polynésie ; Antarctique.
-- **Graphiques / Tableau** (500 lignes par page), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
+  Sud-Est, du Sud ; Australie et Nouvelle-Zélande, Mélanésie, Micronésie, Polynésie ; Antarctique. Codes reconnus aussi : ceux
+  du fond de carte Natural Earth (KOS, SDS, PSX, SAH…) et ceux d'Eurostat à 2 lettres (UK → Royaume-Uni, EL → Grèce).
+- **Graphiques / Tableau** (500 lignes par page ; clic sur un en-tête : tri, indiqué par `aria-sort`, le focus restant sur l'en-tête), tuiles déplaçables, nombre de colonnes, orientation des barres, palette pour
   toute la page (🎨) ou par tuile, thème clair / sombre (au départ celui du système, suivi tant qu'on n'a pas choisi).
 - **SheetJS à la demande** : le module Excel (930 Ko) n'est chargé qu'au premier import ou export Excel. En cas d'échec
   (hors ligne), un message le dit et un nouveau clic réessaie.
@@ -605,7 +608,7 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   dit combien de lignes elle affiche sur le total, avec « Afficher toutes les lignes ».
 - **Menu ⋯ du jeu** (à côté de la liste des jeux) : **Renommer** tout jeu (nom non vide et unique, aussitôt dans la liste ;
   il nomme le fichier exporté et, écrit dans la feuille `configuration`, ligne `jeu`, est repris au réimport) ; **Supprimer**
-  (après confirmation, « Annuler » ensuite ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
+  (après confirmation, « Annuler » ensuite, qui ne joue qu'une fois ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
   Noms et retraits des jeux livrés sont gardés dans le navigateur (`statskit-demo.prefs`) ; un jeu importé supprimé est oublié.
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et tuiles modifiées des jeux livrés
   (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; **jeux importés** (CSV, Excel) gardés avec leurs données, tuiles,
@@ -645,24 +648,24 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 |---|---|
 | `stats-kit` | bibliothèque, sans navigateur : mesures, agrégation, top N, Sankey, registre des types (table, tableau croisé, jauge compris), `compatible`, échappement |
 | `demo-calculs` | démo, sans navigateur : validation (tuiles dont KPI à plusieurs indicateurs, migration de l'ancien format, sélecteurs, colonnes dérivées dont tranches et pays), conversion, dates, tuiles proposées, référentiel des pays, dictionnaire, propositions |
-| `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau |
+| `demo-base` | copies de `demo/lib/`, empreintes, page autonome ; démarrage, jeux A / B, tableau (tri, `aria-sort`, focus) ; couleurs du JSON, usages d'une colonne, export CSV sans formule, colonnes « constructor » à l'import, codes pays UK / EL |
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, mini-courbe à la couleur du KPI |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
 | `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
-| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré) |
+| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
-| `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir) |
+| `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 | `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |
 | `demo-tailles` | échelle des tailles de texte : feuilles sans taille en dur, tout texte affiché (jeux, outils, formulaire, téléphone, axes et cases des graphiques) à 11, 12, 13, 14 ou 16 px, bibliothèque qui suit l'échelle de la page |
