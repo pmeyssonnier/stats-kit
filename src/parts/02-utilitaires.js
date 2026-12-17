@@ -2,7 +2,7 @@
   // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom),
   // var(--nom, couleur simple)). Tout autre texte est refusé : « red; background-image: url(…) » ajouterait ses propres
   // déclarations dans un attribut style (esc() n'échappe que & < > " '), « url(…) » dans fill / stroke ferait charger une adresse.
-  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
+  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|(?!(?:inherit|initial|unset|revert)\\b)[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
   var COULEUR_CSS = new RegExp('^(?:' + COULEUR_SIMPLE + '|var\\(--[\\w-]+(?:\\s*,\\s*(?:' + COULEUR_SIMPLE + '))?\\s*\\))$', 'i');
   function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
   // Au moment d'écrire une couleur (attribut style, fill, stroke, dégradé) : la couleur si elle est sûre, sinon un gris neutre.
@@ -15,7 +15,7 @@
   var CLES_COULEUR = { couleur: 1, couleurLigne: 1, couleurNegative: 1 }, SANS_COULEURS = { fond: 1, geo: 1, textes: 1, lignes: 1 };
   function couleursSures(x, prof) {
     prof = prof || 0;
-    if (!x || typeof x !== 'object' || prof > 8) return x;
+    if (!x || typeof x !== 'object' || prof > 16) return x;   // garde contre une configuration cyclique
     if (Array.isArray(x)) {
       var t = null;
       x.forEach(function (v, i) { var n = couleursSures(v, prof + 1); if (n !== v) { t = t || x.slice(); t[i] = n; } });

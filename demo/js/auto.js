@@ -112,7 +112,7 @@
     return s;
   }
   function valeursSerie(lignes, champ) {
-    var v = {}, k = 0;
+    var v = Object.create(null), k = 0;   // sans prototype : une valeur « constructor » ou « toString » reste une valeur
     lignes.forEach(function (r) { var x = r[champ]; if (!vide(x) && !v[x] && k < 2) v[x] = { libelle: String(x), couleur: COULEURS_SERIE[k++] }; });
     return v;
   }

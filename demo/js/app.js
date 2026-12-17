@@ -175,10 +175,15 @@
     bouton.addEventListener('keydown', function (e) { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && liste.hidden) { e.preventDefault(); ouvrir(); } });
     liste.addEventListener('keydown', function (e) {
       var l = items(), i = l.indexOf(document.activeElement);
+      if (e.key === 'Tab') { fermer(true); return; }   // focus rendu au bouton : la tabulation repart de lui (élément suivant)
+      if (!l.length && e.key !== 'Escape') return;      // toutes les entrées masquées : rien à parcourir
       if (e.key === 'Escape') { e.preventDefault(); fermer(true); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
       else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
-      else if (e.key === 'Tab') fermer(false);
+    });
+    // Focus sorti du menu par un autre moyen (clic ailleurs, raccourci du navigateur…) : le menu se referme.
+    liste.addEventListener('focusout', function (e) {
+      if (!liste.hidden && e.relatedTarget && !liste.contains(e.relatedTarget) && !bouton.contains(e.relatedTarget)) fermer(false);
     });
     document.addEventListener('click', function (e) { if (!liste.hidden && !liste.contains(e.target) && !bouton.contains(e.target)) fermer(false); });
     return { fermer: fermer };
@@ -377,7 +382,15 @@
     aConfirmer = fn; retourConfirmer = document.activeElement; d.returnValue = ''; d.showModal(); $('confNon').focus();
   }
   $('confOk').addEventListener('click',
-    function (e) { e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f(); focusSiPerdu(); });
+    function (e) {
+      e.preventDefault(); var f = aConfirmer; aConfirmer = null; $('dlgConfirmer').close('oui'); if (f) f();
+      // L'action a pu déplacer le focus (ex. sélecteur de jeu) ; sinon retour à l'élément d'origine s'il est encore visible,
+      // à défaut sur le message (bouton « Annuler »).
+      var a = document.activeElement;
+      var r = retourConfirmer, perdu = !a || a === document.body || !a.isConnected;
+      if (perdu && r && r.isConnected && r.offsetParent) r.focus();
+      focusSiPerdu();
+    });
   $('dlgConfirmer').addEventListener('close', function () {
     if (aConfirmer) { aConfirmer = null; if (retourConfirmer && retourConfirmer.isConnected) retourConfirmer.focus(); }
   });
@@ -464,7 +477,7 @@
     var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(t); retenir('theme', t);
   });
   function colonnes(n) {
-    var b = document.querySelector('#choixCols button[data-cols="' + n + '"]'); if (!b) return;
+    var b = document.querySelector('#choixCols button[data-cols="' + CSS.escape(String(n)) + '"]'); if (!b) return;
     $('grille').setAttribute('data-cols', String(n));
     document.querySelectorAll('#choixCols button').forEach(function (x) {
       x.classList.toggle('actif', x === b);
@@ -494,7 +507,7 @@
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 
   var voulu = jeuVoulu;
-  window.Demo = { jeux: jeux, choisir: choisir, importer: imp.importer, courant: function () { return courant; } };   // pour les tests
+  window.Demo = { jeux: jeux, choisir: choisir, importer: imp.importer, courant: function () { return courant; } };   // tests : API non stable
   choisir(courant);
   jeuVoulu = voulu;   // un jeu importé voulu est choisi à son chargement, si l'on n'a pas choisi un autre jeu entre-temps
   window.Demo.charges = imp.recharger();   // promesse : nombre de jeux importés rechargés (tests)

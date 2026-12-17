@@ -193,8 +193,8 @@
       var cote = aire(rowSum) / libre, off = 0, horizontal = (w >= h);
       for (var k = 0; k < row.length; k++) {
         var len = aire(row[k].valeur) / cote;
-        if (horizontal) rects.push({ x: x, y: y + off, w: cote, h: len, d: row[k] });
-        else rects.push({ x: x + off, y: y, w: len, h: cote, d: row[k] });
+        if (horizontal) rects.push({ x: x, y: y + off, w: cote, h: len, d: row[k], n: i + k });
+        else rects.push({ x: x + off, y: y, w: len, h: cote, d: row[k], n: i + k });
         off += len;
       }
       if (horizontal) { x += cote; w -= cote; } else { y += cote; h -= cote; }
@@ -207,7 +207,8 @@
     if (!data.length) return htmlVide(o);
     var e = o.echelle || 1, W = 100, H = (o.ratio || 56) * e, total = sommeItems(data);
     var svg = squarify(data, W, H).map(function (r) {
-      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(cssCouleur(col));
+      var col = couleurDe(r.d, r.n, o),   // r.n : rang dans data (posé par squarify, sans recherche)
+          ink = encreSur(cssCouleur(col));
       var inkStroke = ink === '#fff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)';
       var cx = (r.x + r.w / 2).toFixed(2), cy = r.y + r.h / 2;
       var name = String(r.d.libelle), num2 = String(o.fmt(r.d.valeur)), txt;

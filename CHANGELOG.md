@@ -21,6 +21,19 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Inventaire des corrections 0.15.0** :
+  - *Couleurs* : les mots-clés CSS `inherit`, `initial`, `unset`, `revert` ne sont plus acceptés comme couleur (retirés comme
+    une couleur illisible). Les couleurs illisibles sont retirées jusqu'à 16 niveaux de configuration (8 avant).
+  - *Heatmap et tableau en chaleur* : sur une couleur de base claire (jaune…), le texte des cases intenses reste foncé au lieu de
+    passer en blanc illisible (même règle `encreSur()` que le treemap).
+  - *Treemap* : la couleur de chaque tuile vient de son rang, posé pendant le découpage, au lieu d'une recherche dans la liste
+    pour chaque tuile (temps quadratique sur des centaines de tuiles).
+  - *Table* : la ligne de total collée en bas passe au-dessus des cellules au défilement (`z-index`).
+  - *Démo, menu ⋯ du jeu* : une flèche dans un menu sans entrée visible ne lève plus d'erreur ; Tab referme le menu et la
+    tabulation repart du bouton ; le menu se referme aussi quand le focus le quitte autrement.
+  - *Démo, confirmation* : après l'action, si le focus est perdu, il revient à l'élément d'origine encore visible, sinon au message.
+  - *Démo, propositions de séries* : une valeur « constructor » ou « toString » n'est plus ignorée.
+  - README : version documentée en tête, `var(--nom)` (valeur définie par la page hôte), suites `demo-acces` et `demo-graphiques`.
 - **Tests plus rapides** : l'aide `tuile()` des tests ouvrait le menu ⋯ pendant un défilement (celui d'un enregistrement,
   ou celui de Playwright amenant le bouton à l'écran) ; l'évènement « scroll », qui arrive une image plus tard, refermait le menu
   et chaque relance coûtait environ 2 s (11 relances sur 15 dans `demo-formulaire-kpi`). Le bouton est maintenant amené à l'écran,

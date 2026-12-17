@@ -7,10 +7,13 @@
     var v = vals.filter(function (x) { return x != null && isFinite(x); }), mn = v.length ? minListe(v) : 0, mx = v.length ? Math.max(0, maxListe(v)) : 0;
     var base = o.couleur || o.palette[0], neg = o.couleurNegative || 'var(--sk-negatif)', lo = mn > 0 && mn < mx ? mn : 0;
     mn = Math.min(mn, lo);
+    // Texte clair (sk-fonce) sur une case assez foncée : intensité forte ET couleur foncée (encreSur, comme le treemap) — une
+    // couleur de base claire (jaune…) garde le texte foncé. Couleur non hexadécimale (var(--…)) : supposée foncée.
+    var claire = function (c) { return encreSur(cssCouleur(c)) !== '#fff'; }, baseClaire = claire(base), negClaire = claire(neg);
     var f = function (x) {
       if (x == null || !isFinite(x)) return null;
       var t = x < 0 ? (mn ? x / mn : 0) : (mx > lo ? (x - lo) / (mx - lo) : 1);
-      return { fill: x < 0 ? neg : base, op: 0.12 + 0.88 * t, fonce: t > 0.42 };
+      return { fill: x < 0 ? neg : base, op: 0.12 + 0.88 * t, fonce: t > 0.42 && !(x < 0 ? negClaire : baseClaire) };
     };
     f.min = mn; f.max = mx; f.base = base; f.neg = neg; f.vide = !v.length;
     return f;

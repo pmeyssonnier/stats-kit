@@ -1,6 +1,6 @@
 # StatsKit
 
-**▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT
+**▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT · documente la **version 0.15.0** (`StatsKit.version`)
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, bulles, heatmap, carte (zones ou points),
@@ -118,7 +118,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `fond`, `cleFond`, `lat`, `lon`, `cadrage`, `cadrageSans` | carte : GeoJSON du fond, propriété des zones reliée à la dimension, ou colonnes de position ; `'donnees'` / `'fond'` ; clés des zones ou points que le cadrage ignore (ex. `['RUS']`) |
 | `couleur`, `couleurNegative` | couleur des barres simples, couleur des barres négatives |
 | `palette` | couleurs des catégories : une liste, ou le nom d'une palette de `PALETTES` (sinon `PALETTE`) |
-| (toute couleur) | `#hex`, nom (`red`), `rgb()` / `hsl()` (et `rgba`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`) ou `var(--nom)` ; une autre écriture (« `red; background: url(…)` ») est retirée de la configuration — la couleur par défaut ou de la palette la remplace — pour que rien d'autre n'entre dans un attribut `style` |
+| (toute couleur) | `#hex`, nom (`red`), `rgb()` / `hsl()` (et `rgba`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`) ou `var(--nom)` ; une autre écriture (« `red; background: url(…)` ») est retirée de la configuration — la couleur par défaut ou de la palette la remplace — pour que rien d'autre n'entre dans un attribut `style` ; les mots-clés `inherit`, `initial`, `unset`, `revert` ne sont pas des couleurs (retirés aussi). La valeur d'une variable `var(--nom)` est celle que définit la page hôte : StatsKit ne la contrôle pas |
 | `imposerPalette: true` | la palette remplace **toutes** les couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension, couleurs des séries), détail compris ; `couleurNegative` est gardée |
 | `legende: false` | sans légende. Avec au moins deux séries (ou deux catégories de nuage / bulles), la légende est **cliquable** : chaque entrée est un bouton (`aria-pressed`) qui ne garde que les séries choisies ; aucune choisie = toutes |
 | `ratio`, `hauteur`, `adaptatif: false` | proportions du treemap / Sankey (adaptées à la largeur par défaut), hauteur en pixels ; un nombre > 0 (au plus 10 000), toute autre valeur est ignorée |
@@ -649,14 +649,14 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, mini-courbe à la couleur du KPI |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
 | `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
-| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px |
+| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré) |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |

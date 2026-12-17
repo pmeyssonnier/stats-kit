@@ -659,6 +659,29 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + 'couleurs lisibles gardées ; configuration d’origine intacte → ' + JSON.stringify({ barres: cs.barres, kpi: cs.kpi, ind: cs.ind }));
   A(/^Type de graphique inconnu « barre » : barres, /.test(cs.inconnu), 'type inconnu : message au lieu d’un bloc vide → ' + cs.inconnu);
 
+  // Inventaire 0.15.0 : mots-clés CSS (inherit…) refusés comme couleur ; heatmap sur une couleur claire → texte foncé (pas blanc) ;
+  // treemap : couleur de chaque tuile selon son rang (sans recherche linéaire) ; configuration profonde (12 niveaux) filtrée.
+  const inv = await p.evaluate(() => {
+    const mk = () => { const d = document.createElement('div'); d.style.width = '600px'; document.body.appendChild(d); return d; };
+    const r = {}, L = [{ a: 'x', b: 'p', v: 1 }, { a: 'x', b: 'q', v: 9 }, { a: 'y', b: 'p', v: 5 }];
+    let d = mk(); StatsKit.bloc(d, L, { type: 'barres', titre: 'b', couleur: 'inherit', dimension: { champ: 'a' } });
+    r.inherit = /inherit/.test(d.innerHTML); d.remove();
+    const fonces = c => { const e = mk(); StatsKit.bloc(e, L, { type: 'heatmap', titre: 'h', couleur: c, dimension: { champ: 'a' },
+      colonnes: { champ: 'b' }, mesure: { type: 'somme', champ: 'v' } }); const n = e.querySelectorAll('.sk-case-txt.sk-fonce').length; e.remove(); return n; };
+    r.clair = fonces('#ffe082'); r.fonce = fonces('#1a237e');
+    const T = Array.from({ length: 6 }, (_, i) => ({ g: 'g' + i, v: 60 - i * 7 }));
+    d = mk(); StatsKit.bloc(d, T, { type: 'treemap', titre: 't', palette: ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'], dimension: { champ: 'g' } });
+    r.treemap = [...d.querySelectorAll('rect[fill]')].map(x => x.getAttribute('fill')).join(); d.remove();
+    let cfg = { type: 'barres', titre: 'p', dimension: { champ: 'a' } }, n = cfg;
+    for (let i = 0; i < 12; i++) { n.detail = { type: 'barres', dimension: { champ: 'a' } }; n = n.detail; }
+    n.couleur = 'red; background: url(x)';
+    d = mk(); const api = StatsKit.bloc(d, L, cfg); let m = api.config; while (m.detail) m = m.detail; r.profond = m.couleur === undefined; d.remove();
+    return r;
+  });
+  A(!inv.inherit && inv.clair === 0 && inv.fonce > 0 && inv.treemap === '#111111,#222222,#333333,#444444,#555555,#666666' && inv.profond,
+    'couleur « inherit » retirée ; heatmap jaune clair sans texte blanc, bleu foncé avec ; treemap coloré par rang ; couleur illisible retirée à 12 niveaux → '
+      + JSON.stringify(inv));
+
   // dessiner() reçoit des items déjà calculés, sans passer par couleursSures() : le filet cssCouleur() doit suffire, dans les
   // attributs style comme dans fill / stroke (« url(…) » y ferait charger une adresse). var(--nom, couleur) reste lisible :
   // la mini-courbe d'un KPI sans couleur garde la couleur du KPI (« var(--sk-kpi, currentColor) », gris en 0.14.0 → #69).
