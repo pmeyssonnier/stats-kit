@@ -438,6 +438,9 @@ StatsKit.bloc('interroges', menages, { type: 'kpi', titre: 'Personnes interrogé
   `couleur` (sinon celle du KPI), `hauteur` (30 px). Sans axe ; un résumé « Évolution : 1 (2026-01-01) → 5 (2026-01-03) » pour
   les lecteurs d'écran (texte `ariaTendance`). Mini-courbe facultative : sans `tendance`, pas de courbe. Dans la démo (0.12.0) : « Mini-courbe par
   [colonne] » et « … cumulée » au formulaire d'un indicateur à un chiffre.
+  Dans la démo, `sousTexte` est un texte du JSON (champ « Texte sous le chiffre ») ; il peut citer des statistiques recalculées
+  sur les lignes de la tuile, filtre et sélecteurs compris : `{moyenne}`, `{mediane}`, `{min}`, `{max}`, `{somme}` de la colonne de
+  la mesure (au format du chiffre), `{n}` (valeurs renseignées), `{lignes}`. Ex. `sousTexte: 'médiane {mediane} · {n} ménages'`.
 - **Mini-barres** (0.14.0) : `tendance.forme: 'barres'` dessine une barre par clé, depuis zéro (négatives vers le bas), au lieu de
   la ligne. À préférer quand les clés sont des **catégories comparées** (une enquête, un site, un lot…) et non des instants : une
   ligne continue suggérerait une évolution. `tendance.etiquette` écrit un repère sous les barres (« Par enquête » →
@@ -562,9 +565,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - **Détection automatique** : un bandeau « 💡 N réglages proposés » liste ce qui manque au jeu, d'après ses colonnes : noms des
   pays pour des codes ISO, colonnes sous-continent et continent, sélecteur hiérarchique continent › sous-continent › pays,
   libellés et couleurs d'une colonne sexe (M / F, H / F…), tranches d'âge, et le **time to do** d'un export d'enquête (colonnes
-  `periode_debut` et `date_statut`, ou une date de début et une de réalisation semblables) : colonne `time_to_do`, tuile KPI
-  « ⏱️ Time to do » (délai moyen et médian, en jours) et histogramme des délais par semaine, limités aux lignes `realise` = 1
-  quand cette colonne existe. À accepter tous ou au choix (« Appliquer », puis
+  `periode_debut` et `date_statut`, ou une date de début et une de réalisation semblables) : colonne `time_to_do` et tuile KPI
+  « ⏱️ Time to do » : le délai moyen en jours, et dessous « médiane 4 j · 89 ménages » (`sousTexte`), limités aux lignes
+  `realise` = 1 quand cette colonne existe. À accepter tous ou au choix (« Appliquer », puis
   « Annuler » si besoin), ou « Ne plus proposer » (gardé pour le jeu). Rien n'est proposé quand le jeu le contient déjà.
 - **Colonnes du jeu** (onglet Tableau › Colonnes, « ☰ Choisir les colonnes… ») : décocher les colonnes inutiles pour les retirer du jeu (tableau,
   formulaires, sélecteurs, analyse, export) ; recherche, « Décocher les colonnes vides ». Une colonne utilisée par une tuile,
@@ -665,7 +668,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à E : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à E), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
-| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI, histogramme, création à la main), export Excel du dictionnaire |
+| `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |

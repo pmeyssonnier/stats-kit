@@ -273,6 +273,8 @@
       <label class="case"><input id="kChiffreCouleur" type="checkbox"> Chiffre en couleur</label>
       <label>Format <select id="kFormat"><option value="">nombre</option><option value="euros">euros</option><option value="entier">entier</option><option value="decimal">1 décimale</option></select></label>
       <label>Libellé <select id="kPosLibelle"><option value="">par défaut</option><option value="dessus">au-dessus du chiffre</option><option value="dessous">en dessous du chiffre</option></select></label>
+      <label title="Calculés sur les lignes de la tuile : {moyenne}, {mediane}, {min}, {max}, {somme} de la colonne, {n} nombre de valeurs, {lignes} nombre de lignes">Texte sous le chiffre
+        <input id="kSousTexte" type="text" autocomplete="off" placeholder="ex. médiane {mediane} · {n} ménages"></label>
       <label>Mini-courbe par <select id="kTendance"></select></label>
       <label class="case"><input id="kTendCumul" type="checkbox"> … cumulée</label>
       <label>… en <select id="kTendForme"><option value="">courbe (évolution)</option><option value="barres">barres (une par valeur)</option></select></label>
@@ -411,7 +413,7 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=6464b06af3"></script>
 <script src="js/pays.js?v=d508b5916e"></script>
-<script src="js/spec.js?v=3aaff7e12e"></script>
+<script src="js/spec.js?v=52e340883b"></script>
 <script src="js/auto.js?v=e198048376"></script>
 <script src="js/io.js?v=154a2ef75f"></script>
 <script src="js/tableau.js?v=5d8050bd5e"></script>
@@ -420,9 +422,9 @@
 <script src="js/form-lignes.js?v=b1a87be937"></script>
 <script src="js/form-axes.js?v=6685c97b69"></script>
 <script src="js/form-detail.js?v=861505197b"></script>
-<script src="js/formulaire.js?v=2af171c100"></script>
+<script src="js/formulaire.js?v=0701318864"></script>
 <script src="js/selecteurs.js?v=ceffe5bdc8"></script>
-<script src="js/dictionnaire.js?v=3de8688293"></script>
+<script src="js/dictionnaire.js?v=a943eb2b70"></script>
 <script src="js/colonnes.js?v=310b2a2fac"></script>
 <script src="js/qualite.js?v=2bf8119858"></script>
 <script src="js/stockage.js?v=15e563e729"></script>

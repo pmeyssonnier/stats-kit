@@ -43,8 +43,10 @@
  *   dimension? (sans : un chiffre ; avec : un chiffre par valeur, top N), filtre?, suffixe?, decimales?, couleur? (liseré), format?,
  *   OU, à la place de mesure (sans dimension), mesures: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }] (1 à 12
  *   indicateurs côte à côte dans la tuile, chacun son libellé, son format et la couleur de son chiffre),
- *   info? (texte de l'infobulle), infobulle?, detail? }. L'ancien format (liste « kpis » de { libelle, mesure, … }) est converti
- *   par migrer() : les KPI deviennent des tuiles « kpi » placées en tête.
+ *   info? (texte de l'infobulle), infobulle?, detail?,
+ *   sousTexte? (texte sous le chiffre ; un seul chiffre : {moyenne}, {mediane}, {min}, {max}, {somme} de la colonne de la mesure, au
+ *   format du chiffre, {n} nombre de valeurs de cette colonne, {lignes} nombre de lignes, ex. 'médiane {mediane} · {n} ménages') }.
+ *   L'ancien format (liste « kpis » de { libelle, mesure, … }) est converti par migrer() : les KPI deviennent des tuiles « kpi » placées en tête.
  * Tuile : horsSelecteurs?: [champs] — sélecteurs de la page qui NE filtrent PAS cette tuile.
  * Tuile : jeu?: 'id' — elle lit les données d'un AUTRE jeu (son tableau, ses colonnes dérivées, son dictionnaire) : tuiles de
  *   plusieurs jeux dans un même tableau de bord. Colonnes vérifiées d'après ce jeu quand il est connu (DemoSpec.colonnesJeu(id),
@@ -117,7 +119,22 @@
     if (Array.isArray(t.mesures)) c.mesures = t.mesures.map(function (d) { var r = Object.assign({}, d);
       if (format(d.format)) r.format = format(d.format); else delete r.format; return r; });
     if (t.detail) c.detail = versDetail(t.detail, t);
+    if (t.type === 'kpi' && t.mesure && typeof t.sousTexte === 'string' && /\{\w+\}/.test(t.sousTexte)) c.sousTexte = sousTexteKpi(t);
     return c;
+  }
+  // Texte sous le chiffre d'un KPI, recalculé sur les lignes de la tuile (filtre et sélecteurs compris) : {mediane}, {n}…
+  var CLES_SOUS = ['moyenne', 'mediane', 'min', 'max', 'somme', 'n', 'lignes'];
+  function sousTexteKpi(t) {
+    var champ = t.mesure.champ, f = format(t.format), dec = t.decimales != null ? t.decimales : 1;
+    var chiffre = function (v) { return v == null ? '—' : f ? f(v) : v.toLocaleString('fr-BE', { maximumFractionDigits: dec }) + (t.suffixe || ''); };
+    return function (valeur, lignes) {
+      return t.sousTexte.replace(/\{(\w+)\}/g, function (tout, k) {
+        if (k === 'lignes') return lignes.length.toLocaleString('fr-BE');
+        if (k === 'n') return (champ ? lignes.filter(function (r) { return root.StatsKit.nombre(r[champ]) != null; }).length : lignes.length)
+          .toLocaleString('fr-BE');
+        return CLES_SOUS.indexOf(k) >= 0 && champ ? chiffre(root.StatsKit.calculer(lignes, { type: k, champ: champ })) : tout;
+      });
+    };
   }
   // Détail JSON → détail StatsKit ; un détail peut avoir le sien (hiérarchie, ex. région → province → commune), MAX_NIVEAUX au plus.
   function versDetail(d, parent) {
@@ -433,6 +450,17 @@
           if (td.cumul != null && typeof td.cumul !== 'boolean') e.push('KPI : « tendance.cumul », true ou false.');
           if (td.forme != null && td.forme !== 'ligne' && td.forme !== 'barres') e.push('KPI : « tendance.forme », « ligne » (défaut) ou « barres ».');
           if (td.etiquette != null && typeof td.etiquette !== 'string') e.push('KPI : « tendance.etiquette », un texte (repère sous les mini-barres).');
+        }
+      }
+      if (t.sousTexte != null) {
+        if (typeof t.sousTexte !== 'string') e.push('KPI : « sousTexte », un texte (ex. « médiane {mediane} · {n} ménages »).');
+        else {
+          var inconnues = (t.sousTexte.match(/\{\w+\}/g) || []).filter(function (x) { return CLES_SOUS.indexOf(x.slice(1, -1)) < 0; });
+          if (inconnues.length) e.push('KPI : « sousTexte » : ' + inconnues.join(', ') + ' inconnu (' + CLES_SOUS.map(function (x) { return '{' + x + '}'; })
+            .join(', ') + ').');
+          else if (/\{(?!n\}|lignes\})\w+\}/.test(t.sousTexte) && !(t.mesure && t.mesure.champ)) {
+            e.push('KPI : « sousTexte » : {moyenne}, {mediane}… portent sur la colonne de la mesure (mesure.champ) ; un KPI « compte » n’en a pas.');
+          }
         }
       }
       if (t.positionLibelle != null && t.positionLibelle !== 'dessus' && t.positionLibelle !== 'dessous') {

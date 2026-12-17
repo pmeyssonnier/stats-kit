@@ -9,8 +9,8 @@
  *       - sexe (M / F, H / F, 1 / 2, Homme / Femme…) : libellés « Hommes », « Femmes » et couleurs ;
  *       - âge (nombres entiers de 0 à 120) : colonne de tranches d'âge (0 – 14 ans, 15 – 24 ans… 75 ans et +) ;
  *       - time to do (export d'enquête Statbel : « periode_debut » et « date_statut », ou des colonnes de dates semblables) : colonne
- *         dérivée des jours entre le début et la réalisation, tuile KPI (délai moyen et médian) et histogramme des délais, filtrés sur
- *         les réalisés si une colonne « realise » (0 / 1) existe.
+ *         dérivée des jours entre le début et la réalisation et tuile KPI « ⏱️ Time to do » (délai moyen ; dessous, la médiane et le
+ *         nombre de ménages comptés), sur les réalisés si une colonne « realise » (0 / 1) existe.
  *     Une proposition ignorée (« Ne plus proposer ») ne revient pas : son id est gardé dans jeu.ignorees.
  *   installer(ctx) → { bandeau(), listeChamps() } : bandeau « Réglages proposés » (au-dessus des filtres) et fenêtre « Libellés et
  *     couleurs » (onglet Tableau). ctx (fourni par app.js) : courant(), reanalyser(jeu), garderConfig(jeu), rendu(), message(txt, genre,
@@ -139,22 +139,22 @@
       var nomT = nomLibre(jeu, 'time_to_do', 'time_to_do_' + fin);
       var real = base.filter(function (c) { return /^r[ée]alis[ée]e?s?$/i.test(c); }).filter(function (c) {
         var d = distinctes(echantillon(jeu, c)); return d.length && d.every(function (x) { return x === '0' || x === '1'; }); })[0];
+      var unite = base.some(function (c) { return /m[ée]nage/i.test(c); }) ? 'ménages' : 'lignes';
       if (nomT) {
-        ajouter({ id: 'ttd:' + fin, texte: 'Time to do : colonne « ' + nomT + ' » (jours de « ' + deb + ' » à « ' + fin + ' »), tuile KPI'
-          + ' (délai moyen et médian) et histogramme des délais' + (real ? ', des seules lignes « ' + real + ' » = 1' : ''),
+        ajouter({ id: 'ttd:' + fin, texte: 'Time to do : colonne « ' + nomT + ' » (jours de « ' + deb + ' » à « ' + fin + ' ») et tuile KPI'
+          + ' (délai moyen, médiane et nombre de ' + unite + ')' + (real ? ', des seules lignes « ' + real + ' » = 1' : ''),
           appliquer: function (j) {
             if (!(j.derivees || []).some(function (x) { return x.nom === nomT; })) j.derivees = (j.derivees || [])
               .concat([{ nom: nomT, source: fin, calcul: 'jours', debut: deb }]);
-            var f = real ? { champ: real, valeur: 1 } : null, avecF = function (t) { if (f) t.filtre = Object.assign({}, f); return t; };
-            var jr = { decimales: 1, suffixe: ' j' }, ts = (j.tuiles || []).slice(), k = 0;
+            // un chiffre : le délai moyen ; dessous, la médiane et le nombre de ménages comptés (datés), comme dans statbel-app
+            var kpi = { type: 'kpi', titre: '⏱️ Time to do', mesure: { type: 'moyenne', champ: nomT }, decimales: 1, suffixe: ' j',
+              couleur: '#ef6c00', chiffreEnCouleur: true, sousTexte: 'médiane {mediane} · {n} ' + unite,
+              info: 'Délai moyen, en jours, entre « ' + deb + ' » et « ' + fin + ' »' + (real ? ', des lignes « ' + real + ' » = 1' : '')
+                + ' ; celles sans date, ou terminées avant le début, ne sont pas comptées.' };
+            if (real) kpi.filtre = { champ: real, valeur: 1 };
+            var ts = (j.tuiles || []).slice(), k = 0;
             while (k < ts.length && ts[k].type === 'kpi') k++;
-            ts.splice(k, 0, avecF({ type: 'kpi', titre: '⏱️ Time to do', mesures: [
-              Object.assign({ libelle: 'Délai moyen', mesure: { type: 'moyenne', champ: nomT } }, jr),
-              Object.assign({ libelle: 'Délai médian', mesure: { type: 'mediane', champ: nomT }, couleur: '#ef6c00' }, jr)] }));
-            ts.push(avecF({ type: 'histogramme', titre: 'Time to do : répartition des délais', sousTitre: 'Jours entre « ' + deb + ' » et « ' + fin
-              + ' », par semaine', dimension: { champ: nomT, pas: 7 }, mesure: { type: 'compte' }, couleur: '#ef6c00',
-              axes: { x: { titre: 'Jours' }, y: { titre: 'Lignes', decimales: 0 } } }));
-            j.tuiles = ts;
+            ts.splice(k, 0, kpi); j.tuiles = ts;
           } });
       }
     }

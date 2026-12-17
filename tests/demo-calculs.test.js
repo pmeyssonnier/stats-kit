@@ -131,6 +131,17 @@ A(S.erreursDerivee(ttd, ['date_statut', 'periode_debut']).length === 0
   && S.erreursDerivee(ttd, ['date_statut']).length === 1
   && S.resumeDerivee(ttd) === 'time_to_do = jours de « periode_debut » à « date_statut »',
   'colonne dérivée jours : début obligatoire, autre que la source, existant ; résumé');
+const kTtd = { type: 'kpi', titre: 'TTD', mesure: { type: 'moyenne', champ: 'j' }, decimales: 1, suffixe: ' j', sousTexte: 'médiane {mediane} · {n} ménages' };
+const lTtd = [{ j: 2 }, { j: 3 }, { j: 10 }, { j: '' }];
+A(S.erreurs(kTtd, ['j']).length === 0 && S.versConfig(kTtd).sousTexte(5, lTtd) === 'médiane 3 j · 3 ménages'
+  && S.versConfig(Object.assign({}, kTtd, { sousTexte: '{min} à {max} · {lignes} lignes · {somme}' })).sousTexte(5, lTtd) === '2 j à 10 j · 4 lignes · 15 j'
+  && S.versConfig(Object.assign({}, kTtd, { sousTexte: 'texte fixe' })).sousTexte === 'texte fixe',
+  'KPI sousTexte : {mediane}, {n} (valeurs renseignées), {min}, {max}, {lignes}, {somme} au format du chiffre ; texte fixe tel quel');
+A(S.erreurs(Object.assign({}, kTtd, { sousTexte: '{ecart}' }), ['j']).length === 1
+  && S.erreurs({ type: 'kpi', titre: 'n', mesure: { type: 'compte' }, sousTexte: 'médiane {mediane}' }, []).length === 1
+  && S.erreurs({ type: 'kpi', titre: 'n', mesure: { type: 'compte' }, sousTexte: '{lignes} lignes' }, []).length === 0
+  && S.erreurs(Object.assign({}, kTtd, { sousTexte: 3 }), ['j']).length === 1,
+  'KPI sousTexte : clé inconnue, statistique sans colonne, non-texte refusés ; {lignes} accepté sur un compte');
 A(S.erreursDerivee({ nom: 'annee', source: 'mois', calcul: 'annee' }, cols).length === 0, 'colonne dérivée valide');
 A(S.erreursDerivee({ nom: 'ca', source: 'mois', calcul: 'annee' }, cols).length === 1
   && S.erreursDerivee({ nom: 'x', source: 'date', calcul: 'annee' }, cols).length === 1

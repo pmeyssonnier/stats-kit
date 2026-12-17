@@ -2,7 +2,8 @@
  * tests/demo-dictionnaire.test.js — démonstration de StatsKit : dictionnaire du jeu et détection automatique :
  * bandeau de propositions (sous-continent, continent, hiérarchie), « Appliquer », « Annuler », « Ne plus proposer » ;
  * fenêtre « Libellés et couleurs » (nom, libellé, ordre) suivie par les tuiles ; tranches dérivées ; export Excel (lignes « champ ») ;
- * time to do (export d'enquête fictif : periode_debut, date_statut, realise) : proposition (colonne, tuile KPI, histogramme), valeurs
+ * time to do (export d'enquête fictif : periode_debut, date_statut, realise) : proposition (colonne, tuile KPI avec médiane et nombre de
+ * ménages), valeurs
  * affichées, « Annuler », création à la main (calcul « Jours depuis une autre date »), colonne de début protégée.
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-dictionnaire.test.js   (toutes les suites : npm test)
  */
@@ -163,21 +164,25 @@ const { ouvrirDemo, choisirJeu, outil } = require('./_demo');
   await p.setInputFiles('#fichier', { name: 'enquete.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + csvTtd) });
   await p.waitForFunction(() => /importées/.test(document.getElementById('message').textContent));
   const tP = await p.evaluate(() => Array.from(document.querySelectorAll('#propListe li')).map(li => li.textContent.trim()).filter(t => /Time to do/.test(t)));
-  A(tP.length === 1 && tP[0].indexOf('« time_to_do » (jours de « periode_debut » à « date_statut »)') > 0 && /« realise » = 1/.test(tP[0]),
+  A(tP.length === 1 && tP[0].indexOf('« time_to_do » (jours de « periode_debut » à « date_statut ») et tuile KPI (délai moyen, médiane et nombre de ménages)') > 0
+    && /« realise » = 1/.test(tP[0]),
     'time to do : proposé d’après periode_debut et date_statut, filtré sur realise = 1 → ' + JSON.stringify(tP));
   await p.click('#tGraphes'); await p.click('#propositions summary');
   await p.evaluate(() => document.querySelectorAll('#propListe input').forEach(i => { i.checked = /^ttd:/.test(i.value); }));
   await p.click('#propOk');
-  await p.waitForFunction(() => Array.from(document.querySelectorAll('#grille .carte')).some(c => /répartition des délais/.test(c.textContent)
-    && c.querySelector('svg')) && Array.from(document.querySelectorAll('#grille .carte-kpi')).some(c => /Time to do/.test(c.textContent)));
+  await p.waitForFunction(() => Array.from(document.querySelectorAll('#grille .carte-kpi')).some(c => /Time to do/.test(c.textContent)));
   const tA = await p.evaluate(() => { const j = window.Demo.courant(), k = Array.from(document.querySelectorAll('#grille .carte-kpi'))
     .find(c => /Time to do/.test(c.textContent));
   return { v: j.lignes.slice(0, 6).map(r => r.time_to_do), kpi: k ? k.textContent.replace(/\s+/g, ' ') : '',
-    histo: Array.from(document.querySelectorAll('#grille .carte')).some(c => /répartition des délais/.test(c.textContent) && c.querySelector('svg')),
     filtres: j.tuiles.filter(t => /Time to do/.test(t.titre)).map(t => t.filtre && t.filtre.champ + '=' + t.filtre.valeur) }; });
-  A(tA.v.join() === ',1,2,3,4,' && /10,0 j\s*Délai moyen\s*10,0 j\s*Délai médian/.test(tA.kpi) && tA.histo
-    && tA.filtres.join() === 'realise=1,realise=1',
-    'time to do appliqué : jours par ménage (vide si non daté), KPI moyen et médian 10,0 j sur les réalisés, histogramme dessiné → ' + JSON.stringify(tA));
+  A(tA.v.join() === ',1,2,3,4,' && /Time to do\D*10,0 j\s*médiane 10 j · 32 ménages/.test(tA.kpi) && tA.filtres.join() === 'realise=1',
+    'time to do appliqué : jours par ménage (vide si non daté), un KPI « 10,0 j » et dessous « médiane 10 j · 32 ménages » (réalisés datés) → '
+      + JSON.stringify(tA));
+  // le texte suit les sélecteurs : réalisés du 5 au 9 janvier seulement (délais 1 à 4) → médiane 2,5 j sur 8 ménages
+  const tF = await p.evaluate(() => { const T = window.DemoSpec, t = window.Demo.courant().tuiles.find(x => /Time to do/.test(x.titre));
+    const c = T.versConfig(t), l = window.Demo.courant().lignes.filter(r => r.realise === 1 && r.time_to_do !== '' && r.time_to_do < 5);
+    return c.sousTexte(null, l); });
+  A(tF === 'médiane 2,5 j · 8 ménages', 'sous-texte recalculé sur les lignes de la tuile → ' + tF);
   await p.click('#message button');
   await p.waitForFunction(() => !window.Demo.courant().colonnes.includes('time_to_do'));
   A(await p.evaluate(() => !window.Demo.courant().tuiles.some(t => /Time to do/.test(t.titre || ''))), '« Annuler » : colonne et tuiles du time to do retirées');
