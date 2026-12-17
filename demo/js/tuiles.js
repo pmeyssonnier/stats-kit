@@ -8,7 +8,7 @@
  *     Chaque action (suppression, duplication, déplacement) laisse un message avec « Annuler ».
  *   ctx (app.js) : courant(), choisir(jeu), garderConfig(jeu), rendu(), message(), confirmer(titre, texte, ok, fn),
  *     apis() (tuiles dessinées : { api, lignes, conf } par position), modules.form.
- * Script CLASSIQUE ; expose window.DemoTuiles ; dépend de DemoSpec.
+ * Script CLASSIQUE ; expose window.DemoTuiles ; dépend de StatsKit et DemoSpec.
  */
 /* global DemoSpec, StatsKit */
 (function (root) {
@@ -119,7 +119,8 @@
     // une colonne par série), ou, pour les tuiles sans catégories (nuage, Gantt, table…), ses lignes filtrées.
     function csvTuile(k) {
       var jeu = courant(), t = jeu.tuiles[k], a = ctx.apis()[k]; if (!t || !a) return;
-      var cel = function (v) { v = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+      // Texte commençant par = + - @ (ou tabulation) : préfixé d'une apostrophe, pour qu'un tableur ne l'exécute pas comme formule
+      var cel = function (v) { v = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v).replace(/^[=+\-@\t\r]/, "'$&");
         return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       var its = (a.api && a.api.items) || [], lignes, tete;
       if (its.length && its.every(function (i) { return i && i.cle != null && typeof i.valeur === 'number'; })) {
@@ -295,7 +296,7 @@
       if (e.key === 'Escape') { e.preventDefault(); fermerMenuTuile(true); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); }
       else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); l[e.key === 'Home' ? 0 : l.length - 1].focus(); }
-      else if (e.key === 'Tab') fermerMenuTuile(false);
+      else if (e.key === 'Tab') fermerMenuTuile(true);   // focus rendu au « ⋯ » : la tabulation repart de la tuile
     });
     document.addEventListener('pointerdown',
       function (e) { if (menuDe && !e.target.closest('#menuTuile') && e.target.closest('[data-menu-tuile]') !== menuDe) fermerMenuTuile(false); });

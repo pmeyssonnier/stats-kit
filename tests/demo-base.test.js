@@ -3,7 +3,7 @@
  * Données fictives. Lancer :  CHROMIUM_PATH=… node tests/demo-base.test.js   (toutes les suites : npm test)
  */
 const { A } = require('./_harness');
-const { ouvrirDemo } = require('./_demo');
+const { ouvrirDemo, tuile } = require('./_demo');
 const fs = require('fs');
 const path = require('path');
 
@@ -38,11 +38,33 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
   const age = await p.evaluate(() => { const k = [...document.querySelectorAll('#tableau thead th')].findIndex(th => th.querySelector('[data-col="age"]'));
     return [...document.querySelectorAll('#tableau tbody tr')].slice(0, 2).map(r => +r.children[k].textContent); });
   A(age[0] >= age[1] && age[0] >= 80, 'tri du tableau : 2ᵉ clic = décroissant → ' + age.join(', '));
+  // Audit 0.14.2 : aria-sort sur la colonne triée, focus gardé sur son bouton (le tableau est redessiné) ; couleurs du JSON vérifiées
+  // comme par StatsKit ; la valeur d'un filtre égale au nom d'une colonne ne « l'utilise » pas.
+  const tri = await p.evaluate(() => ({ sort: document.querySelector('#tableau th[aria-sort]') && document.querySelector('#tableau th[aria-sort]').getAttribute('aria-sort'),
+    n: document.querySelectorAll('#tableau th[aria-sort]').length, focus: document.activeElement.dataset.col,
+    rgb: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'a' }, couleur: 'rgb(1,2,3;color:red)' }, ['a']).join(' '),
+    inherit: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'a' }, couleur: 'inherit' }, ['a']).join(' '),
+    oklch: DemoSpec.erreurs({ type: 'barres', dimension: { champ: 'a' }, couleur: 'var(--x, oklch(0.5 0.1 200))' }, ['a']).join(' '),
+    usages: DemoDerivees.usages({ id: 'z', tuiles: [{ type: 'kpi', titre: 'k', filtre: { champ: 'a', valeur: 'b' } }], selecteurs: [] }, 'b').length,
+    usagesA: DemoDerivees.usages({ id: 'z', tuiles: [{ type: 'kpi', titre: 'k', filtre: { champ: 'a', valeur: 'b' } }], selecteurs: [] }, 'a').length }));
+  A(tri.sort === 'descending' && tri.n === 1 && tri.focus === 'age' && /illisible/.test(tri.rgb) && /illisible/.test(tri.inherit) && !tri.oklch
+    && tri.usages === 0 && tri.usagesA === 1,
+    'tableau : aria-sort « descending » sur « age », focus gardé ; couleurs (« ; » refusé, inherit refusé, var(--x, oklch()) accepté) ; '
+      + 'valeur de filtre ≠ colonne utilisée → ' + JSON.stringify(tri));
 
   await p.click('#tGraphes'); await p.selectOption('#selJeu', 'B');
   const bb = await etat();
   A(bb.jeu === 'B' && bb.cartes === 9 && bb.kpis === 8 && /460 lignes · 7 colonnes · 17 tuiles/.test(bb.resume),
     'jeu B : 9 graphiques (dont table, tableau croisé, jauge, barres empilées 100 %), 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
+
+  // Export CSV d'une tuile : un texte qui commence par = + - @ est préfixé d'une apostrophe (pas de formule dans un tableur)
+  await p.evaluate(async () => { await window.Demo.importer(new File(['ville;n\n=1+1;3\n@SOMME;4\nNamur;5\n'], 'formules.csv', { type: 'text/csv' })); });
+  await p.waitForFunction(() => /formules/.test(window.Demo.courant().nom) && document.querySelector('#grille [data-menu-tuile]'));
+  const k = await p.evaluate(() => { const t = window.Demo.courant().tuiles; return t.findIndex(x => x.type !== 'kpi' && x.dimension && x.dimension.champ === 'ville'); });
+  const [dc] = await Promise.all([p.waitForEvent('download'), tuile(p, k, 'csv')]);
+  const csvT = fs.readFileSync(await dc.path(), 'utf8');
+  A(k >= 0 && /(^|\n)'=1\+1;/.test(csvT) && /(^|\n)'@SOMME;/.test(csvT) && /(^|\n)Namur;/.test(csvT),
+    'export CSV d’une tuile : « =1+1 » et « @SOMME » préfixés d’une apostrophe, « Namur » inchangé → ' + JSON.stringify(csvT.slice(0, 120)));
 
   await fin();
 })();

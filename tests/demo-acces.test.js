@@ -133,6 +133,12 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await pt.keyboard.press('Escape');
     A(fk === '0' && await pt.evaluate(() => document.getElementById('menuTuile').hidden && document.activeElement.matches('[data-menu-tuile]')),
       'menu « ⋯ » : ↓ suivant, Échap ferme et rend le focus');
+    // Tab dans le menu : fermé, la tabulation repart du « ⋯ » de la tuile (pas de la fin de la page)
+    await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]'); await pt.keyboard.press('Tab');
+    const tabM = await pt.evaluate(() => { const a = document.activeElement, m = document.querySelector('.bande-kpi .carte-kpi [data-menu-tuile]');
+      return { ferme: document.getElementById('menuTuile').hidden, apres: !!(m.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING),
+        proche: !!a.closest('.bande-kpi, #grille') }; });
+    A(tabM.ferme && tabM.apres && tabM.proche, 'menu « ⋯ » : Tab ferme, focus juste après le « ⋯ » de la tuile → ' + JSON.stringify(tabM));
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]'); await pt.tap('#menuTuile [data-modifier]');
     A(await pt.evaluate(() => document.getElementById('dlgTuile').open && document.getElementById('menuTuile').hidden),
       'menu « ⋯ » › Modifier : formulaire de la tuile ouvert');

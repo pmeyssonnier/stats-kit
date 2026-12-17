@@ -100,7 +100,7 @@
   }
 
   function firstVal(lignes, champ) {
-    var n = {}; lignes.forEach(function (r) { if (!vide(r[champ])) n[r[champ]] = (n[r[champ]] || 0) + 1; });
+    var n = Object.create(null); lignes.forEach(function (r) { if (!vide(r[champ])) n[r[champ]] = (n[r[champ]] || 0) + 1; });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0];
   }
   var COULEURS_SERIE = ['#1a237e', '#c2185b'];

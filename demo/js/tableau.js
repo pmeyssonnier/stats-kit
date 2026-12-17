@@ -21,8 +21,8 @@
 
   function dessiner(el, jeu, analyse) {
     var etat = { col: null, sens: 1, page: 0 };
-    var genre = {}; (analyse || []).forEach(function (c) { genre[c.nom] = c.genre; });
-    var derivee = {}; (jeu.derivees || []).forEach(function (d) { derivee[d.nom] = d; });   // colonnes dérivées : signalées sous leur nom
+    var genre = Object.create(null); (analyse || []).forEach(function (c) { genre[c.nom] = c.genre; });
+    var derivee = Object.create(null); (jeu.derivees || []).forEach(function (d) { derivee[d.nom] = d; });   // colonnes dérivées : signalées sous leur nom
     function rendu() {
       var lignes = jeu.lignes.slice();
       if (etat.col) lignes.sort(function (a, b) { return etat.sens * cmp(a[etat.col], b[etat.col]); });
@@ -31,7 +31,8 @@
       var debut = etat.page * LIMITE, vues = lignes.slice(debut, debut + LIMITE);
       var tete = jeu.colonnes.map(function (c) {
         var fl = etat.col === c ? (etat.sens > 0 ? ' ▲' : ' ▼') : '';
-        return '<th scope="col"><button type="button" data-col="' + esc(c) + '" aria-label="Trier par ' + esc(c) + '">' + esc(c) + fl + '</button>'
+        var tri = etat.col === c ? (etat.sens > 0 ? 'ascending' : 'descending') : '';
+        return '<th scope="col"' + (tri ? ' aria-sort="' + tri + '"' : '') + '><button type="button" data-col="' + esc(c) + '" aria-label="Trier par ' + esc(c) + '">' + esc(c) + fl + '</button>'
           + '<span class="genre g-' + esc(genre[c] || '') + (derivee[c] ? ' g-derivee' : '') + '"'
             + (derivee[c] ? ' title="' + esc(root.DemoSpec ? root.DemoSpec.resumeDerivee(derivee[c]) : '') + '"' : '') + '>'
           + esc((GENRES[genre[c]] || '') + (derivee[c] ? ' · dérivée de ' + derivee[c].source : '')) + '</span></th>';
@@ -49,9 +50,15 @@
     }
     el.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.page) { etat.page += Number(b.dataset.page); rendu(); return; }
+      // innerHTML refait le tableau : le focus revient au bouton équivalent (même colonne, même sens de page, ou l'autre s'il est grisé)
+      if (b.dataset.page) {
+        var sens = b.dataset.page; etat.page += Number(sens); rendu();
+        var nb = el.querySelector('[data-page="' + sens + '"]:not([disabled])') || el.querySelector('[data-page]:not([disabled])');
+        if (nb) nb.focus(); return;
+      }
       var c = b.getAttribute('data-col'); if (c == null) return;
       etat.sens = etat.col === c ? -etat.sens : 1; etat.col = c; etat.page = 0; rendu();
+      var nc = el.querySelector('button[data-col="' + CSS.escape(c) + '"]'); if (nc) nc.focus();
     };
     rendu();
   }

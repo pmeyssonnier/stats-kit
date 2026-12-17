@@ -21,6 +21,23 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Audit de la démo (rédigé sur la 0.14.2, vérifié sur la 0.15.0)** :
+  - *Import* : l'avertissement « Ce navigateur n'a pas pu garder le jeu » est ajouté au message sans en retirer le bouton
+    (« Afficher toutes les lignes »).
+  - *Formulaire KPI* : « Chiffre en couleur » et « … cumulée » sont des cases alignées comme les autres (case puis libellé).
+  - *Onglet Tableau* : la colonne triée porte `aria-sort` ; après un tri ou un changement de page, le focus reste sur le bouton
+    (il était perdu, le tableau étant redessiné).
+  - *JSON des tuiles* : les couleurs sont vérifiées avec la même règle que StatsKit (`rgb(…;…)` refusé ; `hwb`, `lab`, `oklch`,
+    `var(--x, repli)` acceptés ; `inherit` refusé).
+  - *Menu ⋯ d'une tuile* : Tab rend le focus au « ⋯ » et la tabulation continue depuis la tuile (au lieu de la fin de la page).
+  - *Export CSV d'une tuile* : un texte commençant par `=`, `+`, `-` ou `@` est préfixé d'une apostrophe, pour qu'un tableur ne
+    l'exécute pas comme une formule.
+  - *Colonnes retirées* : la valeur d'un filtre égale au nom d'une colonne ne compte plus comme un usage de cette colonne.
+  - *Robustesse* : dictionnaires sans prototype (`auto.js`, `tableau.js`, `selecteurs.js`) pour une colonne ou une valeur nommée
+    « constructor » ; échappement toujours actif et aperçu des couleurs construit sans HTML (`dictionnaire.js`) ; `CSS.escape`
+    du nom de fond (`fonds.js`).
+  - *Styles* : liserés du contrôle de qualité et menu de tuile sur les jetons du thème (lisibles en sombre) ; boutons ↑↓ des
+    libellés à 44 px de large en tactile.
 - **Inventaire des corrections 0.15.0** :
   - *Couleurs* : les mots-clés CSS `inherit`, `initial`, `unset`, `revert` ne sont plus acceptés comme couleur (retirés comme
     une couleur illisible). Les couleurs illisibles sont retirées jusqu'à 16 niveaux de configuration (8 avant).

@@ -1,4 +1,4 @@
-/* demo/js/donnees-demo.js — les quatre jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
+/* demo/js/donnees-demo.js — les cinq jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
  * Fabriqués ici par un générateur pseudo-aléatoire à GRAINE FIXE : la page est identique à chaque ouverture ; aucune donnée réelle, aucun fichier lu.
  *   A. une population (champs de type enquête : ménage, sexe, âge, nationalité, état civil) ;
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;

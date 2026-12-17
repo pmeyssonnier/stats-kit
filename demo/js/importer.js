@@ -140,7 +140,8 @@
     function garder(jeu, avecDonnees, signaler) {
       return DemoStockage.garder(jeu, avecDonnees).then(function (ok) {
         if (!ok && signaler && ctx.jeux().indexOf(jeu) >= 0) {
-          var m = $('message'); m.textContent += ' Ce navigateur n’a pas pu garder le jeu : il faudra le réimporter après un rechargement.';
+          // ajouté au message (sans textContent +=, qui retirerait son bouton d'action)
+          $('message').appendChild(document.createTextNode(' Ce navigateur n’a pas pu garder le jeu : il faudra le réimporter après un rechargement.'));
         }
         return ok;
       });

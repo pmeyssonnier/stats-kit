@@ -160,19 +160,20 @@
         return L.every(function (r) { var e = cleValeur(r[enf]), p = cleValeur(r[par]), v = m.get(e);
           if (v === undefined) { m.set(e, p); return true; } return v === p; });
       };
-      var jumelle = {}, long = function (c) { var t = 0; L.slice(0, 200).forEach(function (r) { t += cleValeur(r[c.nom]).length; }); return t; };
+      var jumelle = Object.create(null);
+      var long = function (c) { var t = 0; L.slice(0, 200).forEach(function (r) { t += cleValeur(r[c.nom]).length; }); return t; };
       cols.forEach(function (a, i) { cols.slice(0, i).forEach(function (b) {
         if (jumelle[a.nom] || jumelle[b.nom] || a.distincts !== b.distincts || !depend(a.nom, b.nom) || !depend(b.nom, a.nom)) return;
         if (long(a) > long(b)) jumelle[b.nom] = a.nom; else jumelle[a.nom] = b.nom;   // garder la plus lisible : « pays » plutôt que « iso3 »
       }); });
       res = { jumelle: jumelle };
       cols = cols.filter(function (c) { return !jumelle[c.nom]; });
-      var parent = {};
+      var parent = Object.create(null);
       cols.forEach(function (c) {
         var ps = cols.filter(function (p) { return p.distincts < c.distincts && depend(c.nom, p.nom); });
         if (ps.length) parent[c.nom] = ps.sort(function (a, b) { return b.distincts - a.distincts; })[0].nom;   // le parent le plus proche
       });
-      var aEnfant = {}; Object.keys(parent).forEach(function (c) { aEnfant[parent[c]] = true; });
+      var aEnfant = Object.create(null); Object.keys(parent).forEach(function (c) { aEnfant[parent[c]] = true; });
       res.chaines = cols.filter(function (c) { return parent[c.nom] && !aEnfant[c.nom]; }).map(function (c) {
         var ch = [c.nom]; while (parent[ch[0]]) ch.unshift(parent[ch[0]]); return ch;
       }).sort(function (a, b) { return b.length - a.length; });
@@ -316,7 +317,7 @@
     }
     function minNiveaux() { return hierEdite ? 1 : 2; }
     function verifierHier() {
-      var nv = hierNiv, info = {}, avert = [];
+      var nv = hierNiv, info = Object.create(null), avert = [];
       ctx.analyse().forEach(function (c) { info[c.nom] = c; });
       if (nv.some(function (n) { return !n; })) return { ok: false, texte: 'Choisissez une colonne pour chaque niveau (ou retirez-le avec ✕).' };
       if (nv.length < minNiveaux()) return { ok: false, texte: 'Une hiérarchie a au moins deux niveaux.' };
