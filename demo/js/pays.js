@@ -1,7 +1,7 @@
 /* demo/js/pays.js — RÉFÉRENTIEL DES PAYS de la démo : code ISO 3166 (3 et 2 lettres) → nom français, sous-continent, continent.
  *   Sous-continents : découpage de l'ONU (M49) en français, l'Asie de l'Ouest étant séparée en Proche-Orient, Moyen-Orient et
  *   Caucase (l'Iran passe au Moyen-Orient), et Chypre placée en Europe du Sud. Continents : Afrique, Amériques, Asie, Europe, Océanie (et Antarctique).
- *   Codes du fond de carte Natural Earth reconnus aussi (KOS, SDS, PSX, SAH, CYN, SOL).
+ *   Codes du fond de carte Natural Earth reconnus aussi (KOS, SDS, PSX, SAH, CYN, SOL), et ceux d'Eurostat à 2 lettres (UK, EL).
  *   Sources : ISO 3166-1 (codes), ONU M49 (régions) ; noms : fond de carte « monde » (Natural Earth, domaine public), sinon ISO 3166
  *   en français (projet iso-codes). Liste fixe, corrigée à la main au besoin.
  *   API : chercher(valeur, genre?) → { iso3, iso2, nom, sousContinent, continent } ou null (code ISO3 ou ISO2, nom français ou
@@ -62,10 +62,10 @@
     ["DZA", "DZ", "Algérie", 0], ["ECU", "EC", "Équateur", 8], ["EGY", "EG", "Égypte", 0], ["ERI", "ER", "Érythrée", 3],
     ["ESH", "EH", "Sahara occidental", 0], ["ESP", "ES", "Espagne", 18], ["EST", "EE", "Estonie", 16], ["ETH", "ET", "Éthiopie", 3],
     ["FIN", "FI", "Finlande", 16], ["FJI", "FJ", "Fidji", 21], ["FLK", "FK", "îles Malouines", 8], ["FRA", "FR", "France", 17],
-    ["FRO", "FO", "Îles Féroé", 16], ["FSM", "FM", "Micronésie", 22], ["GAB", "GA", "Gabon", 2], ["GBR", "^GB$|^UK$", "Royaume-Uni", 16],
+    ["FRO", "FO", "Îles Féroé", 16], ["FSM", "FM", "Micronésie", 22], ["GAB", "GA", "Gabon", 2], ["GBR", "GB", "Royaume-Uni", 16],
     ["GEO", "GE", "Géorgie", 15], ["GGY", "GG", "Guernesey", 16], ["GHA", "GH", "Ghana", 1], ["GIB", "GI", "Gibraltar", 18],
     ["GIN", "GN", "Guinée", 1], ["GLP", "GP", "Guadeloupe", 7], ["GMB", "GM", "Gambie", 1], ["GNB", "GW", "Guinée-Bissau", 1],
-    ["GNQ", "GQ", "Guinée équatoriale", 2], ["GRC", "^GR$|^EL$", "Grèce", 18], ["GRD", "GD", "Grenade", 7], ["GRL", "GL", "Groenland", 5],
+    ["GNQ", "GQ", "Guinée équatoriale", 2], ["GRC", "GR", "Grèce", 18], ["GRD", "GD", "Grenade", 7], ["GRL", "GL", "Groenland", 5],
     ["GTM", "GT", "Guatemala", 6], ["GUF", "GF", "Guyane française", 8], ["GUM", "GU", "Guam", 22], ["GUY", "GY", "Guyana", 8],
     ["HKG", "HK", "Hong Kong", 10], ["HMD", "HM", "Îles Heard-et-MacDonald", 20], ["HND", "HN", "Honduras", 6], ["HRV", "HR", "Croatie", 18],
     ["HTI", "HT", "Haïti", 7], ["HUN", "HU", "Hongrie", 19], ["IDN", "ID", "Indonésie", 11], ["IMN", "IM", "Île de Man", 16],
@@ -109,6 +109,7 @@
     ["ZMB", "ZM", "Zambie", 3], ["ZWE", "ZW", "Zimbabwe", 3], ["CYN", "", "Chypre du Nord", 18], ["SOL", "", "Somaliland", 3],
   ];
   var ALIAS = {"KOS": "XKX", "SDS": "SSD", "PSX": "PSE", "SAH": "ESH"};   // codes du fond de carte Natural Earth → code ISO
+  var ALIAS2 = {"UK": "GB", "EL": "GR"};   // codes à 2 lettres d'Eurostat (Royaume-Uni, Grèce) → code ISO
   // noms anglais (reconnus aussi)
   var ANGLAIS = {"Afghanistan": "AFG", "Åland Islands": "ALA", "Albania": "ALB", "Algeria": "DZA", "American Samoa": "ASM", "Andorra": "AND",
     "Angola": "AGO", "Anguilla": "AIA", "Antarctica": "ATA", "Antigua and Barbuda": "ATG", "Argentina": "ARG", "Armenia": "ARM", "Aruba": "ABW",
@@ -130,6 +131,7 @@
     parIso3[p[0]] = e; if (p[1]) parIso2[p[1]] = e; parNom[sansAccent(p[2])] = e;
   });
   Object.keys(ALIAS).forEach(function (a) { parIso3[a] = parIso3[ALIAS[a]]; });
+  Object.keys(ALIAS2).forEach(function (a) { parIso2[a] = parIso2[ALIAS2[a]]; });
   Object.keys(ANGLAIS).forEach(function (n) { var k = sansAccent(n); if (!parNom[k]) parNom[k] = parIso3[ANGLAIS[n]]; });
   var propre = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 

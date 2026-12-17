@@ -5,28 +5,35 @@
   // Hauteurs NON copiées pour les éléments HTML (le SVG garde les siennes) : sans les boutons retirés de l'image, l'en-tête et le
   // bloc reprennent leur hauteur naturelle (sinon un vide reste à la place des boutons, ex. une tuile KPI sur téléphone).
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  // Valeurs par défaut du navigateur, sans les feuilles de la page : lues dans un cadre vide, une fois par balise. null si le cadre
-  // n'est pas lisible (tout est alors copié, comme avant).
+  // Valeurs par défaut du navigateur, sans les feuilles de la page : lues dans un cadre vide, une fois par balise et gardées pour
+  // les exports suivants (elles ne dépendent pas de la page). Le cadre n'est créé qu'à la première balise pas encore lue, et retiré
+  // par fin(). Cadre illisible : de() ne rend rien, tout est alors copié (comme avant).
+  // Cadre de 7 × 7 px : invisible, et assez petit pour que les tailles calculées d'un élément vide (largeur d'un bloc…) ne
+  // coïncident pas avec celles des éléments exportés ; elles sont alors copiées, comme il faut.
+  var DEFAUTS = dico();
   function stylesParDefaut() {
-    var f = doc.createElement('iframe'), cache = {};
-    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
-    f.setAttribute('style', 'position:absolute;left:-10000px;top:0;width:7px;height:7px;border:0;visibility:hidden');
-    doc.body.appendChild(f);
-    var d, w;
-    try { d = f.contentDocument; w = f.contentWindow; } catch (err) { d = null; }
-    if (!d || !w || !d.body) { f.remove(); return null; }
-    var svg = d.createElementNS(SVG_NS, 'svg'); d.body.appendChild(svg);
+    var f = null, d, w, svg, illisible = false;
+    function cadre() {
+      if (f || illisible) return !illisible;
+      f = doc.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.setAttribute('style', 'position:absolute;left:-10000px;top:0;width:7px;height:7px;border:0;visibility:hidden');
+      doc.body.appendChild(f);
+      try { d = f.contentDocument; w = f.contentWindow; } catch (err) { d = null; }
+      if (!d || !w || !d.body) { f.remove(); f = null; illisible = true; return false; }
+      svg = d.createElementNS(SVG_NS, 'svg'); d.body.appendChild(svg);
+      return true;
+    }
     return {
       de: function (el) {
         var cle = (el.namespaceURI || '') + '|' + el.localName;
-        if (!cache[cle]) {
+        if (!DEFAUTS[cle] && cadre()) {
           var enSvg = el.namespaceURI === SVG_NS, e = enSvg ? d.createElementNS(SVG_NS, el.localName) : d.createElement(el.localName);
           (enSvg && el.localName !== 'svg' ? svg : d.body).appendChild(e);
-          cache[cle] = valeurs(w.getComputedStyle(e)); e.remove();
+          DEFAUTS[cle] = valeurs(w.getComputedStyle(e)); e.remove();
         }
-        return cache[cle];
+        return DEFAUTS[cle];
       },
-      fin: function () { f.remove(); },
+      fin: function () { if (f) f.remove(); f = null; },
     };
   }
   function valeurs(cs) { var o = {}; for (var i = 0; i < cs.length; i++) o[cs[i]] = cs.getPropertyValue(cs[i]); return o; }

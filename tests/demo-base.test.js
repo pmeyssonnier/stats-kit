@@ -57,6 +57,14 @@ A(sources.length >= 8 && sources.every(s => !/^(\.\.|\/|https?:)/.test(s) && fs.
   A(bb.jeu === 'B' && bb.cartes === 9 && bb.kpis === 8 && /460 lignes · 7 colonnes · 17 tuiles/.test(bb.resume),
     'jeu B : 9 graphiques (dont table, tableau croisé, jauge, barres empilées 100 %), 8 tuiles KPI (dont 1 par canal, 1 à plusieurs mesures), 460 lignes → ' + JSON.stringify(bb));
 
+  // Import : colonnes « constructor » / « toString » gardent leur nom ; référentiel pays : GB et UK (Eurostat) → Royaume-Uni,
+  // GR et EL → Grèce, avec le vrai code ISO2.
+  const ref = await p.evaluate(() => { const c = DemoIO.parserCsv('constructor;toString;n\nx;y;1');
+    const q = v => { const r = DemoPays.chercher(v); return r ? r.iso3 + '/' + r.iso2 : null; };
+    return { cols: c.colonnes, pays: ['GB', 'UK', 'GBR', 'GR', 'EL', 'Grèce'].map(q), genre: DemoPays.reconnaitre(['BE', 'FR', 'UK', 'EL', 'DE']) }; });
+  A(ref.cols.join() === 'constructor,toString,n' && ref.pays.join() === 'GBR/GB,GBR/GB,GBR/GB,GRC/GR,GRC/GR,GRC/GR' && ref.genre === 'iso2',
+    'import : colonnes « constructor », « toString » gardées ; pays : GB / UK → GBR, GR / EL → GRC (ISO2 GB, GR) → ' + JSON.stringify(ref));
+
   // Export CSV d'une tuile : un texte qui commence par = + - @ est préfixé d'une apostrophe (pas de formule dans un tableur)
   await p.evaluate(async () => { await window.Demo.importer(new File(['ville;n\n=1+1;3\n@SOMME;4\nNamur;5\n'], 'formules.csv', { type: 'text/csv' })); });
   await p.waitForFunction(() => /formules/.test(window.Demo.courant().nom) && document.querySelector('#grille [data-menu-tuile]'));

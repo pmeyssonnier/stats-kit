@@ -21,6 +21,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo, référentiel des pays** : le Royaume-Uni et la Grèce avaient pour code ISO2 un texte `^GB$|^UK$` / `^GR$|^EL$` au lieu de
+  `GB` / `GR` : « GB » et « GR » n'étaient pas reconnus (colonne dérivée pays, contrôle de qualité), et le code ISO2 rendu était
+  ce texte. Codes ISO2 corrigés ; « UK » et « EL » (codes d'Eurostat) reconnus comme alias.
+- **Démo, import** : une colonne nommée « constructor » ou « toString » garde son nom (elle devenait « constructor (2) ») ; un jeu
+  lié de référence « toString » est bien lu. Contrôle de qualité : une telle colonne n'est plus prise pour une colonne dérivée.
+- **Démo, palette de la page** : nom de palette lu comme propriété propre de `StatsKit.PALETTES`.
+- **Export PNG** : les styles par défaut du navigateur sont gardés d'un export à l'autre (une lecture par balise pour toute la
+  page) ; le cadre de lecture n'est créé qu'au besoin. Barres à 100 % : couleur du segment assainie une seule fois.
 - **Démo, formulaire** : l'instantané des champs (qui rend la tuile telle quelle quand rien n'a bougé) est une liste JSON au lieu
   de valeurs jointes par `\u0001` : une valeur collée qui contiendrait ce caractère ne peut plus fausser la comparaison.
   Commentaires : les trois cas de fusion de la mesure (`formulaire.js`), l'ordre d'insertion d'un jeu importé et de ses jeux liés
