@@ -32,7 +32,7 @@
 
   function analyser(jeu) {
     var L = jeu.lignes || [], cols = jeu.colonnes || [], out = [], total = L.length;
-    var derivees = {}; (jeu.derivees || []).forEach(function (d) { derivees[d.nom] = d; });
+    var derivees = Object.create(null); (jeu.derivees || []).forEach(function (d) { derivees[d.nom] = d; });
     function ajouter(p) { p.n = p.n != null ? p.n : p.lignes.length; out.push(p); }
     if (!total) return { lignes: 0, cellules: 0, problemes: [] };
 

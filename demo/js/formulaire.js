@@ -418,6 +418,10 @@
       // Mesure : type et colonne du formulaire, le reste de l'origine (unite, distinct, valeur…) ; « Nombre de lignes » sans mesure
       // écrite garde une mesure d'origine de type compte (ex. { type: 'compte', distinct: 'nr_hh', unite: 'ménages' }).
       var om = orig.mesure || {}, tm = t.mesure || { type: 'compte' };
+      // 1) même type et même colonne : la mesure d'origine telle quelle ;
+      // 2) « Nombre de lignes » sans autre réglage d'origine : pas de clé « mesure » (le compte est la mesure par défaut) ;
+      // 3) sinon : l'origine (unite, distinct…) recouverte par le formulaire (type, champ), sans « champ » pour un compte
+      //    ni « valeur » hors « part » (clés sans objet pour le nouveau type).
       if (memeM(om, tm)) { if (orig.mesure) r.mesure = orig.mesure; else delete r.mesure; }
       else if (tm.type === 'compte' && !t.mesure && !Object.keys(om).some(function (k) { return k !== 'type' && k !== 'champ'; })) delete r.mesure;
       else { r.mesure = Object.assign({}, om, tm); if (tm.type === 'compte') delete r.mesure.champ; if (tm.type !== 'part') delete r.mesure.valeur; }
@@ -523,9 +527,10 @@
     // Instantané des champs du formulaire affiché : s'il n'a pas bougé, l'objet de départ est rendu TEL QUEL (JSON → Formulaire → JSON
     // sans retouche = JSON inchangé, même pour une mesure que le formulaire ne sait pas afficher, comme « max » ou « part » d'une tuile).
     function instantane() {
-      return [$('fJeu').value].concat([].map.call(document.querySelectorAll(genreDlg === 'kpi'
+      // JSON d'une liste : aucune valeur saisie (même avec un séparateur) ne peut décaler les champs suivants
+      return JSON.stringify([$('fJeu').value].concat([].map.call(document.querySelectorAll(genreDlg === 'kpi'
         ? '#pFormKpi input, #pFormKpi select' : '#pForm input, #pForm select'), function (e) {
-        return e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : e.value; })).join('\u0001');   // case : cochée ou non
+        return e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : e.value; })));   // case : cochée ou non
     }
     // La projection du formulaire peut omettre des options ou normaliser des valeurs.
     // On reporte sur le JSON uniquement les différences entre les deux projections.

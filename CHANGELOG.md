@@ -21,6 +21,21 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo, « Annuler » d'une suppression de jeu** : cliqué deux fois de suite, il rétablissait le jeu deux fois (deux entrées du même
+  jeu dans la liste). Le bouton d'action d'un message ne s'exécute plus qu'une fois, et la restauration ne remet pas un jeu déjà
+  présent. Menus déroulants : un seul écouteur de clic sur la page pour tous les menus.
+- **Démo, référentiel des pays** : le Royaume-Uni et la Grèce avaient pour code ISO2 un texte `^GB$|^UK$` / `^GR$|^EL$` au lieu de
+  `GB` / `GR` : « GB » et « GR » n'étaient pas reconnus (colonne dérivée pays, contrôle de qualité), et le code ISO2 rendu était
+  ce texte. Codes ISO2 corrigés ; « UK » et « EL » (codes d'Eurostat) reconnus comme alias.
+- **Démo, import** : une colonne nommée « constructor » ou « toString » garde son nom (elle devenait « constructor (2) ») ; un jeu
+  lié de référence « toString » est bien lu. Contrôle de qualité : une telle colonne n'est plus prise pour une colonne dérivée.
+- **Démo, palette de la page** : nom de palette lu comme propriété propre de `StatsKit.PALETTES`.
+- **Export PNG** : les styles par défaut du navigateur sont gardés d'un export à l'autre (une lecture par balise pour toute la
+  page) ; le cadre de lecture n'est créé qu'au besoin. Barres à 100 % : couleur du segment assainie une seule fois.
+- **Démo, formulaire** : l'instantané des champs (qui rend la tuile telle quelle quand rien n'a bougé) est une liste JSON au lieu
+  de valeurs jointes par `\u0001` : une valeur collée qui contiendrait ce caractère ne peut plus fausser la comparaison.
+  Commentaires : les trois cas de fusion de la mesure (`formulaire.js`), l'ordre d'insertion d'un jeu importé et de ses jeux liés
+  (`importer.js`), les libellés de la carte du jeu D posés sur la carte par code ISO3, nommée explicitement (`donnees-demo.js`).
 - **Démo, styles** : pastilles de couleur des libellés à 44 × 44 px en tactile (38 px avant) ; arrondis de 4, 6, 8 et 10 px
   remplacés par les jetons `--rayon-xs` / `-s` / `-m` / `-l` (contrôle de qualité, colonnes retirées, libellés et couleurs,
   menu de tuile…).

@@ -175,7 +175,8 @@
     // Couleurs des enquêtes Statbel (relevées dans l'application d'enquêtes), données aux valeurs les plus fréquentes d'abord
     var STATBEL = ['#1a237e', '#00897b', '#f9a825', '#6a1b9a', '#c62828', '#2e7d32', '#0277bd', '#ef6c00', '#5d4037', '#c2185b', '#9e9d24',
       '#4527a0', '#00838f', '#e64a19', '#283593', '#afb42b'];
-    function palettePage() { var s = $('selPalette'), p = StatsKit.PALETTES[(s && s.value) || 'defaut'] || StatsKit.PALETTES.defaut;
+    function palettePage() { var s = $('selPalette'), k = (s && s.value) || 'defaut',
+        p = Object.prototype.hasOwnProperty.call(StatsKit.PALETTES, k) ? StatsKit.PALETTES[k] : StatsKit.PALETTES.defaut;
       return p.length ? p : STATBEL; }
     function mini(pal) { return pal.slice(0, 6).map(function (c) { return '<b style="background:' + esc(c) + '"></b>'; }).join(''); }
     function valeursDe(c) {   // [valeur, nombre de lignes], les plus fréquentes d'abord

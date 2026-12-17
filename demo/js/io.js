@@ -108,7 +108,7 @@
   }
   // En-têtes vides ou en double → « colonne 3 », « âge (2) » : chaque colonne garde un nom unique.
   function entetesUniques(l) {
-    var vus = {};
+    var vus = Object.create(null);   // sans prototype : une colonne « constructor » garde son nom
     return l.map(function (h, k) {
       var n = String(h == null ? '' : h).trim() || 'colonne ' + (k + 1), base = n, i = 2;
       while (vus[n]) n = base + ' (' + (i++) + ')';
@@ -200,7 +200,7 @@
   function appliquerConfig(wb, res, nomConfig) {
     var nc = nomConfig || FEUILLE_CONFIG;
     if (wb.SheetNames.indexOf(nc) < 0) return res;
-    var lies = {};
+    var lies = Object.create(null);
     var lienCols = nomConfig ? null : function (ref) {   // jeu lié lu une fois, au premier besoin
       if (!(ref in lies)) {
         var fd = 'donnees_' + ref;

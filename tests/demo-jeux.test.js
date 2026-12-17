@@ -143,6 +143,12 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   await p.click('#btnMenuJeu'); await p.evaluate(() => document.getElementById('selJeu').focus());
   const nmS = await p.evaluate(() => document.getElementById('menuJeu').hidden);
   p.off('pageerror', surErr);
+  // « Annuler » d'une suppression cliqué deux fois : le jeu n'est rétabli qu'une fois (pas deux entrées du même jeu)
+  const nJ = await p.evaluate(() => Demo.jeux.length);
+  await p.click('#btnMenuJeu'); await p.click('#mSupprimer'); await p.click('#confOk');
+  const dbl = await p.evaluate(() => { const b = document.querySelector('#message button'); b.click(); b.click();
+    const ids = Demo.jeux.map(j => j.id); return { n: ids.length, uniques: new Set(ids).size }; });
+  A(dbl.n === nJ && dbl.uniques === nJ, 'suppression puis « Annuler » cliqué deux fois : jeu rétabli une seule fois → ' + JSON.stringify({ nJ, dbl }));
   A(nmT.ferme && !nmT.dans && !nmT.corps && !errMenu.length && nmS,
     'menu ⋯ : Tab referme (focus hors du menu), flèche / Fin sans entrée visible sans erreur, focus sorti → menu refermé → '
       + JSON.stringify({ nmT, errMenu, nmS }));
