@@ -21,6 +21,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo, styles** : pastilles de couleur des libellés à 44 × 44 px en tactile (38 px avant) ; arrondis de 4, 6, 8 et 10 px
+  remplacés par les jetons `--rayon-xs` / `-s` / `-m` / `-l` (contrôle de qualité, colonnes retirées, libellés et couleurs,
+  menu de tuile…).
 - **Audit de la démo (rédigé sur la 0.14.2, vérifié sur la 0.15.0)** :
   - *Import* : l'avertissement « Ce navigateur n'a pas pu garder le jeu » est ajouté au message sans en retirer le bouton
     (« Afficher toutes les lignes »).
