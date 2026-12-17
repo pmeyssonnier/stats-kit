@@ -184,7 +184,7 @@
   // Couleur de la configuration : seulement une forme CSS simple (#hex, nom, rgb() / hsl()… sans « ; » ni « : », var(--nom),
   // var(--nom, couleur simple)). Tout autre texte est refusé : « red; background-image: url(…) » ajouterait ses propres
   // déclarations dans un attribut style (esc() n'échappe que & < > " '), « url(…) » dans fill / stroke ferait charger une adresse.
-  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
+  var COULEUR_SIMPLE = '#[0-9a-f]{3,8}|(?!(?:inherit|initial|unset|revert)\\b)[a-z]+|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\\([\\w\\s.,%+/-]*\\)';
   var COULEUR_CSS = new RegExp('^(?:' + COULEUR_SIMPLE + '|var\\(--[\\w-]+(?:\\s*,\\s*(?:' + COULEUR_SIMPLE + '))?\\s*\\))$', 'i');
   function couleurSure(c) { return typeof c === 'string' && COULEUR_CSS.test(c.trim()); }
   // Au moment d'écrire une couleur (attribut style, fill, stroke, dégradé) : la couleur si elle est sûre, sinon un gris neutre.
@@ -197,7 +197,7 @@
   var CLES_COULEUR = { couleur: 1, couleurLigne: 1, couleurNegative: 1 }, SANS_COULEURS = { fond: 1, geo: 1, textes: 1, lignes: 1 };
   function couleursSures(x, prof) {
     prof = prof || 0;
-    if (!x || typeof x !== 'object' || prof > 8) return x;
+    if (!x || typeof x !== 'object' || prof > 16) return x;   // garde contre une configuration cyclique
     if (Array.isArray(x)) {
       var t = null;
       x.forEach(function (v, i) { var n = couleursSures(v, prof + 1); if (n !== v) { t = t || x.slice(); t[i] = n; } });
@@ -795,8 +795,8 @@
       var cote = aire(rowSum) / libre, off = 0, horizontal = (w >= h);
       for (var k = 0; k < row.length; k++) {
         var len = aire(row[k].valeur) / cote;
-        if (horizontal) rects.push({ x: x, y: y + off, w: cote, h: len, d: row[k] });
-        else rects.push({ x: x + off, y: y, w: len, h: cote, d: row[k] });
+        if (horizontal) rects.push({ x: x, y: y + off, w: cote, h: len, d: row[k], n: i + k });
+        else rects.push({ x: x + off, y: y, w: len, h: cote, d: row[k], n: i + k });
         off += len;
       }
       if (horizontal) { x += cote; w -= cote; } else { y += cote; h -= cote; }
@@ -809,7 +809,8 @@
     if (!data.length) return htmlVide(o);
     var e = o.echelle || 1, W = 100, H = (o.ratio || 56) * e, total = sommeItems(data);
     var svg = squarify(data, W, H).map(function (r) {
-      var col = couleurDe(r.d, data.indexOf(r.d), o), ink = encreSur(cssCouleur(col));
+      var col = couleurDe(r.d, r.n, o),   // r.n : rang dans data (posé par squarify, sans recherche)
+          ink = encreSur(cssCouleur(col));
       var inkStroke = ink === '#fff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.5)';
       var cx = (r.x + r.w / 2).toFixed(2), cy = r.y + r.h / 2;
       var name = String(r.d.libelle), num2 = String(o.fmt(r.d.valeur)), txt;
@@ -1303,10 +1304,13 @@
     var v = vals.filter(function (x) { return x != null && isFinite(x); }), mn = v.length ? minListe(v) : 0, mx = v.length ? Math.max(0, maxListe(v)) : 0;
     var base = o.couleur || o.palette[0], neg = o.couleurNegative || 'var(--sk-negatif)', lo = mn > 0 && mn < mx ? mn : 0;
     mn = Math.min(mn, lo);
+    // Texte clair (sk-fonce) sur une case assez foncée : intensité forte ET couleur foncée (encreSur, comme le treemap) — une
+    // couleur de base claire (jaune…) garde le texte foncé. Couleur non hexadécimale (var(--…)) : supposée foncée.
+    var claire = function (c) { return encreSur(cssCouleur(c)) !== '#fff'; }, baseClaire = claire(base), negClaire = claire(neg);
     var f = function (x) {
       if (x == null || !isFinite(x)) return null;
       var t = x < 0 ? (mn ? x / mn : 0) : (mx > lo ? (x - lo) / (mx - lo) : 1);
-      return { fill: x < 0 ? neg : base, op: 0.12 + 0.88 * t, fonce: t > 0.42 };
+      return { fill: x < 0 ? neg : base, op: 0.12 + 0.88 * t, fonce: t > 0.42 && !(x < 0 ? negClaire : baseClaire) };
     };
     f.min = mn; f.max = mx; f.base = base; f.neg = neg; f.vide = !v.length;
     return f;

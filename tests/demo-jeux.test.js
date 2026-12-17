@@ -128,6 +128,24 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   await p.keyboard.press('Escape');
     const nmEsc = await p.evaluate(() => ({ ferme: document.getElementById('menuJeu').hidden, focus: document.activeElement.id }));
   await p.click('#btnMenuJeu'); await p.click('#tGraphes'); const nmC = await p.evaluate(() => document.getElementById('menuJeu').hidden);
+  // Inventaire 0.15.0 : Tab referme le menu et la tabulation repart du bouton ; flèche dans un menu sans entrée visible : pas d'erreur ;
+  // focus sorti du menu autrement (programme, raccourci) : le menu se referme.
+  const errMenu = []; const surErr = e => errMenu.push(e.message); p.on('pageerror', surErr);
+  await p.click('#btnMenuJeu'); await p.keyboard.press('Tab');
+  const nmT = await p.evaluate(() => ({ ferme: document.getElementById('menuJeu').hidden, dans: !!document.activeElement.closest('#menuJeu'),
+    corps: document.activeElement === document.body }));
+  await p.click('#btnMenuJeu');
+  await p.evaluate(() => document.querySelectorAll('#menuJeu [role=menuitem]').forEach(b => { b.hidden = true; }));
+  await p.evaluate(() => document.getElementById('menuJeu').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+  await p.evaluate(() => document.getElementById('menuJeu').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
+  await p.evaluate(() => { document.querySelectorAll('#menuJeu [role=menuitem]').forEach(b => { b.hidden = false; }); document.getElementById('mRetablir').hidden = true; });
+  await p.keyboard.press('Escape');
+  await p.click('#btnMenuJeu'); await p.evaluate(() => document.getElementById('selJeu').focus());
+  const nmS = await p.evaluate(() => document.getElementById('menuJeu').hidden);
+  p.off('pageerror', surErr);
+  A(nmT.ferme && !nmT.dans && !nmT.corps && !errMenu.length && nmS,
+    'menu ⋯ : Tab referme (focus hors du menu), flèche / Fin sans entrée visible sans erreur, focus sorti → menu refermé → '
+      + JSON.stringify({ nmT, errMenu, nmS }));
   await renommerPar();
   const nmO = await p.evaluate(() => ({ form: !document.getElementById('formNom').hidden,
     sel: document.getElementById('selJeu').offsetParent === null, val: document.getElementById('nomJeu').value, focus: document.activeElement.id }));

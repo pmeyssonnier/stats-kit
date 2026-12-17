@@ -159,7 +159,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-heatmap, .sk-carte { display: block; width: 100%; height: auto; }
 .sk-case:not([fill]) { fill: var(--sk-piste); }
 .sk-case-txt { font-size: var(--sk-taille-1); fill: var(--sk-encre); font-variant-numeric: tabular-nums; pointer-events: none; }
-.sk-case-txt.sk-fonce { fill: #fff; }
+.sk-case-txt.sk-fonce { fill: #fff; }   /* blanc = encre claire d'encreSur() (treemap, barres en %) */
 .sk-case.sk-clic, .sk-zone.sk-clic, circle.sk-clic { cursor: pointer; }
 .sk-case.sk-clic:hover, .sk-zone.sk-clic:hover { stroke: var(--sk-encre-2); stroke-width: 1.5; }
 .sk-case.sk-actif, .sk-zone.sk-actif, circle.sk-actif { stroke: var(--sk-accent); stroke-width: 2.5; }
@@ -204,6 +204,7 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table tbody th, .sk-table tfoot th { position: sticky; left: 0; z-index: 1; font-weight: normal; color: var(--sk-encre); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .sk-table thead th:first-child { left: 0; z-index: 3; }
 .sk-table tfoot th, .sk-table tfoot td { position: sticky; bottom: 0; font-weight: bold; border-top: 2px solid var(--sk-bordure); border-bottom: 0; }
+.sk-table tfoot td { z-index: 1; }
 .sk-table tfoot th { z-index: 2; }
 .sk-table .sk-num { text-align: right; }
 .sk-table .sk-total { font-weight: bold; }
