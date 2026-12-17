@@ -21,6 +21,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo, formulaire** : l'instantané des champs (qui rend la tuile telle quelle quand rien n'a bougé) est une liste JSON au lieu
+  de valeurs jointes par `\u0001` : une valeur collée qui contiendrait ce caractère ne peut plus fausser la comparaison.
+  Commentaires : les trois cas de fusion de la mesure (`formulaire.js`), l'ordre d'insertion d'un jeu importé et de ses jeux liés
+  (`importer.js`), les libellés de la carte du jeu D posés sur la carte par code ISO3, nommée explicitement (`donnees-demo.js`).
 - **Démo, styles** : pastilles de couleur des libellés à 44 × 44 px en tactile (38 px avant) ; arrondis de 4, 6, 8 et 10 px
   remplacés par les jetons `--rayon-xs` / `-s` / `-m` / `-l` (contrôle de qualité, colonnes retirées, libellés et couleurs,
   menu de tuile…).

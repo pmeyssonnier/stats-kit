@@ -32,6 +32,9 @@
     // Jeu importé (résultat de DemoIO.lire / lireFeuilles) : ajouté à la liste et gardé dans le navigateur.
     // Tableau de bord à plusieurs jeux (r.liens : jeux lus par ses tuiles, exportés avec lui) : chaque jeu lié est créé à sa suite
     // (ajouté à `lies`), et les tuiles qui le lisent prennent son identifiant à la place de la référence du classeur (« j2 »…).
+    // Jeu importé et ses jeux liés (classeur exporté avec des tuiles qui lisent d'autres jeux) : le jeu principal entre d'abord dans
+    // la liste, pour que les noms des jeux liés soient rendus uniques face à lui (nomUnique) ; puis chaque jeu lié, dans l'ordre
+    // du fichier ; enfin les tuiles du principal sont repointées des identifiants du fichier (l.ref) vers ceux des jeux créés.
     function nouveauJeu(r, fichier, lot, lies) {
       var jeu = fabriquer(r, fichier, lot), ids = {};
       ctx.jeux().push(jeu);   // dans la liste avant les jeux liés : noms uniques entre eux

@@ -608,8 +608,10 @@
         detail: { type: 'donut', titre: 'par continent', dimension: { champ: 'continent' } } },
     ],
   };
-  // Carte : les pays sont reliés par leur code ISO3, mais affichés par leur nom.
-  PAYS_D.forEach(function (c) { D.tuiles.find(function (t) { return t.type === 'carte'; }).dimension.libelles[c[0]] = c[1]; });
+  // Carte des zones (reliée au fond par le code ISO3) : chaque code affiché par le nom du pays. L'autre carte du jeu (points,
+  // lat / lon) a la colonne « pays » pour dimension : déjà des noms, pas de libellés à ajouter.
+  var carteIso = D.tuiles.filter(function (t) { return t.type === 'carte' && t.dimension && t.dimension.champ === 'iso3'; })[0];
+  PAYS_D.forEach(function (c) { carteIso.dimension.libelles[c[0]] = c[1]; });
 
   // ── Jeu E : planning d'un projet fictif (diagramme de Gantt) ──
   // Une ligne par tâche (ou par séance : le comité de pilotage revient chaque mois, sur la même rangée), dates AAAA-MM-JJ,
