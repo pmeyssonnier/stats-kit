@@ -529,7 +529,7 @@
       niveau_revenu: { nom: 'Niveau de revenu', libelles: NIVEAUX.libelles, ordre: NIVEAUX.ordre }
     },
     selecteurs: [{ niveaux: ['continent', 'sous_continent', 'pays'], chemins: [] }],   // sélecteur hiérarchique de la page (choix multiple)
-    description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
+    description: PAYS_D.length + ' pays × 10 années (2016 – 2025) : codes ISO3 et capitales (latitude / longitude) pour les cartes, PIB, espérance de vie et population pour les bulles et la matrice de nuages, années pour les heatmaps. Valeurs fictives (ordres de grandeur plausibles).',
     lignes: pays,
     tuiles: [
       // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
@@ -608,6 +608,10 @@
         filtre: EN_2025, dimension: { champ: 'esperance_vie', pas: 2.5 }, mesure: { type: 'compte', unite: 'pays' },
         axes: { y: { titre: 'Pays', decimales: 0 } },
         detail: { type: 'donut', titre: 'par continent', dimension: { champ: 'continent' } } },
+      { type: 'matrice', titre: 'Quatre indicateurs deux à deux (2025)', sousTitre: 'Un point par pays ; diagonale : distribution de chaque indicateur ; couleur = continent',
+        large: true, filtre: EN_2025, variables: [{ champ: 'pib_hab', libelle: 'PIB / hab. (€)' }, { champ: 'esperance_vie', libelle: 'Espérance de vie (ans)' },
+          { champ: 'internet_pct', libelle: 'Internet (%)' }, { champ: 'population_m', libelle: 'Population (M)' }],
+        dimension: { champ: 'continent', couleurs: CONTINENTS }, etiquette: { champ: 'pays' } },
     ],
   };
   // Carte des zones (reliée au fond par le code ISO3) : chaque code affiché par le nom du pays. L'autre carte du jeu (points,

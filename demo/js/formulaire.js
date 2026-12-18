@@ -158,7 +158,7 @@
       texte('fSousTitre', 'sousTitre', 'communs'),
       { id: 'fEtiq', cle: 'etiquette', groupe: 'communs', vide: '',   // nom des points (nuage, bulles placées par ligne) ou des barres (Gantt)
         lire: function (t, type) { if ($('fEtiq').value
-          && (type === 'nuage' || type === 'gantt' || (type === 'bulles' && t.taille))) t.etiquette = { champ: $('fEtiq').value }; },
+          && (type === 'nuage' || type === 'matrice' || type === 'gantt' || (type === 'bulles' && t.taille))) t.etiquette = { champ: $('fEtiq').value }; },
         ecrire: function (t) { $('fEtiq').value = ''; if (t.etiquette) choisirValeur('fEtiq', t.etiquette.champ); } },
       { id: 'fTop', groupe: 'communs', vide: '',   // top N : les N premières valeurs (par la mesure), le reste en « Autres » ; vide = automatique
         lire: function (t) {
@@ -197,6 +197,8 @@
       { id: 'fAuj', cle: 'aujourdhui', groupe: 'gantt',
         lire: function (t) { if ($('fAuj').checked) t.aujourdhui = true; },
         ecrire: function (t) { $('fAuj').checked = !!t.aujourdhui; } },
+      // matrice : colonnes cochées (lues par formes.js) ; nouvelle tuile : les 4 premières
+      { id: 'fVars', vide: function () { cocherVars(null); }, ecrire: function (t) { cocherVars(t.variables); } },
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
       // titres des axes x, y et nom de la taille (nuage, bulles) : lus avec leur colonne (formes.js) ; libellés des barres et de la ligne
@@ -229,6 +231,10 @@
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
     function lireGroupe(t, type, groupe) { CHAMPS.forEach(function (c) { if (c.groupe === groupe) c.lire(t, type); }); }
+    function cocherVars(vars) {
+      var champs = Array.isArray(vars) ? vars.map(function (v) { return typeof v === 'string' ? v : (v || {}).champ; }) : null;
+      [].forEach.call($('fVars').querySelectorAll('input'), function (c, i) { c.checked = champs ? champs.indexOf(c.value) >= 0 : i < 4; });
+    }
     function viderChamps() {
       champsAxes(null, false); $('fUnite').value = '';
       $('fMesure').value = 'compte'; $('fMesureL').value = 'compte';
@@ -278,6 +284,8 @@
       var nombres = ana().filter(function (c) { return c.genre === 'nombre'; });
       $('fX').innerHTML = options(nombres); $('fY').innerHTML = options(nombres);
       if (nombres.length > 1) $('fY').selectedIndex = 1;
+      $('fVars').querySelector('.vars-liste').innerHTML = nombres.map(function (c) {   // matrice : une case par colonne numérique
+        return '<label><input type="checkbox" value="' + esc(c.nom) + '"> ' + esc(c.nom) + '</label>'; }).join('') || '<em>Aucune colonne numérique</em>';
       var numeriques = ana().filter(function (c) { return c.numerique && c.genre !== 'vide'; });   // taille, latitude, longitude
       $('fTaille').innerHTML = '<option value="">(une bulle par catégorie : taille = mesure)</option>' + options(numeriques);
       $('fLat').innerHTML = options(numeriques); $('fLon').innerHTML = options(numeriques);
@@ -365,6 +373,13 @@
         r[a] = Object.assign({}, r[a]); if (t[a].libelle) r[a].libelle = t[a].libelle; else delete r[a].libelle;
       });
       formes.CLES_REGLAGES.forEach(function (a) { if (t[a] != null) r[a] = t[a]; else delete r[a]; });
+      // matrice : une colonne gardée garde son libellé et sa place d'origine ; les colonnes ajoutées viennent après
+      if (t.variables && Array.isArray(orig.variables)) {
+        var chOrig = orig.variables.map(function (x) { return typeof x === 'string' ? x : (x || {}).champ; }),
+          cochees = t.variables.map(function (v) { return v.champ; });
+        r.variables = orig.variables.filter(function (x, i) { return cochees.indexOf(chOrig[i]) >= 0; })
+          .concat(t.variables.filter(function (v) { return chOrig.indexOf(v.champ) < 0; }));
+      }
       if (t.mesureLigne) {
         var ol = orig.mesureLigne || {};
         r.mesureLigne = ol.type === t.mesureLigne.type && (ol.champ || '') === (t.mesureLigne.champ || '')

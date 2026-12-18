@@ -6,7 +6,8 @@
   // son nom).
   var ALT_MAX = 100;
   function alternatives(racine, C) {
-    [].forEach.call(racine.querySelectorAll('.sk-sr'), function (x) { x.remove(); });
+    // .sk-sr-fixe : résumé écrit par le dessin lui-même (matrice), gardé
+    [].forEach.call(racine.querySelectorAll('.sk-sr:not(.sk-sr-fixe)'), function (x) { x.remove(); });
     [].forEach.call(racine.querySelectorAll('svg[role="img"]'), function (svg) {
       if (svg.closest('.sk-donut, .sk-jauge')) return;
       var vus = new Set(), l = [];

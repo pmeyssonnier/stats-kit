@@ -296,6 +296,9 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: var(--taille-
 .info-ligne select, .info-ligne input { width: 100%; }
 .info-ligne .tuile-ico { align-self: end; }
 .infobulle .bouton { margin-top: 8px; }
+/* Matrice : une case par colonne numérique */
+.vars-liste { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.vars-liste label { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Barre de filtres et sélecteurs à choix multiple. */
 .filtres { display: flex; align-items: baseline; gap: var(--esp-4); padding: 8px 12px; margin-bottom: 6px;

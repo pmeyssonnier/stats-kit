@@ -14,6 +14,8 @@
  *     detail?: { type, titre?, dimension, series?, mesure? },
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur, ou series)
+ *     variables?: [{ champ, libelle? } | 'champ', …],                 (matrice : 2 à 6 colonnes numériques, un nuage par paire ; dimension
+ *                                                                  facultative = couleur, ou series)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays ; Gantt : nom de chaque barre)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
@@ -192,6 +194,10 @@
     ['x', 'y', 'taille'].forEach(function (k) {
       var E = objet(t[k]) && t[k].libelle == null ? entreeChamp(champs, t[k].champ) : null;
       if (E && E.nom) c[k] = Object.assign({}, t[k], { libelle: E.nom });
+    });
+    if (Array.isArray(t.variables)) c.variables = t.variables.map(function (v) {   // matrice : nom du dictionnaire à défaut de libellé
+      var o = typeof v === 'string' ? { champ: v } : v, E = objet(o) && o.libelle == null ? entreeChamp(champs, o.champ) : null;
+      return E && E.nom ? Object.assign({}, o, { libelle: E.nom }) : v;
     });
     if (objet(t.series) && typeof t.series.champ === 'string') c.series = serieAvecChamps(t.series, entreeChamp(champs, t.series.champ) || {}, lignes);
     if (objet(t.detail)) c.detail = avecChamps(t.detail, champs, lignes);
@@ -391,6 +397,17 @@
       ['x', 'y'].forEach(function (a) {
         if (!objet(t[a]) || !texte(t[a].champ)) e.push('Nuage : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');
         else colonne(t[a].champ, 'Axe ' + a, e, cols);
+      });
+      if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des points', e, cols);
+    } else if (t.type === 'matrice') {   // matrice : 2 à 6 colonnes numériques (chaînes ou { champ, libelle? }), sans doublon
+      var vs = Array.isArray(t.variables) ? t.variables : null, vus = [];
+      if (!vs || vs.length < 2 || vs.length > 6) e.push('Matrice : de 2 à 6 colonnes numériques (variables: [{ champ }, …]).');
+      (vs || []).forEach(function (v, i) {
+        var ch = typeof v === 'string' ? v : objet(v) ? v.champ : null;
+        if (!texte(ch)) { e.push('Matrice : la variable ' + (i + 1) + ' n’a pas de colonne (champ).'); return; }
+        if (objet(v) && v.libelle != null && typeof v.libelle !== 'string') e.push('Matrice : le libellé de « ' + ch + ' » doit être un texte.');
+        if (vus.indexOf(ch) >= 0) e.push('Matrice : la colonne « ' + ch + ' » figure deux fois.'); vus.push(ch);
+        colonne(ch, 'Variable ' + (i + 1), e, cols);
       });
       if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des points', e, cols);
     } else if (t.type === 'bulles') {   // bulles : x, y + taille (une bulle par ligne) ou regrouper + dimension (une par catégorie)

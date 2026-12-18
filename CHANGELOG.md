@@ -6,6 +6,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Type `matrice` : matrice de nuages de points** (scatter plot matrix). `variables: [{ champ, libelle? } | 'champ', …]` (2 à 8
+  colonnes numériques) : un nuage pour chaque paire de colonnes, et sur la diagonale l'histogramme de la colonne, empilé par
+  catégorie. Comme le nuage : couleur par `dimension` ou `series`, légende cliquable qui filtre toutes les cases, `etiquette`
+  dans l'infobulle des points. Au-delà de `maxPoints` (800), échantillon régulier signalé. Une ligne sans valeur lisible dans une
+  colonne compte dans les histogrammes des autres colonnes et n'est retirée que des nuages qui lisent cette colonne. Infobulles des
+  points écrites au survol, quel que soit leur nombre (attribut `data-sk-tipf`, texte calculé par le graphique). Pour les lecteurs
+  d'écran, un résumé : chaque colonne (nombre de valeurs, minimum, médiane, maximum) et chaque paire (corrélation de Pearson).
+  Cases d'au moins 48 px : sur une tuile étroite (téléphone), la grille défile à l'horizontale dans une zone focusable et nommée.
+  Moins de 2 ou plus de 8 colonnes : message à la place du graphique.
+  Démo : exemple dans le jeu D (PIB, espérance de vie, internet, population par pays, couleur = continent) ; au formulaire, une
+  case à cocher par colonne numérique (2 à 6) ; à la modification, les colonnes gardées conservent leur place et leur libellé.
 - **Démo : jeu F — suivi d'enquête (fictif)** : 120 ménages de trois enquêtes, avec les colonnes de la feuille « Détail ménages »
   de statbel-app (période, méthode, statut, `realise`, date du statut, visites). Il montre le KPI « ⏱️ Time to do » sans rien
   importer : délai moyen des ménages réalisés, et dessous la médiane et le nombre de ménages, sur la colonne dérivée
@@ -35,6 +46,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Infobulle d'un nuage coloré par une dimension, sans série** : la catégorie était écrite deux fois (« région : Flandre » puis
+  « : Flandre »). Elle ne l'est plus qu'une fois ; avec une série, la série reste rappelée sous la dimension.
 - **Démo, « Annuler » d'une suppression de jeu** : cliqué deux fois de suite, il rétablissait le jeu deux fois (deux entrées du même
   jeu dans la liste). Le bouton d'action d'un message ne s'exécute plus qu'une fois, et la restauration ne remet pas un jeu déjà
   présent. Menus déroulants : un seul écouteur de clic sur la page pour tous les menus.

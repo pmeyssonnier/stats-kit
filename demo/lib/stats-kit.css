@@ -148,6 +148,11 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-grille { stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-axe-zero { stroke: var(--sk-encre-3); stroke-width: 1.5; }
 .sk-bande { fill: transparent; }
+/* Matrice de nuages : une case par paire de colonnes, histogramme sur la diagonale */
+.sk-matrice { display: block; width: 100%; height: auto; overflow: visible; }
+.sk-mat-fen { overflow-x: auto; max-width: 100%; }
+.sk-mat-fen .sk-matrice { width: auto; max-width: none; }
+.sk-mat-case { fill: none; stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-bande.sk-clic:hover, .sk-bande.sk-actif { fill: var(--sk-encre-3); fill-opacity: .08; }
 /* Barres verticales et histogramme : valeur au-dessus de la barre ; barres jointives séparées d'un filet couleur du fond */
 .sk-col-val { fill: var(--sk-encre-2); }
