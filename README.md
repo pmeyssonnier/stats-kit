@@ -682,7 +682,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
-| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |
+| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

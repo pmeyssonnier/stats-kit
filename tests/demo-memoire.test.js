@@ -128,6 +128,19 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
     && ex.vues.includes('Canaux par région') && !ex2.includes('Canaux par région') && ex2.length === 9,
     'nouvelle tuile d’exemple : ajoutée une fois en fin de tableau de bord gardé (message), supprimée elle ne revient pas → '
       + JSON.stringify([ex.t.slice(-2), msgEx, ex2.length]));
+  // Configuration gardée pour ses seules propositions ignorées (copie des tuiles d'origine + « ignorees », sans « vues » : versions
+  // précédentes) : la tuile d'exemple apparue depuis (matrice du jeu D) est ajoutée ; à l'écriture suivante, « vues » est gardé
+  await pp.evaluate(() => { const D = window.DemoDonnees.jeux.find(j => j.id === 'D');
+    localStorage.setItem('statskit-demo.config', JSON.stringify({ D: { tuiles: D.tuiles.filter(t => t.type !== 'matrice'),
+      selecteurs: D.selecteurs || [], derivees: D.derivees || [], champs: D.champs || {}, retirees: [], ignorees: ['pays:iso3'] } })); });
+  await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
+  const msgIg = await pp.evaluate(() => document.getElementById('message').textContent); await pp.selectOption('#selJeu', 'D');
+  const ig = await pp.evaluate(() => ({ mat: window.Demo.courant().tuiles.filter(t => t.type === 'matrice').length,
+    svg: !!document.querySelector('#grille svg.sk-matrice'), garde: JSON.parse(localStorage.getItem('statskit-demo.config')).D }));
+  A(ig.mat === 1 && ig.svg && /jeu D : « Quatre indicateurs deux à deux \(2025\) »/.test(msgIg) && Array.isArray(ig.garde.vues)
+    && ig.garde.vues.includes('Quatre indicateurs deux à deux (2025)') && ig.garde.ignorees.join() === 'pays:iso3',
+    'configuration gardée pour des propositions ignorées (sans « vues ») : nouvelle tuile d’exemple ajoutée (matrice du jeu D), « vues » et '
+      + 'propositions ignorées gardées → ' + JSON.stringify([ig.mat, msgIg, ig.garde.vues && ig.garde.vues.length]));
   await cp.close();
 
   // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──

@@ -48,6 +48,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé
+- **Démo : nouvelles tuiles d'exemple absentes d'un jeu où une proposition avait été ignorée.** « Ignorer » une proposition du
+  bandeau, sans autre modification, gardait dans le navigateur une copie des tuiles d'origine sans la liste des tuiles déjà vues.
+  Une version suivante de la démo n'y ajoutait donc plus ses nouvelles tuiles d'exemple (ex. la matrice du jeu D) : elles
+  n'apparaissaient qu'en navigation privée. Cette liste est maintenant gardée, et les configurations déjà enregistrées ainsi reçoivent
+  les nouvelles tuiles au prochain chargement (message « Nouvelles tuiles d'exemple ajoutées »).
 - **Infobulle d'un nuage coloré par une dimension, sans série** : la catégorie était écrite deux fois (« région : Flandre » puis
   « : Flandre »). Elle ne l'est plus qu'une fois ; avec une série, la série reste rappelée sous la dimension.
 - **Démo, « Annuler » d'une suppression de jeu** : cliqué deux fois de suite, il rétablissait le jeu deux fois (deux entrées du même
