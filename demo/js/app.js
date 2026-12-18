@@ -148,8 +148,12 @@
   }
 
   // ── Sélecteur de jeu ─────────────────────────────────────────────────────────
+  // Liste des jeux : affichée par ordre alphabétique des noms (accents et nombres compris : « Loyers 2 » avant « Loyers 10 ») ;
+  // l'ordre interne (jeux livrés puis importés) ne change pas.
+  function parNom(l) { return l.slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr', { numeric: true, sensitivity: 'base' }); }); }
+  DemoSpec.parNom = parNom;
   function majSelecteur() {
-    $('selJeu').innerHTML = jeux.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>'
+    $('selJeu').innerHTML = parNom(jeux).map(function (j) { return '<option value="' + esc(j.id) + '"' + (j === courant ? ' selected' : '') + '>'
       + esc(j.nom) + '</option>'; }).join('');
     fermerMenu(false); fermerNom();
   }

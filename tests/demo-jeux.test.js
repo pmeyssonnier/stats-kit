@@ -218,10 +218,17 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   const sp6 = await p.evaluate(() => ({ visible: !document.getElementById('mRetablir').hidden, txt: document.getElementById('mRetablir').textContent }));
   await p.click('#mRetablir'); await p.waitForTimeout(200);
   const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
-  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[0] === 'Population (démo)' && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 7
-    && sp6.visible && /\(1\)/.test(sp6.txt) && /^A,B,C,D,E,F,imp1-\w{8},imp2-\w{8}$/.test(sp7),
-      'jeu livré : renommé et retiré gardés après rechargement (jeux importés gardés aussi) ; « Rétablir » le remet à sa place → '
+  const alpha = l => l.slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' })).join('|') === l.join('|');
+  A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[sp5.liste.length - 1] === 'Population (démo)' && alpha(sp5.liste)
+    && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 7
+    && sp6.visible && /\(1\)/.test(sp6.txt) && /^B,C,D,E,F,imp1-\w{8},imp2-\w{8},A$/.test(sp7),
+      'jeu livré : renommé et retiré gardés après rechargement (jeux importés gardés aussi), liste par ordre alphabétique des noms '
+        + '(« Population (démo) » après « Loyers 2026 ») ; « Rétablir » le remet dans la liste → '
         + JSON.stringify([sp5, sp6, sp7]));
+  // Tri alphabétique : accents et casse ignorés, nombres dans l'ordre (« Jeu 2 » avant « Jeu 10 »)
+  const tri = await p.evaluate(() => DemoSpec.parNom(['Jeu 10', 'été', 'Jeu 2', 'Zèbre', 'abeille', 'Été 2'].map(nom => ({ nom })))
+    .map(j => j.nom).join('|'));
+  A(tri === 'abeille|été|Été 2|Jeu 2|Jeu 10|Zèbre', 'liste des jeux : ordre alphabétique (accents, casse, nombres) → ' + tri);
   // Au moins un jeu : supprimer le dernier est refusé
   const sp8 = await p.evaluate(() => { const J = window.Demo.jeux; J.splice(1); window.Demo.choisir(J[0]); return J.length; });
   await p.click('#btnMenuJeu');

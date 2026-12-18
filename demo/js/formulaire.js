@@ -32,11 +32,11 @@
       if (!anaCache.has(j)) anaCache.set(j, DemoAuto.colonnes(j.lignes));
       return anaCache.get(j);
     }
-    function majJeux() {   // liste « Données » : le jeu courant d'abord, puis les autres
+    function majJeux() {   // liste « Données » : le jeu courant d'abord, puis les autres par ordre alphabétique
       var c = ctx.courant(), l = ctx.jeux().filter(function (j) { return j !== c; });
       if (srcId && l.every(function (j) { return j.id !== srcId; }) && ctx.jeu(srcId)) l.push(ctx.jeu(srcId));   // jeu retiré de la liste, encore lu
       $('fJeu').innerHTML = '<option value="">Ce jeu (« ' + esc(c.nom) + ' »)</option>'
-        + l.map(function (j) { return '<option value="' + esc(j.id) + '">' + esc(j.nom) + '</option>'; }).join('');
+        + DemoSpec.parNom(l).map(function (j) { return '<option value="' + esc(j.id) + '">' + esc(j.nom) + '</option>'; }).join('');
       $('fJeu').value = srcId || '';
       $('fJeu').closest('label').hidden = !l.length;
     }
