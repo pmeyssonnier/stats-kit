@@ -43,6 +43,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   (iPhone), la vue reste le calque habituel.
 
 ### Modifié
+- **Démo : liste des jeux par ordre alphabétique** (menu des jeux en haut de page, et liste « Données » du formulaire après le jeu
+  courant) : accents et majuscules ignorés, nombres dans l'ordre (« Loyers 2 » avant « Loyers 10 »). Un jeu renommé change de place.
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.
 
 ### Corrigé

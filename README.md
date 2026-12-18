@@ -624,6 +624,7 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   repris : ses KPI deviennent des tuiles en tête, avec une colonne `resume` lisible) et feuille `hierarchies` (l'arbre de chaque sélecteur
   hiérarchique et ce qui est retenu, en lecture seule). La sélection des sélecteurs est exportée : au réimport, un message
   dit combien de lignes elle affiche sur le total, avec « Afficher toutes les lignes ».
+- **Liste des jeux** : par ordre alphabétique des noms (accents et majuscules ignorés, « Loyers 2 » avant « Loyers 10 »).
 - **Menu ⋯ du jeu** (à côté de la liste des jeux) : **Renommer** tout jeu (nom non vide et unique, aussitôt dans la liste ;
   il nomme le fichier exporté et, écrit dans la feuille `configuration`, ligne `jeu`, est repris au réimport) ; **Supprimer**
   (après confirmation, « Annuler » ensuite, qui ne joue qu'une fois ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
@@ -683,7 +684,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
-| `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois |
+| `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 | `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |
 | `demo-tailles` | échelle des tailles de texte : feuilles sans taille en dur, tout texte affiché (jeux, outils, formulaire, téléphone, axes et cases des graphiques) à 11, 12, 13, 14 ou 16 px, bibliothèque qui suit l'échelle de la page |
