@@ -5,6 +5,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.16.0] — 2026-12-24
+
+Version mineure, compatible avec la 0.15.0 : un type de graphique (`matrice`) et une option des barres en % (`echelle`)
+s'ajoutent ; rien ne change sans eux. Changements visibles sans rien régler : dans les barres horizontales et divergentes, la
+colonne des valeurs a la largeur de la plus longue valeur, sur une ligne, et toutes les pistes ont la même longueur ; l'export
+PNG des graphiques à clés composées (heatmap, tableau croisé…) fonctionne.
+
 ### Ajouté
 - **Barres en % (`barres100`), échelle de la piste** : `echelle: 'total'` (défaut, inchangé) | `'max'` (la plus forte part
   remplit la piste) | `'max-arrondi'` (piste de 0 % à la dizaine au-dessus de la plus forte part, 5 % sous 5 % ; borne
