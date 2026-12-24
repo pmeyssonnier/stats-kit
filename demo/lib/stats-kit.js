@@ -74,6 +74,8 @@
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
  *                ; affichage: 'part' (défaut, « 56% ») | 'nombre' (« 34 ») | 'nombre-part' (« 34 (56%) ») — texte de chaque barre
+ *                ; echelle (barres horizontales) : 'total' (défaut : la piste vaut 100 %) | 'max' (la plus forte part remplit la piste)
+ *                | 'max-arrondi' (piste de 0 à la dizaine au-dessus de la plus forte part, borne écrite sous les barres)
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides
@@ -663,11 +665,19 @@
   function texteCent(it, part, o) {
     return o.affichage === 'nombre' ? o.fmt(it.valeur) : o.affichage === 'nombre-part' ? o.fmt(it.valeur) + ' (' + part + ')' : part;
   }
+  // Échelle des barres en % (o.echelleBarres, option echelle) : 'total' (défaut, la piste vaut 100 % du total), 'max' (la plus forte part remplit la
+  // piste) ou 'max-arrondi' (la piste va de 0 à la dizaine au-dessus de la plus forte part — 5 % sous 5 % —, borne écrite dessous).
+  function borneCent(o, pmax) {
+    if (o.echelleBarres === 'max') return pmax || 100;
+    if (o.echelleBarres === 'max-arrondi') return !pmax ? 100 : pmax <= 5 ? 5 : Math.min(100, Math.ceil(pmax / 10 - 1e-9) * 10);
+    return 100;
+  }
   function htmlBarres(items, o, mode) {
     if (!items.length) return htmlVide(o);
     if (mode === 'simple' && items.some(function (i) { return i.valeur < 0; })) return htmlDivergentes(items, o);
     if (mode === 'empilees' && empilementNegatif(items, o.series)) return htmlDivergentes(items, o, o.series);
     var tot = sommeItems(items), max = maxListe(items.map(function (i) { return i.valeur || 0; })) || 1;
+    var borne = mode === 'cent' ? borneCent(o, tot ? max / tot * 100 : 0) : 100, ech = 100 / borne;
     var rows = items.map(function (it, k) {
       var segs, val, tip = texteTip(it, tot, o);
       if (mode === 'empilees100') {
@@ -688,11 +698,11 @@
         // avec une série : la barre (part de la catégorie dans le total) se partage entre ses valeurs, chacune en % du total
         segs = o.series && it.series ? o.series.map(function (S, j) {
           var w = tot ? (it.series[S.cle] || 0) / tot * 100 : 0; if (!w) return '';
-          return '<div class="sk-barre" style="width:' + w.toFixed(2) + '%;background:' + cssCouleur(S.couleur || o.palette[j % o.palette.length])
+          return '<div class="sk-barre" style="width:' + (w * ech).toFixed(2) + '%;background:' + cssCouleur(S.couleur || o.palette[j % o.palette.length])
             + ';border-radius:0"'
             + attrTip(it.libelle + ' — ' + S.libelle + ' : ' + o.fmt(it.series[S.cle] || 0) + ' (' + pct1(w) + ' du total, ' + pct1(partSerie(it, S))
               + ' de « ' + it.libelle + ' »)') + '></div>';
-        }).join('') : '<div class="sk-barre" style="width:' + pct.toFixed(1) + '%;background:' + cssCouleur(couleurDe(it, k, o)) + '"></div>';
+        }).join('') : '<div class="sk-barre" style="width:' + (pct * ech).toFixed(1) + '%;background:' + cssCouleur(couleurDe(it, k, o)) + '"></div>';
         val = texteCent(it, pct.toFixed(0) + '%', o);
         tip = it.libelle + ' : ' + o.fmtV(it.valeur) + ' (' + pct.toFixed(1) + '%)' + (it.info ? '\n' + it.info : '');
       } else {
@@ -704,7 +714,11 @@
         + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste">' + segs + '</div>'
         + '<div class="sk-val">' + esc(val) + '</div></div>';
     }).join('');
-    return ((mode === 'empilees' || mode === 'empilees100' || (mode === 'cent' && o.series)) && o.legende !== false ? htmlLegende(o.series, o) : '') + rows;
+    if (mode === 'cent' && o.echelleBarres === 'max-arrondi') rows += '<div class="sk-axe-barres" aria-hidden="true"><div class="sk-lbl"></div>'
+      + '<div class="sk-axe-piste"><span>0%</span><span>' + borne + '%</span></div><div class="sk-val"></div></div>';
+    // Grille (sk-barres-grille, CSS) : colonne des valeurs commune, à la largeur de la plus longue → toutes les pistes ont la même longueur.
+    return ((mode === 'empilees' || mode === 'empilees100' || (mode === 'cent' && o.series)) && o.legende !== false ? htmlLegende(o.series, o) : '')
+      + '<div class="sk-barres-grille">' + rows + '</div>';
   }
 
   // Les séries gardent leur couleur et s'empilent séparément de chaque côté de zéro.
@@ -2221,6 +2235,8 @@
     return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
       legende: cfg.legende, // barres en % : texte de chaque barre — 'part' (défaut), 'nombre' ou 'nombre-part' ; toute autre valeur → 'part'
       affichage: cfg.affichage === 'nombre' || cfg.affichage === 'nombre-part' ? cfg.affichage : 'part',
+      // barres en % horizontales : échelle de la piste — 'total' (défaut), 'max' ou 'max-arrondi' ; toute autre valeur → 'total'
+      echelleBarres: cfg.echelle === 'max' || cfg.echelle === 'max-arrondi' ? cfg.echelle : 'total',
       ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),

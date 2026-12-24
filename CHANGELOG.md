@@ -6,6 +6,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Barres en % (`barres100`), échelle de la piste** : `echelle: 'total'` (défaut, inchangé) | `'max'` (la plus forte part
+  remplit la piste) | `'max-arrondi'` (piste de 0 % à la dizaine au-dessus de la plus forte part, 5 % sous 5 % ; borne
+  « 0% … 40% » écrite sous les pistes, hors des lignes `.sk-ligne`, masquée aux lecteurs d'écran). Avec l'échelle au total,
+  la plus forte part (souvent un tiers) laissait deux tiers de piste vides. Barres horizontales ; en colonnes, l'axe suit déjà
+  le maximum.
+- Tests : `demo-graphiques` (trois échelles, valeur inconnue, bornes de 0,4 % à 100 %, colonne des valeurs : parts, grands
+  nombres, carte étroite, divergentes).
 - **Type `matrice` : matrice de nuages de points** (scatter plot matrix). `variables: [{ champ, libelle? } | 'champ', …]` (2 à 8
   colonnes numériques) : un nuage pour chaque paire de colonnes, et sur la diagonale l'histogramme de la colonne, empilé par
   catégorie. Comme le nuage : couleur par `dimension` ou `series`, légende cliquable qui filtre toutes les cases, `etiquette`
@@ -43,6 +50,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   (iPhone), la vue reste le calque habituel.
 
 ### Modifié
+- **Barres horizontales et divergentes, colonne des valeurs** : les lignes forment une grille (`.sk-barres-grille`, `subgrid`) ;
+  la colonne des valeurs prend la largeur de la plus longue valeur, sur une ligne, et toutes les pistes ont la même longueur
+  (ligne zéro des divergentes alignée). Quand la place manque, le libellé rétrécit d'abord ; la piste garde au moins 32 px.
+  « 81 (36%) » passait sur deux lignes dans une carte étroite ou une image exportée, et une valeur plus courte allongeait la
+  piste de sa ligne. Navigateur sans `subgrid` : disposition précédente.
 - **Démo : liste des jeux par ordre alphabétique** (menu des jeux en haut de page, et liste « Données » du formulaire après le jeu
   courant) : accents et majuscules ignorés, nombres dans l'ordre (« Loyers 2 » avant « Loyers 10 »). Un jeu renommé change de place.
 - **Démo : « Pleine largeur » masqué sur téléphone** : la grille n'y a qu'une colonne, l'option n'avait aucun effet.

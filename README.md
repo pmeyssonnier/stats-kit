@@ -188,6 +188,14 @@ Texte de chaque barre de `barres100` (0.13.0) : **`affichage: 'part'`** (défaut
 **`'nombre-part'`** (« 34 (56%) », comme la légende de l'anneau), en barres comme en colonnes. La longueur de la barre montre
 toujours la part ; avec `'nombre'`, la part reste dans l'infobulle. Toute autre valeur : la part.
 
+Échelle des barres horizontales de `barres100` : **`echelle: 'total'`** (défaut : la piste vaut 100 % du total, une part de 36 %
+remplit 36 % de la piste), **`'max'`** (la plus forte part remplit la piste, les autres en proportion) ou **`'max-arrondi'`** (la
+piste va de 0 % à la dizaine au-dessus de la plus forte part — 40 % pour 36 %, 5 % sous 5 % —, borne « 0% … 40% » écrite sous
+les pistes). Les textes et les infobulles ne changent pas. Toute autre valeur : `'total'`. En colonnes, l'axe des valeurs suit
+déjà la plus forte part. Dans les barres horizontales et divergentes, la colonne des valeurs a la largeur de la plus longue valeur,
+sur une ligne : toutes les pistes ont la même longueur. Quand la place manque, le libellé rétrécit d'abord (points de suspension) ;
+la piste garde au moins 32 px. Navigateur sans `subgrid` (CSS) : disposition en ligne précédente.
+
 Intervalles de l'histogramme : automatiques (règle de Sturges, 5 à 20 intervalles de largeur 1, 2, 2,5 ou 5 × 10ⁿ), ou
 `dimension.intervalles: N`, `dimension.pas: largeur`, ou `dimension.classes`. Chaque intervalle est `[a ; b[` (b va au
 suivant), le dernier `[a ; b]`. Une `series` empile l'histogramme (ex. âge par sexe). Au plus **200 intervalles** : un `pas`
