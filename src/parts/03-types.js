@@ -13,7 +13,8 @@
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
   //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
-  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max)
+  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
+  //             période, scénario réel / budget, lignes ou états du compte de résultat)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -42,6 +43,8 @@
       champs: ['mesure', 'detail', 'jauge', 'format'] },
     table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },
     croise: { libelle: 'Tableau croisé (lignes × colonnes, totaux)', famille: 'grille', negatif: true, large: true, champs: PARTS_CH },
+    resultat: { libelle: 'Compte de résultat (écarts au budget ou à N-1, cascade)', famille: 'tableau', negatif: true, large: true,
+      champs: ['mesure', 'detail', 'resultat', 'format'] },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }

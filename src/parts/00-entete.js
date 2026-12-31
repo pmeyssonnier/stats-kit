@@ -103,6 +103,10 @@
  *   radar      : un polygone par valeur de series (sans série : un seul, sa valeur écrite sous chaque axe) ; axes = valeurs de la dimension
  *                (top N, ordre, classes ; toute mesure) ou variables: [{ champ, libelle? } | 'champ', …] (3 à 12 colonnes numériques ;
  *                mesure moyenne par défaut, ou mediane, somme, min, max, part) ; min, max (échelle commune), decimales, suffixe, format
+ *   resultat   : compte (colonne du poste), periode (colonne « AAAA-MM » ou date), scenario { champ, reel, budget? }, mesure (somme) ;
+ *                lignes: [{ compte } | { libelle, somme: [lignes au-dessus], total? } | { libelle, ratio: [a, b] } | { titre }] (cout,
+ *                inverse, note) ou etats: [{ nom, lignes, stock? }] ; comparer ('budget' | 'precedent'), cumul, compact ; sélecteurs
+ *                dans la tuile (onglet, année, mois, mois seul / cumul, budget / N-1), cascade du réel, écarts en barres et en %
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,

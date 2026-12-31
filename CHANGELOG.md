@@ -6,6 +6,17 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Type `resultat` : compte de résultat** (états financiers) : tableau du réel et de sa comparaison (budget ou année précédente),
+  réel en cascade (un poste part du cumul, une somme `total` de 0), écart en barres vertes (favorable) ou rouges (défavorable) et en
+  %, ratios en % (écart en points), intertitres, commentaires numérotés repris à côté du tableau. Lignes : postes (`compte`), sommes
+  de lignes au-dessus (`somme`, une charge `cout: true` compte en moins et inverse le sens de l'écart ; `inverse: true` pour une
+  dette), ratios (`ratio`), intertitres (`titre`) ; onglets (`etats`, `stock: true` pour un bilan : mois seul). Sélecteurs dans la
+  tuile : onglet, année, mois, mois seul ou cumul depuis janvier, budget ou N-1 (focus gardé, détail refermé). Détail au clic : les
+  lignes du poste de janvier au mois choisi (réel et comparaison). Montants compacts (« 13,4 M ») ou entiers (`compact: false`).
+- **Démo : jeu G « finances fictives »** : trois entités, réel (jusqu'en octobre 2025) et budget par mois ; tuile « États
+  financiers » (compte de résultat, flux de trésorerie, bilan), KPI du chiffre d'affaires réel et budget, courbe du chiffre
+  d'affaires, tableau croisé compte × scénario ; sélecteur d'entité. Formulaire : type « Compte de résultat » (colonne des comptes,
+  des mois, scénario deviné ; une ligne par compte et un total, le reste dans le JSON) ; validation JSON des lignes et des onglets.
 - **Type `radar` : graphique en radar** (en toile d'araignée) : un profil sur 3 à 12 axes, sur une échelle commune ; un polygone par
   valeur de `series` (couleurs, « Autres », légende cliquable), ou un seul sans série, sa valeur écrite sous le nom de chaque axe.
   Axes, au choix : les valeurs de la `dimension` (top N, ordre, classes ; toute mesure ; clic sur un axe : détail de ses lignes), ou

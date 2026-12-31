@@ -154,6 +154,11 @@
         && !v.every(function (x) { return x > 20000 && x < 100000; }))) return false;
       return v.filter(function (x) { return StatsKit.lireDate(x) != null; }).length >= v.length * 0.8;
     }
+    // Colonne de mois (compte de résultat) : au moins 80 % des valeurs renseignées en « AAAA-MM… » ou dates
+    function colonneMois(col) {
+      var v = []; src().lignes.some(function (r) { var x = r[col]; if (x !== '' && x != null) v.push(x); return v.length >= 300; });
+      return !!v.length && v.filter(function (x) { return x instanceof Date || /^\d{4}-\d{1,2}(?!\d)/.test(String(x).trim()); }).length >= v.length * 0.8;
+    }
     // ── Table des champs ─────────────────────────────────────────────────────────
     // Chaque réglage du formulaire déclare une fois : son champ (id), sa clé JSON, et comment il se VIDE (ajout d'une tuile), s'ÉCRIT
     // (tuile → champ) et se LIT (champ → tuile). groupe : moment où construire() le lit — 'communs' (tous les types, nuage compris),
@@ -209,6 +214,12 @@
       // radar : axes = valeurs de la dimension ou colonnes cochées (fVars) ; bornes de l'échelle (communes aux axes)
       { id: 'fRAxes', vide: 'dimension', ecrire: function (t) { $('fRAxes').value = Array.isArray(t.variables) ? 'colonnes' : 'dimension'; } },
       nombre('fRMin', 'min', 'radar'), nombre('fRMax', 'max', 'radar'),
+      // compte de résultat : colonne des mois, scénario (valeurs du réel et du budget devinées si vides), cumul par défaut
+      { id: 'fRPeriode', ecrire: function (t) { if (t.periode) choisirValeur('fRPeriode', t.periode); } },
+      { id: 'fRScenario', vide: '', ecrire: function (t) { choisirValeur('fRScenario', t.scenario ? t.scenario.champ : ''); } },
+      { id: 'fRReel', vide: '', ecrire: function (t) { $('fRReel').value = t.scenario && t.scenario.reel != null ? t.scenario.reel : ''; } },
+      { id: 'fRBudget', vide: '', ecrire: function (t) { $('fRBudget').value = t.scenario && t.scenario.budget != null ? t.scenario.budget : ''; } },
+      { id: 'fRCumul', vide: function () { $('fRCumul').checked = true; }, ecrire: function (t) { $('fRCumul').checked = t.cumul !== false; } },
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
       // titres des axes x, y et nom de la taille (nuage, bulles) : lus avec leur colonne (formes.js) ; libellés des barres et de la ligne
@@ -307,7 +318,11 @@
       var dDeb = dates.find(function (c) { return /d[ée]but|start|depuis/i.test(c.nom); }),
         dFin = dates.find(function (c) { return /^fin|fin$|_fin|end|jusqu/i.test(c.nom); });
       if (dDeb) $('fDebut').value = dDeb.nom; if (dFin) $('fFin').value = dFin.nom; else if (dates.length > 1) $('fFin').selectedIndex = 1;
-      $('fAvance').innerHTML = options(numeriques, '(aucun)');   // numériques : 0 / 25 / 50 / 100 % = peu de valeurs distinctes
+      $('fAvance').innerHTML = options(numeriques, '(aucun)');
+      // compte de résultat : colonnes de mois (« 2025-03 », dates) ; scénario : colonnes de quelques valeurs
+      var moisCol = ana().filter(function (c) { return c.genre !== 'vide' && colonneMois(c.nom); });
+      $('fRPeriode').innerHTML = options(moisCol);
+      $('fRScenario').innerHTML = options(ana().filter(function (c) { return c.genre === 'categorie' && c.distincts <= 12; }), '(aucun : tout est du réel, comparé à N-1)');   // numériques : 0 / 25 / 50 / 100 % = peu de valeurs distinctes
       var cAv = numeriques.find(function (c) { return /avanc|progr|r[ée]alis/i.test(c.nom); }); if (cAv) $('fAvance').value = cAv.nom;
       ['lat', 'lon'].forEach(function (a) { var c = numeriques.find(function (x) { return new RegExp('^(' + a + '|'
         + (a === 'lat' ? 'latitude' : 'longitude|lng') + ')$', 'i').test(x.nom); }); if (c) $(a === 'lat' ? 'fLat' : 'fLon').value = c.nom; });

@@ -216,10 +216,10 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
 // ── Registre des types (StatsKit.types) ──
 {
   const T = SK.types, noms = Object.keys(T),
-    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format', 'matrice', 'radar'];
+    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format', 'matrice', 'radar', 'resultat'];
   const FAMILLES = ['categories', 'axes', 'points', 'flux', 'grille', 'carte', 'temps', 'chiffres', 'tableau'];
-  A(noms.length === 23 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,matrice,radar,bulles,heatmap,carte,gantt,kpi,jauge,table,croise',
-    'registre : les 23 types, dans l’ordre de présentation → ' + noms.join());
+  A(noms.length === 24 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,matrice,radar,bulles,heatmap,carte,gantt,kpi,jauge,table,croise,resultat',
+    'registre : les 24 types, dans l’ordre de présentation → ' + noms.join());
   A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs)
     && T[k].champs.every(c => CHAMPS.includes(c))),
     'registre : chaque type a un libellé, une famille connue et des champs du vocabulaire');
@@ -238,7 +238,7 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
     'registre : famille « axes » = lignes, aires, combine');
   A(T.kpi.famille === 'chiffres' && !T.kpi.parts && SK.compatible('kpi', { type: 'part', champ: 'sexe', valeur: 'M' }) && SK.compatible('kpi', moy),
     'registre : kpi (famille « chiffres ») accepte toute mesure (part, moyenne…)');
-  A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine,radar,kpi,jauge,table,croise'
+  A(noms.filter(k => T[k].negatif === true).join() === 'barres,barres-empilees,lignes,combine,radar,kpi,jauge,table,croise,resultat'
     && T.aires.negatif === 'sans-serie', 'registre : valeurs négatives (aires : sans série seulement)');
 }
 

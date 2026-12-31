@@ -1,4 +1,4 @@
-/* demo/js/donnees-demo.js — les six jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
+/* demo/js/donnees-demo.js — les sept jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
  * Fabriqués ici par un générateur pseudo-aléatoire à GRAINE FIXE : la page est identique à chaque ouverture ; aucune donnée réelle, aucun fichier lu.
  *   A. une population (champs de type enquête : ménage, sexe, âge, nationalité, état civil) ;
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
@@ -6,7 +6,7 @@
  *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps) ;
  *   E. le planning d'un projet (diagramme de Gantt) ;
  *   F. le suivi d'une enquête (une ligne par ménage, comme la feuille « Détail ménages » de statbel-app) : statuts et time to do.
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E, F] } ; un jeu = { id, nom, description, lignes, tuiles }
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E, F, G] } ; un jeu = { id, nom, description, lignes, tuiles }
  * (les KPI sont des tuiles de type « kpi »).
  */
 (function (root) {
@@ -752,5 +752,118 @@
     ],
   };
 
-  root.DemoDonnees = { jeux: [A, B, C, D, E, F] };
+  // ── Jeu G : finances fictives (compte de résultat, flux de trésorerie, bilan), réel et budget par mois ──
+  // Une ligne par entité, mois, scénario et compte ; montants positifs (les charges aussi : la tuile les retranche). Réel jusqu'en
+  // octobre 2025, budget sur 2024 et 2025.
+  var ENTITES_G = { Belgique: 1, France: 1.6, Luxembourg: 0.45 };
+  // [état, rubrique, compte, montant mensuel de base (Belgique, k€), saisonnalité, dérive annuelle du réel]
+  var COMPTES_G = [
+    ['Compte de résultat', 'Chiffre d’affaires', 'Ventes de produits', 1100, 0.18, 0.06],
+    ['Compte de résultat', 'Chiffre d’affaires', 'Services', 780, 0.08, -0.04],
+    ['Compte de résultat', 'Coût des ventes', 'Coût des produits', 240, 0.15, 0.02],
+    ['Compte de résultat', 'Coût des ventes', 'Coût des services', 410, 0.06, 0.05],
+    ['Compte de résultat', 'Charges d’exploitation', 'Recherche et développement', 250, 0.02, 0.3],
+    ['Compte de résultat', 'Charges d’exploitation', 'Ventes et marketing', 330, 0.12, 0.01],
+    ['Compte de résultat', 'Charges d’exploitation', 'Frais généraux', 100, 0.02, -0.05],
+    ['Compte de résultat', 'Autres', 'Autres produits', 20, 0.3, 0],
+    ['Compte de résultat', 'Impôts', 'Impôts sur le résultat', 120, 0.05, -0.08],
+    ['Flux de trésorerie', 'Exploitation', 'Encaissements clients', 1830, 0.15, 0.02],
+    ['Flux de trésorerie', 'Exploitation', 'Paiements fournisseurs', 860, 0.12, 0.04],
+    ['Flux de trésorerie', 'Exploitation', 'Salaires et charges sociales', 520, 0.04, 0.03],
+    ['Flux de trésorerie', 'Exploitation', 'Impôts payés', 110, 0.4, -0.05],
+    ['Flux de trésorerie', 'Investissement', 'Investissements', 150, 0.5, 0.2],
+    ['Flux de trésorerie', 'Investissement', 'Cessions d’actifs', 15, 0.8, 0],
+    ['Flux de trésorerie', 'Financement', 'Nouveaux emprunts', 60, 0.9, -0.2],
+    ['Flux de trésorerie', 'Financement', 'Remboursements d’emprunts', 70, 0.1, 0],
+    ['Flux de trésorerie', 'Financement', 'Dividendes versés', 25, 0.9, 0],
+    ['Bilan', 'Actif', 'Immobilisations', 9200, 0.01, 0.03],
+    ['Bilan', 'Actif', 'Stocks', 1450, 0.06, 0.08],
+    ['Bilan', 'Actif', 'Créances clients', 2300, 0.08, 0.05],
+    ['Bilan', 'Actif', 'Trésorerie', 1900, 0.1, -0.06],
+    ['Bilan', 'Passif', 'Capitaux propres', 7100, 0.01, 0.04],
+    ['Bilan', 'Passif', 'Dettes financières', 4300, 0.02, -0.03],
+    ['Bilan', 'Passif', 'Dettes fournisseurs', 3450, 0.07, 0.06]];
+  var lignesG = [];
+  Object.keys(ENTITES_G).forEach(function (ent) {
+    COMPTES_G.forEach(function (c, ci) {
+      for (var an = 2024; an <= 2025; an++) {
+        for (var mo = 1; mo <= 12; mo++) {
+          // budget : base × entité × croissance prévue × saison ; réel : le budget × dérive du compte (plus marquée en 2025) × bruit
+          var saison = 1 + c[4] * Math.sin((mo + ci) / 12 * 2 * Math.PI), budget = c[3] * ENTITES_G[ent] * (an === 2025 ? 1.05 : 1) * saison * 1000;
+          var mois = an + '-' + String(mo).padStart(2, '0'), base = { entite: ent, mois: mois, etat: c[0], rubrique: c[1], compte: c[2] };
+          // colonnes « reel » / « budget » : le montant de leur scénario (vide sinon), pour les KPI (un seul filtre par tuile)
+          lignesG.push(Object.assign({ scenario: 'Budget', montant: Math.round(budget), reel: '', budget: Math.round(budget) }, base));
+          if (an === 2025 && mo > 10) continue;
+          var derive = 1 + c[5] * (an === 2025 ? mo / 12 : mo / 36), bruit = 0.92 + alea() * 0.16;
+          var mr = Math.round(budget * derive * bruit);
+          lignesG.push(Object.assign({ scenario: 'Réel', montant: mr, reel: mr, budget: '' }, base));
+        }
+      }
+    });
+  });
+  var CR_G = [
+    { compte: 'Ventes de produits' },
+    { compte: 'Services', note: 'Nouvelles offres de conseil lancées au printemps ; les contrats récurrents ralentissent.' },
+    { libelle: 'Chiffre d’affaires', somme: ['Ventes de produits', 'Services'], total: true },
+    { compte: 'Coût des produits', cout: true }, { compte: 'Coût des services', cout: true },
+    { libelle: 'Coût des ventes', somme: ['Coût des produits', 'Coût des services'], cout: true },
+    { libelle: 'Marge brute', somme: ['Chiffre d’affaires', 'Coût des ventes'], total: true },
+    { libelle: 'Marge brute %', ratio: ['Marge brute', 'Chiffre d’affaires'] },
+    { compte: 'Recherche et développement', cout: true, note: 'Sous-traitance confiée à un nouveau prestataire, plus cher que prévu.' },
+    { compte: 'Ventes et marketing', cout: true, note: 'Campagnes publicitaires non prévues au budget.' },
+    { compte: 'Frais généraux', cout: true },
+    { libelle: 'Charges d’exploitation', somme: ['Recherche et développement', 'Ventes et marketing', 'Frais généraux'], cout: true },
+    { libelle: 'Résultat d’exploitation', somme: ['Marge brute', 'Charges d’exploitation'], total: true },
+    { libelle: 'Marge d’exploitation %', ratio: ['Résultat d’exploitation', 'Chiffre d’affaires'] },
+    { compte: 'Autres produits' },
+    { libelle: 'Résultat avant impôts', somme: ['Résultat d’exploitation', 'Autres produits'], total: true },
+    { compte: 'Impôts sur le résultat', cout: true },
+    { libelle: 'Résultat net', somme: ['Résultat avant impôts', 'Impôts sur le résultat'], total: true },
+    { libelle: 'Marge nette %', ratio: ['Résultat net', 'Chiffre d’affaires'] }];
+  var FLUX_G = [
+    { compte: 'Encaissements clients' }, { compte: 'Paiements fournisseurs', cout: true },
+    { compte: 'Salaires et charges sociales', cout: true }, { compte: 'Impôts payés', cout: true },
+    { libelle: 'Flux d’exploitation', somme: ['Encaissements clients', 'Paiements fournisseurs', 'Salaires et charges sociales', 'Impôts payés'], total: true },
+    { compte: 'Investissements', cout: true }, { compte: 'Cessions d’actifs' },
+    { libelle: 'Flux d’investissement', somme: ['Investissements', 'Cessions d’actifs'] },
+    { compte: 'Nouveaux emprunts' }, { compte: 'Remboursements d’emprunts', cout: true }, { compte: 'Dividendes versés', cout: true },
+    { libelle: 'Flux de financement', somme: ['Nouveaux emprunts', 'Remboursements d’emprunts', 'Dividendes versés'] },
+    { libelle: 'Variation de trésorerie', somme: ['Flux d’exploitation', 'Flux d’investissement', 'Flux de financement'], total: true }];
+  var BILAN_G = [
+    { titre: 'Actif' }, { compte: 'Immobilisations' }, { compte: 'Stocks' }, { compte: 'Créances clients' }, { compte: 'Trésorerie' },
+    { libelle: 'Total de l’actif', somme: ['Immobilisations', 'Stocks', 'Créances clients', 'Trésorerie'], total: true },
+    { titre: 'Passif' }, { compte: 'Capitaux propres' }, { compte: 'Dettes financières', inverse: true },
+    { compte: 'Dettes fournisseurs', inverse: true },
+    { libelle: 'Total du passif', somme: ['Capitaux propres', 'Dettes financières', 'Dettes fournisseurs'], total: true }];
+  var G = {
+    id: 'G', nom: 'G — finances fictives',
+    description: 'Compte de résultat, flux de trésorerie et bilan par entité et par mois, réel et budget : écarts au budget ou à l’année précédente.',
+    lignes: lignesG,
+    selecteurs: [{ champ: 'entite', valeurs: [] }],
+    champs: {
+      entite: { nom: 'Entité' }, mois: { nom: 'Mois' }, etat: { nom: 'État' }, rubrique: { nom: 'Rubrique' }, compte: { nom: 'Compte' },
+      montant: { nom: 'Montant (€)' }, reel: { nom: 'Réel (€)' }, budget: { nom: 'Budget (€)' },
+      scenario: { nom: 'Scénario', valeurs: { 'Réel': { couleur: '#263238' }, Budget: { couleur: '#90a4ae' } }, ordre: ['Réel', 'Budget'] },
+    },
+    tuiles: [
+      { type: 'kpi', titre: 'Chiffre d’affaires réel', mesure: { type: 'somme', champ: 'reel' }, format: 'euros', filtre: { champ: 'rubrique', valeur: 'Chiffre d’affaires' },
+        sousTexte: 'janvier 2024 – octobre 2025', couleur: '#263238' },
+      { type: 'kpi', titre: 'Chiffre d’affaires budget', mesure: { type: 'somme', champ: 'budget' }, format: 'euros',
+        filtre: { champ: 'rubrique', valeur: 'Chiffre d’affaires' }, sousTexte: '2024 – 2025 (années complètes)', couleur: '#90a4ae' },
+      { type: 'resultat', titre: 'États financiers', sousTitre: 'Réel et écarts au budget ou à l’année précédente ; cliquer un poste : réel et budget par mois',
+        large: true, compte: 'compte', periode: 'mois', scenario: { champ: 'scenario', reel: 'Réel', budget: 'Budget' },
+        mesure: { type: 'somme', champ: 'montant', unite: '€' },
+        etats: [{ nom: 'Compte de résultat', lignes: CR_G }, { nom: 'Flux de trésorerie', lignes: FLUX_G }, { nom: 'Bilan', lignes: BILAN_G, stock: true }],
+        detail: { type: 'lignes', titre: 'par mois', dimension: { champ: 'mois' }, series: { champ: 'scenario' } } },
+      { type: 'lignes', titre: 'Chiffre d’affaires par mois', sousTitre: 'Réel et budget', large: true, filtre: { champ: 'rubrique', valeur: 'Chiffre d’affaires' },
+        dimension: { champ: 'mois' }, series: { champ: 'scenario' }, mesure: { type: 'somme', champ: 'montant', unite: '€' },
+        detail: { type: 'barres', titre: 'par entité', dimension: { champ: 'entite' } } },
+      { type: 'croise', titre: 'Compte de résultat par compte', sousTitre: 'Réel et budget, toutes les périodes ; cliquer une case : par entité', large: true,
+        filtre: { champ: 'etat', valeur: 'Compte de résultat' }, dimension: { champ: 'compte', ordre: CR_G.filter(function (l) { return l.compte; })
+          .map(function (l) { return l.compte; }) }, colonnes: { champ: 'scenario' }, mesure: { type: 'somme', champ: 'montant', unite: '€' },
+        detail: { type: 'barres', titre: 'par entité', dimension: { champ: 'entite' } } },
+    ],
+  };
+
+  root.DemoDonnees = { jeux: [A, B, C, D, E, F, G] };
 })(typeof window !== 'undefined' ? window : globalThis);

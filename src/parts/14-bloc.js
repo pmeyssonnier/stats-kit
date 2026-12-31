@@ -29,6 +29,7 @@
       ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
     kpi: dessinKpi, jauge: dessinJauge,
     table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
+    resultat: dessinResultat,
     croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },
   };
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
@@ -176,6 +177,7 @@
     el = elem(el); if (!el) return null;
     var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
+    var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison)
     var api = { el: el, items: [], config: cfg };
 
     function monter() {
@@ -210,6 +212,8 @@
           if (bouton) bouton.focus({ preventScroll: true });
           return;
         }
+        var rv = e.type === 'click' && e.target.closest && e.target.closest('button[data-sk-vue]');
+        if (rv && corps.contains(rv)) { changerVue(rv.getAttribute('data-sk-vue'), rv.getAttribute('data-sk-val')); return; }
         var bt = e.type === 'click' && e.target.closest && e.target.closest('[data-sk-tri]');
         if (bt && corps.contains(bt)) {   // table : 1er clic → décroissant pour une mesure, croissant pour une dimension ; 2ᵉ → inverse
           var col = Number(bt.getAttribute('data-sk-tri')), mesureCol = col >= (Array.isArray(cfg.niveaux) && cfg.niveaux.length ? cfg.niveaux.length : 1);
@@ -227,8 +231,18 @@
         if (cfg.detail) api.ouvrirDetail(it.cle);
       };
       corps.addEventListener('click', activer);
+      corps.addEventListener('change', function (e) {
+        var s = e.target; if (s && s.matches && s.matches('select[data-sk-vue]')) changerVue(s.getAttribute('data-sk-vue'), s.value);
+      });
       corps.addEventListener('keydown', activer);
       infobulle.attacher(el);
+    }
+    // Réglage choisi dans la tuile (bouton ou liste data-sk-vue) : redessin, détail refermé, focus rendu au même réglage
+    function changerVue(cle, val) {
+      vue[cle] = val;
+      api.fermerDetail(); tracer();
+      var sel = corps.querySelector('button[data-sk-vue="' + cle + '"][data-sk-val="' + String(val).replace(/["\\]/g, '') + '"], select[data-sk-vue="' + cle + '"]');
+      if (sel) sel.focus({ preventScroll: true });
     }
     function trouver(cle) { for (var i = 0; i < api.items.length; i++) if (api.items[i].cle === String(cle)) return api.items[i]; return null; }
     function marquer() {
@@ -263,7 +277,8 @@
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
       // agreger / preparerAxes puis rendre().
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
-        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
+        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri,
+          vue: vue });
         if (d.refus) { api.items = []; refus(d.refus); return; }
         api.items = d.items; corps.innerHTML = legende + d.html;
         if (d.apres) d.apres(corps);
@@ -342,7 +357,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { selection.clear(); tri = null; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
+      if (retouche) { selection.clear(); tri = null; vue = {}; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;
