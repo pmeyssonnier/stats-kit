@@ -827,7 +827,7 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     d.remove();
     // séries (moyenne) : la case (z, B) sans ligne reste absente → 5 points, contour de B interrompu, non rempli ; légende ; détail d'un axe
     const S = [{ g: 'x', s: 'A', v: 10 }, { g: 'x', s: 'B', v: 30 }, { g: 'y', s: 'A', v: 20 }, { g: 'y', s: 'B', v: 40 }, { g: 'z', s: 'A', v: 5 }, { g: 'z', s: 'A', v: 15 }];
-    d = mk(); StatsKit.bloc(d, S, { type: 'radar', titre: 'S', dimension: { champ: 'g', ordre: ['x', 'y', 'z'] }, series: { champ: 's', valeurs: { A: {}, B: {} } },
+    d = mk(); let bS = StatsKit.bloc(d, S, { type: 'radar', titre: 'S', dimension: { champ: 'g', ordre: ['x', 'y', 'z'] }, series: { champ: 's', valeurs: { A: {}, B: {} } },
       mesure: { type: 'moyenne', champ: 'v' }, detail: { type: 'barres', dimension: { champ: 's' } } });
     s = d.querySelector('svg.sk-radar-svg');
     const formes = [...s.querySelectorAll('.sk-radar-forme')];
@@ -838,16 +838,19 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     r.series.filtre = d.querySelectorAll('.sk-radar-pt').length; r.series.valsFiltre = [...d.querySelectorAll('.sk-radar-val')].map(t => t.textContent);
     d.querySelector('.sk-radar-axe').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     r.series.detail = d.querySelector('.sk-detail-tete') && d.querySelector('.sk-detail-tete').textContent;
+    // détail filtré comme le graphique : l'axe x réduit aux lignes de A (pas A et B, ni la moyenne des deux)
+    r.series.items = bS.items.map(it => it.cle + ':' + it.lignes.map(l => l.s).join('') + ':' + it.valeur).join('|');
     d.remove();
     // colonnes (variables) : moyenne par défaut, un polygone par série cliquable (détail de ses lignes) ; une colonne vide → point absent
     const V = [{ e: 'A', a: 1, b: 10, c: '' }, { e: 'A', a: 3, b: 20, c: '' }, { e: 'B', a: 5, b: 30, c: 7 }];
-    d = mk(); StatsKit.bloc(d, V, { type: 'radar', titre: 'V', variables: [{ champ: 'a', libelle: 'Alpha' }, 'b', 'c'], series: { champ: 'e', valeurs: { A: {}, B: {} } },
+    d = mk(); let bV = StatsKit.bloc(d, V, { type: 'radar', titre: 'V', variables: [{ champ: 'a', libelle: 'Alpha' }, 'b', 'c'], series: { champ: 'e', valeurs: { A: {}, B: {} } },
       detail: { type: 'barres', dimension: { champ: 'e' } } });
     s = d.querySelector('svg.sk-radar-svg');
     r.vars = { pts: s.querySelectorAll('.sk-radar-pt').length, tips: [...s.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')),
       boutons: [...s.querySelectorAll('.sk-radar-forme[role="button"]')].map(f => f.getAttribute('aria-label')), axesClic: s.querySelectorAll('.sk-radar-axe[role]').length };
     s.querySelectorAll('.sk-radar-forme')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     r.vars.detail = d.querySelector('.sk-detail-tete') && d.querySelector('.sk-detail-tete').textContent;
+    d.querySelector('[data-sk-serie="1"]').click(); r.vars.items = bV.items.map(it => it.cle).join();   // légende : B seul
     d.remove();
     // refus : 2 colonnes, 2 ou 13 valeurs de la dimension, maximum sous le minimum
     const refus = c => { const x = mk(); StatsKit.bloc(x, V.concat(Array.from({ length: 13 }, (_, i) => ({ e: 'k' + i, a: i }))), Object.assign({ type: 'radar' }, c));
@@ -877,11 +880,13 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + JSON.stringify(rad.profil));
   A(rad.series.pts === 5 && rad.series.boutons === 2 && rad.series.remplis.join() === 'true,false' && rad.series.vals === 0
     && /^z — A 10,0 \/ B —$/.test(rad.series.axeZ) && rad.series.role === 'group' && rad.series.filtre === 3
-    && rad.series.valsFiltre.join('|') === '10,0|20,0|10,0' && /^x — 20(,0)?✕?$/.test(rad.series.detail),
-    'radar par série : case sans ligne absente (pas 0, contour ouvert), légende qui filtre (une série : valeurs sous les noms), détail d’un axe à sa moyenne → '
+    && rad.series.valsFiltre.join('|') === '10,0|20,0|10,0' && /^x — 10(,0)?✕?$/.test(rad.series.detail)
+    && rad.series.items === 'x:A:10|y:A:20|z:AA:10',
+    'radar par série : case sans ligne absente (pas 0, contour ouvert), légende qui filtre (une série : valeurs sous les noms), détail d’un axe '
+      + 'filtré comme le graphique (lignes et moyenne de la série choisie) → '
       + JSON.stringify(rad.series));
   A(rad.vars.pts === 5 && rad.vars.tips.includes('A — Alpha : 2,0') && rad.vars.tips.includes('B — c : 7,0') && !rad.vars.tips.some(t => /^A — c/.test(t))
-    && rad.vars.boutons.join() === 'A,B' && rad.vars.axesClic === 0 && /^B✕$/.test(rad.vars.detail),
+    && rad.vars.boutons.join() === 'A,B' && rad.vars.axesClic === 0 && /^B✕$/.test(rad.vars.detail) && rad.vars.items === 'B',
     'radar en colonnes : moyenne de chaque colonne par série, colonne vide sans point, polygones cliquables (détail de leurs lignes) → ' + JSON.stringify(rad.vars));
   A(/de 3 à 12 colonnes numériques.*2 reçue/.test(rad.refus[0]) && /de 3 à 12 axes ; 15 reçu/.test(rad.refus[1]) && /2 reçu/.test(rad.refus[2])
     && /maximum doit être plus grand/.test(rad.refus[3]) && rad.refus[4] === '',

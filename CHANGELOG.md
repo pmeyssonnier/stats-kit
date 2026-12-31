@@ -28,6 +28,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   Une version suivante de la démo n'y ajoutait donc plus ses nouvelles tuiles d'exemple (ex. la matrice du jeu D) : elles
   n'apparaissaient qu'en navigation privée. Cette liste est maintenant gardée, et les configurations déjà enregistrées ainsi reçoivent
   les nouvelles tuiles au prochain chargement (message « Nouvelles tuiles d'exemple ajoutées »).
+- **Radar : le détail suit la légende.** Une série choisie dans la légende ne filtrait que les polygones : le détail d'un axe gardait
+  les lignes de toutes les séries et leur valeur commune (A = 10, B = 90 → 50 au lieu de 10). Les éléments du détail sont maintenant
+  réduits aux séries visibles, leur valeur recalculée sur elles ; en colonnes, seuls les polygones visibles (`demo-graphiques`).
+- **Démo : radar sur une dimension de plus de 12 valeurs.** Le formulaire créait 12 valeurs + « Autres », soit 13 axes, que la
+  validation acceptait mais que le rendu refusait. Il crée maintenant 11 valeurs + « Autres » (12 axes) ; la validation JSON refuse
+  plus de 12 axes (`top` de 11 au plus avec « Autres », 12 sans) (`demo-formulaire-kpi`).
 - **Démo : matrice et radar absents d'un tableau de bord modifié avant le 13 décembre** (configuration sans liste des tuiles déjà
   vues, jamais rouverte depuis). Une telle configuration croyait déjà vues toutes les tuiles d'origine actuelles, sauf celles de la
   liste des tuiles d'exemple récentes, où la matrice et le radar du jeu D manquaient. Ils y sont ajoutés (et un commentaire rappelle

@@ -242,15 +242,31 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'formulaire radar (ajout, colonnes) : cases visibles, ni dimension ni colonne de mesure ; 2 colonnes, part, bornes inversées → refus ; 3 colonnes en médiane → '
       + JSON.stringify([r1, r5]));
   await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  // dimension de plus de 12 valeurs (pays) : 11 axes + « Autres » = 12 axes, la tuile se dessine (pas 12 + « Autres » = 13, refusé)
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'radar');
+  await p.selectOption('#fRAxes', 'dimension'); await p.selectOption('#fDim', 'pays'); await p.selectOption('#fSerie', '');
+  await p.click('#fValider'); await p.waitForTimeout(400);
+  const r6 = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { dim: t.dimension, axes: c.querySelectorAll('.sk-radar-axe').length, erreur: !!c.querySelector('.sk-erreur'),
+      spec: DemoSpec.erreurs(t, window.Demo.courant().colonnes) }; });
+  A(r6.dim.top === 11 && r6.dim.autres === 'Autres' && r6.axes === 12 && !r6.erreur && r6.spec.length === 0,
+    'formulaire radar sur une dimension de plus de 12 valeurs : 11 axes + « Autres » (12), dessiné sans refus → ' + JSON.stringify(r6));
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
   const vR = await p.evaluate(() => [DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b'] }, ['a', 'b']),
     DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b', 'b', 'z'], dimension: { champ: 'a' }, mesure: { type: 'distinct' } }, ['a', 'b']),
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a' }, min: 10, max: 5 }, ['a']), DemoSpec.erreurs({ type: 'radar' }, ['a']),
     DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b', { champ: 'c', libelle: 'C' }], mesure: { type: 'moyenne' }, max: 100, suffixe: ' %' }, ['a', 'b', 'c']),
-    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a' }, series: { champ: 'b' }, mesure: { type: 'moyenne', champ: 'c' }, min: 50 }, ['a', 'b', 'c'])]);
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a' }, series: { champ: 'b' }, mesure: { type: 'moyenne', champ: 'c' }, min: 50 }, ['a', 'b', 'c']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12, autres: 'Autres' } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 13 } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 11, autres: 'Autres' } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12 } }, ['a'])]);
   A(vR[0].some(e => /de 3 à 12/.test(e)) && vR[1].some(e => /deux fois/.test(e)) && vR[1].some(e => /« z » absente/.test(e))
     && vR[1].some(e => /pas les deux/.test(e)) && vR[1].some(e => /moyenne/.test(e)) && vR[2].some(e => /« max » doit être plus grand/.test(e))
-    && vR[3].some(e => /Axes du radar/.test(e)) && vR[4].length === 0 && vR[5].length === 0,
-    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes → erreurs ; '
+    && vR[3].some(e => /Axes du radar/.test(e)) && vR[4].length === 0 && vR[5].length === 0
+    && vR[6].some(e => /12 axes au plus.*11 au plus avec « Autres »/.test(e)) && vR[7].some(e => /12 axes au plus.*de 12 au plus/.test(e))
+    && vR[8].length === 0 && vR[9].length === 0,
+    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes, plus de 12 axes (top + « Autres ») → erreurs ; '
       + 'tuiles correctes (colonnes en moyenne sans champ ; dimension + série) acceptées → ' + JSON.stringify(vR));
   // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
   const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));
