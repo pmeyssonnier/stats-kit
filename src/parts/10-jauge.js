@@ -189,7 +189,18 @@
     if (d.axes.length < RADAR_MIN || d.axes.length > RADAR_MAX) return { refus: C.T('radarAxes', { n: d.axes.length, min: RADAR_MIN, max: RADAR_MAX }) };
     d.polys.forEach(function (p, i) { p.couleur = p.couleur || (d.polys.length === 1 && o.couleur) || o.palette[i % o.palette.length]; });
     var vis = d.polys.length > 1 && x.filtrer ? x.filtrer(d.polys, d.polys, function (p) { return p.cle; }) : d.polys;
-    return { items: d.items, html: htmlRadar(d, vis, cf, C, o, min, max) };
+    return { items: vis === d.polys ? d.items : itemsVisibles(d, vis, cf, x.S), html: htmlRadar(d, vis, cf, C, o, min, max) };
+  }
+  // Séries choisies dans la légende : le détail suit le graphique. En colonnes, les polygones visibles ; par dimension, chaque axe
+  // réduit aux lignes des séries visibles, sa valeur recalculée sur elles (même règle qu'une case : sans ligne, 0 ou absente).
+  function itemsVisibles(d, vis, cf, S) {
+    if (d.parPoly) return vis;
+    var garde = dico(), serieS = affecteurSeries(cf.series, S), m = d.mesure;
+    vis.forEach(function (p) { garde[p.cle] = true; });
+    return d.items.map(function (it) {
+      var l = it.lignes.filter(function (r) { return garde[serieS(r)] === true; });
+      return Object.assign({}, it, { lignes: l, valeur: l.length ? calculer(l, m) : m.type === 'compte' || m.type === 'somme' || m.type === 'distinct' ? 0 : null });
+    });
   }
   function htmlRadar(d, vis, cf, C, o, min, max) {
     var vals = []; vis.forEach(function (p) { p.valeurs.forEach(function (v) { if (v != null) vals.push(v); }); });

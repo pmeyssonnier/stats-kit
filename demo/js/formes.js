@@ -128,6 +128,7 @@
             v.mes = 'compte';
           } else {
             t.dimension = dimPour(v.dim, 12);
+            if (t.dimension.top) t.dimension.top = 11;   // plus de 12 valeurs : 11 axes + « Autres » (12 axes au plus)
             var pb = autreQue('Radar', v); if (pb) return pb;
           }
           if (v.serie) t.series = { champ: v.serie, valeurs: valeursSerie(v.serie, 6) };
