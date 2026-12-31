@@ -6,6 +6,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Exemple `exemples/neo4j/` : graphe de connaissances Neo4j + StatsKit.** Serveur Node + Express ou Python + FastAPI (même
+  API) : identifiants dans `.env`, requêtes Cypher en lecture et paramétrées, une ligne par relation pour la tuile `graphe`,
+  voisinage d'un nœud à 1 ou 2 sauts, liste des nœuds ; page avec la tuile graphe et les relations par type ; mode démo sans
+  Neo4j ; petit graphe inventé à charger (`exemple.cypher`, rejouable). Vérifié sur Neo4j 5 Community.
 - **Type `graphe` : graphe de connaissances** : entités (nœuds) reliées par des relations nommées (flèches), une ligne par relation
   (`source`, `cible`, `relation`, `typeSource`, `typeCible`). Nœuds colorés par type (`couleurs`, légende cliquable), taille selon les
   relations ; lignes répétées regroupées en une flèche plus épaisse (compte ou somme), arcs pour plusieurs relations entre deux

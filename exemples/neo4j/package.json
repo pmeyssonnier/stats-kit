@@ -1,0 +1,20 @@
+{
+  "name": "stats-kit-exemple-neo4j",
+  "version": "1.0.0",
+  "description": "Exemple : tuile StatsKit « graphe » (graphe de connaissances) alimentée par Neo4j.",
+  "license": "MIT",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "neo4j-driver": "^6.0.0"
+  }
+}

@@ -4,7 +4,7 @@ import globals from 'globals';
 
 export default [
   // src/parts/ : fragments de la bibliothèque, pas des scripts autonomes → le lint porte sur src/stats-kit.js assemblé.
-  { ignores: ['node_modules/**', 'demo/lib/**', 'src/parts/**'] },
+  { ignores: ['**/node_modules/**', 'demo/lib/**', 'src/parts/**'] },
   js.configs.recommended,
   {
     rules: {
@@ -25,9 +25,9 @@ export default [
     files: ['demo/js/**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: { ...globals.browser } },
   },
-  // Outils (Node).
+  // Outils et serveurs d'exemple (Node).
   {
-    files: ['scripts/**/*.js'],
+    files: ['scripts/**/*.js', 'exemples/**/*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node } },
   },
   // Tests (Node) : les rappels page.evaluate(() => …) s'exécutent DANS le navigateur → no-undef coupé.

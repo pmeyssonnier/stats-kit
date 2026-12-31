@@ -480,6 +480,10 @@ StatsKit.bloc('kg', lignes, { type: 'graphe', titre: 'Graphe de connaissances',
 - Mesure : nombre de lignes ou somme (une moyenne est refusée). Accessibilité : nœuds au clavier (Tab, Entrée), nommés (« Alice
   Moreau (Personne) : 3 relations · 3 voisins »), liste des relations pour les lecteurs d'écran, infobulles.
 
+**Application d'exemple avec Neo4j** : [`exemples/neo4j/`](exemples/neo4j/) — un serveur (Node + Express, ou Python + FastAPI)
+lit le graphe dans Neo4j (identifiants côté serveur, requêtes paramétrées, voisinage d'un nœud) et la page le dessine avec
+cette tuile ; mode démo sans Neo4j, petit graphe inventé à charger (`exemple.cypher`).
+
 ## Indicateurs (KPI)
 
 Un indicateur est un **bloc de type `kpi`**, bâti comme un graphique sur une mesure et, au besoin, une dimension :
