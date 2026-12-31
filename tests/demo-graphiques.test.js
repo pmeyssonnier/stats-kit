@@ -110,6 +110,32 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     };
     r.centAff = [undefined, 'part', 'nombre', 'nombre-part', 'autre'].map(a => centTextes(a)).join(' / ')
       + ' // ' + [undefined, 'nombre', 'nombre-part'].map(a => centTextes(a, true)).join(' / ');
+    // échelle des barres en % : 'total' (défaut), 'max', 'max-arrondi' (borne à la dizaine au-dessus, écrite sous les pistes) ;
+    // colonne des valeurs de largeur commune, sans retour à la ligne
+    const centEch = (echelle, affichage, larg0, data, extra) => {
+      d = mk(); if (larg0) d.style.width = larg0 + 'px';
+      StatsKit.bloc(d, data || L, Object.assign({ type: 'barres100', titre: 'p', dimension: { champ: 'c' }, mesure: mes, affichage: affichage || 'nombre-part', echelle }, extra));
+      const larg = [...d.querySelectorAll('.sk-ligne .sk-barre')].map(x => Math.round(parseFloat(x.style.width))).join(),
+        axe = [...d.querySelectorAll('.sk-axe-barres .sk-axe-piste span')].map(x => x.textContent).join('…'),
+        v = [...d.querySelectorAll('.sk-ligne .sk-val')], n = d.querySelectorAll('.sk-ligne').length,
+        pistes = [...d.querySelectorAll('.sk-ligne .sk-piste, .sk-axe-piste')].map(x => x.getBoundingClientRect()),
+        egales = pistes.every(p => Math.abs(p.width - pistes[0].width) < 0.5 && Math.abs(p.right - pistes[0].right) < 0.5),
+        uneLigne = v.every(x => x.getBoundingClientRect().height < 20), minP = Math.round(Math.min(...pistes.map(p => p.width)));
+      const out = larg + ' ' + (axe || '-') + ' ' + (uneLigne ? '1ligne' : '2lignes') + ' ' + (egales ? 'pistes=' : 'pistes≠') + ' ' + n;
+      d.remove(); return extra && extra.min ? minP : out;
+    };
+    r.centEch = [undefined, 'total', 'max', 'max-arrondi', 'autre'].map(e => centEch(e)).join(' / ');
+    // affichage 'part' (« 4% » plus étroit que « 60% »), grands nombres, carte étroite : pistes égales, piste d'au moins 32 px
+    const G = [{ c: 'a', n: 23456 }, { c: 'b', n: 1234 }, { c: 'c', n: 98765432 }];
+    r.centLarg = [centEch('max-arrondi', 'part', 0, [{ c: 'a', n: 60 }, { c: 'b', n: 36 }, { c: 'c', n: 4 }]), centEch(undefined, 'nombre-part', 280, G)].join(' / ')
+      + ' / min ' + centEch(undefined, 'nombre-part', 200, G, { min: 1 });
+    d = mk(); StatsKit.bloc(d, [{ c: 'a', n: -36 }, { c: 'b', n: 1234 }], { type: 'barres', titre: 'p', dimension: { champ: 'c' }, mesure: mes });
+    const pd = [...d.querySelectorAll('.sk-divergentes .sk-piste')].map(x => Math.round(x.getBoundingClientRect().width)); r.centDiv = pd.length + ' ' + (new Set(pd).size === 1); d.remove();
+    r.borne = [0.4, 4, 5, 5.1, 36, 40, 40.2, 63.6, 99, 100].map(p => { d = mk();
+      const lignes = [{ c: 'max', n: p * 10 }]; let reste = (100 - p) * 10; for (let i = 0; reste > 1e-6; i++) { const n = Math.min(reste, p * 10); lignes.push({ c: 'k' + i, n }); reste -= n; }
+      StatsKit.bloc(d, lignes, { type: 'barres100', titre: 'p',
+        dimension: { champ: 'c' }, mesure: mes, echelle: 'max-arrondi' });
+      const b = d.querySelector('.sk-axe-piste span:last-child').textContent; d.remove(); return b; }).join();
     // 3. empilées avec négatifs : piles de part et d'autre de zéro (horizontal et vertical), sans message
     const N = [{ c: 'a', s: 'X', n: 5 }, { c: 'a', s: 'Y', n: -3 }, { c: 'b', s: 'X', n: -2 }, { c: 'b', s: 'Y', n: 4 }];
     const ser2 = { champ: 's', valeurs: { X: { couleur: '#111111' }, Y: { couleur: '#222222' } } };
@@ -151,6 +177,11 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + JSON.stringify({ c: proto.cent, v: proto.centV, s: proto.centSans }));
   A(proto.centAff === '64%|36% / 64%|36% / 7|4 / 7 (64%)|4 (36%) / 64%|36% // 64 %|36 % / 7|4 / 7 (64 %)|4 (36 %)',
     'barres en % : affichage part (défaut) / nombre / nombre-part, en barres et en colonnes ; valeur inconnue → la part → ' + proto.centAff);
+  A(proto.centEch === '64,36 - 1ligne pistes= 2 / 64,36 - 1ligne pistes= 2 / 100,57 - 1ligne pistes= 2 / 91,52 0%…70% 1ligne pistes= 2 / 64,36 - 1ligne pistes= 2'
+    && /^100,60,7 0%…60% 1ligne pistes= 3 \/ \S+ - 1ligne pistes= 3 \/ min (\d+)$/.test(proto.centLarg) && +proto.centLarg.split('min ')[1] >= 32 && proto.centDiv === '2 true'
+    && proto.borne === '5%,5%,5%,10%,40%,40%,50%,70%,100%,100%',
+    'barres en % : échelle total (défaut) / max / max-arrondi (borne 70 % écrite sous les pistes) / valeur inconnue ; colonne des valeurs commune, sur une ligne (part, grands nombres, carte étroite : piste ≥ 32 px ; divergentes) → '
+      + proto.centEch + ' ; ' + proto.centLarg + ' ; divergentes ' + proto.centDiv + ' ; bornes ' + proto.borne);
   A(!proto.neg.erreur && proto.neg.n === 2 && Math.abs(proto.neg.gaucheY - proto.neg.zero) < 0.2
     && Math.abs(proto.neg.droiteX - proto.neg.zero) < 0.2 && /rgb\(17, 17, 17\).*rgb\(34, 34, 34\)/.test(proto.neg.couleurs)
     && !proto.negV.erreur && proto.negV.rects === 4,

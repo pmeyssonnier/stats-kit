@@ -71,6 +71,19 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-piste { flex: 1; min-width: 0; display: flex; background: var(--sk-piste); border-radius: var(--sk-rayon-xs); height: 14px; overflow: hidden; }
 .sk-barre { height: 100%; border-radius: var(--sk-rayon-xs); min-width: 2px; }
 .sk-val { min-width: 26px; text-align: right; color: var(--sk-encre-2); font-weight: bold; flex-shrink: 0; }
+/* Barres horizontales et divergentes en grille : chaque ligne reprend les colonnes du conteneur (subgrid) — libellé (rétrécit en premier
+   quand la place manque), piste (au moins 32 px), valeur (largeur de la plus longue, sur une ligne). Toutes les pistes ont donc la même
+   longueur. Navigateur sans subgrid : lignes en flex, comme avant. */
+@supports (grid-template-columns: subgrid) {
+  .sk-barres-grille, .sk-divergentes { display: grid; grid-template-columns: minmax(0, var(--sk-lbl)) minmax(32px, 1fr) auto; column-gap: 6px; }
+  .sk-barres-grille > .sk-ligne, .sk-divergentes > .sk-ligne, .sk-barres-grille > .sk-axe-barres { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+  .sk-barres-grille .sk-lbl, .sk-divergentes .sk-lbl { width: auto; min-width: 0; }
+  .sk-barres-grille .sk-val, .sk-divergentes .sk-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
+}
+/* Borne de l'échelle 'max-arrondi' (barres en %) : « 0% … 40% » sous les pistes, alignée sur elles. */
+/* Pas une .sk-ligne (rien à compter ni à cliquer) ; même disposition et même taille de texte : la colonne des valeurs (en ch) garde sa largeur. */
+.sk-axe-barres { display: flex; align-items: center; gap: 6px; margin-top: -2px; font-size: var(--sk-taille-1); color: var(--sk-encre-2); }
+.sk-axe-piste { flex: 1; min-width: 0; display: flex; justify-content: space-between; }
 .sk-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; font-size: var(--sk-taille-1); color: var(--sk-encre-2); }
 .sk-legende span, .sk-legende .sk-serie { display: inline-flex; align-items: center; gap: 5px; }
 .sk-legende:has(> .sk-serie) { gap: 3px 6px; }

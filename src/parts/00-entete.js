@@ -74,6 +74,8 @@
  *                de la série DANS chaque catégorie ; series obligatoire, mesure additive) ; barres100 : part de chaque catégorie dans le total
  *                (series facultative : la barre se partage entre ses valeurs, chacune en % du total ; légende cliquable)
  *                ; affichage: 'part' (défaut, « 56% ») | 'nombre' (« 34 ») | 'nombre-part' (« 34 (56%) ») — texte de chaque barre
+ *                ; echelle (barres horizontales) : 'total' (défaut : la piste vaut 100 %) | 'max' (la plus forte part remplit la piste)
+ *                | 'max-arrondi' (piste de 0 à la dizaine au-dessus de la plus forte part, borne écrite sous les barres)
  *   orientation: 'horizontale' | 'verticale'   (barres, barres empilées, barres empilées 100 %, barres en %, histogramme) ; défaut : horizontale pour les
  *                barres (libellés longs lisibles), verticale pour l'histogramme (axe des valeurs de gauche à droite)
  *   histogramme: DISTRIBUTION d'une colonne NUMÉRIQUE (dimension.champ) en intervalles CONTIGUS de même largeur, tous affichés (vides

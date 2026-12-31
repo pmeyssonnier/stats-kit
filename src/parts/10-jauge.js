@@ -91,6 +91,8 @@
     return { T: C.T, fmt: C.fmt, fmtV: function (v) { return C.fmt(v) + (v == null ? '' : uM); }, fmtNum: C.fmtNum, palette: C.palette, couleur: cfg.couleur, couleurNegative: cfg.couleurNegative,
       legende: cfg.legende, // barres en % : texte de chaque barre — 'part' (défaut), 'nombre' ou 'nombre-part' ; toute autre valeur → 'part'
       affichage: cfg.affichage === 'nombre' || cfg.affichage === 'nombre-part' ? cfg.affichage : 'part',
+      // barres en % horizontales : échelle de la piste — 'total' (défaut), 'max' ou 'max-arrondi' ; toute autre valeur → 'total'
+      echelleBarres: cfg.echelle === 'max' || cfg.echelle === 'max-arrondi' ? cfg.echelle : 'total',
       ratio: positif(cfg.ratio), hauteur: positif(cfg.hauteur), indice: cfg.indice, libelles: cfg.libelles,
         infobulleRubans: cfg.infobulleRubans,
       series: listeSeries(cfg.series), additif: additive(m),
