@@ -260,13 +260,17 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12, autres: 'Autres' } }, ['a']),
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 13 } }, ['a']),
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 11, autres: 'Autres' } }, ['a']),
-    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12 } }, ['a'])]);
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12 } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12, autres: false } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 13, autres: false } }, ['a'])]);
   A(vR[0].some(e => /de 3 à 12/.test(e)) && vR[1].some(e => /deux fois/.test(e)) && vR[1].some(e => /« z » absente/.test(e))
     && vR[1].some(e => /pas les deux/.test(e)) && vR[1].some(e => /moyenne/.test(e)) && vR[2].some(e => /« max » doit être plus grand/.test(e))
     && vR[3].some(e => /Axes du radar/.test(e)) && vR[4].length === 0 && vR[5].length === 0
-    && vR[6].some(e => /12 axes au plus.*11 au plus avec « Autres »/.test(e)) && vR[7].some(e => /12 axes au plus.*de 12 au plus/.test(e))
-    && vR[8].length === 0 && vR[9].length === 0,
-    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes, plus de 12 axes (top + « Autres ») → erreurs ; '
+    && vR[6].some(e => /12 axes au plus.*11 au plus, « Autres » compris/.test(e)) && vR[7].some(e => /12 axes au plus.*11 au plus, « Autres » compris/.test(e))
+    && vR[8].length === 0 && vR[9].some(e => /12 axes au plus.*« Autres » compris \(ou autres: false\)/.test(e))
+    && vR[10].length === 0 && vR[11].some(e => /12 axes au plus.*de 12 au plus/.test(e)),
+    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes, plus de 12 axes '
+      + '(top + « Autres », ajouté par défaut : top 12 sans autres: false refusé) → erreurs ; '
       + 'tuiles correctes (colonnes en moyenne sans champ ; dimension + série) acceptées → ' + JSON.stringify(vR));
   // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
   const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));

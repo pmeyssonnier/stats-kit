@@ -198,6 +198,13 @@
     Object.assign(d, { annee: a, mois: mois, moisChoisi: mo, cumul: cumul, stock: stock, refs: refs, ref: ref });
     var vals = dico(), mesurer = function (ls) { return ls.length ? calculer(ls, m) : null; };
     var effet = function (v, cout) { return v == null ? null : cout ? -v : v; };
+    // lignes du détail d'une somme : celles de ses parties, le montant d'une charge (cout) changé de signe — copies, données intactes —
+    // pour que le détail additionne comme le tableau (ventes 100, charges 60 → marge 40, pas 160)
+    var champM = typeof m.champ === 'string' ? m.champ : null;
+    var signer = function (ls, neg) {
+      if (!neg || !champM) return ls;
+      return ls.map(function (r) { var c = Object.assign({}, r), v = num(r[champM]); if (v != null) c[champM] = -v; return c; });
+    };
     var somme = function (l, k) {
       var t = null; l.forEach(function (x) { if (x && x[k] != null) t = (t || 0) + effet(x[k], x.cout); }); return t;
     };
@@ -216,7 +223,8 @@
         if (Array.isArray(l.somme)) {
           g.genre = 'somme'; var parts = l.somme.map(nomme);
           g.ac = effet(somme(parts, 'ac'), g.cout); g.ref = effet(somme(parts, 'ref'), g.cout);
-          parts.forEach(function (x) { if (x && x.lignes) h = h.concat(x.lignes); });
+          parts.forEach(function (x) { if (x && x.lignes) h = h.concat(signer(x.lignes, x.cout)); });
+          h = signer(h, g.cout);
         } else {
           g.genre = 'ratio'; var u = nomme(l.ratio[0]), v = nomme(l.ratio[1]);
           var rap = function (k) { return u && v && u[k] != null && v[k] ? u[k] / v[k] * 100 : null; };

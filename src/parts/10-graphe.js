@@ -69,6 +69,14 @@
     }
     garde = new Set(vis);
     var lv = liens.filter(function (l) { return garde.has(l.a) && garde.has(l.b); });
+    // relations, voisins et lignes (détail) d'un nœud : recalculés sur les flèches retenues (types masqués, voisinage, limite)
+    vis.forEach(function (n) { n.valeur = 0; n.lignes = []; n.voisins = new Set(); });
+    lv.forEach(function (l) {
+      var ajouter = function (n) { n.valeur += l.valeur; l.lignes.forEach(function (r) { n.lignes.push(r); }); };
+      ajouter(l.a);
+      if (l.b !== l.a) { ajouter(l.b); l.a.voisins.add(l.b); l.b.voisins.add(l.a); }
+    });
+    vis.forEach(function (n) { n.degre = n.voisins.size; });
     return { noeuds: vis, liens: lv, types: types, total: total, tous: noeuds.length, centre: centre, sauts: sauts, choix: choix,
       champs: !!(cS && cC), mesure: m };
   }
@@ -195,7 +203,7 @@
     var epais = function (v) { return wmax > wmin ? 1 + 3 * (v - wmin) / (wmax - wmin) : 1.2; };
     var txtV = texteMesure({ mesure: d.mesure, decimales: cf.decimales, suffixe: cf.suffixe, format: cf.format }, C);
     var compte = d.mesure.type !== 'somme';
-    var nbRel = function (v) { return compte ? C.T(v === 1 ? 'grapheRelation1' : 'grapheRelations', { n: C.fmt(v) }) : txtV(v); };
+    var nbRel = function (v) { return compte ? C.T(v < 2 ? 'grapheRelation1' : 'grapheRelations', { n: C.fmt(v) }) : txtV(v); };
     var voisins = {}, id = 'skgr' + (++grapheN), f = function (v) { return v.toFixed(1); };
     N.forEach(function (p) { voisins[p.cle] = {}; });
     // flèches : plusieurs entre deux mêmes nœuds → arcs écartés ; une boucle (source = cible) au-dessus du nœud
@@ -234,7 +242,7 @@
         + (l.relation && mode !== 'aucune' ? txtX(lx, ly + 3, couper(l.relation, 120), 'middle', 'sk-gr-rel' + (relVues ? '' : ' sk-gr-cache')) : '') + '</g>';
     });
     var sN = N.map(function (p) {
-      var info = p.nom + (p.type ? ' (' + p.type + ')' : '') + ' : ' + nbRel(p.valeur) + ' · ' + C.T(p.degre === 1 ? 'grapheVoisin1' : 'grapheVoisins', { n: p.degre });
+      var info = p.nom + (p.type ? ' (' + p.type + ')' : '') + ' : ' + nbRel(p.valeur) + ' · ' + C.T(p.degre < 2 ? 'grapheVoisin1' : 'grapheVoisins', { n: p.degre });
       return '<g class="sk-gr-noeud' + (p === d.centre ? ' sk-gr-centre' : '') + '" data-sk-gr="' + p.cle + '"'
         + (o.clic ? ' data-sk-cle="' + esc(p.cle) + '"' + (o.detail ? ' aria-expanded="false"' : '') : ' aria-pressed="false"')
         + ' role="button" tabindex="0" aria-label="' + esc(info) + '"' + attrTip(info) + '>'

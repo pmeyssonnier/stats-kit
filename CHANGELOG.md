@@ -12,7 +12,8 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   nœuds, boucle. Disposition par forces déterministe, morceaux séparés rangés côte à côte, cadre en portrait sur tuile étroite. Clic
   ou Entrée sur un nœud : lui, ses voisins et leurs relations en avant ; détail au clic (nœud ou flèche). « Centrer sur » dans la
   tuile : voisinage d'un nœud à 1 ou 2 sauts (`centre`, `sauts`). `maxNoeuds` (150, les plus reliés, avec une note), `etiquettes`.
-  Nœuds nommés au clavier, liste des relations pour les lecteurs d'écran.
+  Relations, voisins et lignes du détail d'un nœud calculés sur les flèches affichées (types masqués, voisinage, limite). Nœuds
+  nommés au clavier, liste des relations pour les lecteurs d'écran.
 - **Démo : jeu H « graphe de connaissances (fictif) »** : personnes, organisations, projets, technologies et villes inventés
   (142 relations) ; graphe, KPI, relations par type, technologies les plus maîtrisées ; sélecteur de relation. Formulaire : type
   « Graphe de connaissances » (source, cible, relation, types ; colonnes devinées d'après leur nom) ; validation JSON.
@@ -44,6 +45,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   `demo-formulaire-kpi` (formulaire, validation).
 
 ### Corrigé
+- **Compte de résultat : détail d'une somme.** Ventes 100 et charges 60 : le tableau affichait bien 40 pour la marge, mais son
+  détail additionnait les montants bruts (160). Les lignes passées au détail d'une somme gardent maintenant le traitement des
+  charges : montant d'une charge (`cout`) changé de signe, somme `cout` inversée, sur des copies (données d'origine intactes).
+- **Démo : validation JSON du radar, `top: 12` sans `autres`.** La bibliothèque ajoute « Autres » par défaut : `top: 12` donnait
+  13 axes, puis un refus au dessin. La validation compte cet axe sauf si `autres: false` est indiqué.
 - **Démo : nouvelles tuiles d'exemple absentes d'un jeu où une proposition avait été ignorée.** « Ignorer » une proposition du
   bandeau, sans autre modification, gardait dans le navigateur une copie des tuiles d'origine sans la liste des tuiles déjà vues.
   Une version suivante de la démo n'y ajoutait donc plus ses nouvelles tuiles d'exemple (ex. la matrice du jeu D) : elles

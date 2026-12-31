@@ -508,9 +508,10 @@
         if (rm != null && objet(rm)) colonne(rm.distinct, 'Mesure (une fois par)', e, cols);
       } else {
         erreursDimension(t.dimension, 'Axes du radar (dimension)', e, cols);
-        var rd = objet(t.dimension) ? t.dimension : {};   // axes : les « top » premières valeurs, plus « Autres » s'il y a lieu
-        if (typeof rd.top === 'number' && rd.top + (rd.autres ? 1 : 0) > 12) e.push('Radar : 12 axes au plus — « top » ' + (rd.autres
-          ? 'de 11 au plus avec « Autres »' : 'de 12 au plus') + '.');
+        // axes : les « top » premières valeurs, plus « Autres » (ajouté par défaut par la bibliothèque, sauf autres: false)
+        var rd = objet(t.dimension) ? t.dimension : {}, avecAutres = rd.autres !== false;
+        if (typeof rd.top === 'number' && rd.top + (avecAutres ? 1 : 0) > 12) e.push('Radar : 12 axes au plus — « top » ' + (avecAutres
+          ? 'de 11 au plus, « Autres » compris (ou autres: false)' : 'de 12 au plus') + '.');
       }
       ['min', 'max'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Radar : « ' + k + ' », un nombre.'); });
       if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Radar : « max » doit être plus grand que « min » (0 par défaut).');

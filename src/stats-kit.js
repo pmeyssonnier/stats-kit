@@ -186,7 +186,7 @@
     resNoteN: 'commentaire {n}', resPoints: 'pt', resMilliers: 'k', resMillions: 'M', resMilliards: 'Md',
     ariaGraphe: 'Graphe de connaissances : {n} nœuds, {l} relations', grapheChamps: 'Graphe : indiquez les colonnes « source » et « cible ».',
     grapheCentre: 'Centrer sur', grapheTout: 'Tout le graphe', grapheSauts: 'Voisinage', grapheSaut1: '1 saut', grapheSaut2: '2 sauts',
-    grapheRelation1: '1 relation', grapheRelations: '{n} relations', grapheVoisin1: '1 voisin', grapheVoisins: '{n} voisins',
+    grapheRelation1: '{n} relation', grapheRelations: '{n} relations', grapheVoisin1: '{n} voisin', grapheVoisins: '{n} voisins',
     grapheLien: 'lié à', grapheSansType: '(sans type)', grapheListe: 'Relations du graphe ({n}) :',
     grapheTronque: 'Les {n} nœuds les plus reliés sur {total} : choisissez un nœud dans « Centrer sur » pour voir son voisinage.',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
@@ -2238,6 +2238,13 @@
     Object.assign(d, { annee: a, mois: mois, moisChoisi: mo, cumul: cumul, stock: stock, refs: refs, ref: ref });
     var vals = dico(), mesurer = function (ls) { return ls.length ? calculer(ls, m) : null; };
     var effet = function (v, cout) { return v == null ? null : cout ? -v : v; };
+    // lignes du détail d'une somme : celles de ses parties, le montant d'une charge (cout) changé de signe — copies, données intactes —
+    // pour que le détail additionne comme le tableau (ventes 100, charges 60 → marge 40, pas 160)
+    var champM = typeof m.champ === 'string' ? m.champ : null;
+    var signer = function (ls, neg) {
+      if (!neg || !champM) return ls;
+      return ls.map(function (r) { var c = Object.assign({}, r), v = num(r[champM]); if (v != null) c[champM] = -v; return c; });
+    };
     var somme = function (l, k) {
       var t = null; l.forEach(function (x) { if (x && x[k] != null) t = (t || 0) + effet(x[k], x.cout); }); return t;
     };
@@ -2256,7 +2263,8 @@
         if (Array.isArray(l.somme)) {
           g.genre = 'somme'; var parts = l.somme.map(nomme);
           g.ac = effet(somme(parts, 'ac'), g.cout); g.ref = effet(somme(parts, 'ref'), g.cout);
-          parts.forEach(function (x) { if (x && x.lignes) h = h.concat(x.lignes); });
+          parts.forEach(function (x) { if (x && x.lignes) h = h.concat(signer(x.lignes, x.cout)); });
+          h = signer(h, g.cout);
         } else {
           g.genre = 'ratio'; var u = nomme(l.ratio[0]), v = nomme(l.ratio[1]);
           var rap = function (k) { return u && v && u[k] != null && v[k] ? u[k] / v[k] * 100 : null; };
@@ -2457,6 +2465,14 @@
     }
     garde = new Set(vis);
     var lv = liens.filter(function (l) { return garde.has(l.a) && garde.has(l.b); });
+    // relations, voisins et lignes (détail) d'un nœud : recalculés sur les flèches retenues (types masqués, voisinage, limite)
+    vis.forEach(function (n) { n.valeur = 0; n.lignes = []; n.voisins = new Set(); });
+    lv.forEach(function (l) {
+      var ajouter = function (n) { n.valeur += l.valeur; l.lignes.forEach(function (r) { n.lignes.push(r); }); };
+      ajouter(l.a);
+      if (l.b !== l.a) { ajouter(l.b); l.a.voisins.add(l.b); l.b.voisins.add(l.a); }
+    });
+    vis.forEach(function (n) { n.degre = n.voisins.size; });
     return { noeuds: vis, liens: lv, types: types, total: total, tous: noeuds.length, centre: centre, sauts: sauts, choix: choix,
       champs: !!(cS && cC), mesure: m };
   }
@@ -2583,7 +2599,7 @@
     var epais = function (v) { return wmax > wmin ? 1 + 3 * (v - wmin) / (wmax - wmin) : 1.2; };
     var txtV = texteMesure({ mesure: d.mesure, decimales: cf.decimales, suffixe: cf.suffixe, format: cf.format }, C);
     var compte = d.mesure.type !== 'somme';
-    var nbRel = function (v) { return compte ? C.T(v === 1 ? 'grapheRelation1' : 'grapheRelations', { n: C.fmt(v) }) : txtV(v); };
+    var nbRel = function (v) { return compte ? C.T(v < 2 ? 'grapheRelation1' : 'grapheRelations', { n: C.fmt(v) }) : txtV(v); };
     var voisins = {}, id = 'skgr' + (++grapheN), f = function (v) { return v.toFixed(1); };
     N.forEach(function (p) { voisins[p.cle] = {}; });
     // flèches : plusieurs entre deux mêmes nœuds → arcs écartés ; une boucle (source = cible) au-dessus du nœud
@@ -2622,7 +2638,7 @@
         + (l.relation && mode !== 'aucune' ? txtX(lx, ly + 3, couper(l.relation, 120), 'middle', 'sk-gr-rel' + (relVues ? '' : ' sk-gr-cache')) : '') + '</g>';
     });
     var sN = N.map(function (p) {
-      var info = p.nom + (p.type ? ' (' + p.type + ')' : '') + ' : ' + nbRel(p.valeur) + ' · ' + C.T(p.degre === 1 ? 'grapheVoisin1' : 'grapheVoisins', { n: p.degre });
+      var info = p.nom + (p.type ? ' (' + p.type + ')' : '') + ' : ' + nbRel(p.valeur) + ' · ' + C.T(p.degre < 2 ? 'grapheVoisin1' : 'grapheVoisins', { n: p.degre });
       return '<g class="sk-gr-noeud' + (p === d.centre ? ' sk-gr-centre' : '') + '" data-sk-gr="' + p.cle + '"'
         + (o.clic ? ' data-sk-cle="' + esc(p.cle) + '"' + (o.detail ? ' aria-expanded="false"' : '') : ' aria-pressed="false"')
         + ' role="button" tabindex="0" aria-label="' + esc(info) + '"' + attrTip(info) + '>'

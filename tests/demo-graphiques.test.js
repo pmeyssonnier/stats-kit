@@ -935,7 +935,18 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     r.sansScenario = { tetes: [...d2.querySelectorAll('thead th')].map(t => t.textContent), v: d2.querySelector('tbody tr').textContent };
     StatsKit.bloc(d2, [{ mo: 'mars', cpt: 'V', x: 1 }], { type: 'resultat', compte: 'cpt', periode: 'mo', mesure: { type: 'somme', champ: 'x' }, lignes });
     r.vide = !d2.querySelector('table') && !!d2.querySelector('.sk-vide');
-    d.remove(); d2.remove();
+    // détail d'une somme : les charges y comptent en moins, comme dans le tableau (ventes 100, charges 60 → marge 40, pas 160)
+    const d3 = document.createElement('div'); document.body.appendChild(d3);
+    const L3 = [{ mo: '2025-01', cpt: 'V', x: 100, id: 1 }, { mo: '2025-01', cpt: 'C', x: 60, id: 2 }];
+    const api3 = StatsKit.bloc(d3, L3, { type: 'resultat', compte: 'cpt', periode: 'mo', mesure: { type: 'somme', champ: 'x' },
+      lignes: [{ compte: 'V' }, { compte: 'C', cout: true }, { libelle: 'Marge', somme: ['V', 'C'], total: true },
+        { libelle: 'Opposé', somme: ['Marge'], cout: true }], detail: { type: 'barres', dimension: { champ: 'cpt' } } });
+    const marge = api3.items.find(i => i.libelle === 'Marge'), sous = api3.ouvrirDetail(marge.cle);
+    r.margeDetail = { valeur: marge.valeur, barres: sous.items.map(i => i.cle + ':' + i.valeur).join(), tete: d3.querySelector('.sk-detail-tete').textContent,
+      donnees: L3.map(x => x.x).join() };
+    const opp = api3.items.find(i => i.libelle === 'Opposé'); api3.ouvrirDetail(opp.cle);
+    r.oppose = opp.lignes.map(x => x.cpt + ':' + x.x).join();
+    d.remove(); d2.remove(); d3.remove();
     return r;
   });
   A(res.periode === 'Janv. – Mars 2025 · Réel / Budget' && res.ytd[0] === 'Ventes|330|310|-20|-6,1 %' && res.ytd[1] === '− Coûts 1|120|120|0|0,0 %'
@@ -956,9 +967,12 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'compte de résultat : mois seul (charge plus basse = favorable), focus gardé, détail de janvier au mois (réel + budget), N-1, autre mois → '
       + JSON.stringify([res.mois, res.coutBon, res.focus, res.detail, res.n1, res.periodeN1, res.fev]));
   A(res.bilan.lignes.join('/') === 'Actif/V|80|120|+40|+50,0 %' && !res.bilan.cumul && res.sansScenario.tetes.join('|') === 'Poste|N-1|Réel|Δ N-1|Δ N-1 %'
-    && /^Ventes240310\+70\+29,2 %$/.test(res.sansScenario.v) && res.vide,
-    'compte de résultat : onglet « stock » (mois seul, sans choix du cumul), intertitre ; sans scénario → N-1 ; sans période lisible → vide → '
-      + JSON.stringify([res.bilan, res.sansScenario, res.vide]));
+    && /^Ventes240310\+70\+29,2 %$/.test(res.sansScenario.v) && res.vide
+    && res.margeDetail.valeur === 40 && res.margeDetail.barres === 'V:100,C:-60' && /^Marge — 40/.test(res.margeDetail.tete)
+    && res.margeDetail.donnees === '100,60' && res.oppose === 'V:-100,C:60',
+    'compte de résultat : onglet « stock » (mois seul, sans choix du cumul), intertitre ; sans scénario → N-1 ; sans période lisible → vide ; '
+      + 'détail d’une somme : charge en moins (100 − 60 = 40), somme « cout » inversée, données d’origine intactes → '
+      + JSON.stringify([res.bilan, res.sansScenario, res.vide, res.margeDetail, res.oppose]));
 
   // Graphe de connaissances : nœuds (source et cible, même nom = même nœud), types (couleurs, légende), flèches regroupées (épaisseur),
   // boucle, nœud choisi (voisins en avant), détail, « Centrer sur » (voisinage), limite de nœuds, refus et tuile vide
@@ -1001,6 +1015,7 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     const sel = d.querySelector('select[data-sk-vue="centre"]'); r.choix = [...sel.options].map(o => o.textContent);
     sel.value = 'V'; sel.dispatchEvent(new Event('change', { bubbles: true }));
     r.centreV1 = [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join();
+    r.labXcentre = noeud('X').getAttribute('aria-label');
     r.focusListe = document.activeElement === d.querySelector('select[data-sk-vue="centre"]');
     d.querySelector('button[data-sk-vue="sauts"][data-sk-val="2"]').click();
     r.centreV2 = [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join();
@@ -1010,6 +1025,10 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     // légende : un type seul → ses nœuds et les flèches entre eux
     d.querySelector('.sk-legende [data-sk-serie="0"]').click();
     r.typeP = d.querySelectorAll('.sk-gr-noeud').length + '/' + d.querySelectorAll('.sk-gr-lien').length;
+    // relations, voisins et détail recalculés sur les flèches retenues (A reste relié à B et à lui-même, plus à X masqué)
+    noeud('A').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    r.filtreA = { lab: noeud('A').getAttribute('aria-label'), lignes: api2.items.find(i => i.libelle === 'A').lignes.map(x => x.r + '>' + x.c).join(),
+      tete: d.querySelector('.sk-detail-tete').textContent };
     // limite de nœuds : les plus reliés, avec une note
     StatsKit.bloc(d, L, Object.assign({}, cfg, { maxNoeuds: 3 }));
     r.limite = { noms: [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join(),
@@ -1034,12 +1053,15 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + JSON.stringify([gr.focus, gr.defocus, gr.clavier, gr.detail]));
   A(gr.choix.join('|') === 'Tout le graphe|A (P)|B (P)|C (P)|D (P)|V (L)|X (O)' && gr.centreV1 === 'V,X' && gr.focusListe && gr.centreV2 === 'A,B,V,X' && gr.centre
     && gr.tout === 6 && gr.sansSauts && gr.typeP === '4/3' && gr.limite.noms === 'A,B,X'
+    && gr.labXcentre === 'X (O) : 1 relation · 1 voisin' && gr.filtreA.lab === 'A (P) : 2 relations · 1 voisin'
+    && gr.filtreA.lignes === 'connaît>B,admire>A' && /^A — 2/.test(gr.filtreA.tete)
     && gr.limite.note === 'Les 3 nœuds les plus reliés sur 6 : choisissez un nœud dans « Centrer sur » pour voir son voisinage.'
     && /moyenne/.test(gr.refusMoy) && /« source » et « cible »/.test(gr.refusCible) && gr.vide && gr.sansType.legende === 0
     && gr.sansType.rel === 'connaît,travaille pour',
-    'graphe : « Centrer sur » (1 puis 2 sauts, focus gardé), retour au graphe entier ; légende (un type) ; limite de nœuds et note ; '
+    'graphe : « Centrer sur » (1 puis 2 sauts, focus gardé), retour au graphe entier ; légende (un type) : relations, voisins et détail '
+      + 'recalculés sur les flèches retenues ; limite de nœuds et note ; '
       + 'mesure non additive et cible absente refusées ; vide ; sans type : pas de légende, relations écrites → '
-      + JSON.stringify([gr.choix, gr.centreV1, gr.centreV2, gr.tout, gr.typeP, gr.limite, gr.refusMoy, gr.refusCible, gr.sansType]));
+      + JSON.stringify([gr.choix, gr.centreV1, gr.labXcentre, gr.centreV2, gr.tout, gr.typeP, gr.filtreA, gr.limite, gr.refusMoy, gr.refusCible, gr.sansType]));
 
   await fin();
 })();

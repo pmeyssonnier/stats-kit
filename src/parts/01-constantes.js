@@ -64,7 +64,7 @@
     resNoteN: 'commentaire {n}', resPoints: 'pt', resMilliers: 'k', resMillions: 'M', resMilliards: 'Md',
     ariaGraphe: 'Graphe de connaissances : {n} nœuds, {l} relations', grapheChamps: 'Graphe : indiquez les colonnes « source » et « cible ».',
     grapheCentre: 'Centrer sur', grapheTout: 'Tout le graphe', grapheSauts: 'Voisinage', grapheSaut1: '1 saut', grapheSaut2: '2 sauts',
-    grapheRelation1: '1 relation', grapheRelations: '{n} relations', grapheVoisin1: '1 voisin', grapheVoisins: '{n} voisins',
+    grapheRelation1: '{n} relation', grapheRelations: '{n} relations', grapheVoisin1: '{n} voisin', grapheVoisins: '{n} voisins',
     grapheLien: 'lié à', grapheSansType: '(sans type)', grapheListe: 'Relations du graphe ({n}) :',
     grapheTronque: 'Les {n} nœuds les plus reliés sur {total} : choisissez un nœud dans « Centrer sur » pour voir son voisinage.',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
