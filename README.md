@@ -4,13 +4,13 @@
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, matrice de nuages, radar, bulles, heatmap, carte (zones ou points),
-diagramme de Gantt, indicateurs (KPI), jauge, table, tableau croisé — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
+diagramme de Gantt, indicateurs (KPI), jauge, table, tableau croisé, compte de résultat (écarts au budget ou à N-1, en cascade) — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
 Aucun nom de colonne, aucun texte, aucune couleur n'est écrit en dur : tout vient de la configuration.
 
 **Démonstration** : [en ligne](https://pmeyssonnier.github.io/stats-kit/demo/) (GitHub Pages, republiée à chaque envoi sur
-`main`) ou `demo/index.html` en double-clic — six jeux de données fictifs (dont F, un suivi d'enquête avec le KPI « ⏱️ Time to do »), toutes les sortes de graphiques, filtres simples ou
+`main`) ou `demo/index.html` en double-clic — sept jeux de données fictifs (dont F, un suivi d'enquête avec le KPI « ⏱️ Time to do », et G, des états financiers avec réel et budget), toutes les sortes de graphiques, filtres simples ou
 hiérarchiques, import CSV ou Excel, export Excel, tuiles ajoutées au formulaire ou en JSON. Tout reste dans le navigateur : aucune donnée n'est envoyée.
 
 | Fichier | Rôle |
@@ -101,7 +101,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'radar'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*) |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'radar'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*), `'resultat'` (voir *Compte de résultat*) |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -414,6 +414,43 @@ StatsKit.bloc('indemnite', lignes, { type: 'jauge', titre: 'Indemnité nette', m
   l'échelle) ; `pourcent: true` ou un texte : « 83 % » (+ texte) sous la valeur et dans l'infobulle ; `cible` ; `decimales`, `suffixe`,
   `format` comme un KPI ; infobulle et détail au clic. `max` ≤ `min` : message à la place de la jauge.
 
+## Compte de résultat
+
+Type `'resultat'` : un état financier (compte de résultat, flux de trésorerie, bilan…) en tableau, avec le réel en **cascade**,
+l'écart au budget ou à l'année précédente en **barres** (vert favorable, rouge défavorable), l'écart en %, et des **commentaires**
+numérotés. Des **sélecteurs dans la tuile** choisissent l'onglet (plusieurs états), l'année, le mois, le mois seul ou le **cumul
+depuis janvier**, et la comparaison (budget ou N-1).
+
+```js
+StatsKit.bloc('cr', lignes, { type: 'resultat', titre: 'Compte de résultat',
+  compte: 'compte',                       // colonne du poste (une ligne de données par mois, scénario et compte)
+  periode: 'mois',                        // « 2025-03 », « 2025-03-15 » ou Date
+  scenario: { champ: 'scenario', reel: 'Réel', budget: 'Budget' },   // sans scénario : tout est du réel, comparé à N-1
+  mesure: { type: 'somme', champ: 'montant' },
+  lignes: [
+    { compte: 'Ventes' }, { compte: 'Services', note: 'Nouvelles offres de conseil.' },
+    { libelle: 'Chiffre d’affaires', somme: ['Ventes', 'Services'], total: true },
+    { compte: 'Achats', cout: true },
+    { libelle: 'Marge brute', somme: ['Chiffre d’affaires', 'Achats'], total: true },
+    { libelle: 'Marge brute %', ratio: ['Marge brute', 'Chiffre d’affaires'] }],
+  detail: { type: 'lignes', dimension: { champ: 'mois' }, series: { champ: 'scenario' } } });
+```
+
+- **Lignes** : `{ compte }` (un compte ou une liste, lu dans la colonne `compte` ; `libelle` facultatif) ; `{ libelle, somme: [...] }`
+  additionne les lignes nommées **plus haut** (par libellé ou compte) ; `{ libelle, ratio: [numérateur, dénominateur] }` en % (écart
+  en points) ; `{ titre }` : intertitre (la cascade repart de 0).
+- **Montants positifs**, charges comprises : `cout: true` retranche la ligne dans les sommes et inverse le sens de l'écart (une
+  charge plus haute que prévu est défavorable) ; `inverse: true` inverse seulement ce sens (dettes d'un bilan) ; `note` : commentaire
+  numéroté, repris à côté du tableau avec la valeur et l'écart.
+- **Cascade** : un poste part du cumul courant (une charge descend) ; une somme `total: true` part de 0 (marge, résultat) ; une
+  somme sans `total` couvre ses lignes (« Coût des ventes »).
+- **Onglets** : `etats: [{ nom, lignes, stock? }]` à la place de `lignes` ; `stock: true` (bilan) prend le seul mois choisi.
+- `comparer: 'budget' | 'precedent'` (défaut : le budget s'il existe), `cumul: false` (mois seul par défaut), `compact: false`
+  (montants entiers au lieu de « 13,4 M »), `decimales`, `format`.
+- **Détail au clic** sur un poste ou une somme : ses lignes de janvier au mois choisi, réel et comparaison (graphique par mois).
+- Infobulle de chaque ligne (réel, comparaison, écart) ; tableau HTML (en-têtes, lignes nommées), boutons et listes au clavier,
+  cibles de 44 px sur écran tactile.
+
 ## Indicateurs (KPI)
 
 Un indicateur est un **bloc de type `kpi`**, bâti comme un graphique sur une mesure et, au besoin, une dimension :
@@ -498,7 +535,7 @@ StatsKit.indicateurs('kpis', lignes, [
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
 `cleUnique`, `doublons`, `sankeyMesure`, `negatif`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`, `ariaBulles`,
-`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `ariaRadar`, `radarAxes`, `radarVariables`, `radarBornes`, `echantillon`,
+`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `ariaRadar`, `radarAxes`, `radarVariables`, `radarBornes`, `ariaResultat`, `resPoste`, `resReel`, `resBudget`, `resPrecedent`, `resEcart`, `resEcartPct`, `resEtat`, `resAnnee`, `resMois`, `resPeriode`, `resPeriodeMois`, `resCumul`, `resComparer`, `resNotes`, `resNoteN`, `resPoints`, `resMilliers`, `resMillions`, `resMilliards`, `echantillon`,
 `horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `ariaJauge`, `cible`, `jaugeBornes`,
@@ -562,7 +599,10 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   population, heatmaps continent × année, table des continents, tableau croisé continent × revenu, jauge de l'espérance de vie, histogramme de l'espérance de vie en 2025) et E (planning de projet : deux diagrammes de Gantt, par tâche et par
   responsable, charge par phase, jauge de la charge réalisée sur la charge totale) et F (suivi d'enquête, une ligne par ménage
   comme l'export « Détail ménages » de statbel-app : statuts par enquête, KPI « ⏱️ Time to do » — délai moyen, et dessous
-  « médiane 9 j · 90 ménages » — sur la colonne dérivée `time_to_do`, time to do par enquête, répartition des délais).
+  « médiane 9 j · 90 ménages » — sur la colonne dérivée `time_to_do`, time to do par enquête, répartition des délais) et G (états
+  financiers de trois entités, réel et budget par mois : compte de résultat, flux de trésorerie et bilan en onglets, sélecteurs
+  année, mois, mois seul / cumul, budget / N-1, commentaires ; chiffre d'affaires par mois, tableau croisé compte × scénario ;
+  sélecteur d'entité).
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
@@ -689,14 +729,14 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
-| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation) |
+| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation), compte de résultat (tuile gardée, ajout, validation) |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
-| `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à F : ✏️ puis Enregistrer sans retouche = JSON identique |
-| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à F), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
+| `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à G : ✏️ puis Enregistrer sans retouche = JSON identique |
+| `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à G), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |

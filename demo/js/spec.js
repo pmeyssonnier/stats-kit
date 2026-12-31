@@ -375,6 +375,57 @@
   }
   // Tuile : liste des erreurs (vide = valide). `cols` (facultatif) : colonnes du jeu de données, chaque colonne citée doit y figurer.
   // `profondeur` (interne) : le détail est vérifié comme une tuile ; il peut avoir son propre détail, sur MAX_NIVEAUX niveaux au plus.
+  // Compte de résultat : colonnes du poste et de la période, scénario { champ, reel, budget? } facultatif ; lignes (ou etats: [{ nom,
+  // lignes, stock? }]) : un poste (compte), une somme ou un ratio de lignes AU-DESSUS (nommées par leur libellé ou leur compte), ou un
+  // intertitre ; options : comparer, cumul, compact.
+  var MAX_LIGNES_RESULTAT = 200, MAX_ETATS = 8;
+  function erreursResultat(t, e, cols) {
+    ['compte', 'periode'].forEach(function (k) {
+      if (!texte(t[k])) e.push('Compte de résultat : la colonne « ' + k + ' » manque (' + k + ': \'nom de colonne\').');
+      else colonne(t[k], k === 'compte' ? 'Poste (compte)' : 'Période', e, cols);
+    });
+    if (t.scenario != null) {
+      if (!objet(t.scenario) || !texte(t.scenario.champ) || t.scenario.reel == null) e.push('Compte de résultat : scenario { champ, reel, budget? }.');
+      else colonne(t.scenario.champ, 'Scénario', e, cols);
+    }
+    if (t.comparer != null && t.comparer !== 'budget' && t.comparer !== 'precedent') e.push('Compte de résultat : « comparer » vaut « budget » ou « precedent ».');
+    ['cumul', 'compact'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'boolean') e.push('« ' + k + ' » : true ou false.'); });
+    if (t.etats != null && t.lignes != null) e.push('Compte de résultat : « lignes » (un seul état) ou « etats » (onglets), pas les deux.');
+    var etats = t.etats != null ? t.etats : [{ lignes: t.lignes }], plusieurs = t.etats != null;
+    if (!Array.isArray(etats) || !etats.length || etats.length > MAX_ETATS) { e.push('Compte de résultat : etats, de 1 à ' + MAX_ETATS + ' onglets.'); return; }
+    etats.forEach(function (s, k) {
+      var ou = plusieurs ? 'État ' + (k + 1) + ' : ' : 'Compte de résultat : ';
+      if (!objet(s)) { e.push(ou + '{ nom, lignes, stock? }.'); return; }
+      if (plusieurs && !texte(s.nom)) e.push(ou + 'son nom (onglet) manque.');
+      if (s.stock != null && typeof s.stock !== 'boolean') e.push(ou + '« stock » : true ou false.');
+      var L = s.lignes;
+      if (!Array.isArray(L) || !L.length || L.length > MAX_LIGNES_RESULTAT) { e.push(ou + 'de 1 à ' + MAX_LIGNES_RESULTAT + ' lignes.'); return; }
+      var noms = [];
+      L.forEach(function (l, i) {
+        var ici = ou + 'ligne ' + (i + 1) + ' — ';
+        if (!objet(l)) { e.push(ici + 'un objet { compte } | { libelle, somme } | { libelle, ratio } | { titre }.'); return; }
+        var genres = ['compte', 'somme', 'ratio', 'titre'].filter(function (g) { return l[g] != null; });
+        if (genres.length !== 1) { e.push(ici + 'une seule clé parmi compte, somme, ratio, titre.'); return; }
+        if (l.libelle != null && typeof l.libelle !== 'string') e.push(ici + '« libelle » : un texte.');
+        if (l.note != null && typeof l.note !== 'string') e.push(ici + '« note » : un texte.');
+        ['cout', 'total', 'inverse'].forEach(function (b) { if (l[b] != null && typeof l[b] !== 'boolean') e.push(ici + '« ' + b + ' » : true ou false.'); });
+        var g = genres[0], refs;
+        if (g === 'titre') { if (!texte(l.titre)) e.push(ici + '« titre » : un texte.'); return; }
+        if (g === 'compte') {
+          var cs = Array.isArray(l.compte) ? l.compte : [l.compte];
+          if (!cs.length || !cs.every(function (c) { return typeof c === 'string' || typeof c === 'number'; })) e.push(ici + '« compte » : un compte ou une liste de comptes.');
+          if (!Array.isArray(l.compte)) noms.push(String(l.compte));
+        } else {
+          if (!texte(l.libelle)) e.push(ici + 'une somme ou un ratio demande un libellé.');
+          refs = l[g];
+          if (!Array.isArray(refs) || (g === 'ratio' ? refs.length !== 2 : !refs.length)) e.push(ici + (g === 'ratio'
+            ? '« ratio » : [numérateur, dénominateur].' : '« somme » : la liste des lignes à additionner.'));
+          else refs.forEach(function (r) { if (noms.indexOf(String(r)) < 0) e.push(ici + '« ' + r + ' » n’est pas une ligne au-dessus.'); });
+        }
+        if (l.libelle != null) noms.push(String(l.libelle));
+      });
+    });
+  }
   function erreurs(t, cols, profondeur) {
     var e = [];
     if (!objet(t)) return ['La tuile doit être un objet JSON { type, dimension, … }.'];
@@ -439,6 +490,8 @@
       }
       ['min', 'max'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Radar : « ' + k + ' », un nombre.'); });
       if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Radar : « max » doit être plus grand que « min » (0 par défaut).');
+    } else if (t.type === 'resultat') {
+      erreursResultat(t, e, cols);
     } else if (t.type === 'bulles') {   // bulles : x, y + taille (une bulle par ligne) ou regrouper + dimension (une par catégorie)
       ['x', 'y'].forEach(function (a) {
         if (!objet(t[a]) || !texte(t[a].champ)) e.push('Bulles : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');
@@ -542,7 +595,7 @@
         });
       }
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
-    if (t.type === 'kpi' || t.type === 'jauge' || t.type === 'table' || t.type === 'radar') {   // format des chiffres (comme un KPI)
+    if (['kpi', 'jauge', 'table', 'radar', 'resultat'].indexOf(t.type) >= 0) {   // format des chiffres (comme un KPI)
       if (t.decimales != null && !(Number.isInteger(t.decimales) && t.decimales >= 0 && t.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
       ['suffixe', 'info'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'string') e.push('« ' + k + ' » : un texte.'); });
     }

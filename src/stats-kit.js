@@ -103,6 +103,10 @@
  *   radar      : un polygone par valeur de series (sans série : un seul, sa valeur écrite sous chaque axe) ; axes = valeurs de la dimension
  *                (top N, ordre, classes ; toute mesure) ou variables: [{ champ, libelle? } | 'champ', …] (3 à 12 colonnes numériques ;
  *                mesure moyenne par défaut, ou mediane, somme, min, max, part) ; min, max (échelle commune), decimales, suffixe, format
+ *   resultat   : compte (colonne du poste), periode (colonne « AAAA-MM » ou date), scenario { champ, reel, budget? }, mesure (somme) ;
+ *                lignes: [{ compte } | { libelle, somme: [lignes au-dessus], total? } | { libelle, ratio: [a, b] } | { titre }] (cout,
+ *                inverse, note) ou etats: [{ nom, lignes, stock? }] ; comparer ('budget' | 'precedent'), cumul, compact ; sélecteurs
+ *                dans la tuile (onglet, année, mois, mois seul / cumul, budget / N-1), cascade du réel, écarts en barres et en %
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
@@ -173,6 +177,10 @@
     radarAxes: 'Radar : il faut de {min} à {max} axes ; {n} reçu(s). Limitez la dimension (top N) ou choisissez une autre colonne.',
     radarVariables: 'Radar : choisissez de {min} à {max} colonnes numériques (variables) ; {n} reçue(s).',
     radarBornes: 'Radar : le maximum doit être plus grand que le minimum.',
+    ariaResultat: 'Compte de résultat, {periode} : réel et écarts à {ref}', resPoste: 'Poste', resReel: 'Réel', resBudget: 'Budget',
+    resPrecedent: 'N-1', resEcart: 'Δ {ref}', resEcartPct: 'Δ {ref} %', resEtat: 'État', resAnnee: 'Année', resMois: 'Mois',
+    resPeriode: 'Période', resPeriodeMois: 'Mois', resCumul: 'Cumul annuel', resComparer: 'Comparer à', resNotes: 'Commentaires',
+    resNoteN: 'commentaire {n}', resPoints: 'pt', resMilliers: 'k', resMillions: 'M', resMilliards: 'Md',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
@@ -292,7 +300,8 @@
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
   //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
-  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max)
+  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
+  //             période, scénario réel / budget, lignes ou états du compte de résultat)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -321,6 +330,8 @@
       champs: ['mesure', 'detail', 'jauge', 'format'] },
     table: { libelle: 'Table (dimensions et mesures, total)', famille: 'tableau', negatif: true, champs: ['mesure', 'top', 'detail', 'table', 'format'] },
     croise: { libelle: 'Tableau croisé (lignes × colonnes, totaux)', famille: 'grille', negatif: true, large: true, champs: PARTS_CH },
+    resultat: { libelle: 'Compte de résultat (écarts au budget ou à N-1, cascade)', famille: 'tableau', negatif: true, large: true,
+      champs: ['mesure', 'detail', 'resultat', 'format'] },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }
@@ -2152,6 +2163,219 @@
     return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '');
   }
 
+  // ── Compte de résultat (type 'resultat') : écarts au budget ou à l'année précédente, en tableau et en cascade ──────────────────
+  // Lignes du compte (config.lignes, ou config.etats: [{ nom, lignes, stock? }] = onglets) :
+  //   { compte: 'Ventes' | ['Ventes', …], libelle?, cout?, inverse?, note? }  poste lu dans les données (colonne config.compte) ;
+  //   { libelle, somme: ['Ventes', 'Coût des ventes', …], total?, cout?, note? }  somme des EFFETS des lignes nommées plus haut (un
+  //      coût compte en moins) ; total: true → barre depuis 0 (marge, résultat), sinon barre « flottante » sur ses lignes (charges) ;
+  //   { libelle, ratio: ['Marge brute', 'Chiffre d’affaires'] }  rapport en % (écart en points) ;  { titre: 'Passif' }  intertitre.
+  // Montants positifs pour les produits comme pour les charges : cout: true les retranche et inverse le sens d'un écart (une
+  // charge plus haute que prévu est un écart défavorable, en rouge) ; inverse: true inverse seulement ce sens (dettes).
+  // Période : config.periode (colonne « AAAA-MM », date) ; réel et budget : config.scenario { champ, reel, budget? } (sans
+  // scénario : toutes les lignes sont du réel, comparées à l'année d'avant).
+  // Sélecteurs dans la tuile (vue) : onglet, année, mois, mois seul ou cumul depuis janvier, budget ou N-1. Un état « stock »
+  // (bilan) prend le seul mois choisi.
+  function periodeDe(v) {
+    if (v instanceof Date) return isNaN(v) ? null : { a: v.getFullYear(), m: v.getMonth() + 1 };
+    var s = /^(\d{4})-(\d{1,2})(?!\d)/.exec(String(v == null ? '' : v).trim());
+    return s && +s[2] >= 1 && +s[2] <= 12 ? { a: +s[1], m: +s[2] } : null;
+  }
+  function etatsResultat(cf) {
+    return Array.isArray(cf.etats) && cf.etats.length ? cf.etats : [{ nom: '', lignes: Array.isArray(cf.lignes) ? cf.lignes : [] }];
+  }
+  function nomMois(m, C, court) {
+    var t; try { t = new Date(2000, m - 1, 1).toLocaleString(C.langue, { month: court ? 'short' : 'long' }); } catch (e) { t = String(m); }
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function preparerResultat(lignes, cf, C, vue) {
+    vue = vue || {};
+    var etats = etatsResultat(cf), io = Math.max(0, Math.min(etats.length - 1, Number(vue.onglet) || 0)), etat = etats[io] || {};
+    var sc = cf.scenario && cf.scenario.champ != null ? cf.scenario : null, lireS = sc ? lecteur(sc.champ) : null;
+    var REEL = sc ? String(sc.reel) : null, BUD = sc && sc.budget != null ? String(sc.budget) : null;
+    var lireC = lecteur(cf.compte), lireP = lecteur(cf.periode), m = cf.mesure || { type: 'somme' };
+    var L = [], moisReels = dico(), budgetVu = false;
+    (lignes || []).forEach(function (r) {
+      var p = periodeDe(lireP(r)); if (!p) return;
+      var s = lireS ? String(lireS(r)) : REEL, reel = !lireS || s === REEL, bud = BUD != null && s === BUD;
+      if (!reel && !bud) return;
+      if (reel) moisReels[p.a * 100 + p.m] = true; else budgetVu = true;
+      L.push({ r: r, p: p, reel: reel, c: String(lireC(r)) });
+    });
+    var cles = Object.keys(moisReels).map(Number).sort(function (a, b) { return a - b; });
+    var annees = cles.map(function (k) { return Math.floor(k / 100); }).filter(function (a, i, t) { return t.indexOf(a) === i; });
+    var d = { etats: etats, onglet: io, etat: etat, annees: annees, rangs: [] };
+    if (!annees.length) return d;
+    var a = annees.indexOf(Number(vue.annee)) >= 0 ? Number(vue.annee) : annees[annees.length - 1];
+    var mois = cles.filter(function (k) { return Math.floor(k / 100) === a; }).map(function (k) { return k % 100; });
+    var mo = mois.indexOf(Number(vue.mois)) >= 0 ? Number(vue.mois) : mois[mois.length - 1];
+    var stock = !!etat.stock, cumul = !stock && (vue.cumul != null ? vue.cumul === '1' || vue.cumul === true : cf.cumul !== false);
+    var refs = [];
+    if (budgetVu) refs.push('budget');
+    if (annees.indexOf(a - 1) >= 0) refs.push('precedent');
+    var ref = refs.indexOf(vue.ref) >= 0 ? vue.ref : refs.indexOf(cf.comparer) >= 0 ? cf.comparer : refs[0] || null;
+    var dans = function (p, an) { return p.a === an && (cumul ? p.m <= mo : p.m === mo); };
+    var parC = dico();
+    var poser = function (x, k) { (parC[x.c] || (parC[x.c] = { ac: [], ref: [], hist: [] }))[k].push(x.r); };
+    // hist : lignes du détail (graphique au clic) — de janvier au mois choisi, réel et comparaison, même pour un seul mois
+    var depuisJanvier = function (p, an) { return p.a === an && p.m <= mo; };
+    L.forEach(function (x) {
+      if (x.reel && dans(x.p, a)) poser(x, 'ac');
+      if (ref === 'budget' ? !x.reel && dans(x.p, a) : ref === 'precedent' && x.reel && dans(x.p, a - 1)) poser(x, 'ref');
+      if (x.reel && depuisJanvier(x.p, a) || (ref === 'budget' ? !x.reel && depuisJanvier(x.p, a) : ref === 'precedent' && x.reel && depuisJanvier(x.p, a - 1))) {
+        poser(x, 'hist');
+      }
+    });
+    Object.assign(d, { annee: a, mois: mois, moisChoisi: mo, cumul: cumul, stock: stock, refs: refs, ref: ref });
+    var vals = dico(), mesurer = function (ls) { return ls.length ? calculer(ls, m) : null; };
+    var effet = function (v, cout) { return v == null ? null : cout ? -v : v; };
+    var somme = function (l, k) {
+      var t = null; l.forEach(function (x) { if (x && x[k] != null) t = (t || 0) + effet(x[k], x.cout); }); return t;
+    };
+    d.rangs = (Array.isArray(etat.lignes) ? etat.lignes : []).map(function (l, i) {
+      if (!l || typeof l !== 'object') return null;
+      if (l.titre != null) return { genre: 'titre', libelle: String(l.titre), cle: 'r' + i };
+      var g = { cle: 'r' + i, cout: !!l.cout, inverse: !!l.inverse, note: typeof l.note === 'string' && l.note ? l.note : null, total: !!l.total }, h = [];
+      if (l.compte != null) {
+        g.genre = 'compte'; g.libelle = String(l.libelle != null ? l.libelle : [].concat(l.compte).join(' + '));
+        var ac = [], rf = [];
+        [].concat(l.compte).forEach(function (c) { var q = parC[String(c)]; if (q) { ac = ac.concat(q.ac); rf = rf.concat(q.ref); h = h.concat(q.hist); } });
+        g.ac = mesurer(ac); g.ref = mesurer(rf);
+      } else if (Array.isArray(l.somme) || Array.isArray(l.ratio)) {
+        var nomme = function (n) { return vals[String(n)] || null; };
+        g.libelle = String(l.libelle != null ? l.libelle : '#' + (i + 1));
+        if (Array.isArray(l.somme)) {
+          g.genre = 'somme'; var parts = l.somme.map(nomme);
+          g.ac = effet(somme(parts, 'ac'), g.cout); g.ref = effet(somme(parts, 'ref'), g.cout);
+          parts.forEach(function (x) { if (x && x.lignes) h = h.concat(x.lignes); });
+        } else {
+          g.genre = 'ratio'; var u = nomme(l.ratio[0]), v = nomme(l.ratio[1]);
+          var rap = function (k) { return u && v && u[k] != null && v[k] ? u[k] / v[k] * 100 : null; };
+          g.ac = rap('ac'); g.ref = rap('ref');
+        }
+      } else return null;
+      g.lignes = h; g.valeur = g.ac;
+      g.ecart = g.ac != null && g.ref != null ? g.ac - g.ref : null;
+      g.ecartPct = g.ecart != null && g.ref ? g.ecart / Math.abs(g.ref) * 100 : null;
+      // écart favorable : hausse d'un produit, baisse d'une charge ; inverse: true retourne le sens sans retrancher (dettes d'un bilan)
+      g.bon = g.ecart == null || g.ecart === 0 ? null : (g.cout !== g.inverse) ? g.ecart < 0 : g.ecart > 0;
+      vals[g.libelle] = g; if (l.compte != null && !Array.isArray(l.compte)) vals[String(l.compte)] = g;
+      return g;
+    }).filter(Boolean);
+    // cascade du réel : un poste part du cumul courant, un total part de 0 (et devient le cumul), une somme non totale couvre ses
+    // lignes (de son début à son arrivée) ; un intertitre repart de 0
+    var cur = 0, bornes = [0];
+    d.rangs.forEach(function (g) {
+      if (g.genre === 'titre') { cur = 0; return; }
+      if (g.genre === 'ratio' || g.ac == null) return;
+      var e = effet(g.ac, g.cout);
+      if (g.genre === 'compte') { g.de = cur; g.a = cur + e; cur = g.a; }
+      else if (g.total) { g.de = 0; g.a = e; cur = e; }
+      else { g.de = cur - e; g.a = cur; }
+      bornes.push(g.de, g.a);
+    });
+    d.min = minListe(bornes); d.max = maxListe(bornes);
+    d.maxEcart = maxListe(d.rangs.filter(function (g) { return g.genre !== 'ratio' && g.ecart != null; }).map(function (g) { return Math.abs(g.ecart); }).concat([0]));
+    var n = 0; d.rangs.forEach(function (g) { if (g.note) g.numNote = ++n; });
+    return d;
+  }
+  // Texte des montants : compact (« 13,4 M », « 563,4 k ») par défaut, sinon décimales / suffixe / format de la tuile
+  function texteResultat(cf, C) {
+    var plein = texteMesure(Object.assign({ decimales: 0 }, cf), C), dec = cf.decimales != null ? cf.decimales : 1;
+    var compact = function (v) {
+      var x = Math.abs(v), u = x >= 1e9 ? [1e9, C.T('resMilliards')] : x >= 1e6 ? [1e6, C.T('resMillions')] : x >= 1e3 ? [1e3, C.T('resMilliers')] : null;
+      return u ? C.fmtDec(v / u[0], dec) + ' ' + u[1] : C.fmtDec(v, 0);
+    };
+    var txt = function (v) { return v == null ? C.T('vide') : cf.compact === false || typeof cf.format === 'function' ? plein(v) : compact(v); };
+    return {
+      val: txt,
+      pct: function (v, signe) { return v == null ? C.T('vide') : (signe && v > 0 ? '+' : '') + C.fmtDec(v, 1) + ' %'; },
+      ecart: function (v) { return v == null ? C.T('vide') : (v > 0 ? '+' : '') + txt(v); },
+      pt: function (v) { return v == null ? C.T('vide') : (v > 0 ? '+' : '') + C.fmtDec(v, 1) + ' ' + C.T('resPoints'); },
+    };
+  }
+  function libRef(ref, cf, C) {
+    var sc = cf.scenario || {};
+    return ref === 'budget' ? String(sc.libelleBudget || C.T('resBudget')) : ref === 'precedent' ? C.T('resPrecedent') : '';
+  }
+  // Bouton d'un groupe (onglets, mois / cumul, budget / N-1) : data-sk-vue = réglage, data-sk-val = valeur (cf. bloc)
+  function segment(aria, cle, choix, actif) {
+    return '<div class="sk-seg" role="group" aria-label="' + esc(aria) + '">' + choix.map(function (c) {
+      return '<button type="button" data-sk-vue="' + cle + '" data-sk-val="' + esc(c[0]) + '" aria-pressed="' + (String(c[0]) === String(actif))
+        + '">' + esc(c[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function liste(lib, cle, choix, actif) {
+    return '<label class="sk-res-liste"><span>' + esc(lib) + '</span><select data-sk-vue="' + cle + '">' + choix.map(function (c) {
+      return '<option value="' + esc(c[0]) + '"' + (String(c[0]) === String(actif) ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function dessinResultat(x) {
+    var cf = x.cf, C = x.C, o = x.o, d = preparerResultat(x.lignes, cf, C, x.vue);
+    var ctrl = d.etats.length > 1 ? segment(C.T('resEtat'), 'onglet', d.etats.map(function (e, i) { return [i, e.nom || '#' + (i + 1)]; }), d.onglet) : '';
+    if (!d.annees.length || !d.rangs.length) return { items: [], html: (ctrl ? '<div class="sk-res-ctrl">' + ctrl + '</div>' : '') + htmlVide(o) };
+    ctrl += liste(C.T('resAnnee'), 'annee', d.annees.slice().reverse().map(function (a) { return [a, a]; }), d.annee)
+      + liste(C.T('resMois'), 'mois', d.mois.map(function (mo) { return [mo, nomMois(mo, C)]; }), d.moisChoisi)
+      + (d.stock ? '' : segment(C.T('resPeriode'), 'cumul', [['0', C.T('resPeriodeMois')], ['1', C.T('resCumul')]], d.cumul ? '1' : '0'))
+      + (d.refs.length > 1 ? segment(C.T('resComparer'), 'ref', d.refs.map(function (r) { return [r, libRef(r, cf, C)]; }), d.ref) : '');
+    var items = d.rangs.filter(function (g) { return g.genre === 'compte' || g.genre === 'somme'; });
+    return { items: items, html: '<div class="sk-res-ctrl">' + ctrl + '</div>' + htmlResultat(d, cf, C, o) };
+  }
+  function htmlResultat(d, cf, C, o) {
+    var t = texteResultat(cf, C), sc = cf.scenario || {}, lr = libRef(d.ref, cf, C), lac = String(sc.libelleReel || C.T('resReel'));
+    var periode = (d.cumul && d.moisChoisi > 1 ? nomMois(1, C, true) + ' – ' : '') + nomMois(d.moisChoisi, C) + ' ' + d.annee;
+    var span = d.max - d.min || 1, pos = function (v) { return (v - d.min) / span * 78; };
+    var demi = d.maxEcart || 1;
+    var tete = '<thead><tr><th scope="col">' + esc(C.T('resPoste')) + '</th>' + (d.ref ? '<th scope="col" class="sk-num">' + esc(lr) + '</th>' : '')
+      + '<th scope="col">' + esc(lac) + '</th>'
+      + (d.ref ? '<th scope="col" class="sk-res-centre">' + esc(C.T('resEcart', { ref: lr })) + '</th><th scope="col" class="sk-num">'
+        + esc(C.T('resEcartPct', { ref: lr })) + '</th>' : '') + '</tr></thead>';
+    var nbCol = d.ref ? 5 : 2;
+    var corps = d.rangs.map(function (g) {
+      if (g.genre === 'titre') return '<tr class="sk-res-titre"><th scope="rowgroup" colspan="' + nbCol + '">' + esc(g.libelle) + '</th></tr>';
+      var pct = g.genre === 'ratio', fort = g.genre === 'somme', clic = o.clic && !pct && g.lignes.length;
+      var v = pct ? t.pct : t.val, signe = g.genre === 'somme' && g.total ? '= ' : g.cout ? '− ' : '';
+      var note = g.numNote ? ' <span class="sk-res-n" aria-label="' + esc(C.T('resNoteN', { n: g.numNote })) + '">' + g.numNote + '</span>' : '';
+      var lib = clic ? '<span class="sk-table-cle"' + attrClic(o, g) + '>' + esc(g.libelle) + '</span>' : esc(g.libelle);
+      var tip = g.libelle + '\n' + lac + ' : ' + v(g.ac) + (d.ref ? '\n' + lr + ' : ' + v(g.ref) + '\n' + C.T('resEcart', { ref: lr }) + ' : '
+        + (pct ? t.pt(g.ecart) : t.ecart(g.ecart) + (g.ecartPct != null ? ' (' + t.pct(g.ecartPct, true) + ')' : '')) : '');
+      var cas;
+      if (pct || g.de == null) cas = '<td class="sk-res-cas"><span class="sk-res-v sk-res-seul">' + esc(v(g.ac)) + '</span></td>';
+      else {
+        var x0 = pos(Math.min(g.de, g.a)), x1 = pos(Math.max(g.de, g.a));
+        cas = '<td class="sk-res-cas"><span class="sk-res-b' + (g.total ? ' sk-res-b-total' : '') + '" aria-hidden="true" style="left:' + x0.toFixed(2)
+          + '%;width:' + Math.max(0.4, x1 - x0).toFixed(2) + '%"></span><span class="sk-res-v" style="left:calc(' + x1.toFixed(2) + '% + 4px)">'
+          + esc(v(g.ac)) + '</span></td>';
+      }
+      var cls = g.bon == null ? '' : g.bon ? ' sk-res-bon' : ' sk-res-mauvais', ec = '', ep = '';
+      if (d.ref) {
+        if (pct || g.ecart == null) ec = '<td class="sk-res-ecart"><span class="sk-res-axe" aria-hidden="true"></span><span class="sk-res-v sk-res-pt' + cls
+          + '">' + esc(pct ? t.pt(g.ecart) : t.ecart(g.ecart)) + '</span></td>';
+        else {
+          var w = Math.abs(g.ecart) / demi * 30, droite = g.ecart >= 0;
+          ec = '<td class="sk-res-ecart"><span class="sk-res-axe" aria-hidden="true"></span><span class="sk-res-e' + cls + '" aria-hidden="true" style="'
+            + (droite ? 'left:50%' : 'right:50%') + ';width:' + Math.max(0.6, w).toFixed(2) + '%"></span><span class="sk-res-v' + cls + '" style="'
+            + (droite ? 'left:calc(' + (50 + w).toFixed(2) + '% + 4px)' : 'right:calc(' + (50 + w).toFixed(2) + '% + 4px)') + '">'
+            + esc(t.ecart(g.ecart)) + '</span></td>';
+        }
+        ep = '<td class="sk-num' + cls + '">' + esc(t.pct(g.ecartPct, true)) + '</td>';
+      }
+      return '<tr class="' + (fort ? 'sk-res-somme' : pct ? 'sk-res-ratio' : 'sk-res-poste') + (clic ? ' sk-clic' : '') + '"' + (clic ? attrClicSouris(o, g) : '')
+        + attrTip(tip) + '><th scope="row">' + esc(signe) + lib + note + '</th>' + (d.ref ? '<td class="sk-num">' + esc(v(g.ref)) + '</td>' : '')
+        + cas + ec + ep + '</tr>';
+    }).join('');
+    var notes = d.rangs.filter(function (g) { return g.numNote; }).map(function (g) {
+      var ecart = d.ref && g.ecartPct != null ? ' <span class="' + (g.bon == null ? '' : g.bon ? 'sk-res-bon' : 'sk-res-mauvais') + '">'
+        + (g.ecart > 0 ? '▲' : g.ecart < 0 ? '▼' : '=') + ' '
+        + esc(t.pct(g.ecartPct, true)) + '</span>' : '';
+      return '<li><span class="sk-res-n" aria-hidden="true">' + g.numNote + '</span><div><b>' + esc(g.libelle) + ' ' + esc((g.genre === 'ratio' ? t.pct : t.val)(g.ac))
+        + '</b>' + ecart + '<br>' + esc(g.note) + '</div></li>';
+    }).join('');
+    var aria = C.T('ariaResultat', { periode: periode, ref: lr || '—' });
+    return '<p class="sk-res-periode">' + esc(periode) + (d.ref ? ' · ' + esc(lac) + ' / ' + esc(lr) + (d.ref === 'precedent' ? ' (' + (d.annee - 1) + ')' : '') : '')
+      + '</p><div class="sk-res">' + '<div class="sk-table-zone sk-res-zone" tabindex="0" role="region" aria-label="' + esc(aria) + '"><table class="sk-table sk-res-table">'
+      + tete + '<tbody>' + corps + '</tbody></table></div>'
+      + (notes ? '<aside class="sk-res-notes" aria-label="' + esc(C.T('resNotes')) + '"><ol>' + notes + '</ol></aside>' : '') + '</div>';
+  }
   // ── Jauge : une valeur entre un minimum et un maximum (demi-cercle) ; radar (plus bas) ───────────────────────────────
   // min (0 par défaut), max (100 pour une part ; sinon, s'il manque, la valeur arrondie au-dessus : 734 → 1 000), seuils :
   // [{ valeur, couleur, libelle? }] — à partir de cette valeur, cette couleur (zones dessinées en bordure ; l'arc de la valeur prend
@@ -2660,6 +2884,7 @@
       ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
     kpi: dessinKpi, jauge: dessinJauge,
     table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
+    resultat: dessinResultat,
     croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },
   };
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
@@ -2807,6 +3032,7 @@
     el = elem(el); if (!el) return null;
     var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
+    var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison)
     var api = { el: el, items: [], config: cfg };
 
     function monter() {
@@ -2841,6 +3067,8 @@
           if (bouton) bouton.focus({ preventScroll: true });
           return;
         }
+        var rv = e.type === 'click' && e.target.closest && e.target.closest('button[data-sk-vue]');
+        if (rv && corps.contains(rv)) { changerVue(rv.getAttribute('data-sk-vue'), rv.getAttribute('data-sk-val')); return; }
         var bt = e.type === 'click' && e.target.closest && e.target.closest('[data-sk-tri]');
         if (bt && corps.contains(bt)) {   // table : 1er clic → décroissant pour une mesure, croissant pour une dimension ; 2ᵉ → inverse
           var col = Number(bt.getAttribute('data-sk-tri')), mesureCol = col >= (Array.isArray(cfg.niveaux) && cfg.niveaux.length ? cfg.niveaux.length : 1);
@@ -2858,8 +3086,18 @@
         if (cfg.detail) api.ouvrirDetail(it.cle);
       };
       corps.addEventListener('click', activer);
+      corps.addEventListener('change', function (e) {
+        var s = e.target; if (s && s.matches && s.matches('select[data-sk-vue]')) changerVue(s.getAttribute('data-sk-vue'), s.value);
+      });
       corps.addEventListener('keydown', activer);
       infobulle.attacher(el);
+    }
+    // Réglage choisi dans la tuile (bouton ou liste data-sk-vue) : redessin, détail refermé, focus rendu au même réglage
+    function changerVue(cle, val) {
+      vue[cle] = val;
+      api.fermerDetail(); tracer();
+      var sel = corps.querySelector('button[data-sk-vue="' + cle + '"][data-sk-val="' + String(val).replace(/["\\]/g, '') + '"], select[data-sk-vue="' + cle + '"]');
+      if (sel) sel.focus({ preventScroll: true });
     }
     function trouver(cle) { for (var i = 0; i < api.items.length; i++) if (api.items[i].cle === String(cle)) return api.items[i]; return null; }
     function marquer() {
@@ -2894,7 +3132,8 @@
       // Types qui ont leur propre préparation (nuage, bulles, Gantt, heatmap, carte, Sankey) : DESSINS ; les autres passent par
       // agreger / preparerAxes puis rendre().
       if (Object.prototype.hasOwnProperty.call(DESSINS, cf.type)) {
-        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri });
+        var d = DESSINS[cf.type]({ lignes: lignes, cf: cf, C: C, o: o, filtrer: filtrer, S: o.series && o.series.length ? o.series : null, tri: tri,
+          vue: vue });
         if (d.refus) { api.items = []; refus(d.refus); return; }
         api.items = d.items; corps.innerHTML = legende + d.html;
         if (d.apres) d.apres(corps);
@@ -2973,7 +3212,7 @@
     // Nouvelles lignes (filtre, autre fichier) et / ou retouche de configuration : le bloc se redessine, détail refermé.
     api.maj = function (nouvellesLignes, retouche) {
       if (nouvellesLignes) lignes = nouvellesLignes;
-      if (retouche) { selection.clear(); tri = null; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
+      if (retouche) { selection.clear(); tri = null; vue = {}; cfg = api.config = couleursSures(Object.assign({}, cfg, retouche)); monter(); }
       actif = null; sous = null; zoneDetail.innerHTML = '';
       tracer();
       return api;

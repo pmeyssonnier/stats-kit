@@ -31,6 +31,12 @@
       });
       return o;
     }
+    // valeurs d'une colonne dans l'ordre de leur première apparition (comptes d'un compte de résultat, scénarios)
+    function valeursColonne(champ) {
+      var vu = Object.create(null), l = [];
+      src().lignes.forEach(function (r) { var v = r[champ]; if (v !== '' && v != null && !vu[v]) { vu[v] = true; l.push(String(v)); } });
+      return l;
+    }
     function toutesSeries(champ) {
       var series = { champ: champ, valeurs: valeursSerie(champ, Infinity) };
       if (src().lignes.some(function (r) { return r[champ] == null || r[champ] === ''; })) series.autres = { libelle: 'Non renseigné' };
@@ -136,6 +142,29 @@
           if (t.max != null && t.max <= (t.min != null ? t.min : 0)) return 'Radar : le maximum doit être plus grand que le minimum (0 par défaut).';
           return '';
         } },
+      // compte de résultat : une ligne par compte (dimension) + un total ; la période et le scénario dans leurs champs ; charges,
+      // sous-totaux, ratios et onglets : dans le JSON (lignes, etats). Une tuile modifiée garde ses lignes.
+      resultat: { dim: 'Postes (colonne des comptes)', reglages: ['compte', 'periode', 'cumul'], colonnes: ['scenario'],
+        lire: function (t, v) {
+          if (!v.dim) return 'Compte de résultat : choisissez la colonne des comptes (« Postes »).';
+          var per = $('fRPeriode').value; if (!per) return 'Compte de résultat : choisissez la colonne des mois (« 2025-03 », dates).';
+          if (v.mes !== 'somme') return 'Compte de résultat : choisissez la « Somme » d’une colonne de montants.';
+          t.compte = v.dim; t.periode = per; t.large = true;
+          if (!$('fRCumul').checked) t.cumul = false;
+          var sc = $('fRScenario').value;
+          if (sc) {
+            var vals = valeursColonne(sc), trouve = function (re, sauf) { return vals.find(function (x) { return re.test(x) && x !== sauf; }); };
+            var reel = $('fRReel').value.trim() || trouve(/r[ée]el|actual|^ac$/i) || vals[0];
+            var bud = $('fRBudget').value.trim() || trouve(/budget|plan|pr[ée]vu|^pl$|objectif/i, reel) || vals.find(function (x) { return x !== reel; });
+            if (!reel) return 'Compte de résultat : la colonne du scénario est vide.';
+            t.scenario = { champ: sc, reel: reel }; if (bud != null) t.scenario.budget = bud;
+          }
+          var comptes = valeursColonne(v.dim).slice(0, 60);
+          t.lignes = comptes.map(function (c) { return { compte: c }; }).concat(comptes.length ? [{ libelle: 'Total', somme: comptes, total: true }] : []);
+          if (sansTitre(v)) t.titre = 'Compte de résultat';
+          return '';
+        },
+        ecrire: function (t) { return { dim: t.compte, serie: '', detail: detailDeTuile(t) }; } },
       bulles: { colonnes: ['x', 'y', 'taille'], reglages: ['regrouper'],
         // surface = une 3ᵉ colonne (une bulle par ligne) ou la mesure (une bulle par catégorie de la dimension)
         dim: function (e) { return e.parLigne ? (e.serie ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par'; },

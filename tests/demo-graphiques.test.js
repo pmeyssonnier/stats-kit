@@ -896,5 +896,69 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'radar : échelle sous 0 pour un négatif ; valeur au-delà du max fixé posée sur le bord (infobulle : 150) ; part → échelle 0 – 100 % → '
       + JSON.stringify([rad.neg, rad.borne, rad.part]));
 
+  // Compte de résultat : réel et budget (ou N-1) de janvier au mois choisi (cumul) ou du mois seul ; sommes d'effets (charge en moins),
+  // ratio en %, écart favorable / défavorable selon le sens, cascade, sélecteurs dans la tuile, détail (janvier → mois choisi), onglets
+  const res = await p.evaluate(() => {
+    const L = [], mois = (a, m) => a + '-0' + m;
+    [[1, 100, 40], [2, 120, 50], [3, 90, 30]].forEach(([m, v, c]) => {
+      L.push({ mo: mois(2025, m), sc: 'Réel', cpt: 'V', x: v }, { mo: mois(2025, m), sc: 'Réel', cpt: 'C', x: c });
+      L.push({ mo: mois(2025, m), sc: 'Budget', cpt: 'V', x: 110 }, { mo: mois(2025, m), sc: 'Budget', cpt: 'C', x: 40 });
+      L.push({ mo: mois(2024, m), sc: 'Réel', cpt: 'V', x: 80 }, { mo: mois(2024, m), sc: 'Réel', cpt: 'C', x: 35 });
+    });
+    const lignes = [{ compte: 'V', libelle: 'Ventes' }, { compte: 'C', libelle: 'Coûts', cout: true, note: 'Hausse des prix' },
+      { libelle: 'Marge', somme: ['V', 'C'], total: true }, { libelle: 'Marge %', ratio: ['Marge', 'Ventes'] }];
+    const d = document.createElement('div'); d.style.width = '900px'; document.body.appendChild(d);
+    const api = StatsKit.bloc(d, L, { type: 'resultat', titre: 'CR', compte: 'cpt', periode: 'mo', scenario: { champ: 'sc', reel: 'Réel', budget: 'Budget' },
+      mesure: { type: 'somme', champ: 'x' }, etats: [{ nom: 'CR', lignes }, { nom: 'Bilan', stock: true, lignes: [{ titre: 'Actif' }, { compte: 'V' }] }],
+      detail: { type: 'barres', dimension: { champ: 'mo' } } });
+    const lire = () => [...d.querySelectorAll('.sk-res-table tbody tr')].map(tr => [...tr.children].map(c => c.textContent.trim()).join('|'));
+    const r = { periode: d.querySelector('.sk-res-periode').textContent, ytd: lire(),
+      classes: [...d.querySelectorAll('.sk-res-table tbody tr')].map(tr => (tr.children[4] || {}).className),
+      barres: [...d.querySelectorAll('.sk-res-b')].map(b => b.getAttribute('style') + (b.classList.contains('sk-res-b-total') ? ' T' : '')),
+      notes: [...d.querySelectorAll('.sk-res-notes li')].map(li => li.textContent.replace(/\s+/g, ' ').trim()),
+      tetes: [...d.querySelectorAll('.sk-res-table thead th')].map(t => t.textContent),
+      ctrl: [...d.querySelectorAll('[data-sk-vue]')].map(x => x.getAttribute('data-sk-vue') + ':' + (x.getAttribute('data-sk-val') || x.value)) };
+    d.querySelector('button[data-sk-vue="cumul"][data-sk-val="0"]').click();
+    r.mois = lire(); r.coutBon = d.querySelectorAll('.sk-res-table tbody tr')[1].children[4].className;
+    r.focus = document.activeElement.getAttribute('data-sk-val');
+    d.querySelector('.sk-res-table .sk-table-cle').click();
+    r.detail = { lignes: api.items[0].lignes.length, tete: d.querySelector('.sk-detail-tete').textContent };
+    d.querySelector('button[data-sk-vue="ref"][data-sk-val="precedent"]').click();
+    r.n1 = lire(); r.periodeN1 = d.querySelector('.sk-res-periode').textContent; r.detailFerme = !d.querySelector('.sk-detail-tete');
+    const sel = d.querySelector('select[data-sk-vue="mois"]'); sel.value = '2'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    r.fev = lire()[0];
+    d.querySelector('button[data-sk-vue="onglet"][data-sk-val="1"]').click();
+    r.bilan = { lignes: lire(), cumul: !!d.querySelector('[data-sk-vue="cumul"]') };
+    // sans scénario : tout est du réel, comparé à N-1 ; sans aucune période lisible : tuile vide
+    const d2 = document.createElement('div'); document.body.appendChild(d2);
+    StatsKit.bloc(d2, L.filter(x => x.sc === 'Réel'), { type: 'resultat', compte: 'cpt', periode: 'mo', mesure: { type: 'somme', champ: 'x' }, lignes });
+    r.sansScenario = { tetes: [...d2.querySelectorAll('thead th')].map(t => t.textContent), v: d2.querySelector('tbody tr').textContent };
+    StatsKit.bloc(d2, [{ mo: 'mars', cpt: 'V', x: 1 }], { type: 'resultat', compte: 'cpt', periode: 'mo', mesure: { type: 'somme', champ: 'x' }, lignes });
+    r.vide = !d2.querySelector('table') && !!d2.querySelector('.sk-vide');
+    d.remove(); d2.remove();
+    return r;
+  });
+  A(res.periode === 'Janv. – Mars 2025 · Réel / Budget' && res.ytd[0] === 'Ventes|330|310|-20|-6,1 %' && res.ytd[1] === '− Coûts 1|120|120|0|0,0 %'
+    && res.ytd[2] === '= Marge|210|190|-20|-9,5 %' && res.ytd[3] === 'Marge %|63,6 %|61,3 %|-2,3 pt|-3,7 %'
+    && /sk-res-mauvais/.test(res.classes[0]) && !/sk-res-(bon|mauvais)/.test(res.classes[1]) && /sk-res-mauvais/.test(res.classes[2]),
+    'compte de résultat (cumul, budget) : réel et budget de janvier à mars, charge retranchée, ratio en %, écarts en valeur, % et points → '
+      + JSON.stringify([res.periode, res.ytd, res.classes]));
+  A(res.barres.length === 3 && /^left:0\.00%;width:78\.00%$/.test(res.barres[0]) && /^left:47\.81%;width:30\.19%$/.test(res.barres[1])
+    && /^left:0\.00%;width:47\.81% T$/.test(res.barres[2]) && res.notes.length === 1 && /^1 ?Coûts 120 = 0,0 % ?Hausse des prix$/.test(res.notes[0])
+    && res.tetes.join('|') === 'Poste|Budget|Réel|Δ Budget|Δ Budget %'
+    && res.ctrl.join() === 'onglet:0,onglet:1,annee:2025,mois:3,cumul:0,cumul:1,ref:budget,ref:precedent',
+    'compte de résultat : cascade (poste depuis le cumul, charge vers le bas, total depuis 0), commentaire numéroté, en-têtes, sélecteurs → '
+      + JSON.stringify([res.barres, res.notes, res.tetes, res.ctrl]));
+  A(res.mois[0] === 'Ventes|110|90|-20|-18,2 %' && res.mois[1] === '− Coûts 1|40|30|-10|-25,0 %' && /sk-res-bon/.test(res.coutBon) && res.focus === '0'
+    && res.detail.lignes === 6 && /^Ventes — 90/.test(res.detail.tete)
+    && res.n1[0] === 'Ventes|80|90|+10|+12,5 %' && res.n1[2] === '= Marge|45|60|+15|+33,3 %' && res.periodeN1 === 'Mars 2025 · Réel / N-1 (2024)'
+    && res.detailFerme && res.fev === 'Ventes|80|120|+40|+50,0 %',
+    'compte de résultat : mois seul (charge plus basse = favorable), focus gardé, détail de janvier au mois (réel + budget), N-1, autre mois → '
+      + JSON.stringify([res.mois, res.coutBon, res.focus, res.detail, res.n1, res.periodeN1, res.fev]));
+  A(res.bilan.lignes.join('/') === 'Actif/V|80|120|+40|+50,0 %' && !res.bilan.cumul && res.sansScenario.tetes.join('|') === 'Poste|N-1|Réel|Δ N-1|Δ N-1 %'
+    && /^Ventes240310\+70\+29,2 %$/.test(res.sansScenario.v) && res.vide,
+    'compte de résultat : onglet « stock » (mois seul, sans choix du cumul), intertitre ; sans scénario → N-1 ; sans période lisible → vide → '
+      + JSON.stringify([res.bilan, res.sansScenario, res.vide]));
+
   await fin();
 })();

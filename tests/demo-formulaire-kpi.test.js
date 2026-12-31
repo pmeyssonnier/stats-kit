@@ -331,5 +331,52 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'formulaire jauge : seuils « 30 ; 45 » en rouge → vert ; couleurs sans seuils → 50 % et 80 % ; maximum calculé (moyenne du montant) ; '
       + '« 100 % réalisé » ; formulaire rempli à la réouverture ; « Aucune » retire les zones → ' + JSON.stringify([j0, j1, j2, j3]));
 
+  // Compte de résultat (jeu G) : modifié par le formulaire sans changement → tuile identique (états et lignes gardés) ; ajouté par le
+  // formulaire → une ligne par compte + un total, scénario deviné (Réel / Budget), dessiné ; refus sans colonne des mois ou sans somme
+  await choisirJeu(p, 'G');
+  const avantCR = await p.evaluate(() => JSON.stringify(window.Demo.courant().tuiles.find(t => t.type === 'resultat')));
+  await tuile(p, await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'resultat')), 'modifier'); await p.click('#tDonnees');
+  const cr0 = await p.evaluate(() => ['fType', 'fDim', 'fRPeriode', 'fRScenario', 'fRReel', 'fRBudget'].map(i => document.getElementById(i).value)
+    .concat(document.getElementById('fRCumul').checked, document.getElementById('lblDim').textContent));
+  await p.click('#fValider'); await p.waitForTimeout(400);
+  const apresCR = await p.evaluate(() => JSON.stringify(window.Demo.courant().tuiles.find(t => t.type === 'resultat')));
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'resultat');
+  await p.selectOption('#fDim', 'compte');
+  const crMois = await p.evaluate(() => [...document.getElementById('fRPeriode').options].map(o => o.value).join());
+  await p.click('#fValider');
+  const cr1 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.selectOption('#fRPeriode', 'mois'); await p.selectOption('#fRScenario', 'scenario'); await p.uncheck('#fRCumul'); await p.click('#fValider');
+  const cr2 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.selectOption('#fMesure', 'somme'); await p.selectOption('#fChamp', 'montant'); await p.click('#fValider'); await p.waitForTimeout(500);
+  const cr3 = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { t: { type: t.type, compte: t.compte, periode: t.periode, cumul: t.cumul, scenario: t.scenario, n: t.lignes.length,
+      dernier: t.lignes[t.lignes.length - 1],
+      titre: t.titre }, lignes: c.querySelectorAll('.sk-res-table tbody tr').length, cumulActif: c.querySelector('[data-sk-vue="cumul"][aria-pressed="true"]').textContent,
+    spec: DemoSpec.erreurs(t, window.Demo.courant().colonnes) }; });
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  A(cr0.join('|') === 'resultat|compte|mois|scenario|Réel|Budget|true|Postes (colonne des comptes)' && apresCR === avantCR
+    && crMois === 'mois' && /« Somme »/.test(cr1) && /« Somme »/.test(cr2) && cr3.t.type === 'resultat' && cr3.t.compte === 'compte' && cr3.t.periode === 'mois'
+    && cr3.t.cumul === false && JSON.stringify(cr3.t.scenario) === '{"champ":"scenario","reel":"Réel","budget":"Budget"}' && cr3.t.n === 26
+    && cr3.t.dernier.libelle === 'Total' && cr3.t.dernier.somme.length === 25 && cr3.t.dernier.total === true && cr3.t.titre === 'Compte de résultat'
+    && cr3.lignes === 26 && cr3.cumulActif === 'Mois' && cr3.spec.length === 0,
+    'formulaire compte de résultat : rempli, validé sans changement → tuile identique ; ajout : seule colonne de mois proposée, sans somme refusé, puis une ligne par compte '
+      + '+ un total, scénario deviné, mois seul par défaut, dessiné → ' + JSON.stringify([cr0, cr1, cr2, cr3]) + (apresCR === avantCR ? '' : ' ' + apresCR));
+  const vCR = await p.evaluate(() => {
+    const ok = { type: 'resultat', compte: 'c', periode: 'm', mesure: { type: 'somme', champ: 'x' }, scenario: { champ: 's', reel: 'R', budget: 'B' },
+      lignes: [{ compte: 'V' }, { compte: 'C', cout: true }, { libelle: 'Marge', somme: ['V', 'C'], total: true }, { libelle: 'Taux', ratio: ['Marge', 'V'] }] };
+    const cols = ['c', 'm', 'x', 's'], E = t => DemoSpec.erreurs(Object.assign({}, ok, t), cols);
+    return [E({}), E({ compte: null, periode: 'z' }), E({ lignes: [{ compte: 'V' }, { libelle: 'M', somme: ['V', 'X'] }, { compte: 'V', somme: ['V'] }] }),
+      E({ lignes: [{ libelle: 'T', ratio: ['V'] }, { titre: 3 }, { compte: 'V', cout: 'oui' }] }), E({ comparer: 'N-1', cumul: 'oui', scenario: { champ: 's' } }),
+      E({ lignes: undefined, etats: [{ nom: 'CR', lignes: ok.lignes }, { lignes: [{ compte: 'A' }], stock: 1 }] }), E({ etats: [] }),
+      E({ lignes: undefined, etats: [{ nom: 'CR', lignes: ok.lignes }, { nom: 'Bilan', stock: true, lignes: [{ titre: 'Actif' }, { compte: 'A' }] }] })];
+  });
+  A(vCR[0].length === 0 && vCR[1].some(e => /« compte » manque/.test(e)) && vCR[1].some(e => /« z » absente/.test(e))
+    && vCR[2].some(e => /« X » n’est pas une ligne au-dessus/.test(e)) && vCR[2].some(e => /une seule clé/.test(e))
+    && vCR[3].some(e => /\[numérateur, dénominateur\]/.test(e)) && vCR[3].some(e => /« titre » : un texte/.test(e)) && vCR[3].some(e => /« cout » : true ou false/.test(e))
+    && vCR[4].some(e => /« comparer »/.test(e)) && vCR[4].some(e => /« cumul »/.test(e)) && vCR[4].some(e => /scenario \{ champ, reel/.test(e))
+    && vCR[5].some(e => /État 2 : son nom/.test(e)) && vCR[5].some(e => /« stock »/.test(e)) && vCR[6].some(e => /pas les deux/.test(e)) && vCR[7].length === 0,
+    'validation JSON compte de résultat : colonnes, références aux lignes au-dessus, une clé par ligne, ratio à 2 termes, booléens, comparer, '
+      + 'scénario, états (nom, stock), lignes et états ensemble → erreurs ; tuiles correctes (un état, deux onglets) acceptées → ' + JSON.stringify(vCR));
+
   await fin();
 })();

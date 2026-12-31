@@ -8,7 +8,7 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
 
 (async () => {
   const { p, fin } = await ouvrirDemo();
-  for (const j of ['A', 'B', 'C', 'D', 'E', 'F']) {
+  for (const j of ['A', 'B', 'C', 'D', 'E', 'F', 'G']) {
     await choisirJeu(p, j);
     // chaque tuile s'ouvre dans le formulaire de son objet (graphique ou indicateur) ; tous deux doivent rendre le JSON intact
     for (const [genre, liste, bouton, elements] of [['tuile', 'tuiles', 'data-menu-tuile', '#grille .carte']]) {
