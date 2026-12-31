@@ -108,6 +108,13 @@
       document.querySelectorAll('#pForm .si-points').forEach(function (e) { e.hidden = !points; });
       $('fValeur').closest('label').hidden = $('fValeur').closest('label').hidden || $('fMesure').value !== 'part';
       $('fDim').closest('label').hidden = !!F.sansDim;   // jauge : une seule valeur, la mesure sur toutes les lignes
+      // radar en colonnes : un axe par colonne cochée (fVars, comme la matrice) ; ni dimension, ni top N, ni colonne de la mesure (chaque
+      // axe a la sienne)
+      var radarCol = type === 'radar' && $('fRAxes').value === 'colonnes';
+      $('fVars').hidden = !(type === 'matrice' || radarCol);
+      $('fVars').querySelector('legend').textContent = type === 'radar'
+        ? 'Axes du radar (3 à 12 colonnes numériques ; moyenne de chacune, ou la mesure choisie)' : 'Colonnes de la matrice (2 à 6 nombres)';
+      if (radarCol) ['fDim', 'fTop', 'fChamp', 'fValeur'].forEach(function (id) { $(id).closest('label').hidden = true; });
       var e = { parLigne: parLigne, points: points, serie: $('fSerie').value };
       $('lblDim').textContent = libelle(F.dim, e, 'Dimension'); $('lblSerie').textContent = libelle(F.serie, e, 'Série');
       majAxes(type);
@@ -199,6 +206,9 @@
         ecrire: function (t) { $('fAuj').checked = !!t.aujourdhui; } },
       // matrice : colonnes cochées (lues par formes.js) ; nouvelle tuile : les 4 premières
       { id: 'fVars', vide: function () { cocherVars(null); }, ecrire: function (t) { cocherVars(t.variables); } },
+      // radar : axes = valeurs de la dimension ou colonnes cochées (fVars) ; bornes de l'échelle (communes aux axes)
+      { id: 'fRAxes', vide: 'dimension', ecrire: function (t) { $('fRAxes').value = Array.isArray(t.variables) ? 'colonnes' : 'dimension'; } },
+      nombre('fRMin', 'min', 'radar'), nombre('fRMax', 'max', 'radar'),
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
       // titres des axes x, y et nom de la taille (nuage, bulles) : lus avec leur colonne (formes.js) ; libellés des barres et de la ligne
@@ -739,6 +749,7 @@
     $('fType').addEventListener('change', selonType);
     $('fOrient').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
+    $('fRAxes').addEventListener('change', selonType);
     // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils
     $('fJSeuils').addEventListener('input', function () { if ($('fJSeuils').value.trim() && !$('fJSens').value) $('fJSens').value = 'haut'; });
     $('fJSens').addEventListener('change', function () { if (!$('fJSens').value) $('fJSeuils').value = ''; });

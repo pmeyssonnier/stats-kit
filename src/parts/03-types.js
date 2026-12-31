@@ -12,7 +12,8 @@
   //             valeurs), orientation, detail (au clic), xy, taille, etiquette, ligne (2ᵉ mesure), dates (debut, fin, avancement,
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
-  //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques)
+  //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
+  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -30,6 +31,8 @@
     combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne'] },
     nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette'] },
     matrice: { libelle: 'Matrice de nuages (paires de colonnes)', famille: 'points', large: true, champs: ['serie', 'matrice', 'etiquette'] },
+    radar: { libelle: 'Radar (un profil sur 3 à 12 axes)', famille: 'categories', negatif: true,
+      champs: ['serie', 'mesure', 'top', 'detail', 'radar', 'format'] },
     bulles: { libelle: 'Bulles (x, y, taille)', famille: 'points', champs: ['serie', 'mesure', 'detail', 'xy', 'taille', 'etiquette'] },
     heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },

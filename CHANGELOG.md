@@ -5,6 +5,30 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Ajouté
+- **Type `radar` : graphique en radar** (en toile d'araignée) : un profil sur 3 à 12 axes, sur une échelle commune ; un polygone par
+  valeur de `series` (couleurs, « Autres », légende cliquable), ou un seul sans série, sa valeur écrite sous le nom de chaque axe.
+  Axes, au choix : les valeurs de la `dimension` (top N, ordre, classes ; toute mesure ; clic sur un axe : détail de ses lignes), ou
+  une colonne numérique par axe, `variables: [{ champ, libelle? } | 'champ', …]` (la mesure, moyenne par défaut, ou médiane,
+  somme, minimum, maximum, part `{ valeur }`, porte sur chaque colonne ; clic sur un polygone : détail de ses lignes). `min`, `max` :
+  bornes de l'échelle (défaut : de 0, ou de la plus petite valeur si elle est négative, à une valeur ronde ; 100 pour une part) ;
+  `decimales`, `suffixe`, `format` comme une jauge. Une moyenne sans donnée n'a pas de point : le contour s'interrompt et le
+  polygone n'est pas rempli, jamais un faux 0. Une valeur au-delà d'une borne fixée est posée sur le bord, l'infobulle garde la vraie
+  valeur. Refus expliqués : moins de 3 ou plus de 12 axes, maximum sous le minimum. Infobulle sur chaque point et sur chaque axe,
+  liste pour les lecteurs d'écran, noms d'axes cliquables d'au moins 44 × 44 px.
+- **Démo** : type « Radar » dans le formulaire (axes : valeurs de la dimension ou colonnes cochées ; bornes de l'échelle), validation
+  du JSON, et une tuile d'exemple dans le jeu D (« Accès à internet par niveau de revenu (2025) » : un axe par continent, un polygone
+  par niveau de revenu, clic sur un continent : ses pays).
+- Tests : `demo-graphiques` (profil seul, séries avec une case absente, colonnes, légende, détail, refus, échelle) et
+  `demo-formulaire-kpi` (formulaire, validation).
+
+### Corrigé
+- **Démo : nouvelles tuiles d'exemple absentes d'un jeu où une proposition avait été ignorée.** « Ignorer » une proposition du
+  bandeau, sans autre modification, gardait dans le navigateur une copie des tuiles d'origine sans la liste des tuiles déjà vues.
+  Une version suivante de la démo n'y ajoutait donc plus ses nouvelles tuiles d'exemple (ex. la matrice du jeu D) : elles
+  n'apparaissaient qu'en navigation privée. Cette liste est maintenant gardée, et les configurations déjà enregistrées ainsi reçoivent
+  les nouvelles tuiles au prochain chargement (message « Nouvelles tuiles d'exemple ajoutées »).
+
 ## [0.16.0] — 2026-12-24
 
 Version mineure, compatible avec la 0.15.0 : un type de graphique (`matrice`) et une option des barres en % (`echelle`)

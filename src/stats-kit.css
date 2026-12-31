@@ -167,6 +167,19 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-mat-fen .sk-matrice { width: auto; max-width: none; }
 .sk-mat-case { fill: none; stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-bande.sk-clic:hover, .sk-bande.sk-actif { fill: var(--sk-encre-3); fill-opacity: .08; }
+/* Radar : contours des graduations, polygones translucides, nom (et valeur) de chaque axe */
+.sk-radar-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sk-radar-bord { stroke: var(--sk-encre-3); stroke-width: 1; }
+.sk-radar-forme { fill-opacity: .14; stroke-width: 2; stroke-linejoin: round; }
+.sk-radar-forme.sk-clic { cursor: pointer; }
+.sk-radar-forme.sk-clic:hover, .sk-radar-forme.sk-actif { fill-opacity: .28; }
+.sk-radar-forme:focus-visible, .sk-radar-axe:focus-visible { outline: 2px solid var(--sk-accent); }
+.sk-radar-pt { stroke: var(--sk-surface); stroke-width: 1.5; }
+.sk-radar-lbl { font-size: var(--sk-taille-2); fill: var(--sk-encre-2); }
+.sk-radar-val { font-size: var(--sk-taille-2); font-weight: bold; fill: var(--sk-encre); font-variant-numeric: tabular-nums; }
+.sk-radar-axe.sk-clic { cursor: pointer; }
+.sk-radar-axe.sk-clic:hover .sk-radar-lbl, .sk-radar-axe.sk-actif .sk-radar-lbl { fill: var(--sk-accent); text-decoration: underline; }
+.sk-radar-grad { paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; }
 /* Barres verticales et histogramme : valeur au-dessus de la barre ; barres jointives séparées d'un filet couleur du fond */
 .sk-col-val { fill: var(--sk-encre-2); }
 .sk-col-contigu { stroke: var(--sk-surface); stroke-width: 1; }

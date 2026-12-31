@@ -79,7 +79,9 @@
     if (c && !ok) { delete configs[j.id]; jeu.derivees = o.derivees; jeu.retirees = o.retirees; appliquerDerivees(jeu); }
     if (ok && c !== configs[j.id]) configs[j.id] = c;   // ancien format converti : réécrit tel quel
     if (ok) {   // tuiles d'exemple apparues depuis la configuration gardée
-      var vues = Array.isArray(c.vues) ? c.vues : o.tuiles.map(function (t) { return t.titre; })
+      // Sans « vues » : configuration d'avant les vues (toutes les tuiles d'origine actuelles sauf les exemples récents), ou copie des
+      // tuiles d'origine gardée pour ses seules propositions ignorées (« ignorees ») : vues = ses propres tuiles (ajoutées plus bas).
+      var vues = Array.isArray(c.vues) ? c.vues : Array.isArray(c.ignorees) ? [] : o.tuiles.map(function (t) { return t.titre; })
         .filter(function (x) { return EXEMPLES_RECENTS.indexOf(x) < 0; });
       vues = vues.concat(c.tuiles.map(function (t) { return t && t.titre; }));   // déjà présente (même titre) : pas de doublon
       var nouvelles = o.tuiles.filter(function (t) { return t.titre && vues.indexOf(t.titre) < 0; });
@@ -103,7 +105,7 @@
     if (!Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id)) { imp.garder(jeu, false); return; }   // jeu importé : IndexedDB (js/stockage.js)
     var ign = (jeu.ignorees || []).length ? { ignorees: jeu.ignorees } : {};
     if (modifie(jeu)) configs[jeu.id] = Object.assign(etat(jeu), ign, { vues: titresOrigine(jeu.id) });
-    else if (ign.ignorees) configs[jeu.id] = Object.assign(JSON.parse(ORIGINE[jeu.id]), ign);
+    else if (ign.ignorees) configs[jeu.id] = Object.assign(JSON.parse(ORIGINE[jeu.id]), ign, { vues: titresOrigine(jeu.id) });
     else delete configs[jeu.id];
     ecrireStockage(CLE_CONFIG, configs);
   }
