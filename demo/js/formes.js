@@ -165,6 +165,20 @@
           return '';
         },
         ecrire: function (t) { return { dim: t.compte, serie: '', detail: detailDeTuile(t) }; } },
+      // graphe de connaissances : une ligne = une relation ; source (champ Dimension), cible, relation et types des nœuds (facultatifs)
+      // dans leurs champs ; couleurs des types, centre, limite de nœuds : dans le JSON (gardés à la modification)
+      graphe: { dim: 'Source (colonne des entités de départ)', reglages: ['source', 'cible', 'relation', 'typeSource', 'typeCible'],
+        lire: function (t, v) {
+          var ci = $('fGCible').value;
+          if (!v.dim || !ci) return 'Graphe : choisissez la colonne de la source (« Source ») et celle de la cible.';
+          if (ci === v.dim) return 'Graphe : la source et la cible sont deux colonnes différentes.';
+          if (v.mes !== 'compte' && v.mes !== 'somme') return 'Graphe : l’épaisseur des flèches est un nombre de lignes ou une « Somme ».';
+          t.source = v.dim; t.cible = ci; t.large = true;
+          [['fGRelation', 'relation'], ['fGTypeS', 'typeSource'], ['fGTypeC', 'typeCible']].forEach(function (x) { if ($(x[0]).value) t[x[1]] = $(x[0]).value; });
+          if (sansTitre(v)) t.titre = 'Graphe : ' + v.dim + ' → ' + ci;
+          return '';
+        },
+        ecrire: function (t) { return { dim: typeof t.source === 'string' ? t.source : (t.source || {}).champ, serie: '', detail: detailDeTuile(t) }; } },
       bulles: { colonnes: ['x', 'y', 'taille'], reglages: ['regrouper'],
         // surface = une 3ᵉ colonne (une bulle par ligne) ou la mesure (une bulle par catégorie de la dimension)
         dim: function (e) { return e.parLigne ? (e.serie ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par'; },

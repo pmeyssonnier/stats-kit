@@ -220,8 +220,8 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   const sp7 = await p.evaluate(() => [...document.getElementById('selJeu').options].map(o => o.value).join());
   const alpha = l => l.slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true, sensitivity: 'base' })).join('|') === l.join('|');
   A(/Rétablir les jeux de démonstration/.test(sp4) && sp5.liste[sp5.liste.length - 1] === 'Population (démo)' && alpha(sp5.liste)
-    && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 8
-    && sp6.visible && /\(1\)/.test(sp6.txt) && /^B,C,D,E,F,G,imp1-\w{8},imp2-\w{8},A$/.test(sp7),
+    && !sp5.liste.some(t => /^B —/.test(t)) && sp5.liste.length === 9
+    && sp6.visible && /\(1\)/.test(sp6.txt) && /^B,C,D,E,F,G,H,imp1-\w{8},imp2-\w{8},A$/.test(sp7),
       'jeu livré : renommé et retiré gardés après rechargement (jeux importés gardés aussi), liste par ordre alphabétique des noms '
         + '(« Population (démo) » après « Loyers 2026 ») ; « Rétablir » le remet dans la liste → '
         + JSON.stringify([sp5, sp6, sp7]));

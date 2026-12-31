@@ -128,6 +128,12 @@
       if ([].some.call($('fCleFond').options, function (o) { return o.value === v; })) $('fCleFond').value = v;
     }
     // ── Formulaire « Ajouter une tuile » ─────────────────────────────────────────
+    // Champ du graphe de connaissances : colonne lue dans la tuile (nom ou { champ }) ; nouvelle tuile : colonne au nom évocateur
+    function grapheCol(id, cle, devine) {
+      var choisir = function (v) { $(id).value = ''; if (v) choisirValeur(id, v); };
+      return { id: id, vide: function () { var c = ana().find(function (x) { return devine.test(x.nom); }); choisir(c ? c.nom : ''); },
+        ecrire: function (t) { var v = t[cle]; choisir(typeof v === 'string' ? v : v && v.champ); } };
+    }
     function options(liste, vide) {
       return (vide ? '<option value="">' + esc(vide) + '</option>' : '')
         + liste.map(function (c) { return '<option value="' + esc(c.nom) + '">' + esc(c.nom) + '</option>'; }).join('');
@@ -220,6 +226,11 @@
       { id: 'fRReel', vide: '', ecrire: function (t) { $('fRReel').value = t.scenario && t.scenario.reel != null ? t.scenario.reel : ''; } },
       { id: 'fRBudget', vide: '', ecrire: function (t) { $('fRBudget').value = t.scenario && t.scenario.budget != null ? t.scenario.budget : ''; } },
       { id: 'fRCumul', vide: function () { $('fRCumul').checked = true; }, ecrire: function (t) { $('fRCumul').checked = t.cumul !== false; } },
+      // graphe : cible, relation, types de la source et de la cible (colonnes devinées d'après leur nom pour une nouvelle tuile)
+      grapheCol('fGCible', 'cible', /^(cible|target|vers|destination|objet|to)$|cible/i),
+      grapheCol('fGRelation', 'relation', /relation|lien|pr[ée]dicat|edge|verbe/i),
+      grapheCol('fGTypeS', 'typeSource', /type.?(de.?la.?)?source|source.?type/i),
+      grapheCol('fGTypeC', 'typeCible', /type.?(de.?la.?)?cible|cible.?type|target.?type/i),
       colonne('fX', 'x'), colonne('fY', 'y'), colonne('fDebut', 'debut'), colonne('fFin', 'fin'), colonne('fTaille', 'taille', true),
       colonne('fLat', 'lat'), colonne('fLon', 'lon'),
       // titres des axes x, y et nom de la taille (nuage, bulles) : lus avec leur colonne (formes.js) ; libellés des barres et de la ligne
@@ -322,6 +333,8 @@
       // compte de résultat : colonnes de mois (« 2025-03 », dates) ; scénario : colonnes de quelques valeurs
       var moisCol = ana().filter(function (c) { return c.genre !== 'vide' && colonneMois(c.nom); });
       $('fRPeriode').innerHTML = options(moisCol);
+      $('fGCible').innerHTML = options(utiles, '—');   // graphe : cible obligatoire, relation et types facultatifs
+      ['fGRelation', 'fGTypeS', 'fGTypeC'].forEach(function (id) { $(id).innerHTML = options(utiles, '(aucune)'); });
       $('fRScenario').innerHTML = options(ana().filter(function (c) { return c.genre === 'categorie' && c.distincts <= 12; }), '(aucun : tout est du réel, comparé à N-1)');   // numériques : 0 / 25 / 50 / 100 % = peu de valeurs distinctes
       var cAv = numeriques.find(function (c) { return /avanc|progr|r[ée]alis/i.test(c.nom); }); if (cAv) $('fAvance').value = cAv.nom;
       ['lat', 'lon'].forEach(function (a) { var c = numeriques.find(function (x) { return new RegExp('^(' + a + '|'

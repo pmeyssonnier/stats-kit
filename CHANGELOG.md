@@ -6,6 +6,16 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Type `graphe` : graphe de connaissances** : entités (nœuds) reliées par des relations nommées (flèches), une ligne par relation
+  (`source`, `cible`, `relation`, `typeSource`, `typeCible`). Nœuds colorés par type (`couleurs`, légende cliquable), taille selon les
+  relations ; lignes répétées regroupées en une flèche plus épaisse (compte ou somme), arcs pour plusieurs relations entre deux
+  nœuds, boucle. Disposition par forces déterministe, morceaux séparés rangés côte à côte, cadre en portrait sur tuile étroite. Clic
+  ou Entrée sur un nœud : lui, ses voisins et leurs relations en avant ; détail au clic (nœud ou flèche). « Centrer sur » dans la
+  tuile : voisinage d'un nœud à 1 ou 2 sauts (`centre`, `sauts`). `maxNoeuds` (150, les plus reliés, avec une note), `etiquettes`.
+  Nœuds nommés au clavier, liste des relations pour les lecteurs d'écran.
+- **Démo : jeu H « graphe de connaissances (fictif) »** : personnes, organisations, projets, technologies et villes inventés
+  (142 relations) ; graphe, KPI, relations par type, technologies les plus maîtrisées ; sélecteur de relation. Formulaire : type
+  « Graphe de connaissances » (source, cible, relation, types ; colonnes devinées d'après leur nom) ; validation JSON.
 - **Type `resultat` : compte de résultat** (états financiers) : tableau du réel et de sa comparaison (budget ou année précédente),
   réel en cascade (un poste part du cumul, une somme `total` de 0), écart en barres vertes (favorable) ou rouges (défavorable) et en
   %, ratios en % (écart en points), intertitres, commentaires numérotés repris à côté du tableau. Lignes : postes (`compte`), sommes

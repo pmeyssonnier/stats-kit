@@ -960,5 +960,86 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'compte de résultat : onglet « stock » (mois seul, sans choix du cumul), intertitre ; sans scénario → N-1 ; sans période lisible → vide → '
       + JSON.stringify([res.bilan, res.sansScenario, res.vide]));
 
+  // Graphe de connaissances : nœuds (source et cible, même nom = même nœud), types (couleurs, légende), flèches regroupées (épaisseur),
+  // boucle, nœud choisi (voisins en avant), détail, « Centrer sur » (voisinage), limite de nœuds, refus et tuile vide
+  const gr = await p.evaluate(() => {
+    const L = [{ s: 'A', ts: 'P', r: 'connaît', c: 'B', tc: 'P' }, { s: 'A', ts: 'P', r: 'travaille pour', c: 'X', tc: 'O' },
+      { s: 'B', ts: 'P', r: 'travaille pour', c: 'X', tc: 'O' }, { s: 'B', ts: 'P', r: 'travaille pour', c: 'X', tc: 'O' },
+      { s: 'X', ts: 'O', r: 'située à', c: 'V', tc: 'L' }, { s: 'C', ts: 'P', r: 'connaît', c: 'D', tc: 'P' },
+      { s: 'A', ts: 'P', r: 'admire', c: 'A', tc: 'P' }, { s: '', ts: 'P', r: 'x', c: 'B', tc: 'P' }];
+    const cfg = { type: 'graphe', titre: 'KG', source: 's', typeSource: 'ts', relation: 'r', cible: { champ: 'c' }, typeCible: 'tc', couleurs: { P: '#123456' } };
+    const d = document.createElement('div'); d.style.width = '800px'; document.body.appendChild(d);
+    StatsKit.bloc(d, L, cfg);
+    const svg = () => d.querySelector('svg.sk-graphe');
+    const noeud = n => [...d.querySelectorAll('.sk-gr-noeud')].find(g => g.getAttribute('aria-label').startsWith(n + ' ('));
+    const lien = t => [...d.querySelectorAll('.sk-gr-lien')].find(g => g.getAttribute('data-sk-tip').startsWith(t));
+    const vb = svg().getAttribute('viewBox').split(' ').map(Number);
+    const r = { n: d.querySelectorAll('.sk-gr-noeud').length, l: d.querySelectorAll('.sk-gr-lien').length,
+      labA: noeud('A').getAttribute('aria-label'), labX: noeud('X').getAttribute('aria-label'),
+      fillA: noeud('A').querySelector('.sk-gr-pt').getAttribute('fill'), legende: [...d.querySelectorAll('.sk-legende .sk-serie')].map(b => b.textContent),
+      tipBX: lien('B —').getAttribute('data-sk-tip'), epBX: lien('B —').querySelector('.sk-gr-trait').getAttribute('stroke-width'),
+      epAB: lien('A — connaît').querySelector('.sk-gr-trait').getAttribute('stroke-width'), boucle: !!lien('A — admire → A'),
+      dedans: [...d.querySelectorAll('.sk-gr-pt')].every(c => +c.getAttribute('cx') > 0 && +c.getAttribute('cx') < vb[2] && +c.getAttribute('cy') > 0
+        && +c.getAttribute('cy') < vb[3]), pos: [...d.querySelectorAll('.sk-gr-pt')].map(c => c.getAttribute('cx')).join(),
+      sr: d.querySelectorAll('.sk-gr .sk-sr li').length, role: svg().getAttribute('role'), aria: svg().getAttribute('aria-label'),
+      pointe: !!svg().querySelector('marker path') && /^url\(#skgr\d+\)$/.test(lien('A — connaît').querySelector('.sk-gr-trait').getAttribute('marker-end')) };
+    StatsKit.bloc(d, L, cfg); r.meme = [...d.querySelectorAll('.sk-gr-pt')].map(c => c.getAttribute('cx')).join() === r.pos;   // déterministe
+    noeud('A').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const cls = g => (g.classList.contains('sk-choisi') ? 'C' : '') + (g.classList.contains('sk-voisin') ? 'V' : '');
+    r.focus = { svg: svg().classList.contains('sk-gr-focus'), A: cls(noeud('A')), B: cls(noeud('B')), X: cls(noeud('X')), C: cls(noeud('C')),
+      lAB: cls(lien('A — connaît')), lCD: cls(lien('C —')), lXV: cls(lien('X —')), pressed: noeud('A').getAttribute('aria-pressed') };
+    noeud('A').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    r.defocus = !svg().classList.contains('sk-gr-focus') && !d.querySelector('.sk-voisin');
+    noeud('C').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    r.clavier = svg().classList.contains('sk-gr-focus') && noeud('D').classList.contains('sk-voisin');
+    // détail au clic sur un nœud : ses lignes (boucle comptée une fois)
+    const api2 = StatsKit.bloc(d, L, Object.assign({}, cfg, { detail: { type: 'barres', dimension: { champ: 'r' } } }));
+    noeud('A').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    r.detail = { tete: d.querySelector('.sk-detail-tete').textContent, lignes: api2.items.find(i => i.libelle === 'A').lignes.length,
+      expanded: noeud('A').getAttribute('aria-expanded'), focus: svg().classList.contains('sk-gr-focus') };
+    // « Centrer sur » : voisinage d'un nœud (1 ou 2 sauts), focus rendu à la liste ; « Tout le graphe » : retour
+    const sel = d.querySelector('select[data-sk-vue="centre"]'); r.choix = [...sel.options].map(o => o.textContent);
+    sel.value = 'V'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    r.centreV1 = [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join();
+    r.focusListe = document.activeElement === d.querySelector('select[data-sk-vue="centre"]');
+    d.querySelector('button[data-sk-vue="sauts"][data-sk-val="2"]').click();
+    r.centreV2 = [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join();
+    r.centre = !!d.querySelector('.sk-gr-centre[aria-label^="V ("]');
+    const sel2 = d.querySelector('select[data-sk-vue="centre"]'); sel2.value = ''; sel2.dispatchEvent(new Event('change', { bubbles: true }));
+    r.tout = d.querySelectorAll('.sk-gr-noeud').length; r.sansSauts = !d.querySelector('[data-sk-vue="sauts"]');
+    // légende : un type seul → ses nœuds et les flèches entre eux
+    d.querySelector('.sk-legende [data-sk-serie="0"]').click();
+    r.typeP = d.querySelectorAll('.sk-gr-noeud').length + '/' + d.querySelectorAll('.sk-gr-lien').length;
+    // limite de nœuds : les plus reliés, avec une note
+    StatsKit.bloc(d, L, Object.assign({}, cfg, { maxNoeuds: 3 }));
+    r.limite = { noms: [...d.querySelectorAll('.sk-gr-noeud')].map(g => g.getAttribute('aria-label').split(' (')[0]).sort().join(),
+      note: (d.querySelector('.sk-gr-note') || {}).textContent };
+    StatsKit.bloc(d, L, { type: 'graphe', source: 's', mesure: { type: 'moyenne', champ: 'x' } }); r.refusMoy = (d.querySelector('.sk-erreur') || {}).textContent;
+    StatsKit.bloc(d, L, { type: 'graphe', source: 's' }); r.refusCible = (d.querySelector('.sk-erreur') || {}).textContent;
+    StatsKit.bloc(d, [], { type: 'graphe', source: 's', cible: 'c' }); r.vide = !!d.querySelector('.sk-vide');
+    StatsKit.bloc(d, L.slice(0, 2), { type: 'graphe', source: 's', cible: 'c', relation: 'r' });
+    r.sansType = { legende: d.querySelectorAll('.sk-legende').length, rel: [...d.querySelectorAll('.sk-gr-rel:not(.sk-gr-cache)')].map(t => t.textContent).join() };
+    d.remove();
+    return r;
+  });
+  A(gr.n === 6 && gr.l === 6 && gr.labA === 'A (P) : 3 relations · 2 voisins' && gr.labX === 'X (O) : 4 relations · 3 voisins' && gr.fillA === '#123456'
+    && gr.legende.join() === 'P,O,L' && gr.tipBX === 'B — travaille pour → X : 2 relations' && gr.epBX === '4.0' && gr.epAB === '1.0' && gr.boucle
+    && gr.dedans && gr.meme && gr.sr === 6 && gr.role === 'group' && gr.aria === 'Graphe de connaissances : 6 nœuds, 6 relations' && gr.pointe,
+    'graphe : 6 nœuds (ligne sans source ignorée), 6 flèches (doublon regroupé, plus épais ; boucle), relations et voisins, couleur du type, '
+      + 'légende, pointes, liste pour lecteurs d’écran, dans le cadre, même dessin à chaque fois → ' + JSON.stringify(gr).slice(0, 900));
+  A(gr.focus.svg && gr.focus.A === 'C' && gr.focus.B === 'V' && gr.focus.X === 'V' && gr.focus.C === '' && gr.focus.lAB === 'V' && gr.focus.lCD === ''
+    && gr.focus.lXV === '' && gr.focus.pressed === 'true' && gr.defocus && gr.clavier
+    && /^A — 3/.test(gr.detail.tete) && gr.detail.lignes === 3 && gr.detail.expanded === 'true' && gr.detail.focus,
+    'graphe : clic sur un nœud → lui, ses voisins et leurs flèches en avant ; 2ᵉ clic → tout revient ; Entrée au clavier ; détail (ses 3 lignes) → '
+      + JSON.stringify([gr.focus, gr.defocus, gr.clavier, gr.detail]));
+  A(gr.choix.join('|') === 'Tout le graphe|A (P)|B (P)|C (P)|D (P)|V (L)|X (O)' && gr.centreV1 === 'V,X' && gr.focusListe && gr.centreV2 === 'A,B,V,X' && gr.centre
+    && gr.tout === 6 && gr.sansSauts && gr.typeP === '4/3' && gr.limite.noms === 'A,B,X'
+    && gr.limite.note === 'Les 3 nœuds les plus reliés sur 6 : choisissez un nœud dans « Centrer sur » pour voir son voisinage.'
+    && /moyenne/.test(gr.refusMoy) && /« source » et « cible »/.test(gr.refusCible) && gr.vide && gr.sansType.legende === 0
+    && gr.sansType.rel === 'connaît,travaille pour',
+    'graphe : « Centrer sur » (1 puis 2 sauts, focus gardé), retour au graphe entier ; légende (un type) ; limite de nœuds et note ; '
+      + 'mesure non additive et cible absente refusées ; vide ; sans type : pas de légende, relations écrites → '
+      + JSON.stringify([gr.choix, gr.centreV1, gr.centreV2, gr.tout, gr.typeP, gr.limite, gr.refusMoy, gr.refusCible, gr.sansType]));
+
   await fin();
 })();

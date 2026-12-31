@@ -3,7 +3,7 @@
   // et champs (StatsKit.types, lecture seule).
   //   libelle : nom à proposer à l'utilisateur
   //   famille : 'categories' (une valeur par catégorie) | 'axes' (axe x de catégories ordonnées, préparé par preparerAxes) |
-  //             'points' (x, y numériques) | 'flux' (Sankey) | 'grille' (heatmap, tableau croisé) | 'carte' | 'temps' (Gantt) |
+  //             'points' (x, y numériques) | 'flux' (Sankey, graphe de connaissances) | 'grille' (heatmap, tableau croisé) | 'carte' | 'temps' (Gantt) |
   //             'chiffres' (KPI, jauge) | 'tableau' (table)
   //   parts   : segments ou surfaces d'un total → mesure additive exigée (cf. compatible)
   //   negatif : valeurs négatives dessinées (sous l'axe zéro, de part et d'autre) ; 'sans-serie' : seulement sans série ; sinon refusées
@@ -14,7 +14,8 @@
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
   //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
   //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
-  //             période, scénario réel / budget, lignes ou états du compte de résultat)
+  //             période, scénario réel / budget, lignes ou états du compte de résultat), graphe (source, cible, relation, types
+  //             des nœuds ; une ligne = une relation)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -45,6 +46,7 @@
     croise: { libelle: 'Tableau croisé (lignes × colonnes, totaux)', famille: 'grille', negatif: true, large: true, champs: PARTS_CH },
     resultat: { libelle: 'Compte de résultat (écarts au budget ou à N-1, cascade)', famille: 'tableau', negatif: true, large: true,
       champs: ['mesure', 'detail', 'resultat', 'format'] },
+    graphe: { libelle: 'Graphe de connaissances (entités reliées par des relations)', famille: 'flux', large: true, champs: ['mesure', 'detail', 'graphe'] },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }

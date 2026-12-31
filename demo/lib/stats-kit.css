@@ -340,4 +340,25 @@ td.sk-res-mauvais, span.sk-res-mauvais { color: var(--sk-negatif); }
 .sk-res-notes li { display: flex; gap: 8px; align-items: flex-start; }
 .sk-res-notes li > div { color: var(--sk-encre-2); }
 .sk-res-notes b { color: var(--sk-encre); }
-@media (pointer: coarse) { .sk-seg button, .sk-res-liste select { min-height: 44px; min-width: 44px; } }   /* écran tactile : cibles de 44 px */
+@media (pointer: coarse) { .sk-seg button, .sk-res-liste select { min-height: 44px; min-width: 44px; } }
+/* Graphe de connaissances : flèches, nœuds, noms ; nœud choisi → lui, ses voisins et leurs relations en avant, le reste estompé */
+.sk-gr { position: relative; }
+.sk-gr-ctrl .sk-res-liste select { max-width: 260px; }
+.sk-gr-trait { fill: none; stroke: var(--sk-encre-2); stroke-opacity: .4; }
+.sk-gr-pointe { fill: var(--sk-encre-2); fill-opacity: .8; }
+.sk-gr-zone { fill: none; stroke: transparent; stroke-width: 12px; }
+.sk-gr-lien.sk-clic, .sk-gr-noeud { cursor: pointer; }
+.sk-gr-lien:hover .sk-gr-trait { stroke-opacity: 1; }
+.sk-gr-rel { font-size: var(--sk-taille-1); fill: var(--sk-encre-2); paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; stroke-linejoin: round; }
+.sk-gr-nom { font-size: var(--sk-taille-1); fill: var(--sk-encre); paint-order: stroke; stroke: var(--sk-surface); stroke-width: 3px; stroke-linejoin: round; }
+.sk-gr-pt { stroke: var(--sk-surface); stroke-width: 1.5px; }
+.sk-gr-centre .sk-gr-pt, .sk-gr-noeud.sk-choisi .sk-gr-pt, .sk-gr-noeud.sk-actif .sk-gr-pt { stroke: var(--sk-encre); stroke-width: 2.5px; }
+.sk-gr-centre .sk-gr-nom, .sk-gr-noeud.sk-choisi .sk-gr-nom { font-weight: 600; }
+.sk-gr-cache { display: none; }
+.sk-gr-noeud:hover .sk-gr-cache, .sk-gr-noeud:focus .sk-gr-cache, .sk-gr-lien:hover .sk-gr-cache,
+.sk-gr-focus .sk-voisin .sk-gr-cache, .sk-gr-focus .sk-choisi .sk-gr-cache { display: inline; }
+.sk-gr-noeud:focus { outline: none; }
+.sk-gr-noeud:focus-visible .sk-gr-pt { stroke: var(--sk-accent); stroke-width: 3px; }
+.sk-gr-focus .sk-gr-noeud:not(.sk-voisin):not(.sk-choisi), .sk-gr-focus .sk-gr-lien:not(.sk-voisin):not(.sk-choisi) { opacity: .14; }
+.sk-gr-focus .sk-gr-lien.sk-voisin .sk-gr-trait, .sk-gr-focus .sk-gr-lien.sk-choisi .sk-gr-trait { stroke-opacity: 1; }
+.sk-gr-note { margin: 4px 0 0; }   /* écran tactile : cibles de 44 px */

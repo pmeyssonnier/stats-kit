@@ -1,12 +1,14 @@
-/* demo/js/donnees-demo.js — les sept jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
+/* demo/js/donnees-demo.js — les huit jeux de données FICTIFS de la démonstration et leurs tuiles (format JSON de js/spec.js).
  * Fabriqués ici par un générateur pseudo-aléatoire à GRAINE FIXE : la page est identique à chaque ouverture ; aucune donnée réelle, aucun fichier lu.
  *   A. une population (champs de type enquête : ménage, sexe, âge, nationalité, état civil) ;
  *   B. des ventes (champs sans rapport : preuve que StatsKit n'est lié à aucun métier) ;
  *   C. des indicateurs communaux mensuels (valeurs négatives, séries dans le temps) ;
  *   D. des indicateurs par pays et par année (cartes, bulles, heatmaps) ;
  *   E. le planning d'un projet (diagramme de Gantt) ;
- *   F. le suivi d'une enquête (une ligne par ménage, comme la feuille « Détail ménages » de statbel-app) : statuts et time to do.
- * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E, F, G] } ; un jeu = { id, nom, description, lignes, tuiles }
+ *   F. le suivi d'une enquête (une ligne par ménage, comme la feuille « Détail ménages » de statbel-app) : statuts et time to do ;
+ *   G. des états financiers (réel et budget par mois : compte de résultat, flux de trésorerie, bilan) ;
+ *   H. un graphe de connaissances (une ligne par relation : personnes, organisations, projets, technologies, villes).
+ * Script CLASSIQUE ; expose window.DemoDonnees = { jeux: [A, B, C, D, E, F, G, H] } ; un jeu = { id, nom, description, lignes, tuiles }
  * (les KPI sont des tuiles de type « kpi »).
  */
 (function (root) {
@@ -865,5 +867,61 @@
     ],
   };
 
-  root.DemoDonnees = { jeux: [A, B, C, D, E, F, G] };
+  // ── Jeu H : graphe de connaissances fictif (une ligne = une relation entre deux entités) ──
+  // Personnes, organisations, projets, technologies et villes INVENTÉS ; relations : travaille pour, dirige, participe à, maîtrise,
+  // utilise, finance, située à, partenaire de, connaît. Colonne « annee » : année où la relation commence.
+  var ORGS_H = { 'Aurora Labs': 'Liège', 'Nordwind Énergie': 'Gand', 'Céleste Santé': 'Namur', 'Atelier Quartz': 'Lille',
+    'Banque Méridienne': 'Luxembourg', 'Institut Polaris': 'Liège' };
+  var PERS_H = ['Alice Moreau', 'Bruno Lambert', 'Chloé Dubois', 'David Peeters', 'Emma Janssens', 'Farid Benali', 'Gaëlle Simon',
+    'Hugo Martens', 'Inès Claes', 'Julien Lefèvre', 'Karin Wouters', 'Lucas Renard', 'Maya Goossens', 'Noah Dupont', 'Olivia Hermans',
+    'Pierre Fontaine', 'Sara Maes', 'Tom Willems'];
+  var PROJ_H = ['Héliotrope', 'Atlas', 'Boréal', 'Cassiopée', 'Delta', 'Orion', 'Pégase', 'Zéphyr'];
+  var TECH_H = ['Python', 'Neo4j', 'Kubernetes', 'PostgreSQL', 'Qlik Sense', 'PL/SQL', 'React', 'Spark'];
+  var lignesH = [], orgsH = Object.keys(ORGS_H);
+  function rel(s, ts, r, c, tc) { lignesH.push({ source: s, type_source: ts, relation: r, cible: c, type_cible: tc, annee: entre(2018, 2025) }); }
+  function choisirH(liste, n) {   // n valeurs différentes, au hasard
+    var l = liste.slice(), r = []; while (r.length < n && l.length) r.push(l.splice(Math.floor(alea() * l.length), 1)[0]); return r;
+  }
+  orgsH.forEach(function (o) { rel(o, 'Organisation', 'située à', ORGS_H[o], 'Ville'); });
+  [['Aurora Labs', 'Institut Polaris'], ['Nordwind Énergie', 'Banque Méridienne'], ['Céleste Santé', 'Institut Polaris'],
+    ['Atelier Quartz', 'Aurora Labs']].forEach(function (p) { rel(p[0], 'Organisation', 'partenaire de', p[1], 'Organisation'); });
+  var orgDe = {};
+  PERS_H.forEach(function (p, i) { orgDe[p] = orgsH[i % orgsH.length]; rel(p, 'Personne', 'travaille pour', orgDe[p], 'Organisation'); });
+  PROJ_H.forEach(function (pr, i) {
+    var chef = PERS_H[(i * 5) % PERS_H.length];
+    rel(orgDe[chef], 'Organisation', 'pilote', pr, 'Projet');
+    if (alea() < 0.6) rel(tirer({ 'Banque Méridienne': 3, 'Institut Polaris': 2, 'Nordwind Énergie': 1 }), 'Organisation', 'finance', pr, 'Projet');
+    rel(chef, 'Personne', 'dirige', pr, 'Projet');
+    choisirH(PERS_H.filter(function (p) { return p !== chef; }), entre(2, 4)).forEach(function (p) { rel(p, 'Personne', 'participe à', pr, 'Projet'); });
+    choisirH(TECH_H, entre(2, 3)).forEach(function (t) { rel(pr, 'Projet', 'utilise', t, 'Technologie'); });
+  });
+  PERS_H.forEach(function (p) { choisirH(TECH_H, entre(1, 3)).forEach(function (t) { rel(p, 'Personne', 'maîtrise', t, 'Technologie'); }); });
+  for (var kH = 0; kH < 10; kH++) {
+    var duo = choisirH(PERS_H, 2); rel(duo[0], 'Personne', 'connaît', duo[1], 'Personne');
+  }
+  var TYPES_H = { Personne: '#1f6f8b', Organisation: '#c0392b', Projet: '#e67e22', Technologie: '#27ae60', Ville: '#8e44ad' };
+  var H = {
+    id: 'H', nom: 'H — graphe de connaissances (fictif)',
+    description: 'Personnes, organisations, projets, technologies et villes inventés, reliés par des relations nommées (une ligne par relation).',
+    lignes: lignesH,
+    selecteurs: [{ champ: 'relation', valeurs: [] }],
+    champs: {
+      source: { nom: 'Source' }, type_source: { nom: 'Type de la source' }, relation: { nom: 'Relation' }, cible: { nom: 'Cible' },
+      type_cible: { nom: 'Type de la cible' }, annee: { nom: 'Année' },
+    },
+    tuiles: [
+      { type: 'kpi', titre: 'Relations', mesure: { type: 'compte' }, sousTexte: 'lignes du graphe', couleur: '#1f6f8b' },
+      { type: 'kpi', titre: 'Personnes', mesure: { type: 'distinct', champ: 'source' }, filtre: { champ: 'type_source', valeur: 'Personne' },
+        sousTexte: 'reliées à au moins une entité', couleur: '#1f6f8b' },
+      { type: 'graphe', titre: 'Graphe de connaissances', sousTitre: 'Cliquer un nœud : ses voisins en avant et ses relations dessous ; « Centrer sur » : '
+        + 'son voisinage', large: true, source: 'source', typeSource: 'type_source', relation: 'relation', cible: 'cible', typeCible: 'type_cible',
+        couleurs: TYPES_H, detail: { type: 'barres', titre: 'par relation', dimension: { champ: 'relation' } } },
+      { type: 'barres', titre: 'Relations par type', dimension: { champ: 'relation' }, series: { champ: 'type_source' },
+        detail: { type: 'barres', titre: 'par cible', dimension: { champ: 'cible' } } },
+      { type: 'barres', titre: 'Technologies les plus maîtrisées', filtre: { champ: 'relation', valeur: 'maîtrise' }, dimension: { champ: 'cible' },
+        couleur: '#27ae60', detail: { type: 'barres', titre: 'par organisation', dimension: { champ: 'source' } } },
+    ],
+  };
+
+  root.DemoDonnees = { jeux: [A, B, C, D, E, F, G, H] };
 })(typeof window !== 'undefined' ? window : globalThis);
