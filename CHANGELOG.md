@@ -28,6 +28,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   Une version suivante de la démo n'y ajoutait donc plus ses nouvelles tuiles d'exemple (ex. la matrice du jeu D) : elles
   n'apparaissaient qu'en navigation privée. Cette liste est maintenant gardée, et les configurations déjà enregistrées ainsi reçoivent
   les nouvelles tuiles au prochain chargement (message « Nouvelles tuiles d'exemple ajoutées »).
+- **Démo : matrice et radar absents d'un tableau de bord modifié avant le 13 décembre** (configuration sans liste des tuiles déjà
+  vues, jamais rouverte depuis). Une telle configuration croyait déjà vues toutes les tuiles d'origine actuelles, sauf celles de la
+  liste des tuiles d'exemple récentes, où la matrice et le radar du jeu D manquaient. Ils y sont ajoutés (et un commentaire rappelle
+  d'y ajouter toute future tuile d'exemple d'un jeu existant) ; test de non-régression (`demo-memoire`).
 
 ## [0.16.0] — 2026-12-24
 

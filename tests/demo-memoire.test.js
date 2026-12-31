@@ -141,6 +141,18 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
     && ig.garde.vues.includes('Quatre indicateurs deux à deux (2025)') && ig.garde.ignorees.join() === 'pays:iso3',
     'configuration gardée pour des propositions ignorées (sans « vues ») : nouvelle tuile d’exemple ajoutée (matrice du jeu D), « vues » et '
       + 'propositions ignorées gardées → ' + JSON.stringify([ig.mat, msgIg, ig.garde.vues && ig.garde.vues.length]));
+  // Configuration MODIFIÉE gardée avant les « vues » (ni « vues » ni « ignorees ») : les tuiles d'exemple ajoutées depuis au jeu D
+  // (matrice, radar) sont ajoutées ; une tuile d'origine plus ancienne qu'elle a retirée ne revient pas
+  await pp.evaluate(() => { const D = window.DemoDonnees.jeux.find(j => j.id === 'D');
+    localStorage.setItem('statskit-demo.config', JSON.stringify({ D: { tuiles: D.tuiles.filter(t => t.type !== 'matrice' && t.type !== 'radar').slice(1),
+      selecteurs: D.selecteurs || [], derivees: D.derivees || [], champs: D.champs || {}, retirees: [] } })); });
+  await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
+  const msgAv = await pp.evaluate(() => document.getElementById('message').textContent); await pp.selectOption('#selJeu', 'D');
+  const av = await pp.evaluate(() => { const D = window.DemoDonnees.jeux.find(j => j.id === 'D'), t = window.Demo.courant().tuiles;
+    return { types: t.slice(-2).map(x => x.type), n: t.length, attendu: D.tuiles.length - 1, premiere: t.some(x => x.titre === D.tuiles[0].titre),
+      radar: !!document.querySelector('#grille svg.sk-radar-svg') }; });
+  A(av.types.join() === 'matrice,radar' && av.n === av.attendu && !av.premiere && av.radar && /Quatre indicateurs.*Accès à internet/.test(msgAv),
+    'configuration modifiée d’avant les « vues » : matrice et radar ajoutés (message), tuile d’origine retirée absente → ' + JSON.stringify([av, msgAv]));
   await cp.close();
 
   // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──
