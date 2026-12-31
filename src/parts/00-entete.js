@@ -100,6 +100,9 @@
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque
  *                colonne sur la diagonale ; dimension ou series (couleur, légende cliquable), etiquette, maxPoints (800 : échantillon au-delà) ;
  *                infobulles des points écrites au survol, résumé accessible, défilement horizontal sur tuile étroite
+ *   radar      : un polygone par valeur de series (sans série : un seul, sa valeur écrite sous chaque axe) ; axes = valeurs de la dimension
+ *                (top N, ordre, classes ; toute mesure) ou variables: [{ champ, libelle? } | 'champ', …] (3 à 12 colonnes numériques ;
+ *                mesure moyenne par défaut, ou mediane, somme, min, max, part) ; min, max (échelle commune), decimales, suffixe, format
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,

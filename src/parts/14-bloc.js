@@ -10,6 +10,7 @@
       // infobulles des points écrites au survol (infobulle : data-sk-tipf + fonction tipf du SVG)
       return { items: [], html: r.html, apres: function (corps) { var s = corps.querySelector('svg.sk-matrice'); if (s && r.tip) s.skTipf = r.tip; } };
     },
+    radar: dessinRadar,
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
       var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);
@@ -324,7 +325,8 @@
       var d = cfg.detail, m = cfg.mesure || {};
       var unite = typeof m.unite === 'function' ? m.unite(it.valeur) : (m.unite || (cfg.type === 'gantt' ? C.T('jours').replace('{n} ', '') : ''));
       var titre = typeof d.titre === 'function' ? d.titre(it) : (d.titre || '');
-      zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b> — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : '')
+      zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b>'
+        + (it.sansValeur ? '' : ' — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : ''))
         + (titre ? ' · ' + esc(titre) : '') + '</span><button type="button" class="sk-x" title="' + esc(C.T('fermer')) + '" aria-label="'
           + esc(C.T('fermer')) + '">✕</button></div>'
         + '<div class="sk-detail-corps"></div>';

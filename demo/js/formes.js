@@ -112,6 +112,29 @@
           if (v.serie) t.series = toutesSeries(v.serie);
           return '';
         } },
+      // radar : axes = valeurs de la dimension (12 au plus) ou colonnes numériques cochées (3 à 12) ; série = un polygone par valeur
+      radar: { reglages: ['variables'],
+        dim: 'Axes (une valeur par axe)', serie: 'Polygones (un par valeur)',
+        lire: function (t, v) {
+          if ($('fRAxes').value === 'colonnes') {
+            var vars = [].map.call(document.querySelectorAll('#fVars input:checked'), function (c) { return { champ: c.value }; });
+            if (vars.length < 3 || vars.length > 12) return 'Radar : cochez de 3 à 12 colonnes numériques (une par axe).';
+            t.variables = vars;
+            if (sansTitre(v)) t.titre = vars.map(function (c) { return c.champ; }).join(' · ');
+            // mesure de chaque colonne : moyenne (défaut), médiane, somme, minimum ou maximum — sans colonne (chaque axe a la sienne)
+            var mt = v.mes;
+            if (mt === 'part') return 'Radar en colonnes : choisissez la moyenne, la médiane, la somme, le minimum ou le maximum de chaque colonne.';
+            if (['moyenne', 'mediane', 'somme', 'min', 'max'].indexOf(mt) >= 0) t.mesure = { type: mt };   // « Nombre de lignes » : moyenne
+            v.mes = 'compte';
+          } else {
+            t.dimension = dimPour(v.dim, 12);
+            var pb = autreQue('Radar', v); if (pb) return pb;
+          }
+          if (v.serie) t.series = { champ: v.serie, valeurs: valeursSerie(v.serie, 6) };
+          lireGroupe(t, t.type, 'radar');   // minimum, maximum de l'échelle
+          if (t.max != null && t.max <= (t.min != null ? t.min : 0)) return 'Radar : le maximum doit être plus grand que le minimum (0 par défaut).';
+          return '';
+        } },
       bulles: { colonnes: ['x', 'y', 'taille'], reglages: ['regrouper'],
         // surface = une 3ᵉ colonne (une bulle par ligne) ou la mesure (une bulle par catégorie de la dimension)
         dim: function (e) { return e.parLigne ? (e.serie ? 'Catégorie (infobulle)' : 'Couleur des bulles') : 'Une bulle par'; },

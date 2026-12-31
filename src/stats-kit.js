@@ -100,6 +100,9 @@
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque
  *                colonne sur la diagonale ; dimension ou series (couleur, légende cliquable), etiquette, maxPoints (800 : échantillon au-delà) ;
  *                infobulles des points écrites au survol, résumé accessible, défilement horizontal sur tuile étroite
+ *   radar      : un polygone par valeur de series (sans série : un seul, sa valeur écrite sous chaque axe) ; axes = valeurs de la dimension
+ *                (top N, ordre, classes ; toute mesure) ou variables: [{ champ, libelle? } | 'champ', …] (3 à 12 colonnes numériques ;
+ *                mesure moyenne par défaut, ou mediane, somme, min, max, part) ; min, max (échelle commune), decimales, suffixe, format
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
@@ -166,6 +169,10 @@
     matriceResume: 'Résumé de la matrice ({n} lignes) :', matriceVariable: '{v} : {n} valeurs, de {min} à {max}, médiane {med}',
     matricePaire: '{y} selon {x} : corrélation {r} ({n} paires)', matriceDefil: 'Matrice de nuages : faire défiler à l’horizontale',
     matriceVariables: 'Matrice : choisissez de 2 à {max} colonnes numériques (variables) ; {n} reçue(s).',
+    ariaRadar: 'Graphique en radar : {axes}',
+    radarAxes: 'Radar : il faut de {min} à {max} axes ; {n} reçu(s). Limitez la dimension (top N) ou choisissez une autre colonne.',
+    radarVariables: 'Radar : choisissez de {min} à {max} colonnes numériques (variables) ; {n} reçue(s).',
+    radarBornes: 'Radar : le maximum doit être plus grand que le minimum.',
     echantillon: 'Échantillon régulier de {n} points sur {total}.',
     horsIntervalles: '{n} observation(s) hors des intervalles : non comptée(s).',
     tropIntervalles: 'Pas de {pas} trop fin pour ces valeurs : il faudrait {n} intervalles ({max} au plus). Pas conseillé : {conseil} (ou retirez le pas : intervalles automatiques).',
@@ -284,7 +291,8 @@
   //             valeurs), orientation, detail (au clic), xy, taille, etiquette, ligne (2ᵉ mesure), dates (debut, fin, avancement,
   //             aujourdhui), carte (fond, cleFond, lat, lon, cadrage), kpi (dimension facultative, valeur d'une part, « une fois
   //             par », décimales, suffixe), jauge (min, max, seuils, cible), table (2ᵉ dimension,
-  //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques)
+  //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
+  //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max)
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
     barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
@@ -302,6 +310,8 @@
     combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne'] },
     nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette'] },
     matrice: { libelle: 'Matrice de nuages (paires de colonnes)', famille: 'points', large: true, champs: ['serie', 'matrice', 'etiquette'] },
+    radar: { libelle: 'Radar (un profil sur 3 à 12 axes)', famille: 'categories', negatif: true,
+      champs: ['serie', 'mesure', 'top', 'detail', 'radar', 'format'] },
     bulles: { libelle: 'Bulles (x, y, taille)', famille: 'points', champs: ['serie', 'mesure', 'detail', 'xy', 'taille', 'etiquette'] },
     heatmap: { libelle: 'Heatmap (tableau croisé coloré)', famille: 'grille', large: true, champs: PARTS_CH },
     carte: { libelle: 'Carte (zones ou points)', famille: 'carte', large: true, champs: ['mesure', 'detail', 'carte'] },
@@ -2142,7 +2152,7 @@
     return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '');
   }
 
-  // ── Jauge : une valeur entre un minimum et un maximum (demi-cercle) ──────────────────────────────────────────────────
+  // ── Jauge : une valeur entre un minimum et un maximum (demi-cercle) ; radar (plus bas) ───────────────────────────────
   // min (0 par défaut), max (100 pour une part ; sinon, s'il manque, la valeur arrondie au-dessus : 734 → 1 000), seuils :
   // [{ valeur, couleur, libelle? }] — à partir de cette valeur, cette couleur (zones dessinées en bordure ; l'arc de la valeur prend
   // la couleur de sa zone), cible (trait de l'objectif) ; decimales, suffixe, format comme un KPI.
@@ -2273,6 +2283,135 @@
     infobulle.attacher(el);
   }
 
+  // ── Radar : un profil sur plusieurs axes (3 à 12), un polygone par série ─────────────────────────────────────────────
+  // Axes, au choix :
+  //   variables: [{ champ, libelle? } | 'champ', …] → un axe par colonne numérique ; la mesure (type moyenne par défaut : moyenne,
+  //     mediane, somme, min, max ou part { valeur }) est calculée sur chaque colonne ; « une fois par » (distinct) s'applique ;
+  //   sinon, dimension → un axe par valeur (top N, ordre, classes : comme des barres), mesure du bloc (toute mesure).
+  // series : un polygone par valeur (couleurs, « Autres », légende cliquable) ; sans série, un seul polygone, sa valeur écrite sous
+  // chaque axe. Échelle commune aux axes : min (0 par défaut, ou plus bas si une valeur est négative), max (valeur ronde au-dessus de
+  // la plus forte ; 100 pour une part) ; une valeur hors des bornes fixées est posée sur la borne, l'infobulle garde la vraie valeur.
+  // Valeur absente (moyenne sans donnée) : pas de point, le contour s'interrompt et le polygone n'est pas rempli.
+  // Clic (détail) : sur le nom d'un axe (dimension), ou sur un polygone (variables : ses lignes).
+  var RADAR_MIN = 3, RADAR_MAX = 12;
+  function mesureRadar(cf) {
+    var m = cf.mesure || {}, t = m.type;
+    return Object.assign({}, m, { type: !t || t === 'compte' || t === 'distinct' ? 'moyenne' : t });
+  }
+  function preparerRadar(lignes, cf, C, S) {
+    var vars = variablesMatrice(cf), axes, polys, items;
+    if (vars.length) {   // un axe par colonne, un polygone par série (ou un seul : toutes les lignes)
+      var m = mesureRadar(cf), serieDe = S ? affecteurSeries(cf.series, S) : null;
+      axes = vars.map(function (v, i) { return { cle: 'v' + i, libelle: v.libelle || '#' + (i + 1) }; });
+      var groupes = S ? S.map(function (s) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur, lignes: [] }; })
+        : [{ cle: 'radar', libelle: '', lignes: lignes || [] }];
+      if (S) {
+        var par = dico(); groupes.forEach(function (g) { par[g.cle] = g; });
+        (lignes || []).forEach(function (r) { var k = serieDe(r); if (k != null) par[k].lignes.push(r); });
+      }
+      polys = groupes.map(function (g) {
+        g.valeurs = vars.map(function (v) { return calculer(g.lignes, Object.assign({}, m, { champ: v.champ })); });
+        if (cf.infobulle) g.info = lignesInfo(g.lignes, cf.infobulle, C);
+        g.sansValeur = true;   // un polygone n'a pas UNE valeur : en-tête du détail sans « — valeur »
+        return g;
+      });
+      items = polys;
+      return { axes: axes, polys: polys, items: items, mesure: m, parPoly: true };
+    }
+    items = agreger(lignes, cf, C);
+    axes = items;
+    // par série, la mesure recalculée sur les lignes de la case : une moyenne, médiane, part… sans ligne reste ABSENTE, jamais 0
+    // (agreger compte 0 pour empiler des barres) ; un nombre de lignes ou une somme sans ligne vaut bien 0
+    var mS = cf.mesure || { type: 'compte' }, serieS = S ? affecteurSeries(cf.series, S) : null;
+    // valeur d'un axe (en-tête du détail) : la mesure sur toutes ses lignes (une moyenne reste une moyenne, pas la somme des séries)
+    if (S) items.forEach(function (it) { it.valeur = calculer(it.lignes, mS); });
+    polys = S ? S.map(function (s) {
+      return { cle: s.cle, libelle: s.libelle, couleur: s.couleur, valeurs: items.map(function (it) {
+        var l = it.lignes.filter(function (r) { return serieS(r) === s.cle; });
+        return l.length ? calculer(l, mS) : mS.type === 'compte' || mS.type === 'somme' || mS.type === 'distinct' ? 0 : null;
+      }) };
+    }) : [{ cle: 'radar', libelle: '', valeurs: items.map(function (it) { return it.valeur; }) }];
+    return { axes: axes, polys: polys, items: items, mesure: cf.mesure || { type: 'compte' }, parPoly: false };
+  }
+  function dessinRadar(x) {
+    var cf = x.cf, C = x.C, o = x.o, n0 = variablesMatrice(cf).length;
+    if (Array.isArray(cf.variables) && (n0 < RADAR_MIN || n0 > RADAR_MAX)) return { refus: C.T('radarVariables', { n: n0, min: RADAR_MIN, max: RADAR_MAX }) };
+    var min = num(cf.min), max = num(cf.max);
+    if (min != null && max != null && !(max > min)) return { refus: C.T('radarBornes') };
+    var d = preparerRadar(x.lignes, cf, C, x.S);
+    if (!d.axes.length) return { items: [], html: htmlVide(o) };
+    if (d.axes.length < RADAR_MIN || d.axes.length > RADAR_MAX) return { refus: C.T('radarAxes', { n: d.axes.length, min: RADAR_MIN, max: RADAR_MAX }) };
+    d.polys.forEach(function (p, i) { p.couleur = p.couleur || (d.polys.length === 1 && o.couleur) || o.palette[i % o.palette.length]; });
+    var vis = d.polys.length > 1 && x.filtrer ? x.filtrer(d.polys, d.polys, function (p) { return p.cle; }) : d.polys;
+    return { items: d.items, html: htmlRadar(d, vis, cf, C, o, min, max) };
+  }
+  function htmlRadar(d, vis, cf, C, o, min, max) {
+    var vals = []; vis.forEach(function (p) { p.valeurs.forEach(function (v) { if (v != null) vals.push(v); }); });
+    var part = d.mesure.type === 'part', lo = vals.length ? minListe(vals) : 0, hi = vals.length ? maxListe(vals) : 1;
+    // échelle arrondie depuis 0 (ou la plus petite valeur, si elle est négative) ; bornes fixées : min, max, 100 pour une part
+    var fMax = max != null ? max : part && hi <= 100 ? 100 : undefined;
+    var e = echelleY(min != null ? min : Math.min(0, lo), fMax != null ? fMax : hi, false, 5,
+      min != null || fMax != null ? { min: min != null ? min : undefined, max: fMax } : null);
+    var txt = texteMesure(Object.assign({}, cf, { mesure: d.mesure }), C), txtB = texteBorne(Object.assign({}, cf, { mesure: d.mesure }), C);
+    var uM = typeof d.mesure.unite === 'string' && d.mesure.unite ? ' ' + d.mesure.unite : '';
+    var val = function (v) { return txt(v) + (v == null ? '' : uM); };
+    var n = d.axes.length, seul = vis.length === 1, libs = d.axes.map(function (a) { return String(a.libelle); });
+    var W = Math.max(260, Math.round(o.largeur || 420)), lmax = Math.max.apply(null, libs.map(function (l) { return l.length; }));
+    var lw = Math.min(W * 0.26, lmax * 6.4 + 6), R = Math.max(50, Math.min(190, W / 2 - lw - 12));
+    var marge = seul ? 100 : 76, H = o.hauteur || Math.round(2 * R + marge);
+    R = Math.max(30, Math.min(R, (H - marge) / 2));
+    var cx = W / 2, cy = H / 2 + (seul ? 4 : 0);
+    var ang = function (k) { return -Math.PI / 2 + 2 * Math.PI * k / n; };
+    var ray = function (v) { return (Math.max(e.min, Math.min(e.max, v)) - e.min) / (e.max - e.min) * R; };
+    var xy = function (k, r) { return [cx + r * Math.cos(ang(k)), cy + r * Math.sin(ang(k))]; };
+    var pt = function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); };
+    var s = '';
+    // grille : un contour par graduation, un rayon par axe ; graduations écrites le long du premier axe (en haut)
+    e.ticks.forEach(function (t, i) {
+      if (ray(t) <= 0) return;
+      s += '<polygon points="' + d.axes.map(function (a, k) { return pt(xy(k, ray(t))); }).join(' ') + '" class="'
+        + (i === e.ticks.length - 1 ? 'sk-radar-bord' : 'sk-grille') + '" fill="none"/>';
+    });
+    d.axes.forEach(function (a, k) { var p = xy(k, R); s += '<line x1="' + cx + '" y1="' + cy.toFixed(1) + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1)
+      + '" class="sk-grille"/>'; });
+    e.ticks.forEach(function (t) { if (t !== 0 || e.min !== 0) s += txtX(cx + 4, cy - ray(t) - 3, txtB(t), 'start', 'sk-axe-txt sk-radar-grad'); });
+    // polygones : contour (interrompu sur une valeur absente) et surface (s'il est complet), un point par valeur avec son infobulle
+    vis.forEach(function (p) {
+      var coul = cssCouleur(p.couleur), complet = p.valeurs.every(function (v) { return v != null; });
+      var xs = p.valeurs.map(function (v, k) { return v == null ? null : xy(k, ray(v)); });
+      var trace = complet ? 'M' + xs.map(pt).join(' L') + ' Z' : chemin(xs.concat([xs[0]]));
+      var nom = p.libelle ? p.libelle + ' — ' : '';
+      var clic = d.parPoly && o.clic;
+      s += '<path d="' + trace + '" class="sk-radar-forme' + (clic ? ' sk-clic' : '') + '" stroke="' + coul + '" fill="' + (complet ? coul : 'none') + '"'
+        + (clic ? attrClic(o, p) + ' aria-label="' + esc(p.libelle || cf.titre || '') + '"' : '') + '/>';
+      xs.forEach(function (q, k) {
+        if (!q) return;
+        var tip = nom + d.axes[k].libelle + ' : ' + val(p.valeurs[k]) + (p.info ? '\n' + p.info : '');
+        s += '<g' + attrTip(tip) + (clic ? attrClicSouris(o, p) : '') + '><circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="10" class="sk-bande"/>'
+          + '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3.5" fill="' + coul + '" class="sk-radar-pt"/></g>';
+      });
+    });
+    // noms des axes (avec la valeur sous le nom quand un seul polygone est dessiné) ; dimension : cliquables (détail)
+    d.axes.forEach(function (a, k) {
+      var c = Math.cos(ang(k)), si = Math.sin(ang(k)), p = xy(k, R + 10);
+      var ancre = c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle', lignesT = [couper(a.libelle, ancre === 'middle' ? lw * 2 : lw)];
+      if (seul) lignesT.push(val(vis[0].valeurs[k]));
+      var y = si < -0.3 ? p[1] - 8 - (lignesT.length - 1) * 14 : si > 0.3 ? p[1] + 11 : p[1] + 4 - (lignesT.length - 1) * 7;
+      var tip = a.libelle + (vis.length ? ' — ' + vis.map(function (q) { return (q.libelle ? q.libelle + ' ' : '') + val(q.valeurs[k]); }).join(' / ') : '')
+        + (a.info ? '\n' + a.info : '');
+      var clic = !d.parPoly && o.clic;
+      // zone de clic d'au moins 44 × 44 px autour du nom (doigt), invisible
+      var lt = Math.max.apply(null, lignesT.map(function (l) { return String(l).length; })) * 6.6;
+      var hz = Math.max(44, lignesT.length * 14 + 8), lz = Math.max(44, lt + 8);
+      var x0 = ancre === 'start' ? p[0] - 4 : ancre === 'end' ? p[0] - lt - 4 : p[0] - lt / 2 - 4, yc = y - 4 + (lignesT.length - 1) * 7;
+      if (lz > lt + 8) x0 -= (lz - lt - 8) / 2;
+      s += '<g class="sk-radar-axe' + (clic ? ' sk-clic' : '') + '"' + (clic ? attrClic(o, a) + ' aria-label="' + esc(tip.split('\n')[0]) + '"' + attrTip(tip) : '') + '>'
+        + (clic ? '<rect x="' + x0.toFixed(1) + '" y="' + (yc - hz / 2).toFixed(1) + '" width="' + lz.toFixed(1) + '" height="' + hz + '" class="sk-bande"/>' : '')
+        + lignesT.map(function (l, i) { return txtX(p[0], y + i * 14, l, ancre, i ? 'sk-radar-val' : 'sk-radar-lbl'); }).join('') + '</g>';
+    });
+    var clicable = o.clic, aria = C.T('ariaRadar', { axes: libs.join(', ') });
+    return '<div class="sk-radar">' + svgRacine('sk-svg sk-radar-svg', W, H, clicable, aria) + s + '</svg></div>';
+  }
   // ── Alternative textuelle des graphiques dessinés en image ─────────────────────
   // Un SVG role="img" n'expose que son nom (« Diagramme de flux », « Carte proportionnelle ») : ses éléments, même nommés, restent
   // muets pour un lecteur d'écran. Juste après lui, une liste masquée à l'écran (.sk-sr) reprend le texte de chaque infobulle
@@ -2491,6 +2630,7 @@
       // infobulles des points écrites au survol (infobulle : data-sk-tipf + fonction tipf du SVG)
       return { items: [], html: r.html, apres: function (corps) { var s = corps.querySelector('svg.sk-matrice'); if (s && r.tip) s.skTipf = r.tip; } };
     },
+    radar: dessinRadar,
     bulles: function (x) { var d = preparerBulles(x.lignes, x.cf, x.C, x.filtrer, x.S); return { items: d.items, html: htmlBulles(d, x.o) }; },
     gantt: function (x) {
       var d = preparerGantt(x.lignes, x.cf, x.C, x.filtrer, x.S);
@@ -2805,7 +2945,8 @@
       var d = cfg.detail, m = cfg.mesure || {};
       var unite = typeof m.unite === 'function' ? m.unite(it.valeur) : (m.unite || (cfg.type === 'gantt' ? C.T('jours').replace('{n} ', '') : ''));
       var titre = typeof d.titre === 'function' ? d.titre(it) : (d.titre || '');
-      zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b> — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : '')
+      zoneDetail.innerHTML = '<div class="sk-detail-tete"><span><b>' + esc(it.libelle) + '</b>'
+        + (it.sansValeur ? '' : ' — ' + esc(C.fmt(it.valeur)) + (unite ? ' ' + esc(unite) : ''))
         + (titre ? ' · ' + esc(titre) : '') + '</span><button type="button" class="sk-x" title="' + esc(C.T('fermer')) + '" aria-label="'
           + esc(C.T('fermer')) + '">✕</button></div>'
         + '<div class="sk-detail-corps"></div>';

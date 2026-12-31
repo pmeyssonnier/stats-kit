@@ -804,5 +804,92 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + JSON.stringify(mat.etroit));
   A(/^p1\ng : v\na : 1\nc : 29$/.test(mat.nuage), 'nuage coloré sans série : infobulle sans ligne « : catégorie » en double → ' + JSON.stringify(mat.nuage));
 
+  // Radar : axes = valeurs de la dimension ou colonnes (variables), un polygone par série ; valeur absente (pas 0), légende qui filtre,
+  // détail (axe ou polygone), refus (nombre d'axes, bornes), échelle (négatifs, borne fixée, part)
+  const rad = await p.evaluate(() => {
+    const mk = () => { const d = document.createElement('div'); d.style.width = '520px'; document.body.appendChild(d); return d; };
+    const centre = s => { const l = s.querySelector('line.sk-grille'); return [+l.getAttribute('x1'), +l.getAttribute('y1')]; };
+    const dist = (s, c) => { const o = centre(s); return Math.hypot(+c.getAttribute('cx') - o[0], +c.getAttribute('cy') - o[1]); };
+    const r = {};
+    // profil seul (dimension, somme) : 4 axes, valeur écrite sous chaque nom, polygone rempli, alternative textuelle
+    const P = [['Délégatif', 44], ['Autocratique', 18], ['Démocratique', 86], ['Formateur', 74]].map(x => ({ style: x[0], score: x[1] }));
+    let d = mk(); StatsKit.bloc(d, P, { type: 'radar', titre: 'Profil', dimension: { champ: 'style', ordre: P.map(x => x.style) },
+      mesure: { type: 'somme', champ: 'score' }, max: 100, suffixe: ' %' });
+    let s = d.querySelector('svg.sk-radar-svg');
+    r.profil = { pts: s.querySelectorAll('.sk-radar-pt').length, vals: [...s.querySelectorAll('.sk-radar-val')].map(t => t.textContent),
+      tip: s.querySelector('g[data-sk-tip]').getAttribute('data-sk-tip'), aria: s.getAttribute('aria-label'), role: s.getAttribute('role'),
+      rempli: s.querySelector('.sk-radar-forme').getAttribute('fill') !== 'none', sr: d.querySelectorAll('.sk-sr li').length,
+      grad: [...s.querySelectorAll('.sk-radar-grad')].map(t => t.textContent),
+      // 86 sur une échelle de 0 à 100 : 86 % du rayon (contour extérieur = 100)
+      ratio: dist(s, s.querySelectorAll('.sk-radar-pt')[2]) / dist(s, s.querySelectorAll('.sk-bande')[0]) };
+    const bord = s.querySelector('.sk-radar-bord').getAttribute('points').split(' ')[0].split(',').map(Number), o = centre(s);
+    r.profil.ratio = dist(s, s.querySelectorAll('.sk-radar-pt')[2]) / Math.hypot(bord[0] - o[0], bord[1] - o[1]);
+    d.remove();
+    // séries (moyenne) : la case (z, B) sans ligne reste absente → 5 points, contour de B interrompu, non rempli ; légende ; détail d'un axe
+    const S = [{ g: 'x', s: 'A', v: 10 }, { g: 'x', s: 'B', v: 30 }, { g: 'y', s: 'A', v: 20 }, { g: 'y', s: 'B', v: 40 }, { g: 'z', s: 'A', v: 5 }, { g: 'z', s: 'A', v: 15 }];
+    d = mk(); StatsKit.bloc(d, S, { type: 'radar', titre: 'S', dimension: { champ: 'g', ordre: ['x', 'y', 'z'] }, series: { champ: 's', valeurs: { A: {}, B: {} } },
+      mesure: { type: 'moyenne', champ: 'v' }, detail: { type: 'barres', dimension: { champ: 's' } } });
+    s = d.querySelector('svg.sk-radar-svg');
+    const formes = [...s.querySelectorAll('.sk-radar-forme')];
+    r.series = { pts: s.querySelectorAll('.sk-radar-pt').length, boutons: d.querySelectorAll('.sk-legende .sk-serie').length,
+      remplis: formes.map(f => f.getAttribute('fill') !== 'none'), vals: s.querySelectorAll('.sk-radar-val').length,
+      axeZ: s.querySelectorAll('.sk-radar-axe')[2].getAttribute('data-sk-tip'), role: s.getAttribute('role') };
+    d.querySelector('[data-sk-serie="0"]').click();
+    r.series.filtre = d.querySelectorAll('.sk-radar-pt').length; r.series.valsFiltre = [...d.querySelectorAll('.sk-radar-val')].map(t => t.textContent);
+    d.querySelector('.sk-radar-axe').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    r.series.detail = d.querySelector('.sk-detail-tete') && d.querySelector('.sk-detail-tete').textContent;
+    d.remove();
+    // colonnes (variables) : moyenne par défaut, un polygone par série cliquable (détail de ses lignes) ; une colonne vide → point absent
+    const V = [{ e: 'A', a: 1, b: 10, c: '' }, { e: 'A', a: 3, b: 20, c: '' }, { e: 'B', a: 5, b: 30, c: 7 }];
+    d = mk(); StatsKit.bloc(d, V, { type: 'radar', titre: 'V', variables: [{ champ: 'a', libelle: 'Alpha' }, 'b', 'c'], series: { champ: 'e', valeurs: { A: {}, B: {} } },
+      detail: { type: 'barres', dimension: { champ: 'e' } } });
+    s = d.querySelector('svg.sk-radar-svg');
+    r.vars = { pts: s.querySelectorAll('.sk-radar-pt').length, tips: [...s.querySelectorAll('g[data-sk-tip]')].map(g => g.getAttribute('data-sk-tip')),
+      boutons: [...s.querySelectorAll('.sk-radar-forme[role="button"]')].map(f => f.getAttribute('aria-label')), axesClic: s.querySelectorAll('.sk-radar-axe[role]').length };
+    s.querySelectorAll('.sk-radar-forme')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    r.vars.detail = d.querySelector('.sk-detail-tete') && d.querySelector('.sk-detail-tete').textContent;
+    d.remove();
+    // refus : 2 colonnes, 2 ou 13 valeurs de la dimension, maximum sous le minimum
+    const refus = c => { const x = mk(); StatsKit.bloc(x, V.concat(Array.from({ length: 13 }, (_, i) => ({ e: 'k' + i, a: i }))), Object.assign({ type: 'radar' }, c));
+      const t = x.querySelector('.sk-erreur'); x.remove(); return t ? t.textContent : ''; };
+    r.refus = [refus({ variables: ['a', 'b'] }), refus({ dimension: { champ: 'e' } }), refus({ dimension: { champ: 'e', top: 1 } }),
+      refus({ variables: ['a', 'b', 'c'], min: 10, max: 5 }), refus({ dimension: { champ: 'e', top: 11 } })];
+    // échelle : négatifs (centre sous 0), borne fixée dépassée (point posé sur le bord, vraie valeur dans l'infobulle), part → 0 – 100
+    d = mk(); StatsKit.bloc(d, [{ k: 'a', v: -20 }, { k: 'b', v: 10 }, { k: 'c', v: 35 }], { type: 'radar', dimension: { champ: 'k', ordre: ['a', 'b', 'c'] },
+      mesure: { type: 'somme', champ: 'v' } });
+    r.neg = [...d.querySelectorAll('.sk-radar-grad')].map(t => t.textContent); d.remove();
+    d = mk(); StatsKit.bloc(d, [{ k: 'a', v: 150 }, { k: 'b', v: 10 }, { k: 'c', v: 35 }], { type: 'radar', dimension: { champ: 'k', ordre: ['a', 'b', 'c'] },
+      mesure: { type: 'somme', champ: 'v' }, max: 100 });
+    s = d.querySelector('svg.sk-radar-svg');
+    const b2 = s.querySelector('.sk-radar-bord').getAttribute('points').split(' ')[0].split(',').map(Number), o2 = centre(s);
+    r.borne = { ratio: dist(s, s.querySelector('.sk-radar-pt')) / Math.hypot(b2[0] - o2[0], b2[1] - o2[1]), tip: s.querySelector('g[data-sk-tip]').getAttribute('data-sk-tip') };
+    d.remove();
+    d = mk(); StatsKit.bloc(d, [{ q1: 'o', q2: 'n', q3: 'o' }, { q1: 'o', q2: 'o', q3: 'n' }], { type: 'radar', variables: ['q1', 'q2', 'q3'],
+      mesure: { type: 'part', valeur: 'o' }, decimales: 0, suffixe: ' %' });
+    r.part = { grad: [...d.querySelectorAll('.sk-radar-grad')].map(t => t.textContent).pop(), vals: [...d.querySelectorAll('.sk-radar-val')].map(t => t.textContent) };
+    d.remove();
+    return r;
+  });
+  A(rad.profil.pts === 4 && rad.profil.vals.join('|') === '44 %|18 %|86 %|74 %' && rad.profil.tip === 'Délégatif : 44 %'
+    && rad.profil.aria === 'Graphique en radar : Délégatif, Autocratique, Démocratique, Formateur' && rad.profil.role === 'img' && rad.profil.rempli
+    && rad.profil.sr === 4 && rad.profil.grad.pop() === '100 %' && Math.abs(rad.profil.ratio - 0.86) < 0.01,
+    'radar (profil seul) : 4 axes, valeurs sous les noms, infobulle, nom accessible, polygone rempli, 86 à 86 % du rayon, liste pour lecteurs d’écran → '
+      + JSON.stringify(rad.profil));
+  A(rad.series.pts === 5 && rad.series.boutons === 2 && rad.series.remplis.join() === 'true,false' && rad.series.vals === 0
+    && /^z — A 10,0 \/ B —$/.test(rad.series.axeZ) && rad.series.role === 'group' && rad.series.filtre === 3
+    && rad.series.valsFiltre.join('|') === '10,0|20,0|10,0' && /^x — 20(,0)?✕?$/.test(rad.series.detail),
+    'radar par série : case sans ligne absente (pas 0, contour ouvert), légende qui filtre (une série : valeurs sous les noms), détail d’un axe à sa moyenne → '
+      + JSON.stringify(rad.series));
+  A(rad.vars.pts === 5 && rad.vars.tips.includes('A — Alpha : 2,0') && rad.vars.tips.includes('B — c : 7,0') && !rad.vars.tips.some(t => /^A — c/.test(t))
+    && rad.vars.boutons.join() === 'A,B' && rad.vars.axesClic === 0 && /^B✕$/.test(rad.vars.detail),
+    'radar en colonnes : moyenne de chaque colonne par série, colonne vide sans point, polygones cliquables (détail de leurs lignes) → ' + JSON.stringify(rad.vars));
+  A(/de 3 à 12 colonnes numériques.*2 reçue/.test(rad.refus[0]) && /de 3 à 12 axes ; 15 reçu/.test(rad.refus[1]) && /2 reçu/.test(rad.refus[2])
+    && /maximum doit être plus grand/.test(rad.refus[3]) && rad.refus[4] === '',
+    'radar : refus sous 3 colonnes, avec 15 ou 2 axes, bornes inversées ; top 11 (+ Autres) accepté → ' + JSON.stringify(rad.refus));
+  A(rad.neg[0] === '-20' && rad.neg.includes('0') && Math.abs(rad.borne.ratio - 1) < 0.01 && rad.borne.tip === 'a : 150'
+    && rad.part.grad === '100 %' && rad.part.vals.join('|') === '100 %|50 %|50 %',
+    'radar : échelle sous 0 pour un négatif ; valeur au-delà du max fixé posée sur le bord (infobulle : 150) ; part → échelle 0 – 100 % → '
+      + JSON.stringify([rad.neg, rad.borne, rad.part]));
+
   await fin();
 })();

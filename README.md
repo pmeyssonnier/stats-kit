@@ -3,7 +3,7 @@
 **▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT · documente la **version 0.15.0** (`StatsKit.version`)
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
-pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, matrice de nuages, bulles, heatmap, carte (zones ou points),
+pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, matrice de nuages, radar, bulles, heatmap, carte (zones ou points),
 diagramme de Gantt, indicateurs (KPI), jauge, table, tableau croisé — avec détail au clic, légende cliquable, infobulle et export en image. **Sans dépendance**, en un seul script classique
 (ouvrable en `file://`), compatible avec une CSP stricte (aucun gestionnaire inline, tout texte injecté est échappé).
 
@@ -101,7 +101,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*) |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'radar'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*) |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -271,6 +271,16 @@ StatsKit.bloc('nuage', lignes, { type: 'nuage', x: { champ: 'revenu', libelle: '
 // étroite, la grille défile à l'horizontale (zone focusable, nommée).
 StatsKit.bloc('paires', lignes, { type: 'matrice', variables: [{ champ: 'pib_hab', libelle: 'PIB / hab.' }, 'esperance_vie', 'internet_pct'],
   dimension: { champ: 'continent' }, etiquette: { champ: 'pays' } });
+// Radar : un profil sur 3 à 12 axes, sur une échelle commune ; un polygone par valeur de series (sans série : un seul, sa valeur
+// écrite sous le nom de chaque axe). Axes = valeurs de la dimension (top N, ordre, classes ; toute mesure ; clic sur un axe : détail)…
+StatsKit.bloc('profil', lignes, { type: 'radar', dimension: { champ: 'style' }, mesure: { type: 'moyenne', champ: 'score' },
+  max: 100, suffixe: ' %', series: { champ: 'equipe' } });
+// … ou une colonne numérique par axe (variables) : la mesure (moyenne par défaut ; mediane, somme, min, max, part { valeur })
+// porte sur chaque colonne ; clic sur un polygone : détail de ses lignes. min / max : bornes de l'échelle (défaut : de 0, ou de la
+// plus petite valeur négative, à une valeur ronde ; 100 pour une part). Une moyenne sans donnée n'a pas de point (contour ouvert,
+// non rempli), jamais un faux 0 ; une valeur au-delà d'une borne fixée est posée sur le bord, l'infobulle garde la vraie valeur.
+StatsKit.bloc('styles', lignes, { type: 'radar', variables: [{ champ: 'delegatif', libelle: 'Délégatif' }, 'autocratique', 'democratique',
+  'formateur'], series: { champ: 'equipe' }, min: 0, max: 100 });
 ```
 
 - `cumul: true` (courbes, aires ; 0.11.0) : somme courante dans l'ordre de l'axe, par série (« ménages réalisés cumulés ») ;
@@ -488,7 +498,7 @@ StatsKit.indicateurs('kpis', lignes, [
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
 Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `ariaTreemap`, `ariaSankey`, `nonAdditif`,
 `cleUnique`, `doublons`, `sankeyMesure`, `negatif`, `ariaColonnes`, `ariaHistogramme`, `ariaHeatmap`, `ariaBulles`,
-`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `echantillon`,
+`ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `ariaRadar`, `radarAxes`, `radarVariables`, `radarBornes`, `echantillon`,
 `horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `ariaJauge`, `cible`, `jaugeBornes`,
@@ -679,11 +689,11 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
-| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation) |
+| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation) |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à F : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à F), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |

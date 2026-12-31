@@ -205,6 +205,53 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   A(vMx[0].some(e => /de 2 à 6/.test(e)) && vMx[1].some(e => /deux fois/.test(e)) && vMx[1].some(e => /« z » absente/.test(e))
     && vMx[1].some(e => /variable 4 n’a pas de colonne/.test(e)) && vMx[2].length === 0,
     'validation JSON matrice : moins de 2 colonnes, doublon, colonne absente, variable sans champ → erreurs ; tuile correcte acceptée → ' + JSON.stringify(vMx));
+  // Radar (jeu D) : formulaire prérempli (axes = dimension, bornes 50 – 100, libellés des champs) ; validé sans changement → tuile identique.
+  // Ajout en colonnes : cases à cocher (3 à 12), ni dimension ni top ; médiane → mesure sans colonne ; part et bornes inversées refusées.
+  const kR = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'radar'));
+  const avantR = await p.evaluate(k => JSON.stringify(window.Demo.courant().tuiles[k]), kR);
+  await tuile(p, kR, 'modifier'); await p.click('#tDonnees');
+  const vu = el => document.getElementById(el).closest('label, fieldset').offsetParent !== null;
+  const r0 = await p.evaluate(v => { const vu = new Function('return ' + v)(); return { axes: document.getElementById('fRAxes').value,
+    min: document.getElementById('fRMin').value, max: document.getElementById('fRMax').value, vars: vu('fVars'), dim: vu('fDim'),
+    lblDim: document.getElementById('lblDim').textContent, lblSerie: document.getElementById('lblSerie').textContent, serie: document.getElementById('fSerie').value }; },
+  vu.toString());
+  await p.click('#fValider'); await p.waitForTimeout(400);
+  const apresR = await p.evaluate(k => JSON.stringify(window.Demo.courant().tuiles[k]), kR);
+  A(r0.axes === 'dimension' && r0.min === '50' && r0.max === '100' && !r0.vars && r0.dim && r0.lblDim === 'Axes (une valeur par axe)'
+    && r0.lblSerie === 'Polygones (un par valeur)' && r0.serie === 'niveau_revenu' && apresR === avantR,
+    'formulaire radar : axes de la dimension, bornes 50 – 100, libellés des champs ; validé sans changement → tuile identique → ' + JSON.stringify(r0)
+      + (apresR === avantR ? '' : ' ' + apresR));
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'radar');
+  await p.selectOption('#fRAxes', 'colonnes');
+  const r1 = await p.evaluate(v => { const vu = new Function('return ' + v)(); return { vars: vu('fVars'), dim: vu('fDim'), champ: vu('fChamp'),
+    leg: document.querySelector('#fVars legend').textContent }; }, vu.toString());
+  for (const c of await p.$$('#fVars input:checked')) await c.uncheck();
+  await p.check('#fVars input[value="pib_hab"]'); await p.check('#fVars input[value="esperance_vie"]'); await p.click('#fValider');
+  const r2 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.check('#fVars input[value="internet_pct"]'); await p.selectOption('#fMesure', 'part'); await p.click('#fValider');
+  const r3 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.selectOption('#fMesure', 'mediane'); await p.fill('#fRMin', '20'); await p.fill('#fRMax', '10'); await p.click('#fValider');
+  const r4 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.fill('#fRMin', ''); await p.fill('#fRMax', ''); await p.click('#fValider'); await p.waitForTimeout(400);
+  const r5 = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1];
+    const c = [...document.querySelectorAll('#grille .carte')].pop(); return { t: t, pts: c.querySelectorAll('.sk-radar-pt').length }; });
+  A(r1.vars && !r1.dim && !r1.champ && /Axes du radar/.test(r1.leg) && /cochez de 3 à 12/.test(r2) && /Radar en colonnes/.test(r3)
+    && /maximum doit être plus grand/.test(r4) && r5.t.type === 'radar' && r5.t.titre === 'pib_hab · esperance_vie · internet_pct'
+    && r5.t.variables.map(v => v.champ).join() === 'pib_hab,esperance_vie,internet_pct' && JSON.stringify(r5.t.mesure) === '{"type":"mediane"}'
+    && !r5.t.dimension && r5.pts === 3,
+    'formulaire radar (ajout, colonnes) : cases visibles, ni dimension ni colonne de mesure ; 2 colonnes, part, bornes inversées → refus ; 3 colonnes en médiane → '
+      + JSON.stringify([r1, r5]));
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  const vR = await p.evaluate(() => [DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b'] }, ['a', 'b']),
+    DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b', 'b', 'z'], dimension: { champ: 'a' }, mesure: { type: 'distinct' } }, ['a', 'b']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a' }, min: 10, max: 5 }, ['a']), DemoSpec.erreurs({ type: 'radar' }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', variables: ['a', 'b', { champ: 'c', libelle: 'C' }], mesure: { type: 'moyenne' }, max: 100, suffixe: ' %' }, ['a', 'b', 'c']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a' }, series: { champ: 'b' }, mesure: { type: 'moyenne', champ: 'c' }, min: 50 }, ['a', 'b', 'c'])]);
+  A(vR[0].some(e => /de 3 à 12/.test(e)) && vR[1].some(e => /deux fois/.test(e)) && vR[1].some(e => /« z » absente/.test(e))
+    && vR[1].some(e => /pas les deux/.test(e)) && vR[1].some(e => /moyenne/.test(e)) && vR[2].some(e => /« max » doit être plus grand/.test(e))
+    && vR[3].some(e => /Axes du radar/.test(e)) && vR[4].length === 0 && vR[5].length === 0,
+    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes → erreurs ; '
+      + 'tuiles correctes (colonnes en moyenne sans champ ; dimension + série) acceptées → ' + JSON.stringify(vR));
   // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
   const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));
   await tuile(p, kM, 'modifier'); await p.click('#tDonnees');

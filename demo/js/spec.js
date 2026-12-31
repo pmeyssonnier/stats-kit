@@ -15,7 +15,8 @@
  *     niveaux?: [dimension, …],                                    (Sankey)
  *     x?: { champ, libelle? }, y?: { champ, libelle? },               (nuage : un point par ligne ; dimension facultative = couleur, ou series)
  *     variables?: [{ champ, libelle? } | 'champ', …],                 (matrice : 2 à 6 colonnes numériques, un nuage par paire ; dimension
- *                                                                  facultative = couleur, ou series)
+ *                                                                  facultative = couleur, ou series ; radar : 3 à 12 colonnes, un axe
+ *                                                                  chacune, à la place de la dimension)
  *     etiquette?: { champ },                                       (nuage, bulles par ligne : nom de chaque point, ex. le pays ; Gantt : nom de chaque barre)
  *     taille?: { champ, libelle? }, regrouper?: true,              (bulles : surface = taille par ligne, ou une bulle par catégorie ;
  *                                                                  avec series : couleur par série, une bulle par catégorie et par série)
@@ -28,6 +29,9 @@
  *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI ;
  *                                                                  max: { type, champ } : maximum calculé ; seuil { pourcent } : part
  *                                                                  de l'échelle ; pourcent?: true | 'texte' : « 83 % » sous la valeur)
+ *     min?, max?,                                                  (radar : bornes de l'échelle commune aux axes ; un axe par valeur de la
+ *                                                                  dimension, ou par colonne de variables ; series = un polygone par
+ *                                                                  valeur ; decimales?, suffixe?)
  *     positionLibelle?: 'dessus' | 'dessous',                      (kpi : libellé au-dessus ou en dessous du chiffre)
  *     chiffreEnCouleur?: boolean,                                   (kpi : chiffre de la couleur du liseré)
  *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur?, forme?: 'ligne'|'barres', etiquette? }, (kpi à un chiffre : mini-courbe
@@ -410,6 +414,26 @@
         colonne(ch, 'Variable ' + (i + 1), e, cols);
       });
       if (t.dimension != null) erreursDimension(t.dimension, 'Couleur des points', e, cols);
+    } else if (t.type === 'radar') {   // axes : valeurs de la dimension, ou variables (3 à 12 colonnes numériques) ; min, max
+      if (t.variables != null) {
+        var rv = Array.isArray(t.variables) ? t.variables : null, rvus = [];
+        if (!rv || rv.length < 3 || rv.length > 12) e.push('Radar : de 3 à 12 colonnes numériques (variables: [{ champ }, …]).');
+        (rv || []).forEach(function (v, i) {
+          var ch = typeof v === 'string' ? v : objet(v) ? v.champ : null;
+          if (!texte(ch)) { e.push('Radar : la variable ' + (i + 1) + ' n’a pas de colonne (champ).'); return; }
+          if (objet(v) && v.libelle != null && typeof v.libelle !== 'string') e.push('Radar : le libellé de « ' + ch + ' » doit être un texte.');
+          if (rvus.indexOf(ch) >= 0) e.push('Radar : la colonne « ' + ch + ' » figure deux fois.'); rvus.push(ch);
+          colonne(ch, 'Variable ' + (i + 1), e, cols);
+        });
+        if (t.dimension != null) e.push('Radar : « variables » (un axe par colonne) ou « dimension » (un axe par valeur), pas les deux.');
+        var rm = t.mesure;   // mesure de chaque colonne, sans colonne propre
+        if (rm != null && (!objet(rm) || ['compte', 'moyenne', 'mediane', 'somme', 'min', 'max', 'part'].indexOf(rm.type) < 0)) e.push('Radar en colonnes :'
+          + ' la mesure de chaque colonne est « moyenne », « mediane », « somme », « min », « max » ou « part » (avec valeur).');
+        else if (rm != null && rm.type === 'part' && rm.valeur == null) e.push('Radar en colonnes, « part » : la valeur à compter (valeur) manque.');
+        if (rm != null && objet(rm)) colonne(rm.distinct, 'Mesure (une fois par)', e, cols);
+      } else erreursDimension(t.dimension, 'Axes du radar (dimension)', e, cols);
+      ['min', 'max'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Radar : « ' + k + ' », un nombre.'); });
+      if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Radar : « max » doit être plus grand que « min » (0 par défaut).');
     } else if (t.type === 'bulles') {   // bulles : x, y + taille (une bulle par ligne) ou regrouper + dimension (une par catégorie)
       ['x', 'y'].forEach(function (a) {
         if (!objet(t[a]) || !texte(t[a].champ)) e.push('Bulles : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');
@@ -513,7 +537,7 @@
         });
       }
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
-    if (t.type === 'kpi' || t.type === 'jauge' || t.type === 'table') {   // format des chiffres (comme un KPI)
+    if (t.type === 'kpi' || t.type === 'jauge' || t.type === 'table' || t.type === 'radar') {   // format des chiffres (comme un KPI)
       if (t.decimales != null && !(Number.isInteger(t.decimales) && t.decimales >= 0 && t.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
       ['suffixe', 'info'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'string') e.push('« ' + k + ' » : un texte.'); });
     }
@@ -546,7 +570,7 @@
     if ((t.type === 'barres-empilees' || t.type === 'barres-empilees100' || t.type === 'pyramide')
       && t.series == null) e.push('Ce type demande une série (series: { champ, valeurs }).');
     erreursSeries(t.series, e, cols);
-    erreursMesure(t.mesure, 'Mesure', e, cols);
+    if (!(t.type === 'radar' && t.variables != null)) erreursMesure(t.mesure, 'Mesure', e, cols);   // radar en colonnes : vérifiée plus haut
     if (t.mesure && objet(t.mesure) && MESURES.indexOf(t.mesure.type) >= 0 && root.StatsKit && !root.StatsKit.compatible(t.type, t.mesure, t.series)) {
       e.push('Mesure « ' + t.mesure.type + ' » incompatible avec « ' + t.type + ' » : ses parts s’additionnent, choisissez « compte » ou « somme »'
         + (t.type === 'treemap' ? ' (ou « distinct »).' : '.'));
