@@ -29,7 +29,7 @@
       ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
     kpi: dessinKpi, jauge: dessinJauge,
     table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
-    resultat: dessinResultat,
+    resultat: dessinResultat, graphe: dessinGraphe,
     croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },
   };
   // Indicateur (type 'kpi') : sans dimension, UN chiffre (la mesure sur toutes les lignes) ; avec une dimension, un chiffre par
@@ -177,7 +177,7 @@
     el = elem(el); if (!el) return null;
     var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
-    var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison)
+    var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison ; graphe : centre, sauts)
     var api = { el: el, items: [], config: cfg };
 
     function monter() {

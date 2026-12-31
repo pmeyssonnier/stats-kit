@@ -260,13 +260,17 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12, autres: 'Autres' } }, ['a']),
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 13 } }, ['a']),
     DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 11, autres: 'Autres' } }, ['a']),
-    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12 } }, ['a'])]);
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12 } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 12, autres: false } }, ['a']),
+    DemoSpec.erreurs({ type: 'radar', dimension: { champ: 'a', top: 13, autres: false } }, ['a'])]);
   A(vR[0].some(e => /de 3 à 12/.test(e)) && vR[1].some(e => /deux fois/.test(e)) && vR[1].some(e => /« z » absente/.test(e))
     && vR[1].some(e => /pas les deux/.test(e)) && vR[1].some(e => /moyenne/.test(e)) && vR[2].some(e => /« max » doit être plus grand/.test(e))
     && vR[3].some(e => /Axes du radar/.test(e)) && vR[4].length === 0 && vR[5].length === 0
-    && vR[6].some(e => /12 axes au plus.*11 au plus avec « Autres »/.test(e)) && vR[7].some(e => /12 axes au plus.*de 12 au plus/.test(e))
-    && vR[8].length === 0 && vR[9].length === 0,
-    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes, plus de 12 axes (top + « Autres ») → erreurs ; '
+    && vR[6].some(e => /12 axes au plus.*11 au plus, « Autres » compris/.test(e)) && vR[7].some(e => /12 axes au plus.*11 au plus, « Autres » compris/.test(e))
+    && vR[8].length === 0 && vR[9].some(e => /12 axes au plus.*« Autres » compris \(ou autres: false\)/.test(e))
+    && vR[10].length === 0 && vR[11].some(e => /12 axes au plus.*de 12 au plus/.test(e)),
+    'validation JSON radar : moins de 3 colonnes, doublon, colonne absente, colonnes + dimension, mesure inconnue, bornes, sans axes, plus de 12 axes '
+      + '(top + « Autres », ajouté par défaut : top 12 sans autres: false refusé) → erreurs ; '
       + 'tuiles correctes (colonnes en moyenne sans champ ; dimension + série) acceptées → ' + JSON.stringify(vR));
   // Carte à points (jeu D) : « Nom de la taille » prérempli depuis libelleTaille, modifié → JSON et note sous la carte
   const kM = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Population en 2025'));
@@ -377,6 +381,46 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     && vCR[5].some(e => /État 2 : son nom/.test(e)) && vCR[5].some(e => /« stock »/.test(e)) && vCR[6].some(e => /pas les deux/.test(e)) && vCR[7].length === 0,
     'validation JSON compte de résultat : colonnes, références aux lignes au-dessus, une clé par ligne, ratio à 2 termes, booléens, comparer, '
       + 'scénario, états (nom, stock), lignes et états ensemble → erreurs ; tuiles correctes (un état, deux onglets) acceptées → ' + JSON.stringify(vCR));
+
+  // Graphe de connaissances (jeu H) : modifié sans changement → tuile identique (couleurs gardées) ; ajouté : colonnes devinées d'après
+  // leur nom, cible obligatoire, source ≠ cible, mesure compte ou somme ; dessiné ; validation JSON
+  await choisirJeu(p, 'H');
+  const kG = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.type === 'graphe'));
+  const avantG = await p.evaluate(k => JSON.stringify(window.Demo.courant().tuiles[k]), kG);
+  await tuile(p, kG, 'modifier'); await p.click('#tDonnees');
+  const g0 = await p.evaluate(() => ['fType', 'fDim', 'fGCible', 'fGRelation', 'fGTypeS', 'fGTypeC'].map(i => document.getElementById(i).value)
+    .concat(document.getElementById('lblDim').textContent, document.getElementById('fGCible').closest('label').hidden));
+  await p.click('#fValider'); await p.waitForTimeout(400);
+  const apresG = await p.evaluate(k => JSON.stringify(window.Demo.courant().tuiles[k]), kG);
+  await p.click('#btnAjout'); await p.click('#mAjoutTuile'); await p.click('#tDonnees'); await p.selectOption('#fType', 'graphe');
+  const g1 = await p.evaluate(() => ['fGCible', 'fGRelation', 'fGTypeS', 'fGTypeC'].map(i => document.getElementById(i).value).join());
+  await p.selectOption('#fDim', 'cible'); await p.click('#fValider');
+  const g2 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.selectOption('#fDim', 'source'); await p.selectOption('#fMesure', 'moyenne'); await p.selectOption('#fChamp', 'annee'); await p.click('#fValider');
+  const g3 = await p.evaluate(() => document.getElementById('dlgErreur').textContent);
+  await p.selectOption('#fMesure', 'compte'); await p.selectOption('#fGTypeC', ''); await p.click('#fValider'); await p.waitForTimeout(500);
+  const g4 = await p.evaluate(() => { const l = window.Demo.courant().tuiles, t = l[l.length - 1], c = [...document.querySelectorAll('#grille .carte')].pop();
+    return { t: JSON.stringify(t), noeuds: c.querySelectorAll('.sk-gr-noeud').length, spec: DemoSpec.erreurs(t, window.Demo.courant().colonnes) }; });
+  await p.evaluate(() => { const c = window.Demo.courant(); c.tuiles.pop(); window.Demo.choisir(c); });
+  A(g0.join('|') === 'graphe|source|cible|relation|type_source|type_cible|Source (colonne des entités de départ)|false' && apresG === avantG
+    && g1 === 'cible,relation,type_source,type_cible' && /deux colonnes différentes/.test(g2) && /nombre de lignes ou une « Somme »/.test(g3)
+    && g4.t === '{"type":"graphe","titre":"Graphe : source → cible","source":"source","cible":"cible","large":true,"relation":"relation","typeSource":"type_source"}'
+    && g4.noeuds === 45 && g4.spec.length === 0,
+    'formulaire graphe : rempli, validé sans changement → tuile identique ; ajout : colonnes devinées, source = cible et moyenne refusées, '
+      + 'type de la cible retiré, dessiné (45 nœuds) → ' + JSON.stringify([g0, g1, g2, g3, g4]) + (apresG === avantG ? '' : ' ' + apresG));
+  const vG = await p.evaluate(() => {
+    const ok = { type: 'graphe', source: 's', cible: { champ: 'c' }, relation: 'r', typeSource: 'ts', couleurs: { P: '#123456' }, maxNoeuds: 80, sauts: 2,
+      centre: 'A', etiquettes: 'toutes' };
+    const cols = ['s', 'c', 'r', 'ts'], E = t => DemoSpec.erreurs(Object.assign({}, ok, t), cols);
+    return [E({}), E({ source: undefined, cible: 'z' }), E({ cible: 's' }), E({ relation: 3, couleurs: { P: 'url(x)' }, maxNoeuds: 1, sauts: 3 }),
+      E({ etiquettes: 'oui', centre: {}, couleurs: [] }), E({ mesure: { type: 'moyenne', champ: 'c' } })];
+  });
+  A(vG[0].length === 0 && vG[1].some(e => /« source » manque/.test(e)) && vG[1].some(e => /« z » absente/.test(e)) && vG[2].some(e => /deux colonnes différentes/.test(e))
+    && vG[3].some(e => /« relation », un nom de colonne/.test(e)) && vG[3].some(e => /couleur illisible/.test(e)) && vG[3].some(e => /maxNoeuds/.test(e))
+    && vG[3].some(e => /« sauts » vaut 1 ou 2/.test(e)) && vG[4].some(e => /« etiquettes »/.test(e)) && vG[4].some(e => /« centre »/.test(e))
+    && vG[4].some(e => /couleurs \{ type: couleur \}/.test(e)) && vG[5].some(e => /incompatible avec « graphe »/.test(e)),
+    'validation JSON graphe : source et cible (colonnes, différentes), relation, couleurs des types, maxNoeuds, sauts, étiquettes, centre, '
+      + 'mesure additive → erreurs ; tuile correcte acceptée → ' + JSON.stringify(vG));
 
   await fin();
 })();

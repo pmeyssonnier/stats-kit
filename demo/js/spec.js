@@ -43,6 +43,8 @@
  *                                                                  (carte : zones colorées (cleFond) ou points (lat / lon))
  *     cadrageSans?: [clés]                                         (carte : zones ou points dessinés mais ignorés par le cadrage, ex. ['RUS'])
  *     mesureLigne?, libelleBarres?, libelleLigne?, couleurLigne?, formatLigne?   (combine : barres de « mesure » + ligne de « mesureLigne »)
+ *     source?, cible?, relation?, typeSource?, typeCible?, couleurs?, maxNoeuds?, etiquettes?, centre?, sauts?
+ *                                                                  (graphe : une ligne par relation source → cible ; voir erreursGraphe)
  *     filtre?: { champ, valeur },                                  (ne garder que ces lignes, ex. les référents)
  *     largeurLibelles?: 110 }                                      (largeur des libellés des barres, en px)
  * KPI (indicateur) : une tuile de type 'kpi' { type: 'kpi', titre, mesure (toute mesure, dont part: { valeur }, min, max),
@@ -379,6 +381,28 @@
   // lignes, stock? }]) : un poste (compte), une somme ou un ratio de lignes AU-DESSUS (nommées par leur libellé ou leur compte), ou un
   // intertitre ; options : comparer, cumul, compact.
   var MAX_LIGNES_RESULTAT = 200, MAX_ETATS = 8;
+  // Graphe de connaissances : une ligne par relation — source et cible (colonnes, obligatoires), relation, typeSource, typeCible
+  // (facultatives) : nom de colonne ou { champ } ; couleurs { type: couleur } ; maxNoeuds (2 à 500) ; etiquettes ; centre ; sauts (1 | 2) ;
+  // mesure : compte ou somme (épaisseur des flèches).
+  function erreursGraphe(t, e, cols) {
+    var ch = function (x) { return typeof x === 'string' ? x : objet(x) ? x.champ : null; };
+    [['source', 'Source'], ['cible', 'Cible'], ['relation', 'Relation'], ['typeSource', 'Type de la source'], ['typeCible', 'Type de la cible']]
+      .forEach(function (k, i) {
+        var v = t[k[0]];
+        if (v == null) { if (i < 2) e.push('Graphe : la colonne « ' + k[0] + ' » manque (' + k[0] + ': \'nom de colonne\').'); return; }
+        if (!texte(ch(v))) { e.push('Graphe : « ' + k[0] + ' », un nom de colonne ou { champ }.'); return; }
+        colonne(ch(v), k[1], e, cols);
+      });
+    if (texte(ch(t.source)) && ch(t.source) === ch(t.cible)) e.push('Graphe : la source et la cible sont deux colonnes différentes.');
+    if (t.couleurs != null) {
+      if (!objet(t.couleurs)) e.push('Graphe : couleurs { type: couleur }.');
+      else Object.keys(t.couleurs).forEach(function (k) { if (!couleur(t.couleurs[k])) e.push('Graphe : couleur illisible « ' + t.couleurs[k] + ' » (' + k + ').'); });
+    }
+    if (t.maxNoeuds != null && !(Number.isInteger(t.maxNoeuds) && t.maxNoeuds >= 2 && t.maxNoeuds <= 500)) e.push('Graphe : « maxNoeuds », un entier de 2 à 500.');
+    if (t.etiquettes != null && ['auto', 'toutes', 'aucune'].indexOf(t.etiquettes) < 0) e.push('Graphe : « etiquettes » vaut « auto », « toutes » ou « aucune ».');
+    if (t.sauts != null && t.sauts !== 1 && t.sauts !== 2) e.push('Graphe : « sauts » vaut 1 ou 2.');
+    if (t.centre != null && typeof t.centre !== 'string' && typeof t.centre !== 'number') e.push('Graphe : « centre », le nom d’un nœud.');
+  }
   function erreursResultat(t, e, cols) {
     ['compte', 'periode'].forEach(function (k) {
       if (!texte(t[k])) e.push('Compte de résultat : la colonne « ' + k + ' » manque (' + k + ': \'nom de colonne\').');
@@ -484,14 +508,17 @@
         if (rm != null && objet(rm)) colonne(rm.distinct, 'Mesure (une fois par)', e, cols);
       } else {
         erreursDimension(t.dimension, 'Axes du radar (dimension)', e, cols);
-        var rd = objet(t.dimension) ? t.dimension : {};   // axes : les « top » premières valeurs, plus « Autres » s'il y a lieu
-        if (typeof rd.top === 'number' && rd.top + (rd.autres ? 1 : 0) > 12) e.push('Radar : 12 axes au plus — « top » ' + (rd.autres
-          ? 'de 11 au plus avec « Autres »' : 'de 12 au plus') + '.');
+        // axes : les « top » premières valeurs, plus « Autres » (ajouté par défaut par la bibliothèque, sauf autres: false)
+        var rd = objet(t.dimension) ? t.dimension : {}, avecAutres = rd.autres !== false;
+        if (typeof rd.top === 'number' && rd.top + (avecAutres ? 1 : 0) > 12) e.push('Radar : 12 axes au plus — « top » ' + (avecAutres
+          ? 'de 11 au plus, « Autres » compris (ou autres: false)' : 'de 12 au plus') + '.');
       }
       ['min', 'max'].forEach(function (k) { if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]))) e.push('Radar : « ' + k + ' », un nombre.'); });
       if (typeof t.max === 'number' && t.max <= (typeof t.min === 'number' ? t.min : 0)) e.push('Radar : « max » doit être plus grand que « min » (0 par défaut).');
     } else if (t.type === 'resultat') {
       erreursResultat(t, e, cols);
+    } else if (t.type === 'graphe') {
+      erreursGraphe(t, e, cols);
     } else if (t.type === 'bulles') {   // bulles : x, y + taille (une bulle par ligne) ou regrouper + dimension (une par catégorie)
       ['x', 'y'].forEach(function (a) {
         if (!objet(t[a]) || !texte(t[a].champ)) e.push('Bulles : la colonne de l’axe ' + a + ' manque (' + a + ': { champ }).');

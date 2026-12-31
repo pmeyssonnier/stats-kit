@@ -216,10 +216,10 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
 // ── Registre des types (StatsKit.types) ──
 {
   const T = SK.types, noms = Object.keys(T),
-    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format', 'matrice', 'radar', 'resultat'];
+    CHAMPS = ['serie', 'mesure', 'top', 'orientation', 'detail', 'xy', 'taille', 'etiquette', 'ligne', 'dates', 'carte', 'kpi', 'jauge', 'table', 'format', 'matrice', 'radar', 'resultat', 'graphe'];
   const FAMILLES = ['categories', 'axes', 'points', 'flux', 'grille', 'carte', 'temps', 'chiffres', 'tableau'];
-  A(noms.length === 24 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,matrice,radar,bulles,heatmap,carte,gantt,kpi,jauge,table,croise,resultat',
-    'registre : les 24 types, dans l’ordre de présentation → ' + noms.join());
+  A(noms.length === 25 && noms.join() === 'barres,barres-empilees,barres-empilees100,barres100,histogramme,donut,treemap,pyramide,sankey,lignes,aires,combine,nuage,matrice,radar,bulles,heatmap,carte,gantt,kpi,jauge,table,croise,resultat,graphe',
+    'registre : les 25 types, dans l’ordre de présentation → ' + noms.join());
   A(noms.every(k => typeof T[k].libelle === 'string' && T[k].libelle && FAMILLES.includes(T[k].famille) && Array.isArray(T[k].champs)
     && T[k].champs.every(c => CHAMPS.includes(c))),
     'registre : chaque type a un libellé, une famille connue et des champs du vocabulaire');

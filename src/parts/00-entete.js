@@ -107,6 +107,9 @@
  *                lignes: [{ compte } | { libelle, somme: [lignes au-dessus], total? } | { libelle, ratio: [a, b] } | { titre }] (cout,
  *                inverse, note) ou etats: [{ nom, lignes, stock? }] ; comparer ('budget' | 'precedent'), cumul, compact ; sélecteurs
  *                dans la tuile (onglet, année, mois, mois seul / cumul, budget / N-1), cascade du réel, écarts en barres et en %
+ *   graphe     : une ligne = une relation ; source, cible, relation, typeSource, typeCible (colonnes), couleurs { type: couleur },
+ *                maxNoeuds (150), etiquettes ('auto' | 'toutes' | 'aucune'), centre, sauts (1 | 2) ; disposition par forces,
+ *                clic sur un nœud : voisins en avant ; « Centrer sur » (voisinage) dans la tuile ; mesure : compte ou somme
  *   legende: false (barres empilées), indice (pyramide : texte ajouté sous les chiffres de la tranche dans l'infobulle de la ligne), libelles: 'classique' et
  *   infobulleRubans: false (Sankey),
  *   adaptatif: false (treemap / Sankey aux proportions fixes), ratio, hauteur,
