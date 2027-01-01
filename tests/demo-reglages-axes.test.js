@@ -196,5 +196,64 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
       + 'incomplète, style ou axe inconnus, pas une liste, annotation sans texte ou sans clé, type sans axes, barres horizontales, '
       + 'nuage sans x / y → erreurs → ' + JSON.stringify(vR));
 
+
+  // ── Mise en forme conditionnelle des tableaux : formulaire, réglages gardés, validation ──
+  await choisirJeu(p, 'D');
+  const kMef = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Sous-continents en 2025 : repères'));
+  const avMef = await lire(kMef);
+  await tuile(p, kMef, 'modifier'); await p.click('#tApparence');
+  const formMef = await p.evaluate(() => ['fMefStyle', 'fMefSens', 'fMefSi', 'fMefVal'].map(id => [document.getElementById(id).value, document.getElementById(id).closest('label').hidden]));
+  await sauvegarder();
+  const rendu = await p.evaluate(k => { const c = document.querySelector('#grille .carte[data-k="' + k + '"]');
+    return [c.querySelectorAll('.sk-mef-barre').length, c.querySelectorAll('.sk-mef-ic').length, c.querySelectorAll('.sk-mef-note').length,
+      c.querySelectorAll('td.sk-mef-gras').length > 0, c.querySelectorAll('td.sk-mef[style*="color-mix"]').length]; }, kMef);
+  A(kMef >= 0 && JSON.stringify(await lire(kMef)) === JSON.stringify(avMef) && JSON.stringify(formMef) === '[["barres",false],["",true],["",false],["",true]]'
+    && rendu[0] === rendu[1] && rendu[0] === rendu[4] && rendu[0] >= 15 && rendu[2] === 1 && rendu[3],
+    'tuile « Sous-continents en 2025 : repères » (jeu D) : barres, icônes (légende), règles et échelle dessinées ; le formulaire montre la 1ʳᵉ colonne '
+      + '(barres), enregistrée sans retouche : JSON identique → ' + JSON.stringify([formMef, rendu]));
+  // 1ʳᵉ colonne : icônes « plus bas = mieux » + règle ; les autres colonnes gardent leur mise en forme
+  await tuile(p, kMef, 'modifier'); await p.click('#tApparence');
+  await p.selectOption('#fMefStyle', 'icones'); await p.selectOption('#fMefSens', 'baisse'); await p.selectOption('#fMefSi', '<');
+  const visMef = await p.evaluate(() => ['fMefSens', 'fMefVal', 'fMefCoul'].map(id => document.getElementById(id).closest('label').hidden));
+  await p.fill('#fMefVal', '100'); await sauvegarder();
+  const apMef = await lire(kMef);
+  A(JSON.stringify(apMef.mesures[0].miseEnForme) === '{"icones":{"sens":"baisse"},"regles":[{"si":"<","valeur":100,"couleur":"#c62828","gras":true}]}'
+    && JSON.stringify(apMef.mesures.slice(1)) === JSON.stringify(avMef.mesures.slice(1)) && !('miseEnForme' in apMef) && visMef.join() === 'false,false,false',
+    'formulaire : icônes (sens « plus bas ») et règle « < 100 » sur la 1ʳᵉ colonne ; les 3 autres colonnes intactes → ' + JSON.stringify(apMef.mesures[0]));
+  // tableau croisé : réglages du JSON que le formulaire n'affiche pas (seuils, fond de règle, 2ᵉ règle) gardés ; puis tout retiré
+  await choisirJeu(p, 'B');
+  const kCr = await modifier('croise');
+  const mefJ = { icones: { seuils: [1000, 3000] }, regles: [{ si: '<', valeur: 500, fond: '#ffcdd2' }, { si: '>', valeur: 9000, gras: true }] };
+  await definirJson(Object.assign(await lire(kCr), { miseEnForme: mefJ })); await p.click('#tApparence');
+  const formCr = [await p.inputValue('#fMefStyle'), await p.inputValue('#fMefSi'), await p.inputValue('#fMefVal')];
+  await p.fill('#fMefVal', '600'); await sauvegarder();
+  const cr = (await lire(kCr)).miseEnForme;
+  await tuile(p, kCr, 'modifier'); await p.click('#tApparence');
+  await p.selectOption('#fMefStyle', ''); await p.selectOption('#fMefSi', ''); await sauvegarder();
+  const crSans = (await lire(kCr)).miseEnForme;
+  await tuile(p, kCr, 'modifier'); await p.click('#tApparence'); await p.selectOption('#fMefSi', ''); await sauvegarder();
+  const crRien = await lire(kCr);
+  A(formCr.join() === 'icones,<,500' && JSON.stringify(cr) === '{"icones":{"seuils":[1000,3000]},"regles":[{"si":"<","valeur":600,"fond":"#ffcdd2"},{"si":">","valeur":9000,"gras":true}]}'
+    && JSON.stringify(crSans) === '{"regles":[{"si":">","valeur":9000,"gras":true}]}' && !('miseEnForme' in crRien),
+    'tableau croisé : seuils des icônes, fond de la règle et 2ᵉ règle du JSON gardés ; style et 1ʳᵉ règle retirés au formulaire : la 2ᵉ reste ; '
+      + 'puis plus rien : clé retirée → ' + JSON.stringify([formCr, cr, crSans]));
+  // validation JSON
+  const vM = await p.evaluate(() => { const c = ['g', 'v', 'h'], T = (t, x) => DemoSpec.erreurs(Object.assign({ type: 'table', titre: 'T', dimension: { champ: 'g' },
+    mesure: { type: 'somme', champ: 'v' } }, t), c, x);
+    return [T({ miseEnForme: { barres: { couleur: '#123' }, echelle: true, icones: { seuils: [1, 2], sens: 'baisse' },
+      regles: [{ si: '<', valeur: 0, couleur: 'red', gras: true }, { si: '!=', valeur: 1, fond: '#eee' }] } }),
+      T({ miseEnForme: { couleurs: true } }), T({ miseEnForme: { regles: [{ si: '~', valeur: 'a' }] } }), T({ miseEnForme: { icones: { seuils: [1], sens: 'haut' } } }),
+      T({ miseEnForme: {} }), T({ miseEnForme: { barres: { couleur: 'rouge vif' } } }),
+      T({ mesure: undefined, mesures: [{ libelle: 'A', mesure: { type: 'compte' }, miseEnForme: { regles: 'x' } }], miseEnForme: { barres: true } }),
+      DemoSpec.erreurs({ type: 'lignes', titre: 'L', dimension: { champ: 'g' }, mesure: { type: 'compte' }, miseEnForme: { barres: true } }, c),
+      DemoSpec.erreurs({ type: 'croise', titre: 'C', dimension: { champ: 'g' }, colonnes: { champ: 'h' }, mesure: { type: 'compte' }, miseEnForme: { icones: true } }, c)]; });
+  A(vM[0].length === 0 && vM[1].some(e => /couleurs inconnu/.test(e)) && vM[2].some(e => /« si »/.test(e)) && vM[2].some(e => /« valeur », un nombre/.test(e))
+    && vM[2].some(e => /au moins couleur, fond ou gras/.test(e)) && vM[3].some(e => /seuils/.test(e)) && vM[3].some(e => /« icones.sens »/.test(e))
+    && vM[4].some(e => /rien à appliquer/.test(e)) && vM[5].some(e => /barres.couleur illisible/.test(e))
+    && vM[6].some(e => /dans chaque mesure/.test(e)) && vM[6].some(e => /Mesure 1 : « miseEnForme » : « regles », une liste/.test(e))
+    && vM[7].some(e => /pour une table ou un tableau croisé/.test(e)) && vM[8].length === 0,
+    'validation JSON : mise en forme correcte acceptée (table, croisé) ; clé, opérateur, valeur, seuils, sens ou couleur invalides, règle sans effet, '
+      + 'réglage vide, au niveau de la tuile d’une table à plusieurs mesures, sur un autre type → erreurs → ' + JSON.stringify(vM));
+
   await fin();
 })().catch(err => { console.error(err); process.exit(1); });

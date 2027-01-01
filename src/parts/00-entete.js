@@ -101,6 +101,9 @@
  *                axe?: 'y'|'x'|'droite' } | { de, a, libelle?, couleur? }] → lignes de référence et zones (barres, histogramme,
  *                lignes, aires, combine, nuage) ; annotations: [{ cle, texte, couleur? }] (trait sur une catégorie de l'axe x)
  *                ou [{ x, y, texte }] (nuage : point entouré)
+ *   miseEnForme : { barres?, echelle?, icones?: true | { seuils: [bas, haut], sens?: 'baisse' }, regles?: [{ si, valeur, couleur?,
+ *                fond?, gras? }] } → mise en forme conditionnelle d'une colonne de table (mesures[i].miseEnForme, ou la tuile si
+ *                une seule mesure) ou des cases d'un tableau croisé ; jamais sur les totaux
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque

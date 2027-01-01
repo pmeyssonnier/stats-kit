@@ -637,6 +637,17 @@
           eleve: { libelle: 'Revenu élevé', couleur: '#2e7d32' } } },
         mesure: { type: 'moyenne', champ: 'internet_pct', unite: '%' }, min: 50, max: 100, decimales: 0,
         detail: { type: 'barres', titre: 'par pays', dimension: { champ: 'pays' }, mesure: { type: 'moyenne', champ: 'internet_pct' } } },
+      // mise en forme conditionnelle : une par colonne (barres de données, icônes, règles, échelle de couleur)
+      { type: 'table', titre: 'Sous-continents en 2025 : repères', filtre: EN_2025, large: true,
+        sousTitre: 'Espérance de vie : ▲ dès 78 ans, ▼ sous 70 ; internet sous 80 % en rouge, dès 95 % sur fond vert ; CO₂ : plus foncé = plus émis',
+        dimension: { champ: 'sous_continent', nom: 'Sous-continent' },
+        mesures: [{ libelle: 'Population', mesure: { type: 'somme', champ: 'population_m' }, decimales: 0, suffixe: ' M', miseEnForme: { barres: true } },
+          { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans',
+            miseEnForme: { icones: { seuils: [70, 78] } } },
+          { libelle: 'Accès à internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %',
+            miseEnForme: { regles: [{ si: '<', valeur: 80, couleur: 'var(--sk-negatif)', gras: true }, { si: '>=', valeur: 95, fond: '#dcedc8' }] } },
+          { libelle: 'CO₂ par habitant', mesure: { type: 'moyenne', champ: 'co2_hab' }, decimales: 1, suffixe: ' t', miseEnForme: { echelle: { couleur: '#6d4c41' } } }],
+        detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
     ],
   };
   // Carte des zones (reliée au fond par le code ISO3) : chaque code affiché par le nom du pays. L'autre carte du jeu (points,

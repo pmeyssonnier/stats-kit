@@ -10,11 +10,69 @@
   // (avec ses decimales, suffixe, format et libelleMesure).
   function colonnesMesures(cf, C) {
     var l = Array.isArray(cf.mesures) && cf.mesures.length ? cf.mesures
-      : [{ libelle: cf.libelleMesure, mesure: cf.mesure, decimales: cf.decimales, suffixe: cf.suffixe, format: cf.format }];
+      : [{ libelle: cf.libelleMesure, mesure: cf.mesure, decimales: cf.decimales, suffixe: cf.suffixe, format: cf.format, miseEnForme: cf.miseEnForme }];
     return l.map(function (d) {
       var m = d.mesure || { type: 'compte' };
-      return { libelle: d.libelle || nomMesure(m, C), mesure: m, txt: texteMesure(Object.assign({}, d, { mesure: m }), C), couleur: d.couleur };
+      return { libelle: d.libelle || nomMesure(m, C), mesure: m, txt: texteMesure(Object.assign({}, d, { mesure: m }), C), couleur: d.couleur,
+        mef: d.miseEnForme && typeof d.miseEnForme === 'object' ? d.miseEnForme : null };
     });
+  }
+  // ── Mise en forme conditionnelle d'une colonne (cases du corps, jamais les totaux) ──
+  // miseEnForme: { barres?: true | { couleur?, couleurNegative? }, echelle?: true | { couleur?, couleurNegative? },
+  //   regles?: [{ si: '<' | '<=' | '>' | '>=' | '=' | '!=', valeur, couleur?, fond?, gras? }] (la 1ʳᵉ vraie s'applique),
+  //   icones?: true | { seuils: [bas, haut], sens?: 'hausse' | 'baisse' } }   ; vals : valeurs de la colonne (toutes les lignes)
+  // → function(v) → { cls, style, avant, apres } ; f.note : légende des icônes (texte), ou ''
+  var MEF_OPS = {
+    '<': function (a, b) { return a < b; }, '<=': function (a, b) { return a <= b; }, '>': function (a, b) { return a > b; },
+    '>=': function (a, b) { return a >= b; }, '=': function (a, b) { return a === b; }, '!=': function (a, b) { return a !== b; } };
+  function quantile(t, p) { var i = (t.length - 1) * p, a = Math.floor(i); return t[a] + (t[Math.min(a + 1, t.length - 1)] - t[a]) * (i - a); }
+  function miseEnForme(mef, vals, o, fmt, nom) {
+    var v = vals.filter(function (x) { return x != null && isFinite(x); }), rien = function () { return { cls: '', style: '', avant: '', apres: '' }; };
+    var actif = mef && (mef.barres || mef.echelle || mef.icones || (Array.isArray(mef.regles) && mef.regles.length));
+    if (!actif || !v.length) { rien.note = ''; return rien; }
+    var reg = typeof mef.barres === 'object' && mef.barres ? mef.barres : {};
+    // barres : depuis un axe (0 ; à gauche si tout est positif), longueur ∝ |valeur| / étendue
+    var bMin = Math.min(0, minListe(v)), bMax = Math.max(0, maxListe(v)), et = (bMax - bMin) || 1, axe = -bMin / et * 100;
+    // barres : couleur d'accent par défaut (lisible en thème clair ET sombre, derrière un chiffre)
+    var bCoul = reg.couleur || o.couleur || 'var(--sk-accent)', bNeg = reg.couleurNegative || o.couleurNegative || 'var(--sk-negatif)';
+    var ech = mef.echelle ? echelleCouleur(v, Object.assign({}, o, typeof mef.echelle === 'object' ? { couleur: mef.echelle.couleur || o.couleur,
+      couleurNegative: mef.echelle.couleurNegative || o.couleurNegative } : {})) : null;
+    var regles = Array.isArray(mef.regles) ? mef.regles.filter(function (r) { return r && MEF_OPS[r.si] && num(r.valeur) != null; }) : [];
+    var ic = mef.icones ? (typeof mef.icones === 'object' ? mef.icones : {}) : null, sB, sH, baisse;
+    if (ic) {
+      var s = Array.isArray(ic.seuils) ? ic.seuils.map(num) : [];
+      if (s.length === 2 && s[0] != null && s[1] != null) { sB = Math.min(s[0], s[1]); sH = Math.max(s[0], s[1]); }
+      else { var t = v.slice().sort(function (a, b) { return a - b; }); sB = quantile(t, 1 / 3); sH = quantile(t, 2 / 3); }
+      baisse = ic.sens === 'baisse';
+    }
+    var f = function (x) {
+      var r = rien(); if (x == null || !isFinite(x)) return r;
+      var st = [], cls = ['sk-mef'];
+      if (mef.barres) {
+        var g = x < 0 ? axe - (-x / et * 100) : axe, w = Math.abs(x) / et * 100;
+        r.avant = '<span class="sk-mef-barre" aria-hidden="true" style="left:' + g.toFixed(2) + '%;width:' + w.toFixed(2) + '%;background:'
+          + cssCouleur(x < 0 ? bNeg : bCoul) + '"></span>';
+      }
+      if (ech) { var e = ech(x); if (e) { st.push('background:color-mix(in srgb, ' + cssCouleur(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)');
+        if (e.fonce) cls.push('sk-fonce'); } }
+      var regle = regles.find(function (q) { return MEF_OPS[q.si](x, num(q.valeur)); });
+      if (regle) {
+        if (regle.fond) { st = st.filter(function (y) { return y.indexOf('background') !== 0; }); st.push('background:' + cssCouleur(regle.fond));
+          cls = cls.filter(function (c) { return c !== 'sk-fonce'; }); if (!regle.couleur) st.push('color:' + encreSur(cssCouleur(regle.fond))); }
+        if (regle.couleur) st.push('color:' + cssCouleur(regle.couleur));
+        if (regle.gras) cls.push('sk-mef-gras');
+      }
+      if (ic) {
+        var niv = x >= sH ? 'haut' : x >= sB ? 'moyen' : 'bas', bon = niv === 'moyen' ? null : (niv === 'haut') !== baisse;
+        r.avant += '<span class="sk-mef-ic sk-mef-' + (bon == null ? 'moyen' : bon ? 'bon' : 'mauvais') + '" aria-hidden="true">'
+          + (niv === 'haut' ? '▲' : niv === 'bas' ? '▼' : '●') + '</span>';
+        r.apres = '<span class="sk-sr sk-sr-fixe"> (' + esc(o.T('mef' + niv.charAt(0).toUpperCase() + niv.slice(1))) + ')</span>';
+      }
+      r.cls = ' ' + cls.join(' '); r.style = st.length ? ' style="' + st.join(';') + '"' : '';
+      return r;
+    };
+    f.note = ic ? o.T('mefLegende', { col: nom, haut: fmt(sH), bas: fmt(sB) }) : '';
+    return f;
   }
   var MAX_LIGNES_TABLE = 500;
   // Table : une ligne par valeur de la dimension (ou par combinaison des dimensions de `niveaux`), une colonne par mesure. Chaque
@@ -73,6 +131,16 @@
       + d.mesures.map(function (m, j) { return enteteTri(m.libelle, nd + j, tri, o, true); }).join('') + '</tr></thead>';
     var nombre = function (v, j) { var m = d.mesures[j]; return '<td class="sk-num"' + (m.couleur ? ' style="color:' + cssCouleur(m.couleur) + '"' : '')
       + '>' + esc(m.txt(v)) + '</td>'; };
+    // mise en forme conditionnelle : sur toutes les lignes (pas seulement les affichées), jamais sur le total
+    var mefs = d.mesures.map(function (m, j) {
+      return m.mef ? miseEnForme(m.mef, d.rangs.map(function (g) { return g.valeurs[j]; }), o, m.txt, m.libelle) : null;
+    });
+    var cellule = function (v, j) {
+      if (!mefs[j]) return nombre(v, j);
+      var m = d.mesures[j], r = mefs[j](v), coul = m.couleur && r.style.indexOf('color:') < 0 ? 'color:' + cssCouleur(m.couleur) : '';
+      var style = r.style ? (coul ? r.style.replace('"', '"' + coul + ';') : r.style) : (coul ? ' style="' + coul + '"' : '');
+      return '<td class="sk-num' + r.cls + '"' + style + '>' + r.avant + '<span class="sk-mef-v">' + esc(m.txt(v)) + '</span>' + r.apres + '</td>';
+    };
     var corps = d.rangs.slice(0, max).map(function (g) {
       var cel = g.cellules.map(function (c, i) {
         // dans l'ordre des dimensions, une valeur qui répète celle de la ligne du dessus (même groupe) est estompée
@@ -82,11 +150,12 @@
       }).join('');
       prec = g;
       return '<tr' + (o.clic ? ' class="sk-clic"' + attrClicSouris(o, g) : '') + (g.info ? attrTip(g.libelle + '\n' + g.info) : '') + '>' + cel
-        + g.valeurs.map(nombre).join('') + '</tr>';
+        + g.valeurs.map(cellule).join('') + '</tr>';
     }).join('');
     var pied = o.totaux === false ? '' : '<tfoot><tr><th scope="row"' + (nd > 1 ? ' colspan="' + nd + '"' : '') + '>' + esc(o.T('totalTable')) + '</th>'
       + d.total.map(nombre).join('') + '</tr></tfoot>';
-    return zoneTable(o, o.T('ariaTable'), tete + '<tbody>' + corps + '</tbody>' + pied)
+    var notes = mefs.filter(function (f) { return f && f.note; }).map(function (f) { return '<p class="sk-note sk-mef-note">' + esc(f.note) + '</p>'; }).join('');
+    return zoneTable(o, o.T('ariaTable'), tete + '<tbody>' + corps + '</tbody>' + pied) + notes
       + (d.rangs.length > max ? '<p class="sk-note">' + esc(o.T('tableTronquee', { n: o.fmtNum(max), total: o.fmtNum(d.rangs.length) })) + '</p>' : '');
   }
   // Tableau croisé : lignes = dimension, colonnes = config.colonnes (comme la heatmap), mesure dans chaque case ; totaux de ligne,
@@ -111,14 +180,20 @@
     var L = cases.rangs, K = cases.cols, tot = o.totaux !== false;
     if (!L.length || !K.length) return htmlVide(o);
     var ech = o.chaleur ? echelleCouleur(cases.map(function (c) { return c.valeur; }), o) : null;
+    // mise en forme conditionnelle des cases (chaleur : l'échelle du tableau croisé, gardée) ; jamais sur les totaux
+    var mefC = o.miseEnForme ? miseEnForme(o.chaleur ? Object.assign({}, o.miseEnForme, { echelle: false }) : o.miseEnForme,
+      cases.filter(function (c) { return c.lignes.length; }).map(function (c) { return c.valeur; }), o, o.fmt, o.libMesure || '') : null;
     var cellule = function (it, cls) {
-      var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null;
+      var vide = !it.lignes.length, e = ech && !vide && !cls ? ech(it.valeur) : null, r = mefC && !vide && !cls ? mefC(it.valeur) : null;
       var style = e ? ' style="background:color-mix(in srgb, ' + cssCouleur(e.fill) + ' ' + Math.round(e.op * 100) + '%, transparent)"' : '';
+      if (r && r.style) style = style ? (/background/.test(r.style) ? r.style : r.style.replace('"', style.slice(8, -1) + ';')) : r.style;
       var tip = it.libelle + ' : ' + o.fmtV(it.valeur) + (it.info ? '\n' + it.info : '');
-      return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce ? ' sk-fonce' : '') + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
+      var txt = (r ? r.avant + '<span class="sk-mef-v">' : '') + esc(o.fmt(it.valeur)) + (r ? '</span>' + r.apres : '');
+      return '<td class="sk-num' + (cls ? ' ' + cls : '') + (e && e.fonce && !(r && /background/.test(r.style)) ? ' sk-fonce' : '') + (r ? r.cls : '')
+        + (vide ? ' sk-case-vide' : (o.clic ? ' sk-clic' : ''))
         + '"' + style
         + (vide ? '' : attrClicSouris(o, it) + attrTip(tip)) + '>'
-        + (vide ? '' : o.clic ? '<span class="sk-table-cle"' + attrClic(o, it) + '>' + esc(o.fmt(it.valeur)) + '</span>' : esc(o.fmt(it.valeur))) + '</td>';
+        + (vide ? '' : o.clic ? '<span class="sk-table-cle"' + attrClic(o, it) + '>' + txt + '</span>' : txt) + '</td>';
     };
     var T = esc(o.T('totalTable'));
     var tete = '<thead><tr><th scope="col" class="sk-coin">' + esc([o.libDim, o.libCol].filter(Boolean).join(' × ')) + '</th>'
@@ -130,7 +205,8 @@
     }).join('');
     var pied = tot ? '<tfoot><tr><th scope="row">' + T + '</th>' + cases.totK.map(function (c) { return cellule(c, 'sk-total'); }).join('')
       + cellule(cases.total, 'sk-total') + '</tr></tfoot>' : '';
-    return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '');
+    return zoneTable(o, o.T('ariaCroise'), tete + '<tbody>' + corps + '</tbody>' + pied) + (ech ? htmlEchelle(ech, o) : '')
+      + (mefC && mefC.note ? '<p class="sk-note sk-mef-note">' + esc(mefC.note) + '</p>' : '');
   }
 
   // ── Compte de résultat (type 'resultat') : écarts au budget ou à l'année précédente, en tableau et en cascade ──────────────────

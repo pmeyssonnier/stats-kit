@@ -90,6 +90,10 @@
         $('fRefValeur').closest('label').hidden = $('fRefType').value !== 'valeur'; $('fRefLib').closest('label').hidden = !$('fRefType').value;
       }
       if ((type === 'barres' || type === 'barres-empilees') && $('fOrient').value !== 'verticale') $('fAnnot').closest('label').hidden = true;
+      if (champs.indexOf('miseEnForme') >= 0) {   // sens : avec les icônes ; seuil et couleur : dès qu'une règle est choisie
+        $('fMefSens').closest('label').hidden = $('fMefStyle').value !== 'icones';
+        $('fMefVal').closest('label').hidden = $('fMefCoul').closest('label').hidden = !$('fMefSi').value;
+      }
       if (type === 'bulles' && !parLigne) $('fEtiq').closest('label').hidden = true;   // une bulle par catégorie : son nom est la catégorie
       $('lblEtiq').textContent = type === 'gantt' ? 'Nom de chaque barre' : 'Nom de chaque point';
       $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
@@ -228,6 +232,23 @@
           $('fRefType').value = !f ? '' : typeof f.valeur === 'number' ? 'valeur' : f.valeur;
           $('fRefValeur').value = f && typeof f.valeur === 'number' ? f.valeur : ''; $('fRefLib').value = f && f.libelle || '';
         } },
+      // Mise en forme conditionnelle (table : 1ʳᵉ colonne de mesure ; croisé : les cases) : un style et une règle « valeur < seuil → couleur,
+      // gras ». Le reste (seuils des icônes, fonds, autres règles) reste dans le JSON (fusionMef).
+      { id: 'fMefStyle', cle: 'miseEnForme', groupe: 'communs',
+        vide: function () { ['fMefStyle', 'fMefSens', 'fMefSi', 'fMefVal'].forEach(function (id) { $(id).value = ''; }); $('fMefCoul').value = MEF_COUL; },
+        lire: function (t, type) {
+          if (!litChamp(type, 'miseEnForme')) return;
+          var st = $('fMefStyle').value, si = $('fMefSi').value, v = String($('fMefVal').value).trim().replace(',', '.'), f = {};
+          if (st) f.style = st;
+          if (st === 'icones' && $('fMefSens').value) f.sens = 'baisse';
+          if (si && v !== '' && isFinite(Number(v))) f.regle = { si: si, valeur: Number(v), couleur: $('fMefCoul').value, gras: true };
+          if (f.style || f.regle) t.miseEnForme = versMef(f);
+        },
+        ecrire: function (t) {
+          var m = mefDe(t) || {}, r = regleSimple((m.regles || [])[0]), st = ['barres', 'echelle', 'icones'].find(function (k) { return m[k]; });
+          $('fMefStyle').value = st || ''; $('fMefSens').value = m.icones && m.icones.sens === 'baisse' ? 'baisse' : '';
+          $('fMefSi').value = r ? r.si : ''; $('fMefVal').value = r ? r.valeur : ''; $('fMefCoul').value = r && /^#[0-9a-f]{6}$/i.test(r.couleur || '') ? r.couleur : MEF_COUL;
+        } },
       { id: 'fAnnot', cle: 'annotations', groupe: 'communs', vide: '',
         lire: function (t, type) {
           if (!litChamp(type, 'annotations')) return;
@@ -305,6 +326,38 @@
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
     function litChamp(type, c) { return ((typeInfo(type) || {}).champs || []).indexOf(c) >= 0; }
+    // Mise en forme : celle de la tuile, ou de la 1ʳᵉ colonne d'une table à plusieurs mesures
+    var MEF_COUL = '#c62828', MEF_OPS = ['<', '<=', '>', '>=', '='];
+    function mefDe(t) { return t.miseEnForme || (Array.isArray(t.mesures) && t.mesures[0] && t.mesures[0].miseEnForme) || null; }
+    function regleSimple(r) { return r && MEF_OPS.indexOf(r.si) >= 0 && typeof r.valeur === 'number' ? r : null; }
+    function versMef(f) {   // { style, sens, regle } du formulaire → miseEnForme
+      var m = {};
+      if (f.style) m[f.style] = f.style === 'icones' && f.sens ? { sens: f.sens } : true;
+      if (f.regle) m.regles = [f.regle];
+      return m;
+    }
+    // Fusion : le style et la 1ʳᵉ règle viennent du formulaire ; les réglages qu'il n'affiche pas (seuils et couleurs d'un style
+    // gardé, fond d'une règle, règles suivantes) sont gardés.
+    function fusionMef(o, f) {
+      o = o || {};
+      var r = Object.assign({}, o);
+      ['barres', 'echelle', 'icones'].forEach(function (k) { delete r[k]; });
+      ['barres', 'echelle', 'icones'].forEach(function (k) {
+        if (!f || !f[k]) return;
+        var base = typeof o[k] === 'object' && o[k] ? Object.assign({}, o[k]) : {};
+        if (k === 'icones') { if (f.icones.sens) base.sens = f.icones.sens; else delete base.sens; }
+        r[k] = Object.keys(base).length ? base : true;
+      });
+      var oR = Array.isArray(o.regles) ? o.regles : [], base = regleSimple(oR[0]), reste = base ? oR.slice(1) : oR, fr = f && f.regles && f.regles[0];
+      if (fr) {
+        fr = Object.assign({}, base || {}, fr);
+        if (base && !base.couleur && base.fond && fr.couleur === MEF_COUL) delete fr.couleur;   // règle « fond » : couleur non choisie
+        if (base && base.gras == null) delete fr.gras;
+      }
+      var regles = (fr ? [fr] : []).concat(reste);
+      if (regles.length) r.regles = regles; else delete r.regles;
+      return ['barres', 'echelle', 'icones', 'regles'].some(function (k) { return r[k]; }) ? r : null;
+    }
     // référence que le formulaire sait écrire : moyenne, médiane ou valeur fixe, sur l'axe des y
     function refSimple(f) {
       return f && typeof f === 'object' && (f.axe || 'y') === 'y' && f.de == null && (typeof f.valeur === 'number' || f.valeur === 'moyenne' || f.valeur === 'mediane')
@@ -450,6 +503,7 @@
       var uni = $('fUnite').value.trim();
       if (uni && !$('fUnite').closest('label').hidden) { t.mesure = t.mesure || { type: 'compte' }; t.mesure.unite = uni; }
       if (F.apres) { pb = F.apres(t, v); if (pb) return refus(pb); }   // titre de la jauge, mesures de la table
+      if (t.miseEnForme && Array.isArray(t.mesures) && t.mesures.length) { t.mesures[0].miseEnForme = t.miseEnForme; delete t.miseEnForme; }
       if (det) {
         // Mesure du détail : « Celle de la tuile » (défaut, elle la suit) ou une autre (ex. tuile en somme, détail en moyenne)
         var dm = $('fDetMesure').value, dc = $('fDetChamp').value, mDet = t.mesure;
@@ -471,6 +525,7 @@
     // couleurNegative, unite, « une fois par »…) et on n'y remplace que ce que le formulaire règle (type, titre, colonnes, mesure).
     function copie(o) { return JSON.parse(JSON.stringify(o)); }
     function fusionner(orig, t) {
+      var fMef = mefDe(t);   // lue avant que la 1ʳᵉ mesure d'une table reprenne ses réglages d'origine (plus bas)
       var r = copie(orig), meme = function (a, b) { return a && b && a.champ === b.champ; };
       if (t.axes) r.axes = t.axes; else delete r.axes;   // tous les réglages vidés : plus de clé « axes » (pas de « axes: {} »)
       formes.CLES_COLONNES.forEach(function (a) { if (t[a]) r[a] = meme(orig[a], t[a]) ? orig[a] : t[a]; else delete r[a]; });
@@ -576,6 +631,12 @@
         }
         r.mesures = t.mesures; delete r.mesure;
       } else delete r.mesures;
+      // mise en forme : sur la tuile, ou sur la 1ʳᵉ colonne d'une table à plusieurs mesures
+      if (litChamp(t.type, 'miseEnForme')) {
+        var mef = fusionMef(mefDe(orig), fMef);
+        delete r.miseEnForme; if (r.mesures) { r.mesures[0] = Object.assign({}, r.mesures[0]); delete r.mesures[0].miseEnForme; }
+        if (mef) { if (r.mesures) r.mesures[0].miseEnForme = mef; else r.miseEnForme = mef; }
+      } else delete r.miseEnForme;
       if (t.large) r.large = true; else delete r.large;
       return r;
     }
@@ -874,6 +935,7 @@
     $('fType').addEventListener('change', selonType);
     $('fOrient').addEventListener('change', selonType);
     $('fRefType').addEventListener('change', selonType);
+    $('fMefStyle').addEventListener('change', selonType); $('fMefSi').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
     $('fRAxes').addEventListener('change', selonType);
     // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils

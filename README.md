@@ -444,6 +444,36 @@ StatsKit.bloc('indemnite', lignes, { type: 'jauge', titre: 'Indemnité nette', m
   l'échelle) ; `pourcent: true` ou un texte : « 83 % » (+ texte) sous la valeur et dans l'infobulle ; `cible` ; `decimales`, `suffixe`,
   `format` comme un KPI ; infobulle et détail au clic. `max` ≤ `min` : message à la place de la jauge.
 
+### Mise en forme conditionnelle
+
+Une table (par colonne de mesure) ou un tableau croisé (ses cases) peut recevoir `miseEnForme` : **barres de données** derrière
+le chiffre, **échelle de couleur**, **règles** (couleur, fond, gras selon un seuil) et **icônes** ▲ ● ▼. Les totaux ne sont jamais
+mis en forme ; les réglages se combinent (barres + règle, icônes + règle…).
+
+```js
+StatsKit.bloc('regions', lignes, { type: 'table', dimension: { champ: 'sous_continent' }, mesures: [
+  { libelle: 'Population', mesure: { type: 'somme', champ: 'population_m' }, suffixe: ' M', miseEnForme: { barres: true } },
+  { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' },
+    miseEnForme: { icones: { seuils: [70, 78] } } },                       // ▼ sous 70, ● de 70 à 78, ▲ dès 78
+  { libelle: 'Internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, suffixe: ' %',
+    miseEnForme: { regles: [{ si: '<', valeur: 80, couleur: 'var(--sk-negatif)', gras: true }, { si: '>=', valeur: 95, fond: '#dcedc8' }] } },
+  { libelle: 'CO₂ / hab.', mesure: { type: 'moyenne', champ: 'co2_hab' }, miseEnForme: { echelle: { couleur: '#6d4c41' } } }] });
+// Tableau croisé : miseEnForme au niveau de la tuile, appliquée à toutes les cases
+StatsKit.bloc('croise', lignes, { type: 'croise', dimension: { champ: 'region' }, colonnes: { champ: 'canal' },
+  mesure: { type: 'somme', champ: 'marge' }, miseEnForme: { icones: true, regles: [{ si: '<', valeur: 0, couleur: '#c62828' }] } });
+```
+
+- **`barres: true`** (ou `{ couleur, couleurNegative }`) : longueur proportionnelle à la valeur, depuis un axe (à gauche si tout
+  est positif ; valeurs négatives vers la gauche, en `couleurNegative`). Couleur par défaut : l'accent du thème (`--sk-accent`).
+- **`echelle: true`** (ou `{ couleur, couleurNegative }`) : fond de plus en plus intense, comme la heatmap (du minimum au maximum,
+  divergente autour de 0 avec des négatifs ; texte clair sur les cases foncées). Sur un croisé `chaleur: true`, l'échelle du croisé reste.
+- **`regles: [{ si, valeur, couleur?, fond?, gras? }]`** : `si` vaut `<`, `<=`, `>`, `>=`, `=` ou `!=` ; la **première** règle vraie
+  s'applique. Un `fond` sans `couleur` choisit un texte lisible ; il remplace l'échelle dans sa case.
+- **`icones: true`** (ou `{ seuils: [bas, haut], sens }`) : ▲ dès `haut`, ● entre les deux, ▼ sous `bas` ; sans seuils, les tiers
+  des valeurs. `sens: 'baisse'` : le plus bas est le mieux (▼ en vert, ▲ en rouge). Forme **et** couleur, texte « (élevé) »,
+  « (moyen) », « (faible) » pour les lecteurs d'écran et légende des seuils sous le tableau.
+- Calculée sur **toutes** les lignes de la table (pas seulement celles affichées), et recalculée à chaque filtre.
+
 ## Compte de résultat
 
 Type `'resultat'` : un état financier (compte de résultat, flux de trésorerie, bilan…) en tableau, avec le réel en **cascade**,
@@ -633,9 +663,9 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `kpiVs`, `kpiVsRef`, `kpiReference`, `kpiReference1`,
 `kpiPoints`, `kpiFavorable`, `kpiDefavorable`, `kpiObjectif`, `kpiAtteint`, `refMoyenne`, `refMediane`, `refMin`, `refMax`, `refTip`,
-`refZone`, `refZoneNom`, `annotationTip`, `ariaJauge`, `cible`, `jaugeBornes`,
+`refZone`, `refZoneNom`, `annotationTip`, `mefHaut`, `mefMoyen`, `mefBas`, `mefLegende`, `ariaJauge`, `cible`, `jaugeBornes`,
 `typeInconnu`.
-`{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}` y sont remplacés.
+`{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}`, `{col}`, `{haut}`, `{bas}` y sont remplacés.
 
 ## Styles
 
@@ -825,12 +855,12 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang, KPI : variation et objectif (période précédente, valeur fixe, lignes de référence, sens, affichage, plafond, un chiffre par valeur, plusieurs mesures), lignes de référence et annotations (calculs, zone, couleur, axes, barres horizontales, nuage) |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang, KPI : variation et objectif (période précédente, valeur fixe, lignes de référence, sens, affichage, plafond, un chiffre par valeur, plusieurs mesures), lignes de référence et annotations (calculs, zone, couleur, axes, barres horizontales, nuage), mise en forme conditionnelle des tableaux (barres de données, règles, icônes et seuils, échelle, croisé avec chaleur, totaux intacts) |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
 | `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation), compte de résultat (tuile gardée, ajout, validation), graphe (tuile gardée, colonnes devinées, refus, validation), KPI : variation et objectif (formulaire, réglages gardés, validation) |
-| `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé, lignes de référence et annotations (formulaire, réglages gardés, validation) |
+| `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé, lignes de référence et annotations (formulaire, réglages gardés, validation), mise en forme conditionnelle (tuile d’exemple, 1ʳᵉ colonne d’une table, réglages du JSON gardés, validation) |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à H : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à H), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
