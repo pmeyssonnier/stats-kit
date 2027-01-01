@@ -66,6 +66,17 @@
     if (mode === 'empilees' && empilementNegatif(items, o.series)) return htmlDivergentes(items, o, o.series);
     var tot = sommeItems(items), max = maxListe(items.map(function (i) { return i.valeur || 0; })) || 1;
     var borne = mode === 'cent' ? borneCent(o, tot ? max / tot * 100 : 0) : 100, ech = 100 / borne;
+    // lignes de référence (barres simples ou empilées) : l'échelle s'étend jusqu'à elles ; un trait vertical par piste
+    var refs = mode === 'simple' || mode === 'empilees' ? resoudreRefs(o, 'y', items.map(function (i) { return i.valeur; }))
+      .filter(function (f) { return (f.v != null ? f.v : f.a) >= 0; }) : [];
+    if (refs.length) max = Math.max(max, maxListe(bornesRefs(refs)));
+    var traitsRef = refs.map(function (f) {
+      var pos = function (v) { return (Math.max(0, v) / max * 100).toFixed(2) + '%'; };
+      return f.v != null ? '<span class="sk-ref-trait" style="left:' + pos(f.v) + (f.couleur ? ';border-color:' + cssCouleur(f.couleur) : '')
+        + (f.style === 'plein' ? ';border-left-style:solid' : f.style === 'pointilles' ? ';border-left-style:dotted' : '') + '"></span>'
+        : '<span class="sk-ref-bande" style="left:' + pos(f.de) + ';width:' + ((Math.max(0, f.a) - Math.max(0, f.de)) / max * 100).toFixed(2) + '%'
+          + (f.couleur ? ';background:' + cssCouleur(f.couleur) : '') + '"></span>';
+    }).join('');
     var rows = items.map(function (it, k) {
       var segs, val, tip = texteTip(it, tot, o);
       if (mode === 'empilees100') {
@@ -99,9 +110,17 @@
         val = o.fmt(it.valeur);   // null → « — »
       }
       return '<div class="sk-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
-        + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste">' + segs + '</div>'
+        + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste' + (refs.length ? ' sk-piste-ref' : '') + '">' + segs + traitsRef + '</div>'
         + '<div class="sk-val">' + esc(val) + '</div></div>';
     }).join('');
+    // libellés des références au-dessus des pistes (texte lu une fois par les lecteurs d'écran)
+    // (une rangée par libellé : ils ne se chevauchent jamais)
+    if (refs.length) rows = '<div class="sk-ligne sk-ref-entete"><div class="sk-lbl"></div><div class="sk-ref-libs" style="height:' + (refs.length * 1.35).toFixed(2)
+      + 'em">' + refs.map(function (f, k) {
+        var v = f.v != null ? f.v : f.de, p = Math.max(0, v) / max * 100;
+        return '<span class="sk-ref-lib" style="top:' + (k * 1.35).toFixed(2) + 'em;' + (p > 60 ? 'right:' + (100 - p).toFixed(2) : 'left:' + p.toFixed(2))
+          + '%' + (f.couleur ? ';color:' + cssCouleur(f.couleur) : '') + '"' + attrTip(f.tip) + '>' + esc(f.lib) + '</span>';
+      }).join('') + '</div><div class="sk-val"></div></div>' + rows;
     if (mode === 'cent' && o.echelleBarres === 'max-arrondi') rows += '<div class="sk-axe-barres" aria-hidden="true"><div class="sk-lbl"></div>'
       + '<div class="sk-axe-piste"><span>0%</span><span>' + borne + '%</span></div><div class="sk-val"></div></div>';
     // Grille (sk-barres-grille, CSS) : colonne des valeurs commune, à la largeur de la plus longue → toutes les pistes ont la même longueur.

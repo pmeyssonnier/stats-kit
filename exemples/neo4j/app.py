@@ -37,7 +37,8 @@ REQUETE_NOEUDS = """MATCH (n) WITH coalesce(n.name, n.nom, n.title, n.titre) AS 
 def requete_graphe(centre, sauts):
     if centre:
         # la profondeur ne peut pas être un paramètre Cypher : sauts vaut 1 ou 2 (liste blanche)
-        return f"""MATCH (c) WHERE c.name = $centre OR c.nom = $centre
+        # centre cherché avec la même règle que le nom affiché (nom) : tout nom proposé par /api/noeuds est retrouvé
+        return f"""MATCH (c) WHERE {nom('c')} = $centre
           MATCH p = (c)-[*1..{sauts}]-()
           UNWIND relationships(p) AS r
           WITH DISTINCT r, startNode(r) AS a, endNode(r) AS b

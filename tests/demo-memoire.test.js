@@ -142,17 +142,21 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
     'configuration gardée pour des propositions ignorées (sans « vues ») : nouvelle tuile d’exemple ajoutée (matrice du jeu D), « vues » et '
       + 'propositions ignorées gardées → ' + JSON.stringify([ig.mat, msgIg, ig.garde.vues && ig.garde.vues.length]));
   // Configuration MODIFIÉE gardée avant les « vues » (ni « vues » ni « ignorees ») : les tuiles d'exemple ajoutées depuis au jeu D
-  // (matrice, radar) sont ajoutées ; une tuile d'origine plus ancienne qu'elle a retirée ne revient pas
+  // (KPI « 2025 par rapport à 2024 », matrice, radar) sont ajoutées ; une tuile d'origine plus ancienne qu'elle a retirée ne revient pas
   await pp.evaluate(() => { const D = window.DemoDonnees.jeux.find(j => j.id === 'D');
-    localStorage.setItem('statskit-demo.config', JSON.stringify({ D: { tuiles: D.tuiles.filter(t => t.type !== 'matrice' && t.type !== 'radar').slice(1),
+    localStorage.setItem('statskit-demo.config', JSON.stringify({ D: { tuiles: D.tuiles.filter(t => t.type !== 'matrice' && t.type !== 'radar'
+      && t.titre !== '2025 par rapport à 2024').slice(1),
       selecteurs: D.selecteurs || [], derivees: D.derivees || [], champs: D.champs || {}, retirees: [] } })); });
   await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
   const msgAv = await pp.evaluate(() => document.getElementById('message').textContent); await pp.selectOption('#selJeu', 'D');
   const av = await pp.evaluate(() => { const D = window.DemoDonnees.jeux.find(j => j.id === 'D'), t = window.Demo.courant().tuiles;
-    return { types: t.slice(-2).map(x => x.type), n: t.length, attendu: D.tuiles.length - 1, premiere: t.some(x => x.titre === D.tuiles[0].titre),
+    return { types: t.slice(-3).map(x => x.type), kpiVar: t.at(-3).titre,
+      n: t.length, attendu: D.tuiles.length - 1, premiere: t.some(x => x.titre === D.tuiles[0].titre),
       radar: !!document.querySelector('#grille svg.sk-radar-svg') }; });
-  A(av.types.join() === 'matrice,radar' && av.n === av.attendu && !av.premiere && av.radar && /Quatre indicateurs.*Accès à internet/.test(msgAv),
-    'configuration modifiée d’avant les « vues » : matrice et radar ajoutés (message), tuile d’origine retirée absente → ' + JSON.stringify([av, msgAv]));
+  A(av.types.join() === 'kpi,matrice,radar' && av.kpiVar === '2025 par rapport à 2024' && av.n === av.attendu && !av.premiere && av.radar
+    && /2025 par rapport à 2024.*Quatre indicateurs.*Accès à internet/.test(msgAv),
+    'configuration modifiée d’avant les « vues » : KPI « 2025 par rapport à 2024 », matrice et radar ajoutés (message), '
+      + 'tuile d’origine retirée absente → ' + JSON.stringify([av, msgAv]));
   await cp.close();
 
   // ── Colonne dérivée : « annee » d'après « mois » (jeu C), dans une tuile, gardée, protégée, exportée / réimportée ──

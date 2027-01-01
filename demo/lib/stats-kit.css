@@ -160,6 +160,21 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-axe-txt { font-size: var(--sk-taille-1); fill: var(--sk-encre-3); font-variant-numeric: tabular-nums; }
 .sk-axe-droit { fill: var(--sk-encre-2); }
 .sk-axe-titre { font-size: var(--sk-taille-1); font-weight: bold; fill: var(--sk-encre-2); }
+/* Lignes de référence, zones et annotations (graphiques à axes) ; le texte reste lisible sur les barres (contour du fond) */
+.sk-ref { stroke: var(--sk-encre-2); stroke-width: 1.5; }
+.sk-ref-zone { fill: var(--sk-accent); fill-opacity: .1; }
+.sk-ref-txt, .sk-annot-txt { font-size: var(--sk-taille-1); fill: var(--sk-encre-2); paint-order: stroke; stroke: var(--sk-surface);
+  stroke-width: 3px; stroke-linejoin: round; }
+.sk-ref-txt { font-weight: 600; }
+.sk-annot { stroke: var(--sk-encre-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.sk-annot-point { fill: none; stroke: var(--sk-encre); stroke-width: 1.5; }
+/* barres horizontales : un trait par piste, libellés au-dessus */
+.sk-piste-ref { position: relative; }
+.sk-ref-trait { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 2px dashed var(--sk-encre-2); margin-left: -1px; pointer-events: none; }
+.sk-ref-bande { position: absolute; top: 0; bottom: 0; background: var(--sk-accent); opacity: .12; pointer-events: none; }
+.sk-ref-entete { margin-bottom: 2px; }
+.sk-ref-libs { position: relative; min-width: 0; }
+.sk-ref-lib { position: absolute; line-height: 1.35; white-space: nowrap; font-size: var(--sk-taille-1); font-weight: 600; color: var(--sk-encre-2); }
 .sk-grille { stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-axe-zero { stroke: var(--sk-encre-3); stroke-width: 1.5; }
 .sk-bande { fill: transparent; }

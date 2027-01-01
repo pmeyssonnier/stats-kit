@@ -1127,5 +1127,56 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + 'mesure, période courante choisie), sans période précédente : pas de variation, sans comparer : rien ; StatsKit.indicateurs aussi → '
       + JSON.stringify([kv.dim, kv.multi, kv.sansRef, kv.indic]));
 
+  // ── Lignes de référence et annotations (bibliothèque) ──
+  const rf = await p.evaluate(() => {
+    const L = ['2024-01', '2024-02', '2024-03', '2024-04'].flatMap((m, i) => [{ m, v: 10 + i * 10, w: i, g: 'A', x: i, y: i * 2 }, { m, v: 5, w: 1, g: 'B', x: i + 1, y: i }]);
+    const hote = document.createElement('div'); hote.style.width = '600px'; document.body.appendChild(hote);
+    const mk = cfg => { const d = document.createElement('div'); hote.appendChild(d); StatsKit.bloc(d, L, cfg); return d; };
+    const tx = (d, s) => [...d.querySelectorAll(s)].map(e => e.textContent), r = {};
+    const base = { dimension: { champ: 'm' }, mesure: { type: 'somme', champ: 'v' } };
+    // lignes : sommes 15, 25, 35, 45 → moyenne 30, médiane 30, min 15, max 45 ; objectif 100 : l'échelle s'étend jusqu'à lui
+    let d = mk(Object.assign({ type: 'lignes', references: [{ valeur: 'moyenne' }, { valeur: 'mediane', libelle: 'Milieu' }, { valeur: 'max' }, { valeur: 'min' },
+      { valeur: 100, libelle: 'Objectif', couleur: '#c62828', style: 'plein' }, { de: 60, a: 80, libelle: 'Zone' }, { valeur: 5, axe: 'x' }, { valeur: 'moyen' }],
+      annotations: [{ cle: '2024-02', texte: 'Promo' }, { cle: '2099-01', texte: 'Absente' }, { cle: '2024-03', texte: '' }] }, base));
+    const ligne = [...d.querySelectorAll('line.sk-ref')];
+    r.lignes = [tx(d, '.sk-ref-txt').join('|'), ligne.length, ligne[4].getAttribute('style'), ligne[4].getAttribute('stroke-dasharray'), ligne[0].getAttribute('stroke-dasharray'),
+      d.querySelectorAll('.sk-ref-zone').length, tx(d, '.sk-axe-txt').filter(t => t === '100').length, tx(d, '.sk-annot-txt').join('|'),
+      d.querySelector('.sk-annot').getAttribute('data-sk-tip'), ligne[0].getAttribute('data-sk-tip'), d.querySelector('.sk-ref-zone').getAttribute('data-sk-tip')];
+    // aires empilées : la moyenne porte sur les totaux ; colonnes en % : pas de référence ; combine : axe de droite
+    d = mk(Object.assign({ type: 'aires', series: { champ: 'g' }, references: [{ valeur: 'max' }] }, base)); r.aires = tx(d, '.sk-ref-txt').join('|');
+    d = mk(Object.assign({ type: 'barres100', orientation: 'verticale', references: [{ valeur: 1 }] }, base)); r.cent = d.querySelectorAll('.sk-ref, .sk-ref-trait').length;
+    d = mk(Object.assign({ type: 'barres', orientation: 'verticale', references: [{ valeur: 'moyenne' }], annotations: [{ cle: '2024-04', texte: 'Fin' }] }, base));
+    r.colonnes = [tx(d, '.sk-ref-txt').join('|'), tx(d, '.sk-annot-txt').join('|')];
+    d = mk(Object.assign({ type: 'combine', mesureLigne: { type: 'moyenne', champ: 'w' }, references: [{ valeur: 30, libelle: 'S' }, { valeur: 'max', axe: 'droite' }] }, base));
+    r.combine = [tx(d, '.sk-ref-txt').join('|'), [...d.querySelectorAll('.sk-ref-txt')].map(e => e.getAttribute('text-anchor')).join()];
+    // barres horizontales : un trait par piste, libellés au-dessus, une rangée par libellé ; négatives : pas de trait
+    d = mk(Object.assign({ type: 'barres', references: [{ valeur: 'moyenne' }, { valeur: 90, libelle: 'But', couleur: '#2e7d32' }, { de: 0, a: 10 }] }, base));
+    r.barres = [d.querySelectorAll('.sk-ligne:not(.sk-ref-entete) .sk-ref-trait').length, d.querySelectorAll('.sk-ref-bande').length, tx(d, '.sk-ref-lib').join('|'),
+      d.querySelector('.sk-ref-trait:nth-of-type(2)') ? 1 : 0, (d.querySelector('.sk-ligne:not(.sk-ref-entete) .sk-ref-trait').style.left),
+      d.querySelectorAll('.sk-ref-lib')[1].style.color];
+    // nuage : lignes y et x, annotation d'un point (hors échelle : ignorée)
+    d = mk({ type: 'nuage', x: { champ: 'x' }, y: { champ: 'y' }, references: [{ valeur: 'moyenne' }, { valeur: 2, axe: 'x', libelle: 'x=2' }],
+      annotations: [{ x: 3, y: 6, texte: 'Pic' }, { x: 99, y: 99, texte: 'Loin' }] });
+    r.nuage = [tx(d, '.sk-ref-txt').join('|'), d.querySelectorAll('.sk-annot-point').length, tx(d, '.sk-annot-txt').join('|'),
+      [...d.querySelectorAll('.sk-sr li')].map(l => l.textContent).filter(t => /Référence|Pic/.test(t)).length];
+    // sans references ni annotations : rien ; liste pour lecteurs d'écran (lignes sans clic : role img)
+    d = mk(Object.assign({ type: 'lignes' }, base)); r.sans = d.querySelectorAll('.sk-ref, .sk-ref-zone, .sk-annot').length;
+    hote.remove();
+    return r;
+  });
+  A(rf.lignes[0] === 'Moyenne : 30|Milieu : 30|Maximum : 45|Minimum : 15|Objectif : 100|Zone' && rf.lignes[1] === 5
+    && rf.lignes[2] === 'stroke:#c62828' && rf.lignes[3] === 'none' && rf.lignes[4] === '6 4' && rf.lignes[5] === 1 && rf.lignes[6] === 1
+    && rf.lignes[7] === 'Promo' && rf.lignes[8] === '2024-02 — Promo' && rf.lignes[9] === 'Référence — Moyenne : 30' && rf.lignes[10] === 'Zone : de 60 à 80',
+    'références : moyenne, médiane (libellé), max, min calculés sur la courbe, valeur fixe (couleur, trait plein) dans l’échelle, zone ; axe inconnu '
+      + 'et calcul inconnu ignorés ; annotation d’une catégorie (absente ou sans texte : ignorée), infobulles → ' + JSON.stringify(rf.lignes));
+  A(rf.aires === 'Maximum : 45' && rf.cent === 0 && rf.colonnes[0] === 'Moyenne : 30' && rf.colonnes[1] === 'Fin'
+    && rf.combine[0] === 'S : 30|Maximum : 2' && rf.combine[1] === 'end,start',
+    'aires empilées (sur les totaux), pas sur des barres en %, colonnes (référence et annotation), combine (axe de gauche et de droite) → '
+      + JSON.stringify([rf.aires, rf.cent, rf.colonnes, rf.combine]));
+  A(rf.barres[0] === 8 && rf.barres[1] === 4 && rf.barres[2] === 'Moyenne : 30|But : 90|0 – 10' && rf.barres[4] === '33.33%' && /46, 125, 50/.test(rf.barres[5])
+    && rf.nuage[0] === 'Moyenne : 2,3|x=2 : 2' && rf.nuage[1] === 1 && rf.nuage[2] === 'Pic' && rf.nuage[3] === 3 && rf.sans === 0,
+    'barres horizontales : un trait par piste (échelle étendue à 90), zone, libellés au-dessus ; nuage : lignes y et x, annotation d’un point '
+      + '(hors échelle ignorée), liste pour lecteurs d’écran ; sans réglage : rien → ' + JSON.stringify([rf.barres, rf.nuage, rf.sans]));
+
   await fin();
 })();

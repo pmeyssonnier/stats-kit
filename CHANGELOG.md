@@ -6,6 +6,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Lignes de référence et annotations.** `references` trace des lignes (valeur fixe, ou moyenne, médiane, minimum,
+  maximum calculés sur les valeurs tracées) et des zones (`de`, `a`), avec libellé, couleur et style (tirets, plein,
+  pointillés) ; l'échelle s'étend pour les montrer. `annotations` marque une catégorie de l'axe horizontal (trait et texte
+  étagés) ou un point d'un nuage. Barres (horizontales : un trait par barre), histogramme, lignes, aires, barres + ligne
+  (axe de droite compris), nuage (lignes verticales aussi) ; infobulles reprises par les lecteurs d'écran. Démo : champs
+  « Ligne de référence » et « Annotations » (autres réglages du JSON gardés), validation JSON, tuile « Chômage moyen :
+  repères » du jeu C.
 - **KPI : variation et objectif.** `comparer` compare le chiffre à la période précédente (`periode: 'annee'` : le chiffre porte sur
   la dernière période, la référence sur la précédente), à une valeur fixe ou à des lignes de référence : « ▲ +12,5 % vs 2024 »,
   en % (défaut), en écart, les deux, ou en points (défaut d'une part). `sens` : hausse favorable (défaut, vert), baisse favorable
@@ -57,6 +64,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   `demo-formulaire-kpi` (formulaire, validation).
 
 ### Corrigé
+- Exemple `exemples/neo4j/` : le centre est cherché avec la même règle que le nom affiché et proposé (`name`, `nom`,
+  `title`, `titre`, sinon l'identifiant interne), en Node et en Python : un nœud nommé seulement par `title` ou `titre`
+  n'est plus « introuvable ». Page : une nouvelle demande annule la précédente et seule la dernière réponse est affichée
+  (une réponse lente ne remplace plus le graphe demandé ensuite) ; graphe marqué `aria-busy` pendant le chargement.
+- Démo : la tuile d'exemple « 2025 par rapport à 2024 » (jeu D) n'apparaissait pas dans un tableau de bord gardé par une
+  version antérieure aux « vues » : elle manquait à la liste des exemples récents.
 - **Compte de résultat : détail d'une somme.** Ventes 100 et charges 60 : le tableau affichait bien 40 pour la marge, mais son
   détail additionnait les montants bruts (160). Les lignes passées au détail d'une somme gardent maintenant le traitement des
   charges : montant d'une charge (`cout`) changé de signe, somme `cout` inversée, sur des copies (données d'origine intactes).

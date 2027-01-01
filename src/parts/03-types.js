@@ -15,23 +15,25 @@
   //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
   //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
   //             période, scénario réel / budget, lignes ou états du compte de résultat), graphe (source, cible, relation, types
-  //             des nœuds ; une ligne = une relation)
+  //             des nœuds ; une ligne = une relation), references (lignes de référence, zones), annotations (repères sur
+  //             une catégorie de l'axe, ou sur un point du nuage)
+  var BARRES_REF = ['serie', 'mesure', 'top', 'orientation', 'detail', 'references', 'annotations'];
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
-    barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
-    'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES },
+    barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES_REF },
+    'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES_REF },
     'barres-empilees100': { libelle: 'Barres empilées 100 % (répartition de la série)', famille: 'categories', parts: true, champs: BARRES },
     barres100: { libelle: 'Barres en % (part du total)', famille: 'categories', parts: true, champs: BARRES },
     histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true,
-      champs: ['serie', 'mesure', 'orientation', 'detail'] },
+      champs: ['serie', 'mesure', 'orientation', 'detail', 'references'] },
     donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: SANS_SERIE },   // une part par catégorie : pas de série
     treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: SANS_SERIE },
     pyramide: { libelle: 'Pyramide (série à 2 valeurs)', famille: 'categories', parts: true, champs: PARTS_CH },
     sankey: { libelle: 'Sankey (dimension → série → détail)', famille: 'flux', large: true, champs: ['serie', 'mesure', 'detail'] },
-    lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail'] },
-    aires: { libelle: 'Aires (empilées par série)', famille: 'axes', negatif: 'sans-serie', large: true, champs: ['serie', 'mesure', 'detail'] },
-    combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne'] },
-    nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette'] },
+    lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'references', 'annotations'] },
+    aires: { libelle: 'Aires (empilées par série)', famille: 'axes', negatif: 'sans-serie', large: true, champs: ['serie', 'mesure', 'detail', 'references', 'annotations'] },
+    combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne', 'references', 'annotations'] },
+    nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette', 'references', 'annotations'] },
     matrice: { libelle: 'Matrice de nuages (paires de colonnes)', famille: 'points', large: true, champs: ['serie', 'matrice', 'etiquette'] },
     radar: { libelle: 'Radar (un profil sur 3 à 12 axes)', famille: 'categories', negatif: true,
       champs: ['serie', 'mesure', 'top', 'detail', 'radar', 'format'] },

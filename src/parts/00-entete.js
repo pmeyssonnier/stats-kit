@@ -97,6 +97,10 @@
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
  *                cumul: true → somme courante dans l'ordre de l'axe (mesure additive ; par série ; item.increment garde la valeur propre)
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
+ *   references : [{ valeur: n | 'moyenne' | 'mediane' | 'min' | 'max', libelle?, couleur?, style?: 'tirets'|'plein'|'pointilles',
+ *                axe?: 'y'|'x'|'droite' } | { de, a, libelle?, couleur? }] → lignes de référence et zones (barres, histogramme,
+ *                lignes, aires, combine, nuage) ; annotations: [{ cle, texte, couleur? }] (trait sur une catégorie de l'axe x)
+ *                ou [{ x, y, texte }] (nuage : point entouré)
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque

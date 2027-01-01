@@ -57,9 +57,12 @@
 
     const $ = id => document.getElementById(id);
     let tuiles = null;
+    // Chargements successifs : une nouvelle demande annule la précédente (AbortController) et seule la réponse de la
+    // dernière est affichée (numéro), même si une plus ancienne arrive après elle.
+    let enCours = null, numero = 0;
 
-    async function lireJson(url) {
-      const rep = await fetch(url);
+    async function lireJson(url, signal) {
+      const rep = await fetch(url, { signal });
       const corps = await rep.json().catch(() => null);
       if (!rep.ok) throw new Error((corps && (corps.erreur || corps.detail)) || 'HTTP ' + rep.status);
       return corps;
@@ -67,16 +70,24 @@
 
     async function charger() {
       const q = new URLSearchParams({ centre: $('centre').value.trim(), sauts: $('sauts').value, limite: $('limite').value });
+      if (enCours) enCours.abort();
+      const ctrl = new AbortController(), moi = ++numero;
+      enCours = ctrl;
       $('etat').textContent = 'Chargement…';
+      $('kg').setAttribute('aria-busy', 'true');
       try {
-        const lignes = await lireJson('/api/graphe?' + q);
+        const lignes = await lireJson('/api/graphe?' + q, ctrl.signal);
+        if (moi !== numero) return;                                           // une demande plus récente a été faite
         if (tuiles) tuiles.forEach(t => t.maj(lignes));                      // redessine, sans recréer les tuiles
         else tuiles = [StatsKit.bloc('kg', lignes, GRAPHE), StatsKit.bloc('parType', lignes, PAR_TYPE)];
         const n = lignes.length;
         $('etat').textContent = n ? n + (n > 1 ? ' relations' : ' relation') + (q.get('centre') ? ' autour de « ' + q.get('centre') + ' »' : '')
           : 'Aucune relation' + (q.get('centre') ? ' : « ' + q.get('centre') + ' » est introuvable ou isolé.' : '.');
       } catch (e) {
+        if (e.name === 'AbortError' || moi !== numero) return;                // annulée par une demande plus récente
         $('etat').textContent = 'Erreur : ' + e.message;
+      } finally {
+        if (moi === numero) { enCours = null; $('kg').removeAttribute('aria-busy'); }
       }
     }
 

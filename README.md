@@ -311,6 +311,36 @@ Le multiplicateur change l’affichage des valeurs. Les bornes se saisissent dan
 laisse une place vide pour chaque mois absent entre les observations. Les mois absents ne créent ni valeurs ni lignes
 de détail. Le mode « Catégories » reste le réglage par défaut.
 
+### Lignes de référence et annotations
+
+```js
+StatsKit.bloc('chomage', lignes, { type: 'lignes', titre: 'Chômage moyen', dimension: { champ: 'mois' },
+  mesure: { type: 'moyenne', champ: 'chomage_pct' },
+  references: [
+    { valeur: 'moyenne' },                                                     // « Moyenne : 8,6 % », calculée sur la courbe
+    { valeur: 8, libelle: 'Objectif', couleur: '#2e7d32', style: 'plein' },    // valeur fixe
+    { de: 9.5, a: 11, libelle: 'Vigilance', couleur: '#ef6c00' }],             // zone
+  annotations: [{ cle: '2025-03', texte: 'Plan emploi' }, { cle: '2026-01', texte: 'Nouvelle mesure' }] });
+```
+
+- `references` — lignes lisibles sur toute la largeur, libellé au bout (décalé si deux libellés se touchent) :
+  - `valeur` : un nombre, ou `'moyenne'`, `'mediane'`, `'min'`, `'max'` calculés sur les valeurs **tracées** (total d'une
+    barre ou d'une aire empilée) ; `libelle` (sinon « Moyenne », « Médiane »… ou la valeur seule), `couleur`, `style` :
+    `'tirets'` (défaut), `'plein'`, `'pointilles'` ;
+  - ou une zone `{ de, a, libelle?, couleur? }` (bande colorée légère) ;
+  - `axe` : `'y'` (défaut), `'x'` pour un nuage (ligne verticale), `'droite'` pour la ligne d'un combiné ;
+  - l'échelle s'étend pour montrer la ligne (sauf borne d'axe fixée : hors de l'axe, pas de ligne).
+- Types : barres (simples ou empilées, horizontales : un trait par barre, libellés au-dessus ; verticales), histogramme,
+  lignes, aires, barres + ligne, nuage. Pas sur des barres en % (valeurs en parts).
+- `annotations` : `[{ cle, texte, couleur? }]` → trait vertical sur la catégorie `cle` de l'axe horizontal (un mois, une
+  année…), texte en haut (étagé quand deux textes se suivent de près) ; lignes, aires, combiné, barres verticales. Nuage :
+  `[{ x, y, texte }]` entoure le point. Une clé absente de l'axe est ignorée.
+- Accessibilité : chaque ligne, zone ou annotation a son infobulle (« Référence — Objectif : 8,0 % », « 2025-03 — Plan
+  emploi »), reprise dans la liste lue par les lecteurs d'écran ; le libellé est écrit, jamais la couleur seule.
+- Dans la démo : **Apparence → Ligne de référence** (moyenne, médiane ou valeur fixe, libellé) et **Annotations** (une par
+  ligne, « 2024-03 : Lancement », ou « x ; y : texte » pour un nuage) ; les autres références du JSON (zones, 2ᵉ ligne,
+  couleurs) sont gardées. Exemple : « Chômage moyen : repères » (jeu C).
+
 ## Heatmap, bulles et carte
 
 ```js
@@ -602,7 +632,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `kpiVs`, `kpiVsRef`, `kpiReference`, `kpiReference1`,
-`kpiPoints`, `kpiFavorable`, `kpiDefavorable`, `kpiObjectif`, `kpiAtteint`, `ariaJauge`, `cible`, `jaugeBornes`,
+`kpiPoints`, `kpiFavorable`, `kpiDefavorable`, `kpiObjectif`, `kpiAtteint`, `refMoyenne`, `refMediane`, `refMin`, `refMax`, `refTip`,
+`refZone`, `refZoneNom`, `annotationTip`, `ariaJauge`, `cible`, `jaugeBornes`,
 `typeInconnu`.
 `{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}` y sont remplacés.
 
@@ -794,18 +825,18 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang, KPI : variation et objectif (période précédente, valeur fixe, lignes de référence, sens, affichage, plafond, un chiffre par valeur, plusieurs mesures) |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang, KPI : variation et objectif (période précédente, valeur fixe, lignes de référence, sens, affichage, plafond, un chiffre par valeur, plusieurs mesures), lignes de référence et annotations (calculs, zone, couleur, axes, barres horizontales, nuage) |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
 | `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation), compte de résultat (tuile gardée, ajout, validation), graphe (tuile gardée, colonnes devinées, refus, validation), KPI : variation et objectif (formulaire, réglages gardés, validation) |
-| `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
+| `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé, lignes de référence et annotations (formulaire, réglages gardés, validation) |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à H : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à H), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
-| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues » |
+| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

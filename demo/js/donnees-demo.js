@@ -313,6 +313,13 @@
       { type: 'lignes', titre: 'Revenu médian par mois', sousTitre: 'Médiane des communes, par région ; axe réglé (titre, unité, bornes)', large: true,
         dimension: { champ: 'mois' }, series: { champ: 'region' }, mesure: { type: 'mediane', champ: 'revenu_median', unite: '€' }, format: 'entier',
         axes: { x: { titre: 'Mois', periode: 'mois' }, y: { titre: 'Revenu médian', unite: '€', decimales: 0, min: 1500, max: 3000 } } },
+      // Lignes de référence et annotations : moyenne (calculée sur la courbe), objectif fixe, zone ; repères sur deux mois
+      { type: 'lignes', titre: 'Chômage moyen : repères', sousTitre: 'Moyenne de la période, objectif et zone de vigilance ; deux événements annotés',
+        large: true, dimension: { champ: 'mois' }, mesure: { type: 'moyenne', champ: 'chomage_pct' }, format: 'decimal', couleur: '#c62828',
+        axes: { x: { titre: 'Mois', periode: 'mois' }, y: { unite: '%', decimales: 1 } },
+        references: [{ valeur: 'moyenne' }, { valeur: 8, libelle: 'Objectif', couleur: '#2e7d32', style: 'plein' },
+          { de: 9.5, a: 11, libelle: 'Vigilance', couleur: '#ef6c00' }],
+        annotations: [{ cle: '2025-03', texte: 'Plan emploi' }, { cle: '2026-01', texte: 'Nouvelle mesure' }] },
     ],
   };
 

@@ -97,6 +97,10 @@
  *   lignes / aires : dimension = axe horizontal (triée par clé), series = une courbe / une couche EMPILÉE (mesure additive) par valeur
  *                cumul: true → somme courante dans l'ordre de l'axe (mesure additive ; par série ; item.increment garde la valeur propre)
  *   combine    : barres de `mesure` (axe de gauche) + ligne de `mesureLigne` (axe de droite), chacune par série si configurée
+ *   references : [{ valeur: n | 'moyenne' | 'mediane' | 'min' | 'max', libelle?, couleur?, style?: 'tirets'|'plein'|'pointilles',
+ *                axe?: 'y'|'x'|'droite' } | { de, a, libelle?, couleur? }] → lignes de référence et zones (barres, histogramme,
+ *                lignes, aires, combine, nuage) ; annotations: [{ cle, texte, couleur? }] (trait sur une catégorie de l'axe x)
+ *                ou [{ x, y, texte }] (nuage : point entouré)
  *   nuage      : x: { champ, libelle }, y: { champ, libelle }, dimension facultative (couleur des points), maxPoints (4000 : échantillon au-delà) ;
  *                series : la couleur (et la légende cliquable) suit la série, la dimension reste rappelée dans l'infobulle
  *   matrice    : variables: [{ champ, libelle? } | 'champ', …] (2 à 8 colonnes numériques) : un nuage par paire, l'histogramme de chaque
@@ -204,6 +208,9 @@
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
     kpiVs: 'vs {ref}', kpiVsRef: 'vs référence', kpiReference: 'Référence ({ref}) : {v}', kpiReference1: 'Référence : {v}', kpiPoints: '{n} pts',
     kpiFavorable: 'favorable', kpiDefavorable: 'défavorable', kpiObjectif: 'Objectif', kpiAtteint: 'objectif atteint',
+    // lignes de référence et annotations (graphiques à axes, barres)
+    refMoyenne: 'Moyenne', refMediane: 'Médiane', refMin: 'Minimum', refMax: 'Maximum', refTip: 'Référence — {lib}', refZoneNom: 'Zone',
+    refZone: '{lib} : de {de} à {a}', annotationTip: '{cle} — {texte}',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     typeInconnu: 'Type de graphique inconnu « {t} » : {types}.',
@@ -314,23 +321,25 @@
   //             autres mesures), format (décimales, suffixe des chiffres), matrice (variables : 2 à 8 colonnes numériques),
   //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
   //             période, scénario réel / budget, lignes ou états du compte de résultat), graphe (source, cible, relation, types
-  //             des nœuds ; une ligne = une relation)
+  //             des nœuds ; une ligne = une relation), references (lignes de référence, zones), annotations (repères sur
+  //             une catégorie de l'axe, ou sur un point du nuage)
+  var BARRES_REF = ['serie', 'mesure', 'top', 'orientation', 'detail', 'references', 'annotations'];
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
-    barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES },
-    'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES },
+    barres: { libelle: 'Barres', famille: 'categories', negatif: true, champs: BARRES_REF },
+    'barres-empilees': { libelle: 'Barres empilées (par série)', famille: 'categories', parts: true, negatif: true, champs: BARRES_REF },
     'barres-empilees100': { libelle: 'Barres empilées 100 % (répartition de la série)', famille: 'categories', parts: true, champs: BARRES },
     barres100: { libelle: 'Barres en % (part du total)', famille: 'categories', parts: true, champs: BARRES },
     histogramme: { libelle: 'Histogramme (distribution d’une colonne numérique)', famille: 'categories', parts: true,
-      champs: ['serie', 'mesure', 'orientation', 'detail'] },
+      champs: ['serie', 'mesure', 'orientation', 'detail', 'references'] },
     donut: { libelle: 'Anneau', famille: 'categories', parts: true, champs: SANS_SERIE },   // une part par catégorie : pas de série
     treemap: { libelle: 'Treemap', famille: 'categories', parts: true, champs: SANS_SERIE },
     pyramide: { libelle: 'Pyramide (série à 2 valeurs)', famille: 'categories', parts: true, champs: PARTS_CH },
     sankey: { libelle: 'Sankey (dimension → série → détail)', famille: 'flux', large: true, champs: ['serie', 'mesure', 'detail'] },
-    lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail'] },
-    aires: { libelle: 'Aires (empilées par série)', famille: 'axes', negatif: 'sans-serie', large: true, champs: ['serie', 'mesure', 'detail'] },
-    combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne'] },
-    nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette'] },
+    lignes: { libelle: 'Lignes (une courbe par série)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'references', 'annotations'] },
+    aires: { libelle: 'Aires (empilées par série)', famille: 'axes', negatif: 'sans-serie', large: true, champs: ['serie', 'mesure', 'detail', 'references', 'annotations'] },
+    combine: { libelle: 'Barres + ligne (2 mesures)', famille: 'axes', negatif: true, large: true, champs: ['serie', 'mesure', 'detail', 'ligne', 'references', 'annotations'] },
+    nuage: { libelle: 'Nuage de points (x, y)', famille: 'points', champs: ['serie', 'xy', 'etiquette', 'references', 'annotations'] },
     matrice: { libelle: 'Matrice de nuages (paires de colonnes)', famille: 'points', large: true, champs: ['serie', 'matrice', 'etiquette'] },
     radar: { libelle: 'Radar (un profil sur 3 à 12 axes)', famille: 'categories', negatif: true,
       champs: ['serie', 'mesure', 'top', 'detail', 'radar', 'format'] },
@@ -713,6 +722,17 @@
     if (mode === 'empilees' && empilementNegatif(items, o.series)) return htmlDivergentes(items, o, o.series);
     var tot = sommeItems(items), max = maxListe(items.map(function (i) { return i.valeur || 0; })) || 1;
     var borne = mode === 'cent' ? borneCent(o, tot ? max / tot * 100 : 0) : 100, ech = 100 / borne;
+    // lignes de référence (barres simples ou empilées) : l'échelle s'étend jusqu'à elles ; un trait vertical par piste
+    var refs = mode === 'simple' || mode === 'empilees' ? resoudreRefs(o, 'y', items.map(function (i) { return i.valeur; }))
+      .filter(function (f) { return (f.v != null ? f.v : f.a) >= 0; }) : [];
+    if (refs.length) max = Math.max(max, maxListe(bornesRefs(refs)));
+    var traitsRef = refs.map(function (f) {
+      var pos = function (v) { return (Math.max(0, v) / max * 100).toFixed(2) + '%'; };
+      return f.v != null ? '<span class="sk-ref-trait" style="left:' + pos(f.v) + (f.couleur ? ';border-color:' + cssCouleur(f.couleur) : '')
+        + (f.style === 'plein' ? ';border-left-style:solid' : f.style === 'pointilles' ? ';border-left-style:dotted' : '') + '"></span>'
+        : '<span class="sk-ref-bande" style="left:' + pos(f.de) + ';width:' + ((Math.max(0, f.a) - Math.max(0, f.de)) / max * 100).toFixed(2) + '%'
+          + (f.couleur ? ';background:' + cssCouleur(f.couleur) : '') + '"></span>';
+    }).join('');
     var rows = items.map(function (it, k) {
       var segs, val, tip = texteTip(it, tot, o);
       if (mode === 'empilees100') {
@@ -746,9 +766,17 @@
         val = o.fmt(it.valeur);   // null → « — »
       }
       return '<div class="sk-ligne' + (o.clic ? ' sk-clic' : '') + '"' + attrClic(o, it) + attrTip(tip) + '>'
-        + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste">' + segs + '</div>'
+        + '<div class="sk-lbl">' + esc(it.libelle) + '</div><div class="sk-piste' + (refs.length ? ' sk-piste-ref' : '') + '">' + segs + traitsRef + '</div>'
         + '<div class="sk-val">' + esc(val) + '</div></div>';
     }).join('');
+    // libellés des références au-dessus des pistes (texte lu une fois par les lecteurs d'écran)
+    // (une rangée par libellé : ils ne se chevauchent jamais)
+    if (refs.length) rows = '<div class="sk-ligne sk-ref-entete"><div class="sk-lbl"></div><div class="sk-ref-libs" style="height:' + (refs.length * 1.35).toFixed(2)
+      + 'em">' + refs.map(function (f, k) {
+        var v = f.v != null ? f.v : f.de, p = Math.max(0, v) / max * 100;
+        return '<span class="sk-ref-lib" style="top:' + (k * 1.35).toFixed(2) + 'em;' + (p > 60 ? 'right:' + (100 - p).toFixed(2) : 'left:' + p.toFixed(2))
+          + '%' + (f.couleur ? ';color:' + cssCouleur(f.couleur) : '') + '"' + attrTip(f.tip) + '>' + esc(f.lib) + '</span>';
+      }).join('') + '</div><div class="sk-val"></div></div>' + rows;
     if (mode === 'cent' && o.echelleBarres === 'max-arrondi') rows += '<div class="sk-axe-barres" aria-hidden="true"><div class="sk-lbl"></div>'
       + '<div class="sk-axe-piste"><span>0%</span><span>' + borne + '%</span></div><div class="sk-val"></div></div>';
     // Grille (sk-barres-grille, CSS) : colonne des valeurs commune, à la largeur de la plus longue → toutes les pistes ont la même longueur.
@@ -1156,6 +1184,124 @@
       + txtX(X(t), r.y0 + 16, (fmt || r.fmtA)(t), 'middle'); }).join('');
   }
 
+  // ── Lignes de référence et annotations ──
+  // references: [{ valeur: n | 'moyenne' | 'mediane' | 'min' | 'max', libelle?, couleur?, style?: 'tirets' | 'plein' | 'pointilles',
+  //   axe?: 'y' (défaut) | 'x' (nuage) | 'droite' (ligne d'un combine) } | { de, a, libelle?, couleur?, axe? } (zone)]
+  // valeurs : celles que le graphique trace sur cet axe (moyenne, médiane… calculées sur elles). → [{ v | de, a, lib, tip, couleur, style }]
+  var REF_CALCULS = { moyenne: 'refMoyenne', mediane: 'refMediane', min: 'refMin', max: 'refMax' };
+  function resoudreRefs(o, axe, valeurs, fmt) {
+    var l = Array.isArray(o.references) ? o.references : [], vs = valeurs.filter(function (v) { return typeof v === 'number' && isFinite(v); });
+    fmt = fmt || o.fmt;
+    return l.map(function (r) {
+      if (!r || typeof r !== 'object' || (r.axe || 'y') !== axe) return null;
+      var lib = typeof r.libelle === 'string' ? r.libelle : '', base = { couleur: r.couleur, style: r.style };
+      if (num(r.de) != null && num(r.a) != null) {
+        var de = Math.min(num(r.de), num(r.a)), a = Math.max(num(r.de), num(r.a)), txt = fmt(de) + ' – ' + fmt(a);
+        return Object.assign(base, { de: de, a: a, lib: lib || txt, tip: o.T('refZone', { lib: lib || o.T('refZoneNom'), de: fmt(de), a: fmt(a) }) });
+      }
+      var v = num(r.valeur), cle = REF_CALCULS[r.valeur];
+      if (cle) {
+        if (!vs.length) return null;
+        var t = vs.slice().sort(function (x, y) { return x - y; }), n = t.length;
+        v = r.valeur === 'moyenne' ? t.reduce(function (s, x) { return s + x; }, 0) / n : r.valeur === 'min' ? t[0] : r.valeur === 'max' ? t[n - 1]
+          : (n % 2 ? t[(n - 1) / 2] : (t[n / 2 - 1] + t[n / 2]) / 2);
+        lib = lib || o.T(cle);
+      }
+      if (v == null) return null;
+      var txt2 = lib ? lib + ' : ' + fmt(v) : fmt(v);
+      return Object.assign(base, { v: v, lib: txt2, tip: o.T('refTip', { lib: txt2 }) });
+    }).filter(Boolean);
+  }
+  // nombres à faire entrer dans l'échelle (ligne ou zone visibles)
+  function bornesRefs(refs) { return refs.reduce(function (l, r) { return l.concat(r.v != null ? [r.v] : [r.de, r.a]); }, []); }
+  var REF_TIRETS = { plein: '', pointilles: '1.5 3', tirets: '6 4' };
+  // libellé d'une référence, de sa couleur s'il en a une
+  function txtRef(f, x, y, ancre) {
+    var t = txtX(x, y, f.lib, ancre, 'sk-ref-txt');
+    return f.couleur ? t.replace('<text ', '<text style="fill:' + cssCouleur(f.couleur) + '" ') : t;
+  }
+  function attrsRef(r) {
+    var d = REF_TIRETS[r.style] != null ? REF_TIRETS[r.style] : REF_TIRETS.tirets;
+    // couleur en style : la règle .sk-ref l'emporterait sur un attribut stroke
+    return (r.couleur ? ' style="stroke:' + cssCouleur(r.couleur) + '"' : '') + ' stroke-dasharray="' + (d || 'none') + '"';
+  }
+  // Lignes horizontales (Y : valeur → y en pixels ; e : échelle, pour les bornes fixées) ; libellé au bout, au-dessus de la ligne.
+  function svgRefsY(refs, r, Y, e, droite) {
+    var s = '', dans = function (v) { return !e.fixe || (v >= e.min && v <= e.max); }, pris = [];
+    // deux libellés à moins de 12 px l'un de l'autre : le second est décalé (au-dessus, sinon en dessous)
+    var place = function (ty) {
+      for (var k = 0; k < 6 && pris.some(function (p) { return Math.abs(p - ty) < 12; }); k++) ty = ty - 12 < r.y1 + 9 ? ty + 24 : ty - 12;
+      pris.push(ty); return ty;
+    };
+    refs.forEach(function (f) {
+      if (f.v == null) {   // zone
+        var a = Math.max(Math.min(f.a, e.max), e.min), de = Math.max(Math.min(f.de, e.max), e.min), y1 = Y(a), y2 = Y(de);
+        if (y2 - y1 < 0.5) return;
+        s += '<rect x="' + r.x0.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + (r.x1 - r.x0).toFixed(1) + '" height="' + (y2 - y1).toFixed(1)
+          + '" class="sk-ref-zone"' + (f.couleur ? ' style="fill:' + cssCouleur(f.couleur) + '"' : '') + attrTip(f.tip) + '/>'
+          + txtRef(f, droite ? r.x0 + 4 : r.x1 - 4, place(y2 - y1 >= 16 ? y2 - 4 : y1 - 4), droite ? 'start' : 'end');
+        return;
+      }
+      if (!dans(f.v)) return;
+      var y = Y(f.v), ty = place(y - 4 < r.y1 + 9 ? y + 12 : y - 4);
+      s += '<line x1="' + r.x0.toFixed(1) + '" x2="' + r.x1.toFixed(1) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" class="sk-ref"' + attrsRef(f)
+        + attrTip(f.tip) + '/>' + txtRef(f, droite ? r.x0 + 4 : r.x1 - 4, ty, droite ? 'start' : 'end');
+    });
+    return s;
+  }
+  // Lignes verticales (axe x numérique d'un nuage)
+  function svgRefsX(refs, r, X, e) {
+    var s = '';
+    refs.forEach(function (f) {
+      if (f.v == null) {
+        var de = X(Math.max(f.de, e.min)), a = X(Math.min(f.a, e.max));
+        if (a - de < 0.5) return;
+        s += '<rect x="' + de.toFixed(1) + '" y="' + r.y1 + '" width="' + (a - de).toFixed(1) + '" height="' + (r.y0 - r.y1).toFixed(1) + '" class="sk-ref-zone"'
+          + (f.couleur ? ' style="fill:' + cssCouleur(f.couleur) + '"' : '') + attrTip(f.tip) + '/>' + txtRef(f, de + 4, r.y1 + 12, 'start');
+        return;
+      }
+      if (f.v < e.min || f.v > e.max) return;
+      var x = X(f.v), droite = x > (r.x0 + r.x1) / 2;
+      s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + r.y1 + '" y2="' + r.y0 + '" class="sk-ref"' + attrsRef(f) + attrTip(f.tip) + '/>'
+        + txtRef(f, x + (droite ? -4 : 4), r.y1 + 12, droite ? 'end' : 'start');
+    });
+    return s;
+  }
+  // Annotations d'un axe de catégories : [{ cle, texte, couleur? }] → trait vertical sur la catégorie, texte en haut (décalé d'un
+  // cran quand deux textes se suivent de près).
+  function svgAnnotations(items, o, r, xc) {
+    var l = Array.isArray(o.annotations) ? o.annotations : [], s = '', fins = [-Infinity, -Infinity, -Infinity];
+    l.map(function (a) {
+      if (!a || typeof a.texte !== 'string' || !a.texte || a.cle == null) return null;
+      var i = items.findIndex(function (it) { return String(it.cle) === String(a.cle); });
+      return i < 0 ? null : { a: a, i: i };
+    }).filter(Boolean).sort(function (p, q) { return p.i - q.i; }).forEach(function (p) {
+      var x = xc(p.i), droite = x > r.x0 + (r.x1 - r.x0) * 0.6, larg = Math.min(String(p.a.texte).length * 6.6, (r.x1 - r.x0) * 0.6);
+      // étage (0 à 2) dont le texte précédent finit avant celui-ci ; sinon le moins encombré
+      var deb = droite ? x - 3 - larg : x + 3, cran = fins.findIndex(function (f) { return f + 6 <= deb; });
+      if (cran < 0) cran = fins.indexOf(minListe(fins));
+      fins[cran] = droite ? x : x + 3 + larg;
+      var y = r.y1 + 10 + cran * 13, coul = p.a.couleur ? ' style="stroke:' + cssCouleur(p.a.couleur) + '"' : '';
+      s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + 3).toFixed(1) + '" y2="' + r.y0 + '" class="sk-annot"' + coul
+        + attrTip(o.T('annotationTip', { cle: items[p.i].libelle, texte: p.a.texte })) + '/>'
+        + txtX(x + (droite ? -3 : 3), y, couper(p.a.texte, (r.x1 - r.x0) * 0.6), droite ? 'end' : 'start', 'sk-annot-txt');
+    });
+    return s;
+  }
+  // Annotations d'un nuage : [{ x, y, texte }] → cercle autour du point, texte à côté
+  function svgAnnotationsXY(o, r, X, Y, ex, ey) {
+    var l = Array.isArray(o.annotations) ? o.annotations : [], s = '';
+    l.forEach(function (a) {
+      var x = a && num(a.x), y = a && num(a.y);
+      if (x == null || y == null || typeof a.texte !== 'string' || !a.texte || x < ex.min || x > ex.max || y < ey.min || y > ey.max) return;
+      var px = X(x), py = Y(y), droite = px > (r.x0 + r.x1) / 2;
+      s += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="7" class="sk-annot-point"' + (a.couleur ? ' style="stroke:' + cssCouleur(a.couleur) + '"' : '')
+        + attrTip(a.texte + ' (' + o.fmt(x) + ' ; ' + o.fmt(y) + ')') + '/>'
+        + txtX(px + (droite ? -10 : 10), py + 4, couper(a.texte, (r.x1 - r.x0) * 0.45), droite ? 'end' : 'start', 'sk-annot-txt');
+    });
+    return s;
+  }
+
   // Lignes (une courbe par série) et aires (une couche ; empilées avec des séries).
   function htmlCourbes(items, o, aires) {
     if (!items.length) return htmlVide(o);
@@ -1171,7 +1317,9 @@
     // gardent un axe resserré au lieu d'être écrasées en haut d'un axe 0 – 15.
     var tout = []; couches.forEach(function (c) { c.forEach(function (p) { if (p) { tout.push(p[1]); if (aires) tout.push(p[0]); } }); });
     if (!tout.length) return htmlVide(o);
-    var eG = echelleY(minListe(tout), maxListe(tout), aires, 5, axes.y), r = cadre(o, eG, null, { titreX: true });
+    var traces = []; couches.forEach(function (c) { c.forEach(function (p) { if (p) traces.push(p[1]); }); });
+    var refs = resoudreRefs(o, 'y', empile ? cumul : traces, formatAxe(o, axes.y, o.fmt)), tb = tout.concat(bornesRefs(refs));
+    var eG = echelleY(minListe(tb), maxListe(tb), aires, 5, axes.y), r = cadre(o, eG, null, { titreX: true });
     var n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
     var coul = function (k) { return S ? (S[k].couleur || o.palette[k % o.palette.length]) : (o.couleur || o.palette[0]); };
     var corps = '';
@@ -1197,8 +1345,8 @@
       return it.info ? s + '\n' + it.info : s;
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
-      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip),
-        { clic: o.clic, label: o.T(aires ? 'ariaAires' : 'ariaLignes') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + svgRefsY(refs, r, r.y, eG) + svgAnnotations(items, o, r, xc) + axeX(items, r, xc)
+        + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(aires ? 'ariaAires' : 'ariaLignes') });
   }
 
   // Barres VERTICALES (colonnes) — mêmes modes que htmlBarres : 'simple' (négatives sous l'axe zéro), 'empilees', 'cent' ; contigu :
@@ -1213,6 +1361,9 @@
     var neg = !cent && minListe(vals) < 0, oN = neg ? Object.assign({}, o, { negatifs: true }) : o;
     var oA = cent || c100 ? Object.assign({}, o, { fmt: function (v) { return Math.round(v) + ' %'; } }) : o;
     var bornes = contigu && items.every(function (it) { return it.classe && isFinite(it.classe.min) && isFinite(it.classe.max); });
+    // références : sur les valeurs des barres (hauteur totale d'une barre empilée) ; pas sur des barres en %
+    var refs = cent || c100 ? [] : resoudreRefs(o, 'y', items.map(function (it) { return it.valeur; }), formatAxe(o, (o.axes || {}).y, o.fmt));
+    vals = vals.concat(bornesRefs(refs));
     var eG = echelleY(minListe(vals), maxListe(vals), true, 5, (o.axes || {}).y);
     var r = cadre(oA, eG, null, { h: 16, b: 26 });
     var n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
@@ -1263,8 +1414,8 @@
       return texteTip(it, tot, oN);
     };
     return (S && o.legende !== false ? htmlLegende(S, o) : '')
-      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + axe + bandes(items, r, xc, larg, o, tip),
-        { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe) + svgRefsY(refs, r, r.y, eG) + (contigu ? '' : svgAnnotations(items, o, r, xc)) + axe
+        + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T(contigu ? 'ariaHistogramme' : 'ariaColonnes') });
   }
 
   // Barres groupées (axe de gauche) et une courbe par série (axe de droite).
@@ -1282,6 +1433,9 @@
     });
     var vb = traces.flatMap(function (t) { return t.barres; }).filter(function (v) { return v != null; }).concat([0]);
     var vl = traces.flatMap(function (t) { return t.ligne; }).filter(function (v) { return v != null; });
+    var fB0 = formatAxe(o, axes.y, o.fmt), fL0 = formatAxe(o, axes.yDroite, o.fmtLigne || o.fmt);
+    var refsG = resoudreRefs(o, 'y', vb.slice(0, -1), fB0), refsD = vl.length ? resoudreRefs(Object.assign({}, o, { fmt: fL0 }), 'droite', vl, fL0) : [];
+    vb = vb.concat(bornesRefs(refsG)); vl = vl.length ? vl.concat(bornesRefs(refsD)) : vl;
     var eG = echelleY(minListe(vb), maxListe(vb), true, 5, axes.y);
     var eD = vl.length ? echelleY(minListe(vl), maxListe(vl), false, eG.ticks.length - 1, axes.yDroite) : null;
     var r = cadre(o, eG, eD, { titreX: true }), n = items.length, larg = (r.x1 - r.x0) / n, xc = function (i) { return r.x0 + larg * (i + 0.5); };
@@ -1313,8 +1467,8 @@
     };
     var legende = o.legende === false ? '' : htmlLegende(S || [{ libelle: o.libBarres, couleur: cb }, { libelle: o.libLigne, couleur: cl }], o);
     return legende + (S ? '<p class="sk-note">← ' + esc(o.libBarres) + ' · ' + esc(o.libLigne) + ' →</p>' : '')
-      + svgAxes(r, rognerTrace(corps, r, eG.fixe || (eD && eD.fixe)) + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip),
-        { clic: o.clic, label: o.T('ariaCombine') });
+      + svgAxes(r, rognerTrace(corps, r, eG.fixe || (eD && eD.fixe)) + svgRefsY(refsG, r, r.y, eG) + (eD ? svgRefsY(refsD, r, r.yD, eD, true) : '')
+        + svgAnnotations(items, o, r, xc) + axeX(items, r, xc) + bandes(items, r, xc, larg, o, tip), { clic: o.clic, label: o.T('ariaCombine') });
   }
 
   // En-tête de l'infobulle d'un point (nuage, matrice) : son nom, puis sa catégorie (couleur) ; avec une série, la couleur suit la
@@ -1329,9 +1483,12 @@
   function htmlNuage(d, o) {
     var pts = d.points; if (!pts.length) return htmlVide(o);
     var axes = o.axes || {};
-    var ex = echelleY(minListe(pts.map(function (p) { return p.x; })), maxListe(pts.map(function (p) { return p.x; })), false, 6, axes.x);
-    var eY = echelleY(minListe(pts.map(function (p) { return p.y; })), maxListe(pts.map(function (p) { return p.y; })), false, 5, axes.y);
     var fmtX = formatAxe(o, axes.x, o.fmt), fmtY = formatAxe(o, axes.y, o.fmt);
+    var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
+    var refsX = resoudreRefs(o, 'x', xs, fmtX), refsY = resoudreRefs(o, 'y', ys, fmtY);
+    xs = xs.concat(bornesRefs(refsX)); ys = ys.concat(bornesRefs(refsY));
+    var ex = echelleY(minListe(xs), maxListe(xs), false, 6, axes.x);
+    var eY = echelleY(minListe(ys), maxListe(ys), false, 5, axes.y);
     var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
     var r = cadre(o, eY, null, { h: 22, b: 40, titresY: false }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
@@ -1347,6 +1504,7 @@
       s += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + r.y(p.y).toFixed(1) + '" r="' + rp + '" fill="' + cssCouleur(coul[p.g]) + '" fill-opacity="0.75"'
         + (pts.length <= 1500 ? attrTip(tip) : '') + '/>';
     });
+    s += svgRefsY(refsY, r, r.y, eY) + svgRefsX(refsX, r, X, ex) + svgAnnotationsXY(o, r, X, r.y, ex, eY);
     // titres hors de la zone des points
     s += txtX(r.x1, r.y0 + 33, libX + ' →', 'end', 'sk-axe-titre') + txtX(r.x0, r.y1 - 9, '↑ ' + libY, 'start', 'sk-axe-titre');
     return (d.groupes.length > 1 && o.legende !== false ? htmlLegende(d.groupes, o) : '')
@@ -2764,6 +2922,7 @@
         ? cfg.orientation : (cfg.type === 'histogramme' ? 'verticale' : 'horizontale'),
       // graphiques à axes : couleur et libellé de la ligne d'un « combine », libellés des axes d'un nuage
       axes: cfg.axes || {}, fmtDec: C.fmtDec,
+      references: Array.isArray(cfg.references) ? cfg.references : [], annotations: Array.isArray(cfg.annotations) ? cfg.annotations : [],
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
       libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
       libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
