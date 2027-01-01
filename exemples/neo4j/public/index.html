@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Graphe de connaissances — StatsKit + Neo4j</title>
+  <link rel="stylesheet" href="/lib/stats-kit.css">
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0 auto; padding: 1rem; max-width: 1200px; color: #1d2733; }
+    h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .mode { display: inline-block; font-size: .8rem; padding: .1rem .5rem; border-radius: 1rem; background: #e8eef4; vertical-align: middle; }
+    form { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; margin: 1rem 0; }
+    label { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+    input, select, button { min-height: 44px; font-size: 1rem; padding: 0 .6rem; }
+    input { min-width: 16rem; }
+    #etat { min-height: 1.5em; margin: 0 0 .5rem; }
+    .grille { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+    @media (max-width: 800px) { .grille { grid-template-columns: 1fr; } input { min-width: 0; width: 100%; } }
+  </style>
+</head>
+<body>
+  <h1>Graphe de connaissances <span class="mode" id="mode"></span></h1>
+  <p>Une ligne par relation, lue dans Neo4j par le serveur et dessinée par StatsKit.</p>
+
+  <form id="f">
+    <label>Centrer la requête sur
+      <input id="centre" list="noms" placeholder="vide : tout le graphe" autocomplete="off">
+      <datalist id="noms"></datalist>
+    </label>
+    <label>Voisinage
+      <select id="sauts"><option value="1">1 saut</option><option value="2" selected>2 sauts</option></select>
+    </label>
+    <label>Relations au plus
+      <select id="limite"><option>500</option><option selected>2000</option><option>5000</option></select>
+    </label>
+    <button>Charger</button>
+  </form>
+  <p id="etat" role="status" aria-live="polite"></p>
+
+  <div class="grille">
+    <div id="kg"></div>
+    <div id="parType"></div>
+  </div>
+
+  <script src="/lib/stats-kit.js"></script>
+  <script>
+    // Tuile « graphe » : colonnes renvoyées par /api/graphe (source, type_source, relation, cible, type_cible)
+    const GRAPHE = {
+      type: 'graphe', titre: 'Entités et relations',
+      source: 'source', cible: 'cible', relation: 'relation',
+      typeSource: 'type_source', typeCible: 'type_cible',
+      // couleurs de vos labels Neo4j (les autres prennent la palette)
+      couleurs: { Personne: '#1f6f8b', Organisation: '#c0392b', Projet: '#7d3c98', Technologie: '#2e8540', Ville: '#b9770e' },
+      detail: { type: 'barres', titre: 'Ses relations', dimension: { champ: 'relation' } }
+    };
+    const PAR_TYPE = { type: 'barres', titre: 'Relations par type', dimension: { champ: 'relation' } };
+
+    const $ = id => document.getElementById(id);
+    let tuiles = null;
+
+    async function lireJson(url) {
+      const rep = await fetch(url);
+      const corps = await rep.json().catch(() => null);
+      if (!rep.ok) throw new Error((corps && (corps.erreur || corps.detail)) || 'HTTP ' + rep.status);
+      return corps;
+    }
+
+    async function charger() {
+      const q = new URLSearchParams({ centre: $('centre').value.trim(), sauts: $('sauts').value, limite: $('limite').value });
+      $('etat').textContent = 'Chargement…';
+      try {
+        const lignes = await lireJson('/api/graphe?' + q);
+        if (tuiles) tuiles.forEach(t => t.maj(lignes));                      // redessine, sans recréer les tuiles
+        else tuiles = [StatsKit.bloc('kg', lignes, GRAPHE), StatsKit.bloc('parType', lignes, PAR_TYPE)];
+        const n = lignes.length;
+        $('etat').textContent = n ? n + (n > 1 ? ' relations' : ' relation') + (q.get('centre') ? ' autour de « ' + q.get('centre') + ' »' : '')
+          : 'Aucune relation' + (q.get('centre') ? ' : « ' + q.get('centre') + ' » est introuvable ou isolé.' : '.');
+      } catch (e) {
+        $('etat').textContent = 'Erreur : ' + e.message;
+      }
+    }
+
+    $('f').addEventListener('submit', e => { e.preventDefault(); charger(); });
+    lireJson('/api/info').then(i => { $('mode').textContent = i.mode === 'demo' ? 'mode démo (sans Neo4j)' : 'Neo4j'; }).catch(() => {});
+    lireJson('/api/noeuds').then(noms => {
+      $('noms').replaceChildren(...noms.map(n => Object.assign(document.createElement('option'), { value: n })));
+    }).catch(() => {});
+    charger();
+  </script>
+</body>
+</html>

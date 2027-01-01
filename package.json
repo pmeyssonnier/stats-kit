@@ -14,7 +14,7 @@
     "src/"
   ],
   "scripts": {
-    "lint": "eslint src demo/js tests scripts --max-warnings 0",
+    "lint": "eslint src demo/js tests scripts exemples --max-warnings 0",
     "assembler": "node scripts/assembler.js",
     "demo": "node scripts/demo.js",
     "demo:verifier": "node scripts/demo.js --verifier",

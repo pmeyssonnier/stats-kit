@@ -1,0 +1,331 @@
+[
+ {
+  "source": "Brumevent",
+  "type_source": "Organisation",
+  "relation": "située à",
+  "cible": "Liège",
+  "type_cible": "Ville"
+ },
+ {
+  "source": "Céladon Analytique",
+  "type_source": "Organisation",
+  "relation": "située à",
+  "cible": "Namur",
+  "type_cible": "Ville"
+ },
+ {
+  "source": "Atelier Quartz",
+  "type_source": "Organisation",
+  "relation": "située à",
+  "cible": "Mons",
+  "type_cible": "Ville"
+ },
+ {
+  "source": "Nébuline",
+  "type_source": "Organisation",
+  "relation": "située à",
+  "cible": "Liège",
+  "type_cible": "Ville"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Brumevent",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Python",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Neo4j",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Bruno Lefèvre",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Brumevent",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Bruno Lefèvre",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "JavaScript",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Chloé Martin",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Céladon Analytique",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Chloé Martin",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Python",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Chloé Martin",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "David Lambert",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Céladon Analytique",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "David Lambert",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "David Lambert",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Qlik Sense",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Emma Dubois",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Atelier Quartz",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Emma Dubois",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "JavaScript",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Emma Dubois",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Neo4j",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Félix Renard",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Atelier Quartz",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Félix Renard",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "PL/SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Félix Renard",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Gaëlle Simon",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Nébuline",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Gaëlle Simon",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Python",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Hugo Petit",
+  "type_source": "Personne",
+  "relation": "travaille pour",
+  "cible": "Nébuline",
+  "type_cible": "Organisation"
+ },
+ {
+  "source": "Hugo Petit",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "Qlik Sense",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Hugo Petit",
+  "type_source": "Personne",
+  "relation": "maîtrise",
+  "cible": "JavaScript",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Héron",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Bruno Lefèvre",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Héron",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Emma Dubois",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Héron",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Chloé Martin",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Lynx",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "David Lambert",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Lynx",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Gaëlle Simon",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Lynx",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Félix Renard",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Orque",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Hugo Petit",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Orque",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "participe à",
+  "cible": "Projet Orque",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Projet Héron",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "Neo4j",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Projet Héron",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "JavaScript",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Projet Lynx",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "Python",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Projet Lynx",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Projet Orque",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "PL/SQL",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Projet Orque",
+  "type_source": "Projet",
+  "relation": "utilise",
+  "cible": "Qlik Sense",
+  "type_cible": "Technologie"
+ },
+ {
+  "source": "Brumevent",
+  "type_source": "Organisation",
+  "relation": "finance",
+  "cible": "Projet Héron",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Céladon Analytique",
+  "type_source": "Organisation",
+  "relation": "finance",
+  "cible": "Projet Lynx",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Nébuline",
+  "type_source": "Organisation",
+  "relation": "finance",
+  "cible": "Projet Orque",
+  "type_cible": "Projet"
+ },
+ {
+  "source": "Alice Moreau",
+  "type_source": "Personne",
+  "relation": "connaît",
+  "cible": "Chloé Martin",
+  "type_cible": "Personne"
+ },
+ {
+  "source": "Bruno Lefèvre",
+  "type_source": "Personne",
+  "relation": "connaît",
+  "cible": "Emma Dubois",
+  "type_cible": "Personne"
+ },
+ {
+  "source": "Félix Renard",
+  "type_source": "Personne",
+  "relation": "connaît",
+  "cible": "David Lambert",
+  "type_cible": "Personne"
+ }
+]
