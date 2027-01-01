@@ -31,7 +31,7 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     eu = new Set(L.filter(r => r.continent === 'Europe' || r.continent === 'Asie').map(r => r.iso3));
     return { ouvert: document.querySelector('#selecteurs details.sel').open, val: document.querySelector('#selecteurs .sel-val').textContent,
       kpi: document.querySelector('#grille .carte-kpi .sk-kpi-val').textContent, attendu: String(eu.size),
-      notes: document.querySelectorAll('#grille .tuile-filtre').length, n: document.querySelectorAll('#grille .carte:not(.carte-kpi)').length,
+      notes: document.querySelectorAll('#grille .tuile-filtre').length, n: document.querySelectorAll('#grille .carte:not(.carte-kpi), #grille .carte.kpi-liste').length,   // graphiques et KPI en liste
         resume: document.getElementById('resume').textContent,
       zones: document.querySelectorAll('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok').length }; });
   A(valsD.length === 5 && fD.ouvert && /Asie, Europe|Europe, Asie/.test(fD.val) && fD.kpi === fD.attendu && fD.notes === fD.n

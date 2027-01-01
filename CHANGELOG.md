@@ -6,6 +6,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **KPI : variation et objectif.** `comparer` compare le chiffre à la période précédente (`periode: 'annee'` : le chiffre porte sur
+  la dernière période, la référence sur la précédente), à une valeur fixe ou à des lignes de référence : « ▲ +12,5 % vs 2024 »,
+  en % (défaut), en écart, les deux, ou en points (défaut d'une part). `sens` : hausse favorable (défaut, vert), baisse favorable
+  (charges, délais, émissions) ou neutre ; signe, flèche et « favorable / défavorable » pour les lecteurs d'écran, la couleur n'est
+  jamais seule ; référence dans l'infobulle. `objectif` : « Objectif 90 % · 95 % » et une barre de progression (atteint : vert et
+  coché ; plafond dépassé : rouge). Un chiffre seul, chaque mesure d'un KPI à plusieurs mesures, un chiffre par valeur (contre sa
+  valeur de la période précédente), et `StatsKit.indicateurs`. Démo : champs du formulaire d'un indicateur, validation JSON, tuile
+  « 2025 par rapport à 2024 » du jeu D.
 - **Exemple `exemples/neo4j/` : graphe de connaissances Neo4j + StatsKit.** Serveur Node + Express ou Python + FastAPI (même
   API) : identifiants dans `.env`, requêtes Cypher en lecture et paramétrées, une ligne par relation pour la tuile `graphe`,
   voisinage d'un nœud à 1 ou 2 sauts, liste des nœuds ; page avec la tuile graphe et les relations par type ; mode démo sans

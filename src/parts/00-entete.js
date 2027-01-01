@@ -51,6 +51,8 @@
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
  *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
+ *                comparer: { periode | valeur | lignes, sens?, affichage?, libelle? } → variation (▲ +12,5 % vs 2024, favorable ou
+ *                non) ; objectif: n | { valeur, libelle?, sens? } → barre de progression (un chiffre seul, ou par entrée de « mesures ») ;
  *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur?, forme?, etiquette? } → mini-courbe sous un chiffre
  *                seul (une valeur par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante,
  *                mesure additive) ; forme: 'barres' → mini-barres (une par clé : catégories comparées, pas une évolution), touchables

@@ -51,6 +51,8 @@
  *                sousTexte : texte (ou fonction(valeur, lignes, item)) visible sous le chiffre (aussi par entrée de « mesures ») ;
  *                positionLibelle: 'dessus' | 'dessous' → libellé au-dessus ou en dessous du chiffre (défaut : un chiffre seul, titre en
  *                haut ; plusieurs chiffres, libellés dessous) ; chiffreEnCouleur: true → le chiffre prend aussi la couleur du liseré ;
+ *                comparer: { periode | valeur | lignes, sens?, affichage?, libelle? } → variation (▲ +12,5 % vs 2024, favorable ou
+ *                non) ; objectif: n | { valeur, libelle?, sens? } → barre de progression (un chiffre seul, ou par entrée de « mesures ») ;
  *                tendance: { dimension, mesure?, lignes?, cumul?, couleur?, hauteur?, forme?, etiquette? } → mini-courbe sous un chiffre
  *                seul (une valeur par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante,
  *                mesure additive) ; forme: 'barres' → mini-barres (une par clé : catégories comparées, pas une évolution), touchables
@@ -200,6 +202,8 @@
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
     altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
+    kpiVs: 'vs {ref}', kpiVsRef: 'vs référence', kpiReference: 'Référence ({ref}) : {v}', kpiReference1: 'Référence : {v}', kpiPoints: '{n} pts',
+    kpiFavorable: 'favorable', kpiDefavorable: 'défavorable', kpiObjectif: 'Objectif', kpiAtteint: 'objectif atteint',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     typeInconnu: 'Type de graphique inconnu « {t} » : {types}.',
@@ -3184,36 +3188,124 @@
     // le titre quitte l'en-tête et passe sous le chiffre (dans la tuile).
     var pos = cf.positionLibelle === 'dessus' || cf.positionLibelle === 'dessous' ? cf.positionLibelle : null;
     // sous : définition qui porte sousTexte (le bloc, ou une entrée de « mesures ») ; tendance : mini-courbe (un seul chiffre)
-    var chiffre = function (it, lib, t, sous, tendance) {
+    // cmp : html de la variation et de l'objectif (comparaisonKpi), placé sous le sous-texte
+    var chiffre = function (it, lib, t, sous, tendance, cmp) {
       t = t || txt;
-      var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib && it.cle !== 'kpi' ? '' : cf.info, it.info].filter(Boolean).join('\n');
+      var tip = [lib ? it.libelle + ' : ' + t(it.valeur) : '', lib && it.cle !== 'kpi' ? '' : cf.info, it.info, it.infoRef].filter(Boolean).join('\n');
       var lbl = lib ? '<div class="sk-kpi-lbl">' + esc(it.libelle) + '</div>' : '', dessus = lib && pos === 'dessus';
       return '<div class="sk-kpi-item' + (o.clic ? ' sk-clic' : '') + (dessus ? ' sk-lbl-dessus' : '') + '"' + attrClic(o, it) + (tip ? attrTip(tip) : '') + '>'
         + (dessus ? lbl : '')
         + '<div class="sk-kpi-val"' + (it.couleur ? ' style="color:' + cssCouleur(it.couleur) + '"' : '') + '>' + esc(t(it.valeur)) + '</div>'
         + (dessus ? '' : lbl) + htmlSousTexte(sous || cf, it.valeur, it.lignes, it)
-        + (tendance || '') + '</div>';
+        + (cmp || '') + (tendance || '') + '</div>';
     };
     if (Array.isArray(cf.mesures) && cf.mesures.length) {
+      var cmps = [];
       var its = cf.mesures.map(function (d, i) {
-        var it = { cle: 'm' + i, libelle: d.libelle || '', valeur: calculer(x.lignes, d.mesure || { type: 'compte' }), lignes: x.lignes, couleur: d.couleur };
-        if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
+        // comparer de la mesure, sinon celui de la tuile (une même période pour toutes) ; objectif : celui de la mesure
+        var dc = Object.assign({}, d, { comparer: d.comparer || cf.comparer }), per = periodeKpi(dc.comparer, x.lignes), L = per ? per.lignes : x.lignes;
+        var it = { cle: 'm' + i, libelle: d.libelle || '', valeur: calculer(L, d.mesure || { type: 'compte' }), lignes: L, couleur: d.couleur };
+        if (cf.infobulle) it.info = lignesInfo(L, cf.infobulle, C);
+        cmps.push(comparaisonKpi(it, dc, per, texteDe(d), C));
         return it;
       });
       return { items: its, html: '<div class="sk-kpi-bloc sk-kpi-liste sk-kpi-multi"' + style + '>'
-        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i]), cf.mesures[i]); }).join('') + '</div>' };
+        + its.map(function (it, i) { return chiffre(it, true, texteDe(cf.mesures[i]), cf.mesures[i], '', cmps[i]); }).join('') + '</div>' };
     }
+    // comparer.periode : le chiffre porte sur la période courante (la dernière), la référence sur la précédente
+    var per = periodeKpi(cf.comparer, x.lignes), L = per ? per.lignes : x.lignes;
     if (!cf.dimension) {
-      var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(x.lignes, cf.mesure || { type: 'compte' }), lignes: x.lignes };
-      if (cf.infobulle) it.info = lignesInfo(x.lignes, cf.infobulle, C);
+      var it = { cle: 'kpi', libelle: cf.titre || '', valeur: calculer(L, cf.mesure || { type: 'compte' }), lignes: L };
+      if (cf.infobulle) it.info = lignesInfo(L, cf.infobulle, C);
+      var cmp = comparaisonKpi(it, cf, per, txt, C);
       return { items: [it], html: '<div class="sk-kpi-bloc"' + style + '>'
-        + chiffre(it, pos === 'dessous' && !!it.libelle, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '')
+        + chiffre(it, pos === 'dessous' && !!it.libelle, null, cf, cf.tendance ? htmlTendance(cf.tendance, x.lignes, cf.mesure, cf.couleur, C) : '', cmp)
         + '</div>' };
     }
-    var items = agreger(x.lignes, cf, C);
+    var items = agreger(L, cf, C);
     if (!items.length) return { items: [], html: htmlVide(o) };
+    // un chiffre par valeur : référence de la même valeur (période précédente ou comparer.lignes) ; pas d'objectif commun
+    var cr = cf.comparer || {}, lRef = per ? per.ref : Array.isArray(cr.lignes) ? cr.lignes : null, refs = dico();
+    if (lRef) {
+      agreger(lRef, Object.assign({}, cf, { dimension: Object.assign({}, cf.dimension, { top: null, autres: false }) }), C)
+        .forEach(function (r) { refs[r.cle] = r.valeur; });
+    }
+    var cmpsD = items.map(function (i) {
+      return lRef && !i.estAutres ? comparaisonKpi(i, cf, { valeurRef: refs[i.cle] != null ? refs[i.cle] : null, reference: per ? per.reference : null },
+        txt, C, true) : '';
+    });
     return { items: items, html: '<div class="sk-kpi-bloc sk-kpi-liste"' + style + '>'
-      + items.map(function (i) { return chiffre(i, true); }).join('') + '</div>' };
+      + items.map(function (i, k) { return chiffre(i, true, null, null, '', cmpsD[k]); }).join('') + '</div>' };
+  }
+
+  // ── Comparaison d'un KPI : variation et objectif ──
+  // comparer: { periode?: 'annee' | { champ, courante?, reference? }, valeur?: nombre, lignes?: [...], libelle?, sens?, affichage? }
+  //   periode : le chiffre porte sur la période COURANTE (par défaut la dernière valeur de la colonne, dans l'ordre numérique ou
+  //   alphabétique : 2025, « 2025-12 »), la référence sur la PRÉCÉDENTE (ou reference) ; valeur : référence fixe ; lignes : lignes
+  //   de référence (ex. l'an dernier, chargées à part). sens : 'hausse' (défaut : une hausse est favorable), 'baisse' (charges,
+  //   délais : une baisse est favorable), 'neutre' (pas de couleur). affichage : 'pourcent' (défaut), 'ecart', 'les-deux', 'points'
+  //   (défaut d'une part : écart en points de %). libelle : texte après la variation (défaut « vs 2025 », « vs 2 500 »…).
+  // objectif: nombre | { valeur, libelle?, sens? } : « Objectif 3 000 · 92 % » et une barre de progression ; atteint (≥, ou ≤ avec
+  //   sens 'baisse') : en vert, coché ; plafond dépassé (sens 'baisse') : en rouge.
+  // → { lignes (période courante), ref (lignes de la période de référence, ou null), courante, reference } ; null sans periode
+  function periodeKpi(cp, lignes) {
+    var p = cp && cp.periode;
+    if (typeof p === 'string' || typeof p === 'number') p = { champ: p };
+    if (!p || typeof p !== 'object' || p.champ == null) return null;
+    var lire = lecteur(p.champ), vus = dico(), cles = [];
+    (lignes || []).forEach(function (r) { var v = lire(r); if (!estVide(v) && !vus[String(v)]) { vus[String(v)] = true; cles.push(String(v)); } });
+    var nombres = cles.every(function (k) { return num(k) != null; });
+    cles.sort(nombres ? function (a, b) { return num(a) - num(b); } : function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+    var cour = p.courante != null ? String(p.courante) : cles[cles.length - 1], i = cles.indexOf(cour);
+    var ref = p.reference != null ? String(p.reference) : i > 0 ? cles[i - 1] : null;
+    var de = function (k) { return k == null ? null : (lignes || []).filter(function (r) { var v = lire(r); return !estVide(v) && String(v) === k; }); };
+    return { lignes: de(cour) || [], ref: ref != null && vus[ref] ? de(ref) : null, courante: cour == null ? null : cour, reference: ref };
+  }
+  // Variation (référence, écart, %) et objectif d'un chiffre ; complète l'item (reference, ecart, variation, objectif, atteint,
+  // infoRef) et rend le html. d : définition (comparer, objectif, mesure) ; per : periodeKpi, ou { valeurRef, reference } (référence
+  // déjà calculée : un chiffre par valeur) ; t : texte d'un montant ; sansObjectif : chiffres par valeur.
+  function comparaisonKpi(it, d, per, t, C, sansObjectif) {
+    var cp = d.comparer, m = d.mesure || { type: 'compte' }, v = it.valeur, html = '';
+    var sens = function (s) { return s === 'baisse' || s === 'neutre' ? s : 'hausse'; };
+    if (cp && typeof cp === 'object') {
+      var ref = null, libRef = null;
+      if (per) {
+        if (per.valeurRef !== undefined) ref = per.valeurRef; else if (per.ref) ref = calculer(per.ref, m);
+        libRef = per.reference;
+      }
+      else if (Array.isArray(cp.lignes)) ref = calculer(cp.lignes, m);
+      else if (num(cp.valeur) != null) { ref = num(cp.valeur); libRef = t(ref); }
+      if (v != null && ref != null) {
+        var e = v - ref, pct = ref ? e / Math.abs(ref) * 100 : null, s = sens(cp.sens);
+        var aff = ['pourcent', 'ecart', 'les-deux', 'points'].indexOf(cp.affichage) >= 0 ? cp.affichage : m.type === 'part' ? 'points' : 'pourcent';
+        var signe = function (n) { return n > 0 ? '+' : n < 0 ? '−' : ''; };
+        var txE = signe(e) + t(Math.abs(e)), txP = pct == null ? null : signe(pct) + C.fmtDec(Math.abs(pct), Math.abs(pct) < 100 ? 1 : 0) + ' %';
+        var txPt = signe(e) + C.T('kpiPoints', { n: C.fmtDec(Math.abs(e), 1) });
+        var val = aff === 'points' ? txPt : aff === 'ecart' || txP == null ? txE : aff === 'les-deux' ? txP + ' (' + txE + ')' : txP;
+        var bon = e === 0 || s === 'neutre' ? null : s === 'baisse' ? e < 0 : e > 0;
+        var lib = cp.libelle != null ? String(cp.libelle) : libRef != null ? C.T('kpiVs', { ref: libRef }) : C.T('kpiVsRef');
+        Object.assign(it, { reference: ref, ecart: e, variation: pct, favorable: bon });
+        it.infoRef = per && libRef != null ? C.T('kpiReference', { ref: libRef, v: t(ref) }) : C.T('kpiReference1', { v: t(ref) });
+        html += '<div class="sk-kpi-var' + (bon === true ? ' sk-bon' : bon === false ? ' sk-mauvais' : '') + '">'
+          + '<span class="sk-kpi-fleche" aria-hidden="true">' + (e > 0 ? '▲' : e < 0 ? '▼' : '=') + '</span> '
+          + '<span class="sk-kpi-var-v">' + esc(val) + '</span>' + (lib ? ' <span class="sk-kpi-var-lib">' + esc(lib) + '</span>' : '')
+          + (bon == null ? '' : '<span class="sk-sr sk-sr-fixe"> (' + esc(C.T(bon ? 'kpiFavorable' : 'kpiDefavorable')) + ')</span>') + '</div>';
+      }
+    }
+    var ob = sansObjectif ? null : d.objectif, obV = ob != null && typeof ob === 'object' ? num(ob.valeur) : num(ob);
+    if (obV != null && obV !== 0 && v != null) {
+      var so = sens((typeof ob === 'object' && ob.sens) || (cp && cp.sens)), taux = v / obV * 100;
+      var atteint = so === 'baisse' ? v <= obV : v >= obV, libO = typeof ob === 'object' && ob.libelle != null ? String(ob.libelle) : C.T('kpiObjectif');
+      // barre : part de l'objectif (pleine au-delà) ; plafond dépassé (sens 'baisse') : en rouge
+      var larg = Math.max(0, Math.min(100, taux)), etat = so === 'neutre' ? '' : atteint ? ' sk-bon' : so === 'baisse' ? ' sk-mauvais' : '';
+      Object.assign(it, { objectif: obV, tauxObjectif: taux, atteint: atteint });
+      html += '<div class="sk-kpi-obj' + etat + '">'
+        + '<div class="sk-kpi-obj-barre" aria-hidden="true"><span style="width:' + larg.toFixed(1) + '%"></span></div>'
+        + '<div class="sk-kpi-obj-txt">' + (atteint && so !== 'neutre' ? '<span aria-hidden="true">✓ </span>' : '')
+        + esc(libO + ' ' + t(obV) + ' · ' + C.fmtDec(taux, 0) + ' %')
+        + (atteint && so !== 'neutre' ? '<span class="sk-sr sk-sr-fixe"> (' + esc(C.T('kpiAtteint')) + ')</span>' : '') + '</div></div>';
+    }
+    return html;
   }
 
   // Texte visible sous le chiffre d'un KPI : sousTexte = texte, ou fonction(valeur, lignes, item) → texte (rien si vide).
@@ -3505,7 +3597,7 @@
 
   // ── Tuiles d'indicateurs ─────────────────────────────────────────────────────
   // defs : [{ libelle, mesure: { type, champ, … }, decimales?, suffixe?, couleur?, info?, infobulle?, sousTexte?, tendance?, positionLibelle?,
-  //   chiffreEnCouleur? }]
+  //   chiffreEnCouleur?, comparer?, objectif? }] (comparer, objectif : comme pour une tuile « kpi », voir comparaisonKpi)
   // options.positionLibelle : 'dessus' | 'dessous' (défaut) pour tous les indicateurs ; options.chiffreEnCouleur : chiffres en couleur.
   //   info : texte fixe au survol ; infobulle : mesures calculées sur toutes les lignes (comme celle d'un bloc), ajoutées dessous.
   function indicateurs(el, lignes, defs, options) {
@@ -3514,17 +3606,20 @@
     var C = contexte(options);
     el.classList.add('sk-kpis');
     el.innerHTML = (defs || []).map(function (d) {
-      var L = Array.isArray(d.lignes) ? d.lignes : lignes;   // lignes propres à l'indicateur (ex. filtre d'un sélecteur)
+      var Lt = Array.isArray(d.lignes) ? d.lignes : lignes;   // lignes propres à l'indicateur (ex. filtre d'un sélecteur)
+      var per = periodeKpi(d.comparer, Lt), L = per ? per.lignes : Lt;   // comparer.periode : le chiffre de la période courante
       var n = calculer(L, d.mesure), m = d.mesure || {};
       var dec = d.decimales != null ? d.decimales : (m.type === 'moyenne' || m.type === 'mediane' ? 1 : 0);
-      var txt = n == null ? '—' : (typeof d.format === 'function' ? d.format(n) : C.fmtDec(n, dec) + (d.suffixe || ''));
-      var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : ''].filter(Boolean).join('\n');
+      var fmt = function (v) { return typeof d.format === 'function' ? d.format(v) : C.fmtDec(v, dec) + (d.suffixe || ''); };
+      var txt = n == null ? '—' : fmt(n), it = { valeur: n };
+      var cmp = comparaisonKpi(it, d, per, fmt, C);
+      var info = [d.info, d.infobulle ? lignesInfo(L, d.infobulle, C) : '', it.infoRef].filter(Boolean).join('\n');
       // libellé au-dessus ou en dessous du chiffre (défaut : dessous) : positionLibelle de l'indicateur, sinon des options
       var dessus = (d.positionLibelle || (options || {}).positionLibelle) === 'dessus', lbl = '<div class="sk-kpi-lbl">' + esc(d.libelle) + '</div>';
       var enCouleur = d.chiffreEnCouleur != null ? d.chiffreEnCouleur : (options || {}).chiffreEnCouleur;
       return '<div class="sk-kpi"' + (enCouleur ? ' data-sk-chiffre="couleur"' : '') + (d.couleur ? ' style="--sk-kpi:' + cssCouleur(d.couleur) + '"' : '') + (info ? attrTip(info) : '') + '>'
         + (dessus ? lbl : '') + '<div class="sk-kpi-val">' + esc(txt) + '</div>' + (dessus ? '' : lbl)
-        + htmlSousTexte(d, n, L) + (d.tendance ? htmlTendance(d.tendance, L, d.mesure, d.couleur, C) : '') + '</div>';
+        + htmlSousTexte(d, n, L) + cmp + (d.tendance ? htmlTendance(d.tendance, Lt, d.mesure, d.couleur, C) : '') + '</div>';
     }).join('');
     infobulle.attacher(el);
     if (!el.__skTendance) {   // mini-barres (tendance.forme 'barres') : délégation, posée une fois par conteneur

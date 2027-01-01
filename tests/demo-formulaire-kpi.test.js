@@ -422,5 +422,55 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
     'validation JSON graphe : source et cible (colonnes, différentes), relation, couleurs des types, maxNoeuds, sauts, étiquettes, centre, '
       + 'mesure additive → erreurs ; tuile correcte acceptée → ' + JSON.stringify(vG));
 
+  // ── KPI : variation et objectif (jeu D, années 2016 – 2025) ──
+  await choisirJeu(p, 'D'); await p.waitForSelector('#grille .sk-kpi-var');
+  const iV = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === '2025 par rapport à 2024'));
+  const avV = await p.evaluate(i => window.Demo.courant().tuiles[i], iV);
+  await tuile(p, iV, 'modifier'); await p.click('#fValider');
+  const apV = await p.evaluate(i => window.Demo.courant().tuiles[i], iV);
+  A(iV >= 0 && JSON.stringify(apV) === JSON.stringify(avV) && avV.mesures[2].comparer.sens === 'baisse' && avV.mesures[1].objectif === 90,
+    'KPI « 2025 par rapport à 2024 » (jeu D) : ouvert au formulaire puis enregistré sans retouche, JSON identique (comparer et objectif de chaque mesure)');
+  await p.click('#btnAjout'); await p.click('#mAjoutKpi');
+  const visV0 = await p.evaluate(() => ['kCompSens', 'kCompAff'].map(id => document.getElementById(id).closest('label').hidden));
+  await p.fill('#kTitre', 'CO₂ 2025'); await p.selectOption('#kMesure', 'moyenne'); await p.selectOption('#kChamp', 'co2_hab');
+  await p.selectOption('#kCompPeriode', 'annee');
+  const visV1 = await p.evaluate(() => ['kCompSens', 'kCompAff', 'kObjectif'].map(id => document.getElementById(id).closest('label').hidden));
+  await p.selectOption('#kCompSens', 'baisse'); await p.selectOption('#kCompAff', 'les-deux'); await p.fill('#kObjectif', '4,5'); await p.click('#fValider');
+  const kV = await p.evaluate(() => { const l = window.Demo.courant().tuiles, c = document.querySelector('#grille .carte[data-k="' + (l.length - 1) + '"]');
+    return { t: l[l.length - 1], v: (c.querySelector('.sk-kpi-var') || {}).className, o: (c.querySelector('.sk-kpi-obj-txt') || {}).textContent,
+      txt: (c.querySelector('.sk-kpi-var-v') || {}).textContent }; });
+  A(visV0.every(Boolean) && !visV1[0] && !visV1[1] && !visV1[2] && JSON.stringify(kV.t.comparer) === '{"periode":"annee","sens":"baisse","affichage":"les-deux"}'
+    && kV.t.objectif === 4.5 && /sk-kpi-var/.test(kV.v) && /Objectif 4,5 · \d+ %/.test(kV.o) && /%.*\(/.test(kV.txt),
+    'KPI au formulaire : « Comparer à la période précédente de » année, hausse défavorable, « % et écart », objectif 4,5 → comparer et objectif '
+      + 'dans le JSON, variation et objectif sous le chiffre ; sens et affichage masqués sans période → ' + JSON.stringify([visV0, visV1, kV]));
+  // relu au formulaire ; réglage inconnu du formulaire (libellé) gardé ; période retirée : comparer retiré, sens passé à l'objectif
+  const nV = await p.evaluate(() => window.Demo.courant().tuiles.length - 1);
+  await p.evaluate(n => { const c = window.Demo.courant(); c.tuiles[n].comparer.libelle = 'vs l’an dernier'; window.Demo.choisir(c); }, nV);
+  await tuile(p, nV, 'modifier');
+  const reluV = [await p.inputValue('#kCompPeriode'), await p.inputValue('#kCompSens'), await p.inputValue('#kCompAff'), await p.inputValue('#kObjectif')];
+  await p.selectOption('#kCompAff', ''); await p.click('#fValider');
+  const kV2 = await p.evaluate(n => window.Demo.courant().tuiles[n], nV);
+  await tuile(p, nV, 'modifier'); await p.selectOption('#kCompPeriode', ''); await p.click('#fValider');
+  const kV3 = await p.evaluate(n => window.Demo.courant().tuiles[n], nV);
+  A(reluV.join('|') === 'annee|baisse|les-deux|4.5' && JSON.stringify(kV2.comparer) === '{"periode":"annee","sens":"baisse","libelle":"vs l’an dernier"}'
+    && !('comparer' in kV3) && JSON.stringify(kV3.objectif) === '{"valeur":4.5,"sens":"baisse"}',
+    'KPI relu (période, sens, affichage, objectif) ; affichage remis à auto : retiré, libellé du JSON gardé ; période retirée : plus de comparer, '
+      + 'le sens passe à l’objectif → ' + JSON.stringify([reluV, kV2.comparer, kV3.objectif]));
+  // validation JSON
+  const vV = await p.evaluate(() => { const c = ['annee', 'co2_hab', 'pays'], E = t => DemoSpec.erreurs(Object.assign({ type: 'kpi', titre: 'K', mesure: { type: 'compte' } }, t), c);
+    return [E({ comparer: { periode: 'annee', sens: 'baisse', affichage: 'ecart', libelle: 'vs N-1' }, objectif: { valeur: 3, libelle: 'Plafond', sens: 'baisse' } }),
+      E({ comparer: { periode: 'zzz' } }), E({ comparer: { periode: 'annee', valeur: 3 } }), E({ comparer: { periode: 'annee', sens: 'bas', affichage: '%' } }),
+      E({ comparer: 'annee' }), E({ objectif: 0 }), E({ objectif: 'beaucoup' }), E({ dimension: { champ: 'pays' }, objectif: 3 }),
+      E({ dimension: { champ: 'pays' }, comparer: { valeur: 3 } }), E({ dimension: { champ: 'pays' }, comparer: { periode: { champ: 'annee', courante: 2024 } } }),
+      DemoSpec.erreurs({ type: 'kpi', titre: 'M', mesures: [{ libelle: 'a', mesure: { type: 'compte' }, comparer: { periode: 'x' }, objectif: 'x' }] }, c)]; });
+  A(vV[0].length === 0 && vV[1].some(e => /« zzz » absente/.test(e)) && vV[2].some(e => /une seule référence/.test(e))
+    && vV[3].some(e => /comparer\.sens/.test(e)) && vV[3].some(e => /comparer\.affichage/.test(e)) && vV[4].some(e => /« comparer », \{ periode/.test(e))
+    && vV[5].some(e => /objectif/.test(e)) && vV[6].some(e => /objectif/.test(e)) && vV[7].some(e => /chiffre seul/.test(e))
+    && vV[8].some(e => /pas à une valeur fixe/.test(e)) && vV[9].length === 0 && vV[10].some(e => /Indicateur 1 \(période\)/.test(e))
+    && vV[10].some(e => /Indicateur 1 : « objectif »/.test(e)),
+    'validation JSON KPI : comparer (période, sens, affichage, libellé) et objectif corrects acceptés ; colonne absente, deux références, sens / '
+      + 'affichage inconnus, comparer non objet, objectif nul ou texte, objectif d’un chiffre par valeur, valeur fixe par valeur, erreurs d’une '
+      + 'mesure → erreurs → ' + JSON.stringify(vV));
+
   await fin();
 })();

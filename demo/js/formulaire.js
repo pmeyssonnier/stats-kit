@@ -99,6 +99,10 @@
       // mini-courbe : un chiffre seul (ni plusieurs indicateurs ni « un chiffre par ») ; « cumulée » si une colonne est choisie
       var unSeul = !multi && !$('kDim').value;
       $('kTendance').closest('label').hidden = !unSeul; ['kTendCumul', 'kTendForme', 'kTendEtiquette'].forEach(function (id) { $(id).closest('label').hidden = !unSeul || !$('kTendance').value; });
+      // comparaison : sens si une période ou un objectif ; affichage si une période ; objectif : un chiffre seul
+      $('kObjectif').closest('label').hidden = !unSeul;
+      $('kCompSens').closest('label').hidden = !$('kCompPeriode').value && !(unSeul && $('kObjectif').value.trim());
+      $('kCompAff').closest('label').hidden = !$('kCompPeriode').value;
       $('kChamp').closest('label').hidden = $('kMesure').value === 'compte';
       // « Valeurs distinctes » compte déjà chaque valeur une fois : « Compter une fois par » ne s'applique pas (ignoré par StatsKit)
       $('kDistinct').closest('label').hidden = $('kMesure').value === 'distinct';
@@ -295,6 +299,26 @@
           if ($('kTendEtiquette').value.trim()) k.tendance.etiquette = $('kTendEtiquette').value.trim(); } },
         ecrire: function (k) { var td = k.tendance; choisirValeur('kTendance', td && td.dimension ? td.dimension.champ : ''); $('kTendCumul').checked = !!(td && td.cumul);
           $('kTendForme').value = td && td.forme === 'barres' ? 'barres' : ''; $('kTendEtiquette').value = td && td.etiquette != null ? td.etiquette : ''; } },
+      // Comparaison : période précédente (colonne), sens favorable, affichage ; objectif (un chiffre seul). Le sens sert aussi à
+      // l'objectif sans comparaison ({ valeur, sens }). Lus après le reste ; fusionnerKpi garde les réglages inconnus (libellé…).
+      { id: 'kObjectif', cle: 'objectif',
+        lire: function (k) { var v = String($('kObjectif').value).trim().replace(',', '.');
+          if (v !== '' && isFinite(Number(v)) && Number(v) && !k.mesures && !k.dimension) k.objectif = Number(v); },
+        ecrire: function (k) { var o = k.objectif; $('kObjectif').value = o == null ? '' : typeof o === 'object' ? (o.valeur != null ? o.valeur : '') : o; } },
+      { id: 'kCompPeriode', cle: 'comparer',
+        lire: function (k) {
+          var sens = $('kCompSens').value;
+          if ($('kCompPeriode').value) {
+            k.comparer = { periode: $('kCompPeriode').value };
+            if (sens) k.comparer.sens = sens;
+            if ($('kCompAff').value) k.comparer.affichage = $('kCompAff').value;
+          } else if (sens && k.objectif != null) k.objectif = { valeur: k.objectif, sens: sens };
+        },
+        ecrire: function (k) {
+          var cp = k.comparer || {}, p = typeof cp.periode === 'string' ? cp.periode : cp.periode && cp.periode.champ;
+          choisirValeur('kCompPeriode', p || '');
+          $('kCompSens').value = cp.sens || (k.objectif && k.objectif.sens) || ''; $('kCompAff').value = cp.affichage || '';
+        } },
       { id: 'kCouleur', cle: 'couleur', multi: true,
         lire: function (k) { if ($('kCouleurMode').value === 'unique') k.couleur = couleurDe($('kCouleur')); },
         ecrire: function (k) { $('kCouleurMode').value = k.couleur ? 'unique' : ''; couleurVers($('kCouleur'), k.couleur); } },
@@ -347,6 +371,7 @@
       $('kChamp').innerHTML = options(utiles, '—');
       $('kDim').innerHTML = options(utiles, '(aucune : un seul chiffre)');
       $('kTendance').innerHTML = options(utiles, '(aucune)');
+    $('kCompPeriode').innerHTML = options(utiles, '(aucune)');
       $('kFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal(null, 'k');
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
     }
@@ -532,7 +557,7 @@
     function remplirKpi(k) {
       // plusieurs mesures : les champs principaux montrent la 1ʳᵉ (et le titre de la tuile), les lignes « Autres indicateurs » la suite
       var multi = Array.isArray(k.mesures) && k.mesures.length,
-        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre,
+        p = multi ? Object.assign({}, k.mesures[0], { titre: k.titre, filtre: k.filtre, comparer: k.comparer,
           positionLibelle: k.positionLibelle, chiffreEnCouleur: k.chiffreEnCouleur }) : k, m = p.mesure || {};
       CHAMPS_KPI.forEach(function (c) { c.ecrire(p); });
       $('kLibelle').value = multi ? k.mesures[0].libelle || '' : ''; remplirIndics(multi ? k.mesures.slice(1) : []);
@@ -554,6 +579,7 @@
         r.tendance = Object.assign({}, orig.tendance, k.tendance, { dimension: Object.assign({}, orig.tendance.dimension, k.tendance.dimension) });
         ['cumul', 'forme', 'etiquette'].forEach(function (c) { if (k.tendance[c] === undefined) delete r.tendance[c]; });
       }
+      fusionComparaison(orig, k, r);
       // dimension : réglages de l'origine gardés (libellés, « Autres »…) si la colonne est la même
       if (!k.dimension) delete r.dimension;
       else {
@@ -564,11 +590,26 @@
       }
       return r;
     }
+    // Comparaison et objectif : réglages de l'origine que le formulaire ne montre pas (libellé, période courante…) gardés quand la
+    // colonne (ou la valeur) est la même ; une comparaison à une valeur fixe ou à des lignes (absente du formulaire) est gardée.
+    function fusionComparaison(orig, k, r) {
+      var oc = orig.comparer, kc = k.comparer, champ = function (c) { return c && (typeof c.periode === 'string' ? c.periode : c.periode && c.periode.champ); };
+      if (kc && oc && champ(oc) === champ(kc)) {
+        r.comparer = Object.assign({}, oc, kc, { periode: oc.periode });
+        ['sens', 'affichage'].forEach(function (c) { if (kc[c] === undefined) delete r.comparer[c]; });
+      } else if (!kc && oc && oc.periode == null) r.comparer = oc;
+      var ov = orig.objectif, kv = k.objectif, val = function (o) { return o != null && typeof o === 'object' ? o.valeur : o; };
+      if (kv != null && ov != null && typeof ov === 'object' && val(ov) === val(kv)) {
+        r.objectif = Object.assign({}, ov, typeof kv === 'object' ? kv : { valeur: kv });
+        if (typeof kv !== 'object' || kv.sens === undefined) delete r.objectif.sens;
+      }
+    }
     // KPI à plusieurs mesures : chaque indicateur garde ce que le formulaire ne règle pas (couleur d'un indicateur suivant, format…).
     function fusionnerMulti(orig, k) {
       var r = copie(orig), om = Array.isArray(orig.mesures) ? orig.mesures : [orig];
       ['mesure', 'dimension', 'decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { delete r[c]; });
-      ['titre', 'filtre', 'infobulle', 'positionLibelle', 'chiffreEnCouleur'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
+      ['titre', 'filtre', 'infobulle', 'positionLibelle', 'chiffreEnCouleur', 'comparer'].forEach(function (c) { if (k[c] !== undefined) r[c] = k[c]; else delete r[c]; });
+      delete r.objectif; fusionComparaison(orig, k, r);
       r.mesures = k.mesures.map(function (d, i) {
         var o = om[i] || {}, x = Object.assign({}, i === 0 ? {} : o, d);
         if (i === 0) ['decimales', 'suffixe', 'format', 'couleur'].forEach(function (c) { if (d[c] === undefined) delete x[c]; });   // champs principaux
@@ -793,7 +834,8 @@
     $('fMesure').addEventListener('change', selonType);
     $('fFiltreChamp').addEventListener('change', function () { majFiltreVal(); selonType(); });
     $('fCouleurMode').addEventListener('change', selonType);
-    ['kCouleurMode', 'kMesure', 'kDim', 'kTendance'].forEach(function (id) { $(id).addEventListener('change', selonType); });
+    ['kCouleurMode', 'kMesure', 'kDim', 'kTendance', 'kCompPeriode'].forEach(function (id) { $(id).addEventListener('change', selonType); });
+    $('kObjectif').addEventListener('input', selonType);
     $('kFiltreChamp').addEventListener('change', function () { majFiltreVal(null, 'k'); selonType(); });
     $('fFond').addEventListener('change', function () { majCles(); selonType(); });
     $('formTuile').addEventListener('submit', enregistrer);

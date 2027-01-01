@@ -540,6 +540,14 @@
       { type: 'kpi', titre: 'Espérance de vie moyenne', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans' },
       { type: 'kpi', titre: 'PIB / hab. médian', mesure: { type: 'mediane', champ: 'pib_hab' }, format: 'euros' },
       { type: 'kpi', titre: 'Accès à internet (moyenne)', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %', couleur: '#00897b' },
+      // Variation et objectif : chaque chiffre porte sur 2025 et se compare à 2024 (comparer.periode) ; le CO₂ : une baisse est favorable
+      { type: 'kpi', titre: '2025 par rapport à 2024', info: 'Moyennes des pays en 2025, comparées à 2024', mesures: [
+        { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' }, decimales: 1, suffixe: ' ans',
+          comparer: { periode: 'annee', affichage: 'ecart' } },
+        { libelle: 'Accès à internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, decimales: 0, suffixe: ' %',
+          comparer: { periode: 'annee', affichage: 'points' }, objectif: 90 },
+        { libelle: 'CO₂ par habitant', mesure: { type: 'moyenne', champ: 'co2_hab' }, decimales: 1, suffixe: ' t',
+          comparer: { periode: 'annee', sens: 'baisse' } }] },
       // Graphiques
       { type: 'carte', titre: 'Espérance de vie', sousTitre: 'Moyenne 2016 – 2025 par pays ; cliquer un pays : année par année', large: true,
         fond: 'monde', cleFond: 'iso3', cadrageSans: ['RUS'], dimension: { champ: 'iso3', libelles: {} },

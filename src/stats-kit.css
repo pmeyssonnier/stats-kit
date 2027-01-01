@@ -279,6 +279,20 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 /* chiffreEnCouleur : chiffre de la couleur du liseré (une couleur propre à une mesure, style en ligne, reste prioritaire) */
 [data-sk-chiffre="couleur"] .sk-kpi-val { color: var(--sk-kpi, var(--sk-accent)); }
 .sk-kpi-sous { font-size: var(--sk-taille-1); color: var(--sk-encre-2); margin-top: 2px; line-height: 1.3; }
+/* Variation (comparer) et objectif d'un KPI : couleur ET signe / flèche / texte (jamais la couleur seule) */
+.sk-kpi-var { font-size: var(--sk-taille-1); color: var(--sk-encre-2); margin-top: 3px; line-height: 1.3; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-kpi-var-v { font-weight: 600; color: var(--sk-encre); }
+.sk-kpi-fleche { font-size: var(--sk-taille-1); }
+.sk-kpi-var.sk-bon .sk-kpi-var-v, .sk-kpi-var.sk-bon .sk-kpi-fleche { color: var(--sk-positif); }
+.sk-kpi-var.sk-mauvais .sk-kpi-var-v, .sk-kpi-var.sk-mauvais .sk-kpi-fleche { color: var(--sk-negatif); }
+.sk-kpi-obj { margin-top: 6px; font-size: var(--sk-taille-1); color: var(--sk-encre-2); line-height: 1.3; }
+.sk-kpi-obj-barre { height: 6px; border-radius: 3px; background: var(--sk-bordure); overflow: hidden; margin-bottom: 3px; max-width: 220px; }
+.sk-kpi-obj-barre > span { display: block; height: 100%; border-radius: 3px; background: var(--sk-kpi, var(--sk-accent)); }
+.sk-kpi-obj.sk-bon .sk-kpi-obj-barre > span { background: var(--sk-positif); }
+.sk-kpi-obj.sk-bon .sk-kpi-obj-txt { color: var(--sk-positif); }
+.sk-kpi-obj.sk-mauvais .sk-kpi-obj-barre > span { background: var(--sk-negatif); }
+.sk-kpi-obj.sk-mauvais .sk-kpi-obj-txt { color: var(--sk-negatif); }
 .sk-tendance { display: block; width: 100%; margin-top: auto; padding-top: 6px; overflow: visible; }
 .sk-tendance-ligne { fill: none; stroke: var(--sk-tendance); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .sk-tendance-aire { fill: var(--sk-tendance); opacity: .12; stroke: none; }
