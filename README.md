@@ -1,6 +1,6 @@
 # StatsKit
 
-**▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT · documente la **version 0.17.0** (`StatsKit.version`)
+**▶ Démonstration en ligne : https://pmeyssonnier.github.io/stats-kit/demo/** · [Changelog](CHANGELOG.md) · licence MIT · documente la **version 0.17.1** (`StatsKit.version`)
 
 Blocs statistiques **pilotés par une configuration** — barres (divergentes si négatives), barres empilées, barres en %, anneau,
 pyramide, histogramme, treemap, Sankey, lignes, aires, barres + ligne, nuage de points, matrice de nuages, radar, bulles, heatmap, carte (zones ou points),
