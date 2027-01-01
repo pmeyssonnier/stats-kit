@@ -105,6 +105,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
+| `source`, `date`, `pied` | pied de tuile « Source : … · Données au … » (voir *Source et date des données*) |
 | `dimension` | ce qui forme les catégories (voir ci-dessous) |
 | `series` | partage de chaque barre (barres, barres empilées, barres empilées 100 %, pyramide, histogramme), une courbe / une couche par valeur (lignes, aires), barres groupées et une courbe par valeur (combine), couleur et légende des points d'un nuage et des bulles (regroupées : une bulle par catégorie et par valeur) : `{ champ, valeurs: { M: { libelle, couleur }, F: {…} }, autres? }`. Des valeurs négatives s'empilent de part et d'autre de zéro. |
 | `mesure` | ce qu'on compte (voir *Mesures*) ; par défaut le nombre de lignes |
@@ -653,6 +654,30 @@ StatsKit.indicateurs('kpis', lignes, [
 `info` (texte) ajoute une infobulle à l'indicateur ; `infobulle` (liste de mesures, comme pour un bloc) y ajoute des valeurs calculées sur toutes les lignes.
 `lignes` (tableau, facultatif) : lignes propres à cet indicateur, à la place de celles passées à `indicateurs` (ex. lignes filtrées par un sélecteur qui ne concerne que certains KPI).
 
+## Source et date des données
+
+Un pied sous la tuile dit d'où viennent les chiffres et de quand ils datent ; il est aussi dans l'image exportée (⬇ PNG).
+
+```js
+StatsKit.bloc('chomage', lignes, { type: 'lignes', titre: 'Taux de chômage', dimension: { champ: 'mois' },
+  mesure: { type: 'moyenne', champ: 'chomage_pct' },
+  source: { texte: 'Statbel, enquête sur les forces de travail', lien: 'https://statbel.fgov.be' },
+  date: { champ: 'mois' } });                   // → « Source : Statbel, … · Dernière période : mars 2026 »
+StatsKit.bloc('ventes', lignes, { type: 'barres', dimension: { champ: 'region' },
+  source: 'Extraction ERP', date: '2026-06-30' });   // → « Source : Extraction ERP · Données au 30 juin 2026 »
+// Pied d'un tableau de bord entier (hors d'une tuile) : même texte, à placer où l'on veut
+document.getElementById('pied').innerHTML = StatsKit.pied({ source: 'Statbel', date: { champ: 'mois' } }, lignes);
+```
+
+- **`source`** : un texte, ou `{ texte, lien }` (lien ouvert dans un nouvel onglet ; seules les adresses `http(s)://` deviennent
+  un lien, toute autre est ignorée).
+- **`date`** : `'AAAA-MM-JJ'` (« Données au 30 juin 2026 »), `'AAAA-MM'` (« Données au juin 2026 »), une `Date`, ou un texte
+  libre (« T1 2026 ») ; `{ champ, libelle? }` : la valeur **la plus récente** de la colonne dans les lignes de la tuile
+  (« Dernière période : mars 2026 »), recalculée à chaque `maj()` (filtres). Noms de mois dans la `langue` de la page.
+- **`pied: 'image'`** : le pied n'apparaît que dans l'image exportée (pas à l'écran) — utile quand la page affiche déjà la source
+  une fois pour toutes ses tuiles.
+- Textes : `piedSource`, `piedDate`, `piedPeriode` (voir *Textes et langues*). Classe CSS : `.sk-pied`.
+
 ## Textes et langues
 
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
@@ -663,9 +688,9 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
 `altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `kpiVs`, `kpiVsRef`, `kpiReference`, `kpiReference1`,
 `kpiPoints`, `kpiFavorable`, `kpiDefavorable`, `kpiObjectif`, `kpiAtteint`, `refMoyenne`, `refMediane`, `refMin`, `refMax`, `refTip`,
-`refZone`, `refZoneNom`, `annotationTip`, `mefHaut`, `mefMoyen`, `mefBas`, `mefLegende`, `ariaJauge`, `cible`, `jaugeBornes`,
+`refZone`, `refZoneNom`, `annotationTip`, `piedSource`, `piedDate`, `piedPeriode`, `mefHaut`, `mefMoyen`, `mefBas`, `mefLegende`, `ariaJauge`, `cible`, `jaugeBornes`,
 `typeInconnu`.
-`{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}`, `{col}`, `{haut}`, `{bas}` y sont remplacés.
+`{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}`, `{col}`, `{haut}`, `{bas}`, `{s}`, `{d}` y sont remplacés.
 
 ## Styles
 
@@ -732,8 +757,13 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - **Filtres** : sélecteurs à choix multiple avec recherche, ou **hiérarchiques** (arbre, ex. continent › pays : cocher un nœud
   retient tout ce qu'il y a dessous). Les hiérarchies évidentes sont proposées d'office ; « Créer une hiérarchie… » (menu « Ajouter un sélecteur »)
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
-- **Onglet Tableau** : sous-onglets Données, Colonnes dérivées, Libellés et couleurs, Colonnes et Qualité (compteur sur chacun,
-  sous-onglet retenu). **Menu ⋯** de chaque tuile : plein écran, modifier, dupliquer, image PNG, données CSV (un texte qui commence par `=`, `+`, `-` ou `@` y est précédé d'une
+- **Onglet Tableau** : sous-onglets Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité et Source et date
+  (compteur sur chacun, sous-onglet retenu).
+- **Source et date des données** (onglet Tableau › Source et date) : source, lien, date fixe ou la plus récente d'une colonne.
+  Affichées sous le titre du tableau de bord et en bas de l'image exportée de chaque tuile (case « Source et date du jeu dans
+  l'image exportée » de l'onglet Apparence pour la retirer ; `source` / `date` en JSON pour une source propre, visible sous la
+  tuile). Gardées avec la configuration, exportées dans le classeur (ligne `source`) ; un fichier importé reçoit son nom et la
+  date d'import. **Menu ⋯** de chaque tuile : plein écran, modifier, dupliquer, image PNG, données CSV (un texte qui commence par `=`, `+`, `-` ou `@` y est précédé d'une
   apostrophe, pour qu'un tableur ne l'exécute pas comme formule), pleine / demi-largeur (pas sur téléphone, où
   la grille n'a qu'une colonne), supprimer. **Plein écran** redessine le graphique sur toute la fenêtre (une carte ou un nuage est
   rétréci pour tenir sans défiler) ; infobulles, clics et export PNG restent actifs ; Échap, « ✕ Fermer » ou le retour du navigateur referment.
@@ -868,6 +898,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
+| `demo-source` | source et date des données : pied de tuile (lien sûr, date fixe ou la plus récente d’une colonne, filtres, textes et langue, pied réservé à l’image, export PNG), source du jeu sous le titre, onglet Tableau › Source et date (validation, gardée, « Tuiles d’origine »), case d’une tuile, source propre d’une tuile, export / import du classeur, fichier importé |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |
 | `demo-ouverture` | fonds de carte à la demande : catalogue identique aux fichiers, seul le fond utile chargé, échec réseau (sans boucle) puis nouvel essai |

@@ -9,8 +9,8 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/demo-base.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=7f5e3271b6">
-<link rel="stylesheet" href="app.css?v=ddf4f1c130">
+<link rel="stylesheet" href="lib/stats-kit.css?v=7838986361">
+<link rel="stylesheet" href="app.css?v=bc40199ac4">
 </head>
 <body>
 <header class="bandeau">
@@ -52,6 +52,7 @@
         <button id="nomAnnuler" type="button" class="jeu-btn">Annuler</button>
       </form>
       <p id="resume" class="resume"></p>
+      <div id="sourceJeu" class="source-jeu" hidden></div>
     </div>
   </section>
   <p id="message" class="message" role="status" hidden></p>
@@ -112,6 +113,7 @@
       <button type="button" role="tab" id="oLibelles" data-outil="libelles" aria-controls="opLibelles" aria-selected="false" tabindex="-1">Libellés et couleurs <span class="nb" id="nbLibelles"></span></button>
       <button type="button" role="tab" id="oColonnes" data-outil="colonnes" aria-controls="opColonnes" aria-selected="false" tabindex="-1">Colonnes <span class="nb" id="nbColonnes"></span></button>
       <button type="button" role="tab" id="oQualite" data-outil="qualite" aria-controls="opQualite" aria-selected="false" tabindex="-1">Qualité <span class="nb" id="nbQualite"></span></button>
+      <button type="button" role="tab" id="oSource" data-outil="source" aria-controls="opSource" aria-selected="false" tabindex="-1">Source et date <span class="nb" id="nbSource"></span></button>
     </div>
     <div id="opDonnees" class="outil-panneau" role="tabpanel" aria-labelledby="oDonnees">
       <p id="qualiteFiltre" class="qualite-filtre" role="status" hidden></p>
@@ -134,6 +136,21 @@
         <button type="button" id="btnColonnes" class="bouton clair" title="Retirer du jeu les colonnes inutiles (ou les remettre)"><span aria-hidden="true">☰</span> Choisir les colonnes…</button></div>
       <p class="outil-aide" id="colResume"></p>
       <ul id="listeRetirees" class="outil-liste retirees" aria-label="Colonnes retirées" hidden></ul>
+    </div>
+    <div id="opSource" class="outil-panneau" role="tabpanel" aria-labelledby="oSource" hidden>
+      <div class="outil-tete"><h2>Source et date des données</h2></div>
+      <p class="outil-aide">Affichées sous le titre du tableau de bord et dans l’image exportée de chaque tuile (une tuile peut les retirer : Modifier › Apparence).</p>
+      <div class="source-champs">
+        <label>Source <input id="srcTexte" maxlength="200" autocomplete="off" placeholder="ex. Statbel, enquête sur les forces de travail"></label>
+        <label>Lien (facultatif) <input id="srcLien" type="url" autocomplete="off" placeholder="https://…"></label>
+        <label>Date des données <select id="srcMode"><option value="">(aucune)</option><option value="fixe">Date fixe</option>
+          <option value="champ">La plus récente d’une colonne</option></select></label>
+        <label id="lblSrcDate" hidden>… date <input id="srcDate" maxlength="80" autocomplete="off" placeholder="2026-03-31, 2026-03 ou T1 2026"></label>
+        <label id="lblSrcChamp" hidden>… colonne <select id="srcChamp"></select></label>
+        <label id="lblSrcLib" hidden>… libellé <input id="srcLib" maxlength="40" autocomplete="off" placeholder="Dernière période :"></label>
+      </div>
+      <p class="outil-aide" id="srcErreur" role="alert" hidden></p>
+      <p class="outil-aide">Aperçu : <span id="srcApercu" class="source-apercu"></span></p>
     </div>
     <div id="opQualite" class="outil-panneau" role="tabpanel" aria-labelledby="oQualite" hidden>
       <details id="qualite" class="qualite" open>
@@ -239,6 +256,7 @@
         <label>Couleur <select id="fCouleurMode"><option value="">Celles de la palette</option><option value="unique">Une couleur unique</option></select></label>
         <label class="si-couleur">… choisie <input id="fCouleur" type="color" value="#1a237e"></label>
         <label>Format des valeurs <select id="fFormat"><option value="">Nombre (automatique)</option><option value="entier">Entier</option><option value="decimal">1 décimale</option><option value="euros">Euros</option></select></label>
+        <label class="case" title="Source et date du jeu (onglet Tableau › Source et date) en bas de l’image exportée de cette tuile"><input type="checkbox" id="fSourceImg" checked> Source et date du jeu dans l’image exportée</label>
         <label>Largeur <select id="fLarge"><option value="">Automatique (selon le type)</option><option value="pleine">Pleine largeur</option><option value="demi">Une colonne</option></select></label>
         <label data-champ="references" hidden>Ligne de référence <select id="fRefType"><option value="">(aucune)</option>
           <option value="moyenne">Moyenne</option><option value="mediane">Médiane</option><option value="valeur">Valeur fixe</option></select></label>
@@ -439,7 +457,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=13e3926147"></script>
+<script src="lib/stats-kit.js?v=7fdf1f9d39"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -447,26 +465,26 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=6464b06af3"></script>
 <script src="js/pays.js?v=d508b5916e"></script>
-<script src="js/spec.js?v=3e44cd81d9"></script>
+<script src="js/spec.js?v=5e3b219ddf"></script>
 <script src="js/auto.js?v=e198048376"></script>
-<script src="js/io.js?v=154a2ef75f"></script>
+<script src="js/io.js?v=50c9f0855a"></script>
 <script src="js/tableau.js?v=5d8050bd5e"></script>
 <script src="js/formes.js?v=a0f7d6ed9c"></script>
 <script src="js/form-champs.js?v=743203d227"></script>
 <script src="js/form-lignes.js?v=b1a87be937"></script>
 <script src="js/form-axes.js?v=6685c97b69"></script>
 <script src="js/form-detail.js?v=861505197b"></script>
-<script src="js/formulaire.js?v=88b5eb6adb"></script>
+<script src="js/formulaire.js?v=9dadcf00e1"></script>
 <script src="js/selecteurs.js?v=ceffe5bdc8"></script>
 <script src="js/dictionnaire.js?v=a943eb2b70"></script>
 <script src="js/colonnes.js?v=310b2a2fac"></script>
 <script src="js/qualite.js?v=2bf8119858"></script>
-<script src="js/stockage.js?v=15e563e729"></script>
+<script src="js/stockage.js?v=c34492b808"></script>
 <script src="js/derivees.js?v=f05689493f"></script>
-<script src="js/importer.js?v=87c5dcde8c"></script>
+<script src="js/importer.js?v=89422a4b3f"></script>
 <script src="js/tuiles.js?v=0940379fbe"></script>
-<script src="js/onglet-tableau.js?v=95514f246f"></script>
-<script src="js/donnees-demo.js?v=4ec5c2273c"></script>
-<script src="js/app.js?v=1ae4ccbd1b"></script>
+<script src="js/onglet-tableau.js?v=48728f2a26"></script>
+<script src="js/donnees-demo.js?v=2905be0dbd"></script>
+<script src="js/app.js?v=fb477d1644"></script>
 </body>
 </html>

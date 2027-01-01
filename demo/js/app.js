@@ -67,7 +67,7 @@
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
     ORIGINE[j.id] = JSON.stringify({ tuiles: jeu.tuiles, selecteurs: j.selecteurs || [], derivees: j.derivees || [], champs: j.champs || {},
-      retirees: j.retirees || [] });
+      retirees: j.retirees || [], source: j.source || null });
     var o = JSON.parse(ORIGINE[j.id]), c = DemoSpec.migrer(configs[j.id]);   // copies : les modifications ne touchent pas DemoDonnees
     // colonnes dérivées d'abord : les tuiles gardées peuvent s'en servir
     var okDer = c && (c.derivees == null || (Array.isArray(c.derivees) && derivationsValides(c.derivees, jeu.colonnes)))
@@ -97,11 +97,20 @@
     }
     jeu.tuiles = ok ? c.tuiles : o.tuiles; jeu.selecteurs = ok && c.selecteurs ? c.selecteurs : o.selecteurs;
     jeu.champs = ok && c.champs ? c.champs : o.champs; jeu.ignorees = ok && Array.isArray(c.ignorees) ? c.ignorees : [];
+    // source et date du jeu : celles gardées (configuration d'avant la source : celles d'origine) ; illisibles → celles d'origine
+    jeu.source = ok && c.source !== undefined && !DemoSpec.erreursSourceJeu(c.source, jeu.colonnes).length ? c.source : o.source;
     return jeu;
   });
   ecrireStockage(CLE_CONFIG, configs);   // une configuration refusée est effacée
   function etat(jeu) { return { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [], champs: jeu.champs || {},
-    retirees: jeu.retirees || [] }; }
+    retirees: jeu.retirees || [], source: jeu.source || null }; }
+  // Source et date du jeu → réglages StatsKit { source, date } (pied de tuile, ligne sous le titre du tableau de bord)
+  function confSource(s) {
+    if (!s) return {};
+    var c = {}; if (s.texte) c.source = s.lien ? { texte: s.texte, lien: s.lien } : s.texte;
+    if (s.date != null) c.date = s.date;
+    return c;
+  }
   function modifie(jeu) { return Object.prototype.hasOwnProperty.call(ORIGINE, jeu.id) && JSON.stringify(etat(jeu)) !== ORIGINE[jeu.id]; }
   // À appeler après chaque changement de tuile (ajout, modification, suppression, annulation, tuiles automatiques).
   // Propositions ignorées (« ignorees », js/dictionnaire.js) : gardées avec la configuration, sans compter comme une modification.
@@ -306,6 +315,9 @@
     sel.viderCache();
     var page = sel.lignesPour(null), nf = page.length !== courant.lignes.length || sel.actifs().length;
     $('description').textContent = courant.description || '';
+    // source et date du jeu (date d'une colonne : la plus récente de tout le jeu, filtres compris ou non)
+    var piedJeu = StatsKit.pied(confSource(courant.source), courant.lignes);
+    $('sourceJeu').innerHTML = piedJeu; $('sourceJeu').hidden = !piedJeu;
     $('resume').textContent = (nf ? page.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
       + courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
@@ -347,6 +359,8 @@
         var pal = t.palette == null && palettePage, dico = pal && garderDico, base = dico ? sansCouleursTuile(t) : t;
         var conf = DemoSpec.versConfig(DemoSpec.avecChamps(base, autre ? DemoSpec.champsDuJeu(src) : champsJeu, DemoSpec.lignesDe(t, src.lignes)));
         if (pal) { conf.palette = palettePage; conf.imposerPalette = !dico; }
+        // Source et date : celles de la tuile (visibles) ; sinon celles de son jeu, dans l'image exportée seulement ; source: false → aucune
+        if (t.source == null && t.date == null && src.source) Object.assign(conf, confSource(src.source), { pied: 'image' });
         // Gantt sans « avancement.sur » : échelle (0–1 ou 0–100) lue sur TOUTES les lignes du jeu, pas sur les lignes filtrées
         var av = conf.type === 'gantt' && conf.avancement;
         if (av && av.champ && av.sur !== 1 && av.sur !== 100) {
@@ -467,13 +481,14 @@
   // Retour aux tuiles d'origine du jeu (A / B / C), avec « Annuler ».
   $('btnOrigine').addEventListener('click', function () {
     var jeu = courant, avant = { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs, derivees: jeu.derivees, champs: jeu.champs,
-      retirees: jeu.retirees }, o = JSON.parse(ORIGINE[jeu.id]);
+      retirees: jeu.retirees, source: jeu.source }, o = JSON.parse(ORIGINE[jeu.id]);
     jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; jeu.derivees = o.derivees; jeu.champs = o.champs; jeu.retirees = o.retirees;
+    jeu.source = o.source;
       appliquerDerivees(jeu); analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu();
     message('Tuiles d’origine rétablies.', 'ok', { libelle: 'Annuler', fn: function () {
       if (courant !== jeu) choisir(jeu);
       jeu.tuiles = avant.tuiles; jeu.selecteurs = avant.selecteurs; jeu.derivees = avant.derivees; jeu.champs = avant.champs;
-        jeu.retirees = avant.retirees; appliquerDerivees(jeu);
+        jeu.retirees = avant.retirees; jeu.source = avant.source; appliquerDerivees(jeu);
       if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
     } });
   });

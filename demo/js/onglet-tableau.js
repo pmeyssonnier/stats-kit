@@ -4,7 +4,7 @@
  *       Sous-onglets (#ongletsTableaux), un par tableau de données du tableau de bord : le jeu de la page, les autres feuilles
  *       importées du même classeur (même lot), puis les jeux lus par ses tuiles (t.jeu). Le tableau d'un autre jeu est en
  *       lecture seule (sélecteurs de la page appliqués si ses colonnes y sont), avec « Ouvrir ce jeu ».
- *       Onglets d'outils (#outilsOnglets) : Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité, avec leurs
+ *       Onglets d'outils (#outilsOnglets) : Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité, Source et date, avec leurs
  *       compteurs ; un seul panneau visible, gardé dans les préférences (« outil »).
  *     voirOutil(o, focus) : montre l'outil o (aussi demandé par les autres modules, via ctx.voirOutil).
  *     oublier() : revient au tableau du jeu de la page (changement de jeu).
@@ -12,7 +12,7 @@
  *     modules.sel, modules.derivees, modules.dico, modules.cols, modules.qual.
  * Script CLASSIQUE ; expose window.DemoOngletTableau ; dépend de StatsKit (esc), DemoAuto, DemoTableau, DemoQualite.
  */
-/* global StatsKit, DemoAuto, DemoTableau, DemoQualite */
+/* global StatsKit, DemoAuto, DemoTableau, DemoQualite, DemoSpec */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc;
@@ -41,7 +41,7 @@
       var b = document.querySelector('#ongletsTableaux [aria-selected="true"]'); if (b) b.focus(); }
 
     // ── Onglets d'outils (Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité) : un seul panneau visible ; gardé ──
-    var OUTILS = ['donnees', 'derivees', 'libelles', 'colonnes', 'qualite'], outil = OUTILS.indexOf(ctx.prefs.outil) >= 0 ? ctx.prefs.outil : 'donnees';
+    var OUTILS = ['donnees', 'derivees', 'libelles', 'colonnes', 'qualite', 'source'], outil = OUTILS.indexOf(ctx.prefs.outil) >= 0 ? ctx.prefs.outil : 'donnees';
     function majOutils(o) {
       OUTILS.forEach(function (x) {
         var t = document.querySelector('#outilsOnglets [data-outil="' + x + '"]'), oui = x === o;
@@ -56,6 +56,45 @@
       if (focus) t.focus();
       t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+
+    // ── Source et date du jeu : { texte?, lien?, date? } (date fixe, ou { champ, libelle? } : la plus récente de la colonne) ──
+    function panneauSource() {
+      var s = ctx.courant().source || {}, d = s.date, cols = ctx.courant().colonnes;
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#opSource')) { apercuSource(); return; }   // en cours de saisie
+      $('srcTexte').value = s.texte || ''; $('srcLien').value = s.lien || '';
+      $('srcMode').value = d == null ? '' : typeof d === 'object' ? 'champ' : 'fixe';
+      $('srcDate').value = typeof d === 'string' ? d : '';
+      $('srcChamp').innerHTML = cols.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+      $('srcChamp').value = d && typeof d === 'object' && cols.indexOf(d.champ) >= 0 ? d.champ : (cols.filter(function (c) {
+        return /date|mois|annee|periode|jour/i.test(c); })[0] || cols[0] || '');
+      $('srcLib').value = d && typeof d === 'object' && d.libelle || '';
+      apercuSource();
+    }
+    function lireSource() {
+      var s = {}, t = $('srcTexte').value.trim(), l = $('srcLien').value.trim(), m = $('srcMode').value;
+      if (t) s.texte = t;
+      if (l) s.lien = l;
+      if (m === 'fixe' && $('srcDate').value.trim()) s.date = $('srcDate').value.trim();
+      if (m === 'champ' && $('srcChamp').value) { s.date = { champ: $('srcChamp').value }; if ($('srcLib').value.trim()) s.date.libelle = $('srcLib').value.trim(); }
+      return Object.keys(s).length ? s : null;
+    }
+    function apercuSource() {
+      var m = $('srcMode').value;
+      $('lblSrcDate').hidden = m !== 'fixe'; $('lblSrcChamp').hidden = $('lblSrcLib').hidden = m !== 'champ';
+      var s = lireSource(), c = {};
+      if (s && s.texte) c.source = s.lien ? { texte: s.texte, lien: s.lien } : s.texte;
+      if (s && s.date != null) c.date = s.date;
+      $('srcApercu').innerHTML = StatsKit.pied(c, ctx.courant().lignes) || '(rien)';
+    }
+    function enregistrerSource() {
+      var s = lireSource(), e = DemoSpec.erreursSourceJeu(s, ctx.courant().colonnes);
+      $('srcErreur').hidden = !e.length; $('srcErreur').textContent = e.join(' ');
+      apercuSource();
+      if (e.length) return;
+      ctx.courant().source = s; ctx.garderConfig(ctx.courant()); ctx.rendu();
+    }
+    ['srcTexte', 'srcLien', 'srcDate', 'srcLib'].forEach(function (id) { $(id).addEventListener('input', apercuSource); $(id).addEventListener('change', enregistrerSource); });
+    ['srcMode', 'srcChamp'].forEach(function (id) { $(id).addEventListener('change', enregistrerSource); });
 
     // ── Contenu de l'onglet ──
     function dessiner(page) {
@@ -80,6 +119,7 @@
       $('nbDerivees').textContent = (courant.derivees || []).length;
       $('nbLibelles').textContent = Object.keys(courant.champs || {}).filter(function (c) { return courant.colonnes.indexOf(c) >= 0; }).length;
       $('nbColonnes').textContent = courant.colonnes.length;
+      $('nbSource').textContent = courant.source && (courant.source.texte || courant.source.date != null) ? '✓' : ''; panneauSource();
       $('nbQualite').textContent = nAl || (qr.n.info ? qr.n.info : '✓');
       $('oQualite').classList.toggle('alerte', nAl > 0);
       $('oQualite').title = 'Qualité des données : ' + qr.texte;

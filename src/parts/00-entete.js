@@ -101,6 +101,9 @@
  *                axe?: 'y'|'x'|'droite' } | { de, a, libelle?, couleur? }] → lignes de référence et zones (barres, histogramme,
  *                lignes, aires, combine, nuage) ; annotations: [{ cle, texte, couleur? }] (trait sur une catégorie de l'axe x)
  *                ou [{ x, y, texte }] (nuage : point entouré)
+ *   source / date / pied : pied de tuile « Source : … · Données au … » — source: 'texte' | { texte, lien (http(s)) } ; date:
+ *                'AAAA-MM-JJ' | 'AAAA-MM' | Date | texte, ou { champ, libelle? } (la plus récente de la colonne) ; pied: 'image' → dans
+ *                l'image exportée seulement. StatsKit.pied(config, lignes) : le même texte hors d'une tuile.
  *   miseEnForme : { barres?, echelle?, icones?: true | { seuils: [bas, haut], sens?: 'baisse' }, regles?: [{ si, valeur, couleur?,
  *                fond?, gras? }] } → mise en forme conditionnelle d'une colonne de table (mesures[i].miseEnForme, ou la tuile si
  *                une seule mesure) ou des cases d'un tableau croisé ; jamais sur les totaux

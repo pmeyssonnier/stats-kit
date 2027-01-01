@@ -261,9 +261,45 @@
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
   var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, barres100: 1, histogramme: 1 };
+  // ── Source et date des données (pied de tuile) ──
+  // source : 'texte' | { texte, lien? } (lien http(s) seulement) ; date : 'AAAA-MM-JJ' | 'AAAA-MM' | Date | texte libre (« T1 2026 »)
+  // → « Données au … », ou { champ, libelle? } → la plus récente valeur de la colonne dans les lignes de la tuile (« Dernière période :
+  // mars 2026 », suit les filtres). pied: 'image' → seulement dans l'image exportée (PNG), pas à l'écran.
+  function texteDate(v, C) {
+    var m, f = function (d, o) { try { return d.toLocaleDateString(C.langue, o); } catch (e) { return d.toISOString().slice(0, 10); } };
+    if (v instanceof Date) return isNaN(v) ? '' : f(v, { day: 'numeric', month: 'long', year: 'numeric' });
+    var s = String(v == null ? '' : v).trim();
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(s))) return f(new Date(+m[1], +m[2] - 1, +m[3]), { day: 'numeric', month: 'long', year: 'numeric' });
+    if ((m = /^(\d{4})-(\d{2})$/.exec(s)) && +m[2] >= 1 && +m[2] <= 12) return f(new Date(+m[1], +m[2] - 1, 1), { month: 'long', year: 'numeric' });
+    return s;
+  }
+  function plusRecente(lignes, champ) {
+    var lire = lecteur(champ), best = null, cle = null;
+    (lignes || []).forEach(function (r) {
+      var v = lire(r); if (v == null || v === '') return;
+      var k = v instanceof Date ? v.getTime() : typeof v === 'number' ? v : String(v);
+      if (typeof k === 'number' && isNaN(k)) return;
+      if (cle == null || (typeof k === typeof cle ? k > cle : typeof k === 'string')) { cle = k; best = v; }
+    });
+    return best;
+  }
+  function htmlPied(cfg, lignes, C) {
+    var s = cfg.source, d = cfg.date, parts = [];
+    var texte = typeof s === 'string' ? s : s && typeof s === 'object' && typeof s.texte === 'string' ? s.texte : '';
+    var lien = s && typeof s === 'object' && typeof s.lien === 'string' && /^https?:\/\//i.test(s.lien.trim()) ? s.lien.trim() : '';
+    if (texte.trim()) parts.push(esc(C.T('piedSource', { s: '\u0001' })).replace('\u0001', lien
+      ? '<a href="' + esc(lien) + '" target="_blank" rel="noopener noreferrer">' + esc(texte.trim()) + '</a>' : esc(texte.trim())));
+    if (d != null && d !== false && d !== '') {
+      var parChamp = typeof d === 'object' && !(d instanceof Date), v = parChamp ? (d.champ ? plusRecente(lignes, d.champ) : null) : d;
+      var t = v == null ? '' : texteDate(v, C);
+      if (t) parts.push(esc(parChamp && typeof d.libelle === 'string' && d.libelle ? d.libelle + ' ' + t
+        : C.T(parChamp ? 'piedPeriode' : 'piedDate', { d: t })));
+    }
+    return parts.length ? '<p class="sk-pied' + (cfg.pied === 'image' ? ' sk-pied-image' : '') + '">' + parts.join(' · ') + '</p>' : '';
+  }
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
-    var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
+    var cfg = couleursSures(config || {}), C, corps, zoneDetail, zonePied, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
     var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison ; graphe : centre, sauts)
     var api = { el: el, items: [], config: cfg };
@@ -284,8 +320,8 @@
           + (png ? '<button type="button" class="sk-png" title="' + esc(C.T('exporter')) + '" aria-label="' + esc(C.T('exporter'))
             + '">⬇</button>' : '') + '</div>' : '')
         + (cfg.sousTitre ? '<div class="sk-sous-titre">' + esc(cfg.sousTitre) + '</div>' : '')
-        + '<div class="sk-corps"></div><div class="sk-detail"></div>';
-      corps = el.querySelector('.sk-corps'); zoneDetail = el.querySelector('.sk-detail');
+        + '<div class="sk-corps"></div><div class="sk-detail"></div><div class="sk-pied-zone"></div>';
+      corps = el.querySelector('.sk-corps'); zoneDetail = el.querySelector('.sk-detail'); zonePied = el.querySelector('.sk-pied-zone');
       var b = el.querySelector('.sk-png');
       if (b) b.addEventListener('click', function () { api.exporterPng(); });
       var activer = function (e) {
@@ -340,7 +376,7 @@
         if (n.hasAttribute('aria-expanded')) n.setAttribute('aria-expanded', oui ? 'true' : 'false');
       });
     }
-    function tracer() { dessin(); alternatives(corps, C); }
+    function tracer() { dessin(); alternatives(corps, C); zonePied.innerHTML = htmlPied(cfg, lignes, C); }
     function dessin() {
       var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
       var o = optionsRendu(cf, C, corps), legende = '', ls = lignes;

@@ -64,6 +64,12 @@
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
     clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)
+    // source et date réservées à l'image (pied: 'image') : affichées dans le clone ; l'image peut alors dépasser la hauteur du bloc
+    var piedImage = clone.querySelectorAll('.sk-pied-image');
+    piedImage.forEach(function (x) {   // ses parents perdent leur hauteur copiée (nulle : le pied était caché)
+      x.style.display = 'block';
+      for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
+    });
     clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) {
       for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
       x.remove();
@@ -75,7 +81,7 @@
     hors.setAttribute('style', 'position:absolute;left:-100000px;top:0;width:' + w + 'px;height:auto;display:block');
     hors.appendChild(clone); doc.body.appendChild(hors);
     var hc = Math.ceil(clone.offsetHeight); doc.body.removeChild(hors); hors.removeChild(clone);
-    if (hc > 0 && hc < h) h = hc;
+    if (hc > 0 && (hc < h || piedImage.length)) h = hc;
     var fond = root.getComputedStyle(el).backgroundColor;
     if (!fond || fond === 'rgba(0, 0, 0, 0)' || fond === 'transparent') {   // bloc sans fond propre : celui du premier ancêtre qui en a un
       for (var p = el.parentElement; p; p = p.parentElement) {

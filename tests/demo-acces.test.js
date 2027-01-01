@@ -147,8 +147,10 @@ const { ouvrirDemo, choisirJeu } = require('./_demo');
     await pt.tap('.bande-kpi .carte-kpi [data-menu-tuile]');
     const [dk] = await Promise.all([pt.waitForEvent('download'), pt.tap('#menuTuile [data-png]')]);
     const png = fs.readFileSync(await dk.path()), hImg = png.readUInt32BE(20) / 2;
-    const hKpi = await pt.evaluate(() => document.querySelector('.bande-kpi .carte-kpi .bloc').offsetHeight);
-    A(hImg <= hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (valeur et libellé ; à l’écran ' + hKpi
+    // hauteur à l'écran avec le pied réservé à l'image (source et date du jeu) affiché, comme dans l'image
+    const hKpi = await pt.evaluate(() => { const b = document.querySelector('.bande-kpi .carte-kpi .bloc'), pied = b.querySelector('.sk-pied-image');
+      if (pied) pied.style.display = 'block'; const h = b.offsetHeight; if (pied) pied.style.display = ''; return h; });
+    A(hImg <= hKpi && hImg >= 40, 'image PNG d’un KPI : ' + hImg + ' px de haut (valeur, libellé, source du jeu ; à l’écran ' + hKpi
       + ' px, les boutons sont dans la marge de la carte) : pas de vide à la place des boutons');
     await ct.close();
   }

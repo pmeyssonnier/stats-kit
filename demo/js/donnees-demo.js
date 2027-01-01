@@ -59,6 +59,7 @@
 
   var A = {
     id: 'A', nom: 'A — population fictive', description: 'Champs de type enquête : ménage, sexe, âge, nationalité, état civil.',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit' },
     lignes: personnes,
     derivees: [
       { nom: 'tranche_age', source: 'age', calcul: 'tranches', classes: TRANCHES },
@@ -139,6 +140,7 @@
   ];
   var B = {
     id: 'B', nom: 'B — ventes fictives', description: "Champs sans rapport avec l'enquête : preuve que StatsKit n'est lié à aucun métier.",
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit' },
     lignes: ventes,
     tuiles: [
       // Indicateurs (KPI) : des tuiles « kpi » compactes, côte à côte en tête de grille
@@ -246,6 +248,7 @@
   var NAISSANCES = { type: 'somme', champ: 'naissances' }, CHOMAGE = { type: 'moyenne', champ: 'chomage_pct' };
   var C = {
     id: 'C', nom: 'C — indicateurs mensuels fictifs',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit', date: { champ: 'mois' } },
       description: 'Séries dans le temps et soldes négatifs : barres divergentes, lignes, aires, barres + ligne, nuage de points, heatmap, bulles, cartes ; 31 communes belges : les plus grandes villes de chaque province (11 provinces et Bruxelles-Capitale).',
     lignes: indic,
     selecteurs: [{ niveaux: ['region', 'province', 'commune'], chemins: [] }],   // région › province › commune (ville)
@@ -528,6 +531,7 @@
   var EN_2025 = { champ: 'annee', valeur: '2025' };
   var D = {
     id: 'D', nom: 'D — indicateurs par pays (fictifs)',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit', date: { champ: 'annee' } },
     // sous-continent déduit du code ISO3 (référentiel ONU adapté, js/pays.js) : rien à répéter dans les graphiques
     derivees: [{ nom: 'sous_continent', source: 'iso3', calcul: 'sous_continent' }],
     // dictionnaire du jeu : noms des colonnes, couleurs et libellés des valeurs, communs à tous les graphiques
@@ -686,6 +690,7 @@
   var ORDRE_PHASES = ['Cadrage', 'Conception', 'Réalisation', 'Recette', 'Déploiement', 'Pilotage'];
   var E = {
     id: 'E', nom: 'E — planning de projet (fictif)',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit' },
     description: 'Diagramme de Gantt : une barre par tâche, de sa date de début à sa date de fin, colorée par phase, avec l’avancement et la date du jour ; le comité de pilotage revient chaque mois sur la même rangée.',
     lignes: TACHES.map(function (t) {
       return { tache: t[0], phase: t[1], responsable: t[2], debut: t[3], fin: t[4], avancement: t[5], charge_j: t[6],
@@ -746,6 +751,7 @@
   var REALISES = { champ: 'realise', valeur: 1 };
   var F = {
     id: 'F', nom: 'F — suivi d’enquête (fictif)',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit', date: { champ: 'date_statut', libelle: 'Statuts à jour au' } },
     description: 'Une ligne par ménage, comme l’export « Détail ménages » de statbel-app : statuts par enquête, et le time to do (jours entre le début de la période et la réalisation).',
     lignes: menagesF,
     derivees: [{ nom: 'time_to_do', source: 'date_statut', calcul: 'jours', debut: 'periode_debut' }],
@@ -865,6 +871,7 @@
     { libelle: 'Total du passif', somme: ['Capitaux propres', 'Dettes financières', 'Dettes fournisseurs'], total: true }];
   var G = {
     id: 'G', nom: 'G — finances fictives',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit' },
     description: 'Compte de résultat, flux de trésorerie et bilan par entité et par mois, réel et budget : écarts au budget ou à l’année précédente.',
     lignes: lignesG,
     selecteurs: [{ champ: 'entite', valeurs: [] }],
@@ -928,6 +935,7 @@
   var TYPES_H = { Personne: '#1f6f8b', Organisation: '#c0392b', Projet: '#e67e22', Technologie: '#27ae60', Ville: '#8e44ad' };
   var H = {
     id: 'H', nom: 'H — graphe de connaissances (fictif)',
+    source: { texte: 'Données fictives — démonstration StatsKit', lien: 'https://github.com/pmeyssonnier/stats-kit', date: { champ: 'annee' } },
     description: 'Personnes, organisations, projets, technologies et villes inventés, reliés par des relations nommées (une ligne par relation).',
     lignes: lignesH,
     selecteurs: [{ champ: 'relation', valeurs: [] }],

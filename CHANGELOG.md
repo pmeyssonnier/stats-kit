@@ -6,6 +6,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Source et date des données** : pied de tuile `source` (texte, ou `{ texte, lien }` : seul un lien http(s) est
+  cliquable) et `date` (`'AAAA-MM-JJ'`, `'AAAA-MM'`, `Date`, texte libre, ou `{ champ, libelle? }` : la valeur la plus
+  récente de la colonne, qui suit les filtres), noms de mois dans la langue de la page ; `pied: 'image'` : seulement dans
+  l'image exportée, qui s'allonge d'autant ; `StatsKit.pied(config, lignes)` pour un pied hors d'une tuile. Textes
+  `piedSource`, `piedDate`, `piedPeriode`. Démo : onglet Tableau › « Source et date » (source, lien, date fixe ou d'une
+  colonne, aperçu, validation), source affichée sous le titre du tableau de bord et en bas de l'image exportée de chaque
+  tuile (case dans l'onglet Apparence pour la retirer), source propre d'une tuile en JSON ; gardée avec la configuration,
+  rétablie par « Tuiles d'origine », exportée et relue dans le classeur (ligne `source`) ; un fichier importé reçoit son
+  nom et sa date d'import ; jeux A à H : source fictive et dernière période (C, D, F, H). Nouvelle suite `demo-source`.
 - **Mise en forme conditionnelle des tableaux** (`miseEnForme`) : par colonne de mesure d'une table, ou sur les cases
   d'un tableau croisé — barres de données (depuis un axe, négatifs d'une autre couleur), échelle de couleur, règles
   (`si` `<` `<=` `>` `>=` `=` `!=`, couleur, fond, gras ; la 1ʳᵉ vraie s'applique) et icônes ▲ ● ▼ (seuils ou tiers
