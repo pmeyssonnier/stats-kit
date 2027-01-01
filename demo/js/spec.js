@@ -379,6 +379,8 @@
     if (s === false && t.date != null) e.push('« source: false » retire aussi la date : retirez « date ».');
     erreursDate(t.date, 'Tuile', e, cols);
     if (t.pied != null && ['image', 'visible'].indexOf(t.pied) < 0) e.push('« pied » : « image » (dans l’image exportée seulement) ou « visible ».');
+    if (t.filtreCroise != null && typeof t.filtreCroise !== 'boolean')
+      e.push('« filtreCroise » : false (la tuile ne filtre pas les autres au clic et ne suit pas leurs clics) ou true.');
   }
   // Mise en forme conditionnelle (table, croisé) : { barres?, echelle?, icones?, regles? }
   var MEF_SI = ['<', '<=', '>', '>=', '=', '!='];

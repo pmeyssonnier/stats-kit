@@ -261,7 +261,7 @@
           + cssCouleur(col) + '" class="sk-tuile"/>' + txt + '</g>';
     }).join('');
     // Tuiles cliquables : role="group" (sous role="img", les boutons seraient invisibles des lecteurs d'écran).
-    return svgRacine('sk-svg', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
+    return svgRacine('sk-svg sk-treemap', W, H, o.clic, o.T('ariaTreemap')) + svg + '</svg>';
   }
 
   // Sankey à N colonnes : nœuds empilés proportionnels, rubans de Bézier qui

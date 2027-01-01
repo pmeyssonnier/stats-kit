@@ -351,8 +351,9 @@
         if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); }
         var it = trouver(p.getAttribute('data-sk-cle'));
         if (!it) return;
-        if (typeof cfg.auClic === 'function') cfg.auClic(it, api);
-        if (cfg.detail) api.ouvrirDetail(it.cle);
+        // auClic(item, bloc, évènement) : false → pas de détail (la page s'en charge, ex. filtrage croisé qui redessine tout)
+        var suite = typeof cfg.auClic === 'function' ? cfg.auClic(it, api, e) : undefined;
+        if (cfg.detail && suite !== false) api.ouvrirDetail(it.cle);
       };
       corps.addEventListener('click', activer);
       corps.addEventListener('change', function (e) {
@@ -369,14 +370,21 @@
       if (sel) sel.focus({ preventScroll: true });
     }
     function trouver(cle) { for (var i = 0; i < api.items.length; i++) if (api.items[i].cle === String(cle)) return api.items[i]; return null; }
+    // Élément du détail ouvert (sk-actif, aria-expanded) ; éléments RETENUS (cfg.retenus : clés, ex. filtrage croisé) : sk-retenu et
+    // aria-pressed, les autres estompés (classe sk-retenus du corps).
     function marquer() {
+      var liste = Array.isArray(cfg.retenus), ret = liste && cfg.retenus.length ? new Set(cfg.retenus.map(String)) : null;
+      corps.classList.toggle('sk-retenus', !!ret);
       corps.querySelectorAll('[data-sk-cle]').forEach(function (n) {
-        var oui = actif != null && n.getAttribute('data-sk-cle') === actif;
+        var k = n.getAttribute('data-sk-cle'), oui = actif != null && k === actif, r = !!ret && ret.has(k);
         n.classList.toggle('sk-actif', oui);
+        n.classList.toggle('sk-retenu', r);
         if (n.hasAttribute('aria-expanded')) n.setAttribute('aria-expanded', oui ? 'true' : 'false');
+        if (liste && n.getAttribute('role') === 'button') n.setAttribute('aria-pressed', r ? 'true' : 'false');
+        else if (!liste) n.removeAttribute('aria-pressed');
       });
     }
-    function tracer() { dessin(); alternatives(corps, C); zonePied.innerHTML = htmlPied(cfg, lignes, C); }
+    function tracer() { dessin(); alternatives(corps, C); marquer(); zonePied.innerHTML = htmlPied(cfg, lignes, C); }
     function dessin() {
       var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
       var o = optionsRendu(cf, C, corps), legende = '', ls = lignes;
@@ -486,6 +494,8 @@
       tracer();
       return api;
     };
+    // Éléments retenus (filtrage croisé fait par la page) : marqués sans redessin (légende, tri, détail ouvert gardés)
+    api.retenir = function (cles) { cfg = api.config = Object.assign({}, cfg, { retenus: Array.isArray(cles) ? cles.slice() : null }); marquer(); return api; };
     api.exporterPng = function (nom) { exporterPng(el, nom || cfg.nomFichier || cfg.titre, cfg); };
 
     monter(); tracer();

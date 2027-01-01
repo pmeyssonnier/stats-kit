@@ -19,6 +19,8 @@
     var message = ctx.message, form = ctx.modules.form;
     function courant() { return ctx.courant(); }
     function rendu() { ctx.rendu(); }
+    // Plein écran : la tuile seule, sans filtrage croisé (le clic ouvre le détail comme d'habitude) ; éléments retenus gardés marqués
+    function pleinConf(a) { var c = Object.assign({}, a.conf); delete c.auClic; return c; }
 
     function demanderSuppression(k) {
       var o = courant().tuiles[k]; if (!o) return;
@@ -198,7 +200,7 @@
       b.innerHTML = ''; b.setAttribute('style', (src && src.getAttribute('style')) || '');
       var kpi = src && src.parentNode.style.getPropertyValue('--sk-kpi'); $('pleinBloc').parentNode.style.setProperty('--sk-kpi', kpi || '');
       b.parentNode.style.maxWidth = '';
-      StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf));
+      StatsKit.bloc(b, a.lignes, pleinConf(a));
       ajusterHauteurPlein(b, a);
       var tete = b.querySelector('.sk-entete');
       if (tete && src) Array.from(src.querySelectorAll(':scope > .tuile-filtre, :scope > .tuile-source')).reverse()
@@ -217,8 +219,8 @@
       if (h - trop < 180) return;
       var avant = b.offsetHeight;
       carte.style.maxWidth = Math.max(320, Math.floor(w * (h - trop) / h)) + 'px';
-      b.innerHTML = ''; StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf));
-      if (b.offsetHeight >= avant - 4) { carte.style.maxWidth = ''; b.innerHTML = ''; StatsKit.bloc(b, a.lignes, Object.assign({}, a.conf)); }
+      b.innerHTML = ''; StatsKit.bloc(b, a.lignes, pleinConf(a));
+      if (b.offsetHeight >= avant - 4) { carte.style.maxWidth = ''; b.innerHTML = ''; StatsKit.bloc(b, a.lignes, pleinConf(a)); }
     }
     function ouvrirPlein(k) {
       var t = courant().tuiles[k]; if (!t || !ctx.apis()[k] || plein) return;
