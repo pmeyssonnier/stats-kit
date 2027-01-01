@@ -44,6 +44,42 @@ const fs = require('fs');
     h.remove();
     return r;
   });
+  // Export PNG : <canvas> du bloc dessiné à sa place (taille par défaut, taille CSS, élément exporté lui-même), illisible ou vide sans erreur
+  const can = await p.evaluate(async () => {
+    const h = document.createElement('div'); h.style.cssText = 'width:400px;background:#fff'; document.body.appendChild(h);
+    const mk = (w, ht, css, coul, parent) => { const c = document.createElement('canvas'); c.width = w; c.height = ht; c.style.cssText = 'display:block;' + css;
+      if (coul) { const g = c.getContext('2d'); g.fillStyle = coul; g.fillRect(0, 0, w, ht); } (parent || h).appendChild(c); return c; };
+    mk(300, 150, '', '#ff0000'); mk(600, 300, 'width:300px;height:150px', '#0000ff'); mk(0, 0, '', null);
+    const teinte = mk(20, 20, '', '#00ff00'); teinte.toDataURL = () => { throw new DOMException('teinté', 'SecurityError'); };
+    const blobs = [], cree = URL.createObjectURL, clic = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = b => { blobs.push(b); return 'blob:x'; }; HTMLAnchorElement.prototype.click = function () {};
+    const lire = async (el, pts) => { const n = blobs.length; StatsKit.exporterPng(el, 'c');
+      for (let i = 0; i < 100 && blobs.length === n; i++) await new Promise(r => setTimeout(r, 20));
+      const im = await createImageBitmap(blobs[n]), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      return pts.map(q => Array.from(g.getImageData(q[0] * 2, q[1] * 2, 1, 1).data.slice(0, 3)).join()); };
+    const bloc = await lire(h, [[10, 10], [290, 140], [310, 10], [10, 160], [290, 290], [310, 200], [10, 310]]);
+    const seul = await lire(h.firstChild, [[150, 75]]), types = blobs.map(b => b.type).join();
+    URL.createObjectURL = cree; HTMLAnchorElement.prototype.click = clic; const reste = h.querySelectorAll('canvas').length; h.remove();
+    return { bloc, seul, types, reste };
+  });
+  const R = '255,0,0', B = '0,0,255', W = '255,255,255';
+  A(can.bloc.join('|') === [R, R, W, B, B, W, W].join('|') && can.seul[0] === R && can.types === 'image/png,image/png' && can.reste === 4,
+    'export PNG : <canvas> dessinés à leur place et à leur taille, canvas illisible ou vide laissé vide, page inchangée → ' + JSON.stringify(can));
+  // Infobulles : un retour à la ligne dans une donnée ou un nom de colonne n'ajoute pas de ligne
+  const bulles = await p.evaluate(() => {
+    const L = [{ n: 'Jean\nPaul', g: 'A\r\nB', 'x\ny': 1, v: 2, w: 3 }, { n: 'Léa', g: 'C', 'x\ny': 4, v: 5, w: 1 }];
+    const d = document.createElement('div'); document.body.appendChild(d); const r = {};
+    const tip = (cfg, sel) => { StatsKit.bloc(d, L, Object.assign({ titre: 't' }, cfg)); const e = d.querySelector(sel || '[data-sk-tip]');
+      return e.hasAttribute('data-sk-tip') ? e.getAttribute('data-sk-tip') : e.closest('svg').skTipf(e); };
+    r.nuage = tip({ type: 'nuage', x: { champ: 'x\ny' }, y: { champ: 'v' }, dimension: { champ: 'g' }, etiquette: { champ: 'n' } }, 'circle[data-sk-tip]');
+    r.matrice = tip({ type: 'matrice', variables: ['x\ny', 'v', 'w'], dimension: { champ: 'g' }, etiquette: { champ: 'n' } }, '[data-sk-tipf]');
+    r.barres = tip({ type: 'barres', dimension: { champ: 'g' }, infobulle: [{ type: 'somme', champ: 'v', libelle: 'v : {n}' }] });
+    d.remove(); return r;
+  });
+  A(bulles.nuage === 'Jean Paul\ng : A B\nx y : 1\nv : 2' && bulles.matrice.split('\n').length === 4 && bulles.matrice.startsWith('Jean Paul\ng : A B\n')
+    && bulles.barres.split('\n').length === 2 && bulles.barres.startsWith('A B : 1'),
+    'infobulles : libellés et noms de colonnes sur une ligne, une mesure par ligne → ' + JSON.stringify(bulles));
   A(lib.lien === 'Source : <a href="https://statbel.fgov.be" target="_blank" rel="noopener noreferrer">Statbel</a> · Dernière période : mars 2026'
     && lib.filtre === 'Source : Statbel · Dernière période : novembre 2025' && lib.fixe === 'Source : Enquête X · Données au 31 mars 2026'
     && lib.mois === 'Données au février 2026' && lib.libre === 'Données au T1 2026' && lib.libelle === 'Jusqu’à mars 2026',

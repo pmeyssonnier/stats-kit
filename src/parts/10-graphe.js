@@ -20,7 +20,7 @@
     function noeud(nom, type) {
       var n = parNom.get(nom);
       if (!n) {
-        n = { cle: 'n' + noeuds.length, nom: nom, libelle: nom, type: type, valeur: 0, lignes: [], voisins: new Set() };
+        n = { cle: 'n' + noeuds.length, nom: nom, libelle: uneLigne(nom) || C.T('vide'), type: type, valeur: 0, lignes: [], voisins: new Set() };
         noeuds.push(n); parNom.set(nom, n);
       } else if (n.type == null && type != null) n.type = type;
       return n;
@@ -40,7 +40,7 @@
       var t = n.type == null ? '' : n.type;
       if (!parType.has(t)) {
         var coul = cf.couleurs && propre(cf.couleurs, t) ? cf.couleurs[t] : null;
-        var T = { cle: t, libelle: t || C.T('grapheSansType'), couleur: coul || null };
+        var T = { cle: t, libelle: uneLigne(t) || C.T('grapheSansType'), couleur: coul || null };
         parType.set(t, T); types.push(T);
       }
     });

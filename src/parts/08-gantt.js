@@ -44,7 +44,7 @@
       var g = lg(r), av = la ? num(la(r)) : null;
       if (av != null) av = Math.max(0, Math.min(1, av / sur));
       var e = le ? le(r) : null;
-      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : String(e) });
+      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : uneLigne(e) });
     });
     var groupes = [];
     if (S) {
@@ -53,7 +53,7 @@
         .filter(function (g) { return vues.has(g.cle); });
       if (filtrer) barres = filtrer(groupes, barres, function (x) { return x.s; });
     }
-    var lib = function (g) { var l = typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+    var lib = function (g) { var l = typeof dim.libelle === 'function' ? dim.libelle(g) : null; return uneLigne(estVide(l) ? g : l) || C.T('vide'); };
     var rangs = new Map();
     barres.forEach(function (x) { var g = rangs.get(x.cle); if (!g) rangs.set(x.cle, g = []); g.push(x); });
     var items = Array.from(rangs.keys()).map(function (cle) {

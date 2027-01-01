@@ -47,7 +47,7 @@
       var o = Array.isArray(c) ? { min: c[0], max: c[1], libelle: c[2] } : c;
       var min = o.min == null ? -Infinity : o.min, max = o.max == null ? Infinity : o.max;
       return { min: min, max: max, cle: min + '_' + max,
-        libelle: o.libelle != null ? o.libelle : (max === Infinity ? min + '+' : min === max ? String(min) : min + '–' + max) };
+        libelle: o.libelle != null ? uneLigne(o.libelle) : (max === Infinity ? min + '+' : min === max ? String(min) : min + '–' + max) };
     });
     // Tranches contiguës, sans trou ni double compte : quand la suivante commence à la fin de celle-ci ou plus loin, la tranche va
     // jusqu'au début de la suivante, EXCLU — [0, 49] puis [50, 99] : 49,5 → 1re ; [0, 2.5] puis [2.5, 5] : 2,5 → 2e. La dernière
@@ -97,7 +97,7 @@
     if (!series || !series.valeurs) return null;
     var l = Object.keys(series.valeurs).map(function (k) {
       var d = propre(series.valeurs, k) ? series.valeurs[k] || {} : {};
-      return { cle: k, libelle: d.libelle != null ? d.libelle : k, couleur: d.couleur, unite: d.unite, entete: d.entete };
+      return { cle: k, libelle: uneLigne(d.libelle != null ? d.libelle : k), couleur: d.couleur, unite: d.unite, entete: d.entete };
     });
     if (series.autres) l.push({ cle: CLE_AUTRES, libelle: series.autres.libelle || TEXTES.autres, couleur: series.autres.couleur });
     return l;
@@ -121,7 +121,7 @@
       var g = map.get(cle);
       if (!g) {
         var lib = vide ? C.T('vide') : (typeof dim.libelle === 'function' ? dim.libelle(v, r) : null);
-        g = { cle: cle, libelle: estVide(lib) ? String(v) : String(lib), lignes: [] };
+        g = { cle: cle, libelle: uneLigne(estVide(lib) ? v : lib) || C.T('vide'), lignes: [] };
         map.set(cle, g);
       }
       g.lignes.push(r);

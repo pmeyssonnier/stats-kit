@@ -105,12 +105,12 @@
       var t = lt ? num(lt(r)) : null; if (lt && t == null) return;
       var d = estVide(g) ? '' : String(g);
       var k = serieDe ? serieDe(r) : d; if (k == null) return;
-      var p = { x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) };
+      var p = { x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : uneLigne(n) };
       if (infos) p.ligne = r;
       pts.push(p);
     });
     var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null;
-      return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+      return uneLigne(estVide(l) ? g : l) || C.T('vide'); };
     if (S) {
       var presentes = new Set(pts.map(function (p) { return p.g; }));
       var gs = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; })
@@ -517,7 +517,7 @@
     xs = xs.concat(bornesRefs(refsX)); ys = ys.concat(bornesRefs(refsY));
     var ex = echelleY(minListe(xs), maxListe(xs), false, 6, axes.x);
     var eY = echelleY(minListe(ys), maxListe(ys), false, 5, axes.y);
-    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
+    var libX = uneLigne((axes.x || {}).titre || o.libX), libY = uneLigne((axes.y || {}).titre || o.libY);
     var r = cadre(o, eY, null, { h: 22, b: 40, titresY: false }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
     var lib = dico(); d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
@@ -550,7 +550,7 @@
     return (Array.isArray(cfg.variables) ? cfg.variables : []).map(function (v) {
       var c = typeof v === 'string' ? { champ: v } : v;
       return c && (typeof c.champ === 'string' || typeof c.champ === 'function')
-        ? { champ: c.champ, libelle: c.libelle || (typeof c.champ === 'string' ? c.champ : '') } : null;
+        ? { champ: c.champ, libelle: uneLigne(c.libelle || (typeof c.champ === 'string' ? c.champ : '')) } : null;
     }).filter(Boolean);
   }
   function preparerMatrice(lignes, cfg, C, filtrer, S) {

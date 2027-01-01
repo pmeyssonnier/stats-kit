@@ -106,15 +106,15 @@
       libMesure: cfg.libelleMesure || (m.type && m.type !== 'compte' ? libMesure(m) : C.T('lignesMesure')),
       references: Array.isArray(cfg.references) ? cfg.references : [], annotations: Array.isArray(cfg.annotations) ? cfg.annotations : [],
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
-      libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
-      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
+      libBarres: uneLigne(cfg.libelleBarres || libMesure(m)), libLigne: uneLigne(cfg.libelleLigne || libMesure(cfg.mesureLigne || {})),
+      libDim: uneLigne((cfg.dimension || {}).nom || (cfg.dimension || {}).champ || ''), libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
       totaux: cfg.totaux, chaleur: !!cfg.chaleur, maxLignes: positif(cfg.maxLignes),   // table, tableau croisé
       // nom de la catégorie (couleur) d'un nuage / de bulles
-      libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',
-      libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
+      libSerie: uneLigne((cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '')),
+      libX: uneLigne((cfg.x || {}).libelle || (cfg.x || {}).champ || 'x'), libY: uneLigne((cfg.y || {}).libelle || (cfg.y || {}).champ || 'y'),
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libTx: !!((cfg.taille || {}).libelle || cfg.libelleTaille),
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m),
+      libT: uneLigne((cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m)),
       cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee, cleFond: cfg.cleFond,
       cadrageSans: Array.isArray(cfg.cadrageSans) ? cfg.cadrageSans.filter(function (c) { return typeof c === 'string' || typeof c === 'number'; })
         .map(String) : [] };
