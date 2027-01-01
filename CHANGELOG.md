@@ -86,6 +86,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   `demo-formulaire-kpi` (formulaire, validation).
 
 ### Corrigé
+- Démo : le bouton « Tuiles d'origine » n'existait que dans l'onglet Graphiques ; un jeu modifié depuis l'onglet Tableau
+  (colonnes dérivées, libellés, colonnes, source — ex. jeu D) ne pouvait pas y être rétabli. Il est aussi dans l'onglet
+  Tableau et dans le menu ⋯ du jeu, affiché dès que le jeu livré est modifié ; le focus va ensuite sur « Annuler ».
 - Exemple `exemples/neo4j/` : le centre est cherché avec la même règle que le nom affiché et proposé (`name`, `nom`,
   `title`, `titre`, sinon l'identifiant interne), en Node et en Python : un nœud nommé seulement par `title` ou `titre`
   n'est plus « introuvable ». Page : une nouvelle demande annule la précédente et seule la dernière réponse est affichée

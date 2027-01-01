@@ -220,6 +220,7 @@
     var seul = jeux.length < 2;
     $('mSupprimer').setAttribute('aria-disabled', String(seul));
     $('mSupprimer').title = seul ? 'Il faut garder au moins un jeu de données.' : '';
+    $('mOrigine').hidden = !modifie(courant);
     $('mRetablir').hidden = !masques.length;
     $('mRetablir').textContent = '↺ Rétablir les jeux de démonstration (' + masques.length + ')';
   }
@@ -322,7 +323,7 @@
       + courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
     croise.valider(); majOnglets(); sel.barre(); croise.pastille(); dico.bandeau();
-    $('btnOrigine').hidden = !modifie(courant);
+    var mod = modifie(courant); $('btnOrigine').hidden = !mod; $('origineTableau').hidden = !mod;   // onglets Graphiques et Tableau
     if (onglet === 'tableau') { tab.dessiner(page); return; }   // onglet Tableau : js/onglet-tableau.js
     var grille = $('grille'), bande = null, champsJeu = DemoSpec.champsDuJeu(courant);
     grille.innerHTML = ''; apis = [];
@@ -515,8 +516,12 @@
     var p = DemoAuto.proposer(courant.lignes); courant.tuiles = p.tuiles; garderConfig(courant);
       message('Tuiles proposées automatiquement d’après les colonnes.', 'ok'); rendu();
   });
-  // Retour aux tuiles d'origine du jeu (A / B / C), avec « Annuler ».
-  $('btnOrigine').addEventListener('click', function () {
+  // Retour aux tuiles d'origine d'un jeu livré, avec « Annuler » : bouton de l'onglet Graphiques, de l'onglet Tableau et menu ⋯ du jeu.
+  // Le bouton cliqué disparaît (jeu non modifié) : le focus va sur « Annuler » du message.
+  $('btnOrigine').addEventListener('click', origine);
+  $('btnOrigineT').addEventListener('click', origine);
+  $('mOrigine').addEventListener('click', function () { fermerMenu(false); origine(); });
+  function origine() {
     var jeu = courant, avant = { tuiles: jeu.tuiles, selecteurs: jeu.selecteurs, derivees: jeu.derivees, champs: jeu.champs,
       retirees: jeu.retirees, source: jeu.source }, o = JSON.parse(ORIGINE[jeu.id]);
     jeu.tuiles = o.tuiles; jeu.selecteurs = o.selecteurs; jeu.derivees = o.derivees; jeu.champs = o.champs; jeu.retirees = o.retirees;
@@ -528,7 +533,9 @@
         jeu.retirees = avant.retirees; jeu.source = avant.source; appliquerDerivees(jeu);
       if (courant === jeu) analyse = DemoAuto.colonnes(jeu.lignes); garderConfig(jeu); rendu(); message('Modifications rétablies.', 'ok');
     } });
-  });
+    var a = document.activeElement, b = $('message').querySelector('button');   // bouton cliqué masqué (jeu non modifié) : « Annuler »
+    if (b && (!a || a === document.body || a.offsetParent === null)) b.focus();
+  }
   form.voirJson(prefs.json === true);
   $('btnJson').addEventListener('click', function () { var oui = $('pJson').hidden; form.voirJson(oui); retenir('json', oui); if (oui) $('fJson').focus(); });
   $('ongletsPage').addEventListener('click', function (e) {

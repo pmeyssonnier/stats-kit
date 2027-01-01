@@ -10,7 +10,7 @@
      gardées identiques par tests/demo-base.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=5ecfe56749">
-<link rel="stylesheet" href="app.css?v=60ef4a0f8d">
+<link rel="stylesheet" href="app.css?v=03582590f4">
 </head>
 <body>
 <header class="bandeau">
@@ -42,6 +42,7 @@
           aria-label="Actions sur le jeu de données" title="Renommer ou supprimer ce jeu de données">⋯</button>
         <div id="menuJeu" class="menu-jeu" role="menu" aria-label="Jeu de données" hidden>
           <button type="button" role="menuitem" id="mRenommer" tabindex="-1">✎ Renommer…</button>
+          <button type="button" role="menuitem" id="mOrigine" tabindex="-1" hidden title="Effacer les modifications gardées dans ce navigateur (tuiles, sélecteurs, colonnes, libellés, source) et revenir à l'origine du jeu">↺ Tuiles d'origine</button>
           <button type="button" role="menuitem" id="mSupprimer" tabindex="-1" class="danger">🗑 Supprimer…</button>
           <button type="button" role="menuitem" id="mRetablir" tabindex="-1" hidden>↺ Rétablir les jeux de démonstration</button>
         </div>
@@ -107,6 +108,9 @@
     <div id="ongletsTableaux" class="onglets sous-onglets onglets-tableaux" role="tablist" aria-label="Tableaux de données du tableau de bord" hidden></div>
     <p id="tableauAutre" class="tableau-autre" hidden><span id="tableauAutreTexte"></span>
       <button type="button" id="btnOuvrirTableau" class="bouton clair petit" title="Afficher ce jeu dans la page (ses tuiles, ses réglages)">Ouvrir ce jeu</button></p>
+    <!-- Jeu livré modifié (colonnes dérivées, libellés, colonnes retirées, source…) : retour à l'origine, comme dans l'onglet Graphiques -->
+    <p id="origineTableau" class="origine-tableau" hidden><span>Ce jeu est modifié dans ce navigateur.</span>
+      <button type="button" id="btnOrigineT" class="bouton clair petit" title="Effacer les modifications gardées dans ce navigateur et revenir aux tuiles et réglages d'origine du jeu">Tuiles d'origine</button></p>
     <!-- Un onglet par outil : les données d'abord, puis les réglages du jeu (pastilles qui défilent sur mobile, collées en haut) -->
     <div id="outilsOnglets" class="outils-onglets" role="tablist" aria-label="Données et réglages du jeu">
       <button type="button" role="tab" id="oDonnees" data-outil="donnees" aria-controls="opDonnees" aria-selected="true">Données <span class="nb" id="nbDonnees"></span></button>
@@ -488,6 +492,6 @@
 <script src="js/filtre-croise.js?v=9bd6ac1139"></script>
 <script src="js/onglet-tableau.js?v=48728f2a26"></script>
 <script src="js/donnees-demo.js?v=2905be0dbd"></script>
-<script src="js/app.js?v=68602a22e4"></script>
+<script src="js/app.js?v=03153ee6a9"></script>
 </body>
 </html>

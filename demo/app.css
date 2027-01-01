@@ -386,6 +386,10 @@ button.sel-pli:focus-visible { outline: 2px solid var(--c-accent); outline-offse
 .sel-pied { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
 @media (pointer: coarse) { .hier-b { width: 44px; height: 44px; } .hier-niv select { min-height: 44px; } }
 
+/* Onglet Tableau : jeu livré modifié → « Tuiles d'origine » (masqué sur le tableau d'un autre jeu, en lecture seule) */
+.origine-tableau { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; margin: 0 0 4px;
+  color: var(--c-texte-2); font-size: var(--taille-2); }
+.origine-tableau[hidden], #pTableau.autre-tableau .origine-tableau { display: none; }
 /* Onglet Tableau : un onglet par outil (Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité). Pastilles qui défilent
    sur mobile et restent en haut de l'écran pendant le défilement ; compteur dans chacune. */
 .outils-onglets { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px;
