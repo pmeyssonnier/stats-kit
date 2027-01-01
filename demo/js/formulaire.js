@@ -208,6 +208,9 @@
         ecrire: function (t) { $('fCouleurMode').value = t.couleur ? 'unique' : ''; couleurVers($('fCouleur'), t.couleur); } },
       choix('fFormat', 'format', 'communs'),
       // Source et date du jeu dans l'image exportée : décochée → source: false (ni source ni date) ; une source propre (JSON) est gardée
+      { id: 'fFiltreCroise', cle: 'filtreCroise', groupe: 'communs', vide: function () { $('fFiltreCroise').checked = true; },
+        lire: function (t) { if (!$('fFiltreCroise').checked) t.filtreCroise = false; },
+        ecrire: function (t) { $('fFiltreCroise').checked = t.filtreCroise !== false; } },
       { id: 'fSourceImg', cle: 'source', groupe: 'communs', vide: function () { $('fSourceImg').checked = true; },
         lire: function (t) { if (!$('fSourceImg').checked) t.source = false; },
         ecrire: function (t) { $('fSourceImg').checked = t.source !== false; } },
@@ -637,6 +640,7 @@
       } else delete r.mesures;
       // source : décochée → false (date et pied retirés) ; cochée → celle d'origine si elle est propre à la tuile, sinon celle du jeu
       if (t.source === false) { r.source = false; delete r.date; delete r.pied; } else if (orig.source === false) delete r.source;
+      if (t.filtreCroise === false) r.filtreCroise = false; else delete r.filtreCroise;
       // mise en forme : sur la tuile, ou sur la 1ʳᵉ colonne d'une table à plusieurs mesures
       if (litChamp(t.type, 'miseEnForme')) {
         var mef = fusionMef(mefDe(orig), fMef);

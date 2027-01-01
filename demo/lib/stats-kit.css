@@ -184,6 +184,9 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-mat-fen .sk-matrice { width: auto; max-width: none; }
 .sk-mat-case { fill: none; stroke: var(--sk-bordure); stroke-width: 1; }
 .sk-bande.sk-clic:hover, .sk-bande.sk-actif { fill: var(--sk-encre-3); fill-opacity: .08; }
+/* éléments retenus (config retenus : filtrage croisé) : les autres estompés ; colonne d'un graphique à axes : bande teintée */
+.sk-retenus [data-sk-cle]:not(.sk-retenu):not(.sk-bande) { opacity: .35; }
+.sk-bande.sk-retenu, .sk-bande.sk-retenu:hover { fill: var(--sk-accent); fill-opacity: .16; }
 /* Radar : contours des graduations, polygones translucides, nom (et valeur) de chaque axe */
 .sk-radar-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .sk-radar-bord { stroke: var(--sk-encre-3); stroke-width: 1; }

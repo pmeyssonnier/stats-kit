@@ -27,6 +27,9 @@ const { ouvrirDemo } = require('./_demo');
   await p.click('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-ligne.sk-clic');
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')),
     'clic sur une commune : détail en lignes (mois par mois)');
+  // le clic filtre aussi les autres tuiles (filtrage croisé, vérifié dans demo-filtre-croise) : retiré avant la suite
+  const sansFiltre = async () => { if (await p.isVisible('[data-fc-retirer]')) await p.click('[data-fc-retirer]'); };
+  await sansFiltre();
   // ── Heatmap, bulles et cartes (jeu C) ──
   const nv = await p.evaluate(() => { const c = [...document.querySelectorAll('#grille .carte:not(.carte-kpi)')];
     const cases = [...c[7].querySelectorAll('rect.sk-case')], op = cases.map(r => +r.getAttribute('fill-opacity'));
@@ -52,16 +55,19 @@ const { ouvrirDemo } = require('./_demo');
   const hb = await carte(9).evaluate(e => [...e.querySelectorAll('.sk-detail')].filter(d => d.children.length)
     .map(d => d.querySelectorAll(':scope > div > .sk-axes circle, :scope .sk-axes circle').length));
   A(hb.length >= 2 && hb[0] >= 5 && hb[hb.length - 1] === 3, 'bulles : Flandre → 5 provinces → Flandre-Occidentale : 3 communes → ' + JSON.stringify(hb));
+  await sansFiltre();
   await carte(10).locator('.sk-ligne[data-sk-cle="Flandre"]').click();
   await carte(10).locator('.sk-detail .sk-ligne[data-sk-cle="Anvers"]').first().click();
   const hr = await carte(10).evaluate(e => [...e.querySelectorAll('.sk-detail .sk-ligne')].map(l => l.getAttribute('data-sk-cle') || l.textContent));
   A(['Flandre-Orientale', 'Limbourg'].every(k => hr.includes(k)) && hr.some(k => /^Anvers/.test(k) && k !== 'Anvers')
     && hr.some(k => /^Malines/.test(k)), 'barres : Flandre → provinces → Anvers : communes (Anvers, Malines) → ' + JSON.stringify(hr));
+  await sansFiltre();
   await carte(12).locator('path.sk-zone-ok[data-sk-cle="Wallonie"]').first().dispatchEvent('click');
   await carte(12).locator('.sk-detail path.sk-zone-ok[data-sk-cle="Liège"]').first().dispatchEvent('click');
   const hc = await carte(12).evaluate(e => ({ prov: e.querySelectorAll('.sk-detail path.sk-zone-ok').length,
     pts: e.querySelectorAll('.sk-detail .sk-detail svg.sk-carte circle').length, txt: e.querySelector('.sk-detail .sk-detail').textContent }));
   A(hc.prov >= 4 && hc.pts >= 1 && /Liège/.test(hc.txt), 'carte : Wallonie → provinces → Liège : point de la commune → ' + JSON.stringify(hc));
+  await sansFiltre();
   await carte(11).locator('circle.sk-clic').last().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(11 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')),
     'clic sur un point de la carte : détail mois par mois (lignes)');
@@ -184,6 +190,7 @@ const { ouvrirDemo } = require('./_demo');
   await p.locator('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) path.sk-zone-ok.sk-clic').first().click();
   A(await p.evaluate(() => !!document.querySelector('#grille .carte:nth-child(1 of .carte:not(.carte-kpi)) .sk-detail .sk-axes path')),
     'jeu D : clic sur un pays → espérance de vie année par année');
+  await sansFiltre();
   // Bulles par pays : l'infobulle donne le PAYS (etiquette), puis son continent (couleur) ; noms écrits à côté quel que soit le
   // nombre de bulles (171 pays), seulement là où ils ont la place ; la plus grande bulle est toujours nommée
   const tipD = await p.evaluate(() => { const c = document.querySelectorAll('#grille .carte:not(.carte-kpi)')[1],

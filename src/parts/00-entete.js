@@ -130,5 +130,6 @@
  *   'daltonisme', 'contrastee', 'vive', 'pastel', 'terre', 'bleus', 'verts', 'chaude', 'viridis', 'gris'), imposerPalette: true (la palette
  *   remplace les couleurs écrites dans la configuration, détail compris). Toute couleur s'écrit #hex, nom, rgb()/hsl()…
  *   ou var(--nom) : une autre (« red; background: … ») est retirée et la couleur par défaut la remplace.
- *   textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc), preparer(lignes)
+ *   textes: { … } ou traduire(cle, defaut), format(n), langue, auClic(item, bloc, evenement) (false : pas de détail), preparer(lignes)
+ *   retenus : [clés d'éléments] — marqués (sk-retenu, aria-pressed), les autres estompés (filtrage croisé fait par la page)
  */

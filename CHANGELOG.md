@@ -6,6 +6,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Filtrage croisé** : un clic sur un élément d'une tuile filtre toutes les autres tuiles de la démo sur ses valeurs (case
+  d'une heatmap ou d'un tableau croisé : ses deux valeurs) ; la tuile cliquée garde ses lignes, sa légende et son tri, marque
+  l'élément et ouvre son détail ; Ctrl / ⌘ + clic pour plusieurs éléments ; pastille « 🔗 » dans la barre des filtres (✕),
+  rappel sous le titre des tuiles filtrées ; case « Filtrage croisé » par tuile (`filtreCroise: false`). Bibliothèque :
+  config `retenus` (éléments marqués, les autres estompés, `aria-pressed`), `api.retenir(cles)` sans redessin,
+  `auClic(item, bloc, evenement)` qui peut rendre `false` (pas de détail). Nouvelle suite `demo-filtre-croise`.
 - **Source et date des données** : pied de tuile `source` (texte, ou `{ texte, lien }` : seul un lien http(s) est
   cliquable) et `date` (`'AAAA-MM-JJ'`, `'AAAA-MM'`, `Date`, texte libre, ou `{ champ, libelle? }` : la valeur la plus
   récente de la colonne, qui suit les filtres), noms de mois dans la langue de la page ; `pied: 'image'` : seulement dans
@@ -106,6 +112,11 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   vues, jamais rouverte depuis). Une telle configuration croyait déjà vues toutes les tuiles d'origine actuelles, sauf celles de la
   liste des tuiles d'exemple récentes, où la matrice et le radar du jeu D manquaient. Ils y sont ajoutés (et un commentaire rappelle
   d'y ajouter toute future tuile d'exemple d'un jeu existant) ; test de non-régression (`demo-memoire`).
+
+### Corrigé
+
+- Treemap : son SVG porte la classe `sk-treemap` (ses tuiles cliquables, dont la taille est la donnée, sont l'exception
+  tactile prévue par l'accessibilité).
 
 ## [0.16.0] — 2026-12-24
 

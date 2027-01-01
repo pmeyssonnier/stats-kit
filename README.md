@@ -95,6 +95,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `el`, `config`, `items` | conteneur, configuration courante, items dessinés |
 | `maj(lignes, retouche?)` | redessine avec de nouvelles lignes (et, facultatif, des réglages modifiés : la sélection de la légende est alors effacée) |
 | `ouvrirDetail(cle)`, `fermerDetail()` | ouvre / ferme le détail d'un élément (un second clic sur le même le referme) |
+| `retenir(cles)` | marque des éléments comme retenus (les autres estompés), sans redessin ; `null` : plus aucun (voir *Filtrage croisé*) |
 | `exporterPng(nom?)` | exporte le bloc en image |
 
 ## Configuration d'un bloc
@@ -126,7 +127,8 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `indice` (pyramide), `libelles: 'classique'`, `infobulleRubans: false` (Sankey) | réglages propres à un type |
 | `format(n)`, `langue` | mise en forme des nombres (jamais appelée sur une valeur absente : « — ») |
 | `textes`, `traduire(cle, defaut)` | remplacer les textes de `TEXTES` (traduction) |
-| `auClic(item, bloc)`, `preparer(lignes, bloc)` | réagir au clic ; fournir soi-même les items |
+| `auClic(item, bloc, evenement)`, `preparer(lignes, bloc)` | réagir au clic (rendre `false` : pas de détail) ; fournir soi-même les items |
+| `retenus` | clés d'éléments marqués (classe `sk-retenu`, `aria-pressed`), les autres estompés ; colonne d'un graphique à axes : bande teintée |
 
 ### Dimension
 
@@ -678,6 +680,33 @@ document.getElementById('pied').innerHTML = StatsKit.pied({ source: 'Statbel', d
   une fois pour toutes ses tuiles.
 - Textes : `piedSource`, `piedDate`, `piedPeriode` (voir *Textes et langues*). Classe CSS : `.sk-pied`.
 
+## Filtrage croisé
+
+StatsKit dessine une tuile ; la page relie les tuiles. Un clic sur un élément (barre, part, zone, case, ligne de table) appelle
+`auClic(item, bloc, evenement)` : `item.lignes` sont ses lignes, `item.cle` sa clé. La page filtre alors ses autres blocs (`maj`) et
+marque l'élément dans la tuile cliquée (`retenir`), sans la redessiner : sa légende, son tri et son détail restent.
+
+```js
+const blocs = [];
+function filtrer(source, item) {   // item null : plus de filtre
+  const garde = item ? new Set(item.lignes.map(r => r.region)) : null;
+  blocs.forEach(b => {
+    if (b === source) b.api.retenir(item ? [item.cle] : null);
+    else b.api.maj(garde ? lignes.filter(r => garde.has(r.region)) : lignes);
+  });
+}
+let retenu = null;
+const auClic = (item, api) => {   // second clic sur le même élément : filtre retiré
+  const b = blocs.find(x => x.api === api);
+  retenu = retenu === item.cle ? null : item.cle;
+  filtrer(b, retenu ? item : null);
+};
+blocs.push({ api: StatsKit.bloc('regions', lignes, { type: 'barres', dimension: { champ: 'region' }, auClic }) });
+blocs.push({ api: StatsKit.bloc('mois', lignes, { type: 'lignes', dimension: { champ: 'mois' } }) });
+```
+
+La démo fait de même pour toutes ses tuiles (voir *Application de démonstration*).
+
 ## Textes et langues
 
 Tous les textes visibles viennent de `TEXTES` et se remplacent par `config.textes` (objet) ou `config.traduire(cle, defaut)`.
@@ -759,6 +788,13 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   en compose une (niveaux dans l'ordre, modifiable ensuite). Portée : toute la page ou seulement les tuiles choisies.
 - **Onglet Tableau** : sous-onglets Données, Colonnes dérivées, Libellés et couleurs, Colonnes, Qualité et Source et date
   (compteur sur chacun, sous-onglet retenu).
+- **Filtrage croisé** : un clic sur un élément d'une tuile (barre, part d'anneau, zone de carte, case, ligne de table, colonne d'un
+  graphique à axes) filtre toutes les autres tuiles sur ses valeurs (la case d'une heatmap ou d'un tableau croisé : ses deux
+  valeurs). La tuile cliquée garde toutes ses lignes, sa légende et son tri ; l'élément y est marqué, les autres estompés, et son
+  détail s'ouvre. **Ctrl / ⌘ + clic** ajoute ou retire un élément ; un second clic sur l'élément, le ✕ de la pastille « 🔗 » de la
+  barre des filtres ou un changement de jeu retirent le filtre. Il s'ajoute aux sélecteurs et se rappelle sous le titre des tuiles
+  filtrées (🔗). Case « Filtrage croisé » de l'onglet Apparence (`filtreCroise: false`) : la tuile ne filtre pas les autres et ne
+  suit pas leurs clics (ex. un total qui doit rester entier). Pas en plein écran ni dans l'onglet Tableau ; pas gardé au rechargement.
 - **Source et date des données** (onglet Tableau › Source et date) : source, lien, date fixe ou la plus récente d'une colonne.
   Affichées sous le titre du tableau de bord et en bas de l'image exportée de chaque tuile (case « Source et date du jeu dans
   l'image exportée » de l'onglet Apparence pour la retirer ; `source` / `date` en JSON pour une source propre, visible sous la
@@ -898,6 +934,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
+| `demo-filtre-croise` | filtrage croisé : éléments retenus (marqués, estompés, aria-pressed), `retenir` sans redessin, `auClic` qui empêche le détail ; démo : clic, Ctrl + clic, second clic, tri de la tuile source gardé, autre tuile qui remplace le filtre, case d’un tableau croisé, ✕ de la pastille, clavier, sélecteurs en plus, plein écran, tuile exclue, changement de jeu, validation |
 | `demo-source` | source et date des données : pied de tuile (lien sûr, date fixe ou la plus récente d’une colonne, filtres, textes et langue, pied réservé à l’image, export PNG), source du jeu sous le titre, onglet Tableau › Source et date (validation, gardée, « Tuiles d’origine »), case d’une tuile, source propre d’une tuile, export / import du classeur, fichier importé |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |
 | `demo-chargement` | SheetJS chargé à la demande, thème du système, registre des types |

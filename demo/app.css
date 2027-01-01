@@ -314,6 +314,15 @@ table.donnees { border-collapse: collapse; width: 100%; font-size: var(--taille-
 .filtres-titre { color: var(--c-texte-2); font-weight: 650; font-size: var(--taille-2); }
 .selecteurs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; min-width: 0; }
 .selecteurs:empty { display: none; }
+/* Filtre croisé (clic dans une tuile) : pastille dans la barre des filtres, ✕ pour le retirer */
+.filtre-croise { display: inline-flex; align-items: center; gap: var(--esp-1); margin: 0; min-height: 34px; padding: 2px 4px 2px 10px; max-width: 100%;
+  border: 1px solid var(--c-accent); border-radius: var(--rayon-rond); background: var(--c-surface-2); font-size: var(--taille-3); }
+.filtre-croise[hidden] { display: none; }
+.fc-nom { font-weight: 600; overflow-wrap: anywhere; }
+.fc-val { color: var(--c-accent); font-weight: 600; overflow-wrap: anywhere; }
+.fc-x { flex: none; min-width: 28px; min-height: 28px; border: 0; border-radius: var(--rayon-rond); background: none; color: var(--c-texte-2); cursor: pointer; font: inherit; }
+.fc-x:hover { background: var(--c-surface); color: var(--c-texte); }
+@media (pointer: coarse) { .fc-x { min-width: 44px; min-height: 44px; } }
 .sel { position: relative; }
 .sel > summary { list-style: none; display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 34px; padding: 5px 10px; border: 1px solid var(--c-bordure);
   border-radius: var(--rayon-rond); background: var(--c-surface); cursor: pointer; font-size: var(--taille-3); max-width: 70vw; }

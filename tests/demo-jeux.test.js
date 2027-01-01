@@ -59,6 +59,8 @@ const { ouvrirDemo, CSV, tuile } = require('./_demo');
   await carteG.locator('svg.sk-gantt g.sk-clic').first().click(); await p.waitForTimeout(300);
   const gd = await carteG.evaluate(c => { const d = c.querySelector('.sk-detail'); return d ? d.textContent : ''; });
   A(/Ateliers de besoins/.test(gd) && / j/.test(gd), 'Gantt : clic sur une tâche → détail (charge par responsable) → ' + gd.slice(0, 80));
+  // le clic filtre aussi les autres tuiles (filtrage croisé) : retiré par le ✕ de sa pastille
+  await p.click('[data-fc-retirer]'); await p.waitForFunction(() => document.getElementById('filtreCroise').hidden);
   // Lignes illisibles ignorées et signalées ; date de fin avant le début
   const gi = await p.evaluate(() => { const el = document.createElement('div'); document.body.appendChild(el);   // sans détail : rangées non cliquables
     StatsKit.bloc(el, [{ t: 'A', d: '2026-01-05', f: '2026-01-20' }, { t: 'B', d: 'demain', f: '2026-02-01' },

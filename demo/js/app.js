@@ -17,7 +17,7 @@
  *   DemoCartes (js/fonds.js : fonds de carte chargés à la demande).
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoCartes, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire,
-   DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau */
+   DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau, DemoFiltreCroise */
 (function () {
   'use strict';
 
@@ -321,7 +321,7 @@
     $('resume').textContent = (nf ? page.length.toLocaleString('fr-BE') + ' lignes retenues sur ' : '')
       + courant.lignes.length.toLocaleString('fr-BE') + ' lignes · ' + courant.colonnes.length + ' colonnes · '
       + courant.tuiles.length + ' tuile' + (courant.tuiles.length > 1 ? 's' : '');
-    majOnglets(); sel.barre(); dico.bandeau();
+    croise.valider(); majOnglets(); sel.barre(); croise.pastille(); dico.bandeau();
     $('btnOrigine').hidden = !modifie(courant);
     if (onglet === 'tableau') { tab.dessiner(page); return; }   // onglet Tableau : js/onglet-tableau.js
     var grille = $('grille'), bande = null, champsJeu = DemoSpec.champsDuJeu(courant);
@@ -352,7 +352,8 @@
         + (attente.erreur ? 'erreur' : 'vide attente-fond') + '">' + esc(attente.texte) + '</p>';
       else if (pb) bloc.innerHTML = '<div class="sk-entete"><div class="sk-titre">' + nom + '</div></div><p class="erreur">' + esc(pb) + '</p>';
       else {
-        var lignesT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t));
+        var baseT = DemoSpec.lignesDe(t, autre ? sel.lignesJeu(src, t) : sel.lignesPour(t)), fc = croise.pour(t, src);
+        var lignesT = fc ? fc(baseT) : baseT;   // filtrage croisé : clic dans une autre tuile
         // dictionnaire du jeu (libellés, couleurs, ordre, noms) ; valeurs d'une série sans « valeurs » : celles de tout le jeu (stables quand on filtre)
         // Palette de la page (tuile sans palette propre) : elle remplace les couleurs écrites dans la tuile ; celles du dictionnaire du jeu
         // (« Libellés et couleurs ») sont gardées, sauf si « Couleurs des libellés » est décoché (la palette remplace alors tout).
@@ -371,8 +372,14 @@
         f = autre ? sel.actifsPour(src, t) : sel.actifs().filter(function (s) { return !(t.horsSelecteurs || []).includes(sel.cle(s)); });
         if (f.length && conf.cadrage === 'fond') conf.cadrage = 'donnees';
         if (f.length && conf.cleFond) conf.sansDonnee = false;   // carte de zones filtrée : seulement les zones retenues (ex. les pays du continent)
+        // Filtrage croisé : un clic sur un élément filtre les autres tuiles (js/filtre-croise.js) ; tuile source : éléments retenus marqués
+        var chC = autre ? [] : croise.champs(conf, t);
+        if (chC.length) {
+          conf.auClic = function (it, api, e) { return croise.clic(t, chC, conf, it, e, api); };
+          var ret = croise.retenus(t); if (ret) conf.retenus = ret;
+        }
         conf.auRepli = function (nomSvg) { message('Image enregistrée en SVG (« ' + nomSvg + ' ») : ce navigateur refuse l’export PNG.', 'alerte'); };
-        try { apis[k] = { api: StatsKit.bloc(bloc, lignesT, conf), lignes: lignesT, conf: conf }; }
+        try { apis[k] = { api: StatsKit.bloc(bloc, lignesT, conf), lignes: lignesT, conf: conf, base: baseT, src: src, tuile: t }; }
         catch (e) { bloc.innerHTML = '<p class="erreur">Tuile impossible à dessiner : ' + esc(e.message) + '</p>'; }
       }
       // « ⋯ » en haut à droite : menu des actions (data-sk-hors-image : absent de l'image exportée) ; le ⬇ PNG de StatsKit est masqué (CSS), le menu le
@@ -404,9 +411,38 @@
         note.textContent = '🔎 ' + f.map(function (s) { return sel.nom(s) + ' : ' + sel.resume(s, 4); }).join(' · ');
         tete.parentNode.insertBefore(note, tete.nextSibling);
       }
+      if (apis[k]) noteCroise(carte, apis[k]);
     });
     if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile. Ajoutez une tuile ou générez les tuiles automatiques.</p>';
     form.maj();
+  }
+
+  // Filtre croisé qui touche une tuile : rappelé sous le titre, après les autres rappels (pas dans un KPI d'un chiffre : la pastille des
+  // filtres suffit)
+  function noteCroise(carte, a) {
+    var n = carte.querySelector(':scope > .bloc > .tuile-croise');
+    var chiffre = carte.classList.contains('carte-kpi') && !carte.classList.contains('kpi-liste');
+    var txt = chiffre ? '' : croise.note(a.tuile, a.src);
+    if (!txt) { if (n) n.remove(); return; }
+    if (!n) {
+      var bloc = carte.querySelector(':scope > .bloc'), avant = bloc.querySelectorAll(':scope > .sk-entete, :scope > .tuile-source, :scope > .tuile-filtre');
+      n = document.createElement('p'); n.className = 'tuile-filtre tuile-croise';
+      var der = avant[avant.length - 1]; if (der) der.after(n); else bloc.prepend(n);
+    }
+    n.textContent = txt;
+  }
+  // Filtre croisé changé (clic dans une tuile, ✕ de la pastille) : chaque tuile reçoit ses lignes (maj : légende, tri, réglages gardés),
+  // la tuile source marque ses éléments retenus ; la page n'est pas redessinée.
+  function majCroise() {
+    croise.valider(); croise.pastille();
+    apis.forEach(function (a, k) {
+      if (!a || !a.api) return;
+      var carte = document.querySelector('#grille .carte[data-k="' + k + '"]'), ret = croise.retenus(a.tuile);
+      if (a.conf.auClic) a.api.retenir(ret);
+      var fc = croise.pour(a.tuile, a.src), l = fc ? fc(a.base) : a.base;
+      if (l !== a.lignes) { a.lignes = l; a.api.maj(l); }   // tuile source : ses lignes entières (inchangées s'il ne l'était pas déjà)
+      if (carte) noteCroise(carte, a);
+    });
   }
 
   // Confirmation (fenêtre modale) : `fn` n'est appelée que sur « Supprimer » (aussitôt, au clic) ; Échap ou « Annuler » ne font
@@ -438,7 +474,8 @@
     reanalyser: function (jeu) { if (jeu === courant) analyse = DemoAuto.colonnes(jeu.lignes); },
     analyse: function () { return analyse; }, choisir: function (jeu) { choisir(jeu); },
     jeux: function () { return jeux; }, jeu: function (id) { return trouverJeu(id); },
-    garderConfig: garderConfig, rendu: function () { rendu(); }, message: message, libSelecteur: function (s) { return sel.cle(s); },
+    garderConfig: garderConfig, rendu: function () { rendu(); }, majCroise: function () { majCroise(); }, message: message,
+    libSelecteur: function (s) { return sel.cle(s); },
     appliquerDerivees: appliquerDerivees, voirOutil: function (o, focus) { tab.voirOutil(o, focus); },
     // pour js/importer.js, js/tuiles.js et js/onglet-tableau.js
     prefs: prefs, retenir: retenir, masques: function () { return masques; }, majSelecteur: function () { majSelecteur(); },
@@ -451,7 +488,7 @@
   ctx.retirerColonnes = function (noms) { return cols.retirer(noms); };   // contrôle de qualité : « Retirer la colonne » (vide)
   // Modules qui se servent des précédents : import / export, actions sur les tuiles, onglet Tableau.
   ctx.modules = { form: form, sel: sel, derivees: derivees, dico: dico, qual: qual, cols: cols };
-  var imp = DemoImport.installer(ctx), tab = DemoOngletTableau.installer(ctx);
+  var imp = DemoImport.installer(ctx), tab = DemoOngletTableau.installer(ctx), croise = DemoFiltreCroise.installer(ctx);
   DemoTuiles.installer(ctx);
 
 
