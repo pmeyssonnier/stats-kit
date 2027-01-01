@@ -17,7 +17,7 @@
  *   DemoCartes (js/fonds.js : fonds de carte chargés à la demande).
  */
 /* global StatsKit, DemoSpec, DemoAuto, DemoDonnees, DemoCartes, DemoDerivees, DemoSelecteurs, DemoFormulaire, DemoDictionnaire,
-   DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau, DemoFiltreCroise */
+   DemoQualite, DemoColonnes, DemoStockage, DemoImport, DemoTuiles, DemoOngletTableau, DemoFiltreCroise, DemoAudit */
 (function () {
   'use strict';
 
@@ -416,7 +416,7 @@
       if (apis[k]) noteCroise(carte, apis[k]);
     });
     if (!courant.tuiles.length) grille.innerHTML = '<p class="vide">Aucune tuile. Ajoutez une tuile ou générez les tuiles automatiques.</p>';
-    form.maj();
+    form.maj(); if (audit) audit.maj();
   }
 
   // Filtre croisé qui touche une tuile : rappelé sous le titre, après les autres rappels (pas dans un KPI d'un chiffre : la pastille des
@@ -445,6 +445,7 @@
       if (l !== a.lignes) { a.lignes = l; a.api.maj(l); }   // tuile source : ses lignes entières (inchangées s'il ne l'était pas déjà)
       if (carte) noteCroise(carte, a);
     });
+    if (audit) audit.maj();
   }
 
   // Confirmation (fenêtre modale) : `fn` n'est appelée que sur « Supprimer » (aussitôt, au clic) ; Échap ou « Annuler » ne font
@@ -491,7 +492,11 @@
   // Modules qui se servent des précédents : import / export, actions sur les tuiles, onglet Tableau.
   ctx.modules = { form: form, sel: sel, derivees: derivees, dico: dico, qual: qual, cols: cols };
   var imp = DemoImport.installer(ctx), tab = DemoOngletTableau.installer(ctx), croise = DemoFiltreCroise.installer(ctx);
-  DemoTuiles.installer(ctx);
+  var tuiles = DemoTuiles.installer(ctx);
+  // Audit du tableau de bord (js/audit.js) : « Placer en haut » déplace la tuile (avec « Annuler ») ; « Source et date » ouvre son outil
+  ctx.deplacerTuile = function (de, vers) { tuiles.deplacer(de, vers); };
+  ctx.voirSource = function () { onglet = 'tableau'; retenir('onglet', onglet); rendu(); tab.voirOutil('source', true); };
+  var audit = DemoAudit.installer(ctx);
 
 
   // ── Évènements ───────────────────────────────────────────────────────────────
@@ -589,7 +594,7 @@
   courant = jeux.find(function (j) { return j.id === prefs.jeu; }) || courant;
 
   var voulu = jeuVoulu;
-  window.Demo = { jeux: jeux, choisir: choisir, importer: imp.importer, courant: function () { return courant; } };   // tests : API non stable
+  window.Demo = { jeux: jeux, choisir: choisir, importer: imp.importer, courant: function () { return courant; }, rendu: rendu };   // tests : API non stable
   choisir(courant);
   jeuVoulu = voulu;   // un jeu importé voulu est choisi à son chargement, si l'on n'a pas choisi un autre jeu entre-temps
   window.Demo.charges = imp.recharger();   // promesse : nombre de jeux importés rechargés (tests)

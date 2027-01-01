@@ -549,3 +549,32 @@ html.plein-ouvert { overflow: hidden; }
 .onglets-tableaux [role="tab"] { white-space: nowrap; }
 .tableau-autre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; color: var(--c-texte-2); font-size: var(--taille-4); }
 #pTableau.autre-tableau .outils-onglets, #pTableau.autre-tableau .qualite-filtre { display: none; }
+
+/* ── Audit du tableau de bord (bouton « Vérifier », js/audit.js) ── */
+#btnAudit.actif { background: var(--c-surface-2); color: var(--c-accent); }
+.audit { margin: 0 0 16px; padding: 14px 18px; background: var(--c-surface); border: 1px solid var(--c-bordure); border-radius: var(--rayon-carte);
+  box-shadow: var(--c-ombre); }
+.audit[hidden] { display: none; }
+.audit:focus { outline: none; }
+.audit:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.audit-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.audit-tete h2 { margin: 0; font-size: var(--taille-5); color: var(--c-texte); }
+.audit-resume { margin: 6px 0 0; font-size: var(--taille-4); font-weight: 600; }
+.audit-resume.ok { color: var(--c-ok); }
+.audit-resume.a-revoir { color: var(--c-alerte); }
+.audit-resume.a-corriger { color: var(--c-erreur); }
+.audit-niveau { margin: 14px 0 4px; font-size: var(--taille-3); text-transform: uppercase; letter-spacing: .04em; color: var(--c-texte-2); }
+.audit-liste ul { margin: 0; padding: 0; list-style: none; }
+.audit-liste li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 0 7px 12px;
+  border-left: 3px solid var(--c-bordure); font-size: var(--taille-4); color: var(--c-texte); }
+.audit-liste li + li { margin-top: 4px; }
+.audit-corriger + ul li { border-left-color: var(--c-erreur); }
+.audit-revoir + ul li { border-left-color: var(--c-alerte); }
+.audit-conseil + ul li { border-left-color: var(--c-accent); }
+.audit-texte { flex: 1 1 320px; }
+.audit-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.audit-aide { margin: 12px 0 0; color: var(--c-texte-3); font-size: var(--taille-2); }
+/* tuile montrée depuis l'audit (« Voir ») : brièvement soulignée */
+.carte.signalee { animation: signalee 2.4s ease-out; }
+@keyframes signalee { 0%, 60% { box-shadow: 0 0 0 3px var(--c-focus); } 100% { box-shadow: var(--c-ombre); } }
+@media (prefers-reduced-motion: reduce) { .carte.signalee { animation: none; box-shadow: 0 0 0 3px var(--c-focus); } }

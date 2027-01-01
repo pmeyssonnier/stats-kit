@@ -833,6 +833,13 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - **Constat** (type « Constat » du formulaire Graphique) : sujet, classement, comparaison à la période précédente (sens favorable),
   phrases à trous (une par ligne ; vide : automatiques) ; exemples « À retenir : population » (jeu D) et « Chômage : le point du
   mois » (jeu C). Il suit les sélecteurs et le filtrage croisé, sans en être la source.
+- **Vérifier** (onglet Graphiques) : audit du tableau de bord, recalculé à chaque changement (tuile, sélecteur, filtre croisé) tant
+  que le panneau est ouvert. À corriger : tuile qui ne s'affiche pas. À revoir : tuile vide (avec les filtres actuels ou même sans),
+  sans titre, indicateur placé sous les graphiques (« Placer en haut », avec « Annuler »), doublon d'une autre tuile, plus de
+  8 couleurs dans un graphique, plus de 10 tuiles en plus des chiffres clés. Conseils : titre de plus de 60 caractères, plus de
+  15 barres dans un classement (pas une suite de mois ou de tranches), table de plus de 50 lignes, plus de 6 indicateurs, source
+  ou date des données absente, données arrêtées depuis plus de 18 mois. « Voir » souligne la tuile, « Modifier » ouvre son
+  formulaire, « Source et date » l'outil de l'onglet Tableau. Contrôles dans `demo/js/audit.js` (`DemoAudit.controler`, sans page).
 - **Source et date des données** (onglet Tableau › Source et date) : source, lien, date fixe ou la plus récente d'une colonne.
   Affichées sous le titre du tableau de bord et en bas de l'image exportée de chaque tuile (case « Source et date du jeu dans
   l'image exportée » de l'onglet Apparence pour la retirer ; `source` / `date` en JSON pour une source propre, visible sous la
@@ -975,6 +982,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D), « Tuiles d’origine » dans l’onglet Tableau et le menu ⋯ du jeu (jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-constat` | constat : phrases automatiques (évolution, premier, dernier, hausse, baisse), phrases à trous, phrase retirée, nom inconnu, fonction, liseré selon le sens, points, écart, échappement, `maj()` ; démo : exemples des jeux C et D, filtrage croisé, formulaire (ajout, modification, réglages gardés), validation |
+| `demo-audit` | audit du tableau de bord : chaque contrôle (erreur, vide avec ou sans filtre, titre, titre long, KPI sous les graphiques, doublon, couleurs, barres, lignes de table, trop de tuiles, de KPI, source, date, données anciennes), tri par niveau ; démo : panneau (Échap, ✕), mis à jour au rendu, « Placer en haut », « Voir », « Modifier », « Source et date » |
 | `demo-filtre-croise` | filtrage croisé : éléments retenus (marqués, estompés, aria-pressed), `retenir` sans redessin, `auClic` qui empêche le détail ; démo : clic, Ctrl + clic, second clic, tri de la tuile source gardé, autre tuile qui remplace le filtre, case d’un tableau croisé, ✕ de la pastille, clavier, sélecteurs en plus, plein écran, tuile exclue, changement de jeu, validation |
 | `demo-source` | source et date des données : pied de tuile (lien sûr, date fixe ou la plus récente d’une colonne, filtres, textes et langue, pied réservé à l’image, export PNG), source du jeu sous le titre, onglet Tableau › Source et date (validation, gardée, « Tuiles d’origine »), case d’une tuile, source propre d’une tuile, export / import du classeur, fichier importé |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |

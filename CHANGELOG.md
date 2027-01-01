@@ -6,6 +6,12 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Audit du tableau de bord** (démo, bouton « Vérifier » de l'onglet Graphiques) : un panneau liste les points à corriger (tuile
+  qui ne s'affiche pas), à revoir (tuile vide avec les filtres actuels, sans titre, indicateur sous les graphiques, doublon, plus
+  de 8 couleurs, plus de 10 tuiles en plus des chiffres clés) et des conseils (titre long, plus de 15 barres dans un classement,
+  table de plus de 50 lignes, plus de 6 indicateurs, source ou date absente, données arrêtées depuis plus de 18 mois). Recalculé
+  à chaque changement tant qu'il est ouvert ; « Voir », « Modifier », « Placer en haut » (avec « Annuler »), « Source et date ».
+  Contrôles dans `demo/js/audit.js` (`DemoAudit.controler`). Suite `demo-audit`.
 - **Tuile « constat »** (`type: 'constat'`) : des phrases qui disent le chiffre clé, recalculées sur les lignes de la tuile
   (filtres compris). Sans `phrases`, écrites d'après ce qui est calculable : chiffre et évolution par rapport à la période
   précédente (`comparer`, comme un KPI : `periode`, `valeur`, `lignes`, `sens`, `affichage`), premier et dernier d'une

@@ -10,7 +10,7 @@
      gardées identiques par tests/demo-base.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
 <link rel="stylesheet" href="lib/stats-kit.css?v=1bc1bf33aa">
-<link rel="stylesheet" href="app.css?v=8ea619cef4">
+<link rel="stylesheet" href="app.css?v=94874c4994">
 </head>
 <body>
 <header class="bandeau">
@@ -97,9 +97,22 @@
           </div>
         </div>
         <button type="button" id="btnAuto" class="bouton discret" title="Remplacer les tuiles par celles proposées d'après les colonnes du jeu">Tuiles automatiques</button>
+        <button type="button" id="btnAudit" class="bouton discret" aria-expanded="false" aria-controls="audit"
+          title="Vérifier le tableau de bord : tuiles vides ou en erreur, sans titre, trop de couleurs, KPI mal placés, source et date…">Vérifier</button>
         <button type="button" id="btnOrigine" class="bouton discret" hidden title="Effacer les modifications gardées dans ce navigateur et revenir aux tuiles d'origine du jeu">Tuiles d'origine</button>
       </div>
     </div>
+    <!-- Audit du tableau de bord (js/audit.js) : recalculé à chaque changement tant qu'il est ouvert -->
+    <section id="audit" class="audit" hidden tabindex="-1" aria-labelledby="auditTitre">
+      <div class="audit-tete">
+        <h2 id="auditTitre">Vérification du tableau de bord</h2>
+        <button type="button" id="auditFermer" class="tuile-ico" title="Fermer la vérification" aria-label="Fermer la vérification">✕</button>
+      </div>
+      <p id="auditResume" class="audit-resume" role="status"></p>
+      <div id="auditListe" class="audit-liste"></div>
+      <p class="audit-aide">Liste de contrôle d'un tableau de bord lisible : chaque tuile s'affiche et a un titre, les chiffres clés en haut, 8 à 10
+        graphiques au plus, peu de couleurs par graphique, source et date des données indiquées. Les points suivent les filtres et les modifications.</p>
+    </section>
     <div class="grille" id="grille" data-cols="2"></div>
 
   </section>
@@ -495,10 +508,11 @@
 <script src="js/stockage.js?v=c34492b808"></script>
 <script src="js/derivees.js?v=f05689493f"></script>
 <script src="js/importer.js?v=89422a4b3f"></script>
-<script src="js/tuiles.js?v=1a20f1570e"></script>
+<script src="js/tuiles.js?v=69a7f2d69c"></script>
+<script src="js/audit.js?v=c18cc8383f"></script>
 <script src="js/filtre-croise.js?v=0d5293eb37"></script>
 <script src="js/onglet-tableau.js?v=48728f2a26"></script>
 <script src="js/donnees-demo.js?v=230f00b743"></script>
-<script src="js/app.js?v=5d6f9a9342"></script>
+<script src="js/app.js?v=a7cac6b983"></script>
 </body>
 </html>

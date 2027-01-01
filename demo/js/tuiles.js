@@ -1,5 +1,5 @@
 /* demo/js/tuiles.js — ACTIONS SUR LES TUILES de l'onglet Graphiques (grille #grille, menu « ⋯ » #menuTuile).
- *   DemoTuiles.installer(ctx) → { fermerMenu(rendre) } :
+ *   DemoTuiles.installer(ctx) → { fermerMenu(rendre), deplacer(de, vers) } :
  *     menu « ⋯ » d'une tuile : Plein écran, Modifier, Dupliquer, Image (PNG), Données (CSV), Pleine / Demi-largeur (pas sur
  *       téléphone : une seule colonne, rien ne changerait), Supprimer (après
  *       confirmation) ; sous le bouton (au-dessus s'il n'y a pas la place), flèches ↑ ↓, Début / Fin, Échap, clic à côté.
@@ -305,7 +305,7 @@
     window.addEventListener('resize', function () { fermerMenuTuile(false); });
     window.addEventListener('scroll', function () { fermerMenuTuile(false); }, { passive: true });
 
-    return { fermerMenu: fermerMenuTuile };
+    return { fermerMenu: fermerMenuTuile, deplacer: deplacer };
   }
 
   root.DemoTuiles = { installer: installer };
