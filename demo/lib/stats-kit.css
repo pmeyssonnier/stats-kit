@@ -325,6 +325,18 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-kpi-obj.sk-bon .sk-kpi-obj-txt { color: var(--sk-positif); }
 .sk-kpi-obj.sk-mauvais .sk-kpi-obj-barre > span { background: var(--sk-negatif); }
 .sk-kpi-obj.sk-mauvais .sk-kpi-obj-txt { color: var(--sk-negatif); }
+/* Constat : phrases d'après les données ; liseré à gauche (vert : évolution favorable, rouge : défavorable, sinon l'accent) */
+.sk-constat { --sk-constat-c: var(--sk-constat, var(--sk-accent)); border-left: 4px solid var(--sk-constat-c); padding: 2px 0 2px 14px;
+  line-height: 1.5; color: var(--sk-encre); overflow-wrap: anywhere; }
+.sk-constat.sk-bon { --sk-constat-c: var(--sk-constat, var(--sk-positif)); }
+.sk-constat.sk-mauvais { --sk-constat-c: var(--sk-constat, var(--sk-negatif)); }
+.sk-constat-tete { margin: 0; font-size: var(--sk-taille-5); font-weight: 500; }
+.sk-constat-fleche { color: var(--sk-constat-c); margin-right: .35em; }
+.sk-constat-liste { margin: 8px 0 0; padding-left: 1.1em; color: var(--sk-encre-2); font-size: var(--sk-taille-4); }
+.sk-constat-liste li + li { margin-top: 3px; }
+.sk-constat-v { font-weight: 650; color: var(--sk-encre); font-variant-numeric: tabular-nums; }
+.sk-constat-v.sk-bon { color: var(--sk-positif); }
+.sk-constat-v.sk-mauvais { color: var(--sk-negatif); }
 .sk-tendance { display: block; width: 100%; margin-top: auto; padding-top: 6px; overflow: visible; }
 .sk-tendance-ligne { fill: none; stroke: var(--sk-tendance); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .sk-tendance-aire { fill: var(--sk-tendance); opacity: .12; stroke: none; }

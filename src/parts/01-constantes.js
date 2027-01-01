@@ -80,6 +80,12 @@
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
     kpiVs: 'vs {ref}', kpiVsRef: 'vs référence', kpiReference: 'Référence ({ref}) : {v}', kpiReference1: 'Référence : {v}', kpiPoints: '{n} pts',
     kpiFavorable: 'favorable', kpiDefavorable: 'défavorable', kpiObjectif: 'Objectif', kpiAtteint: 'objectif atteint',
+    // constat : phrases écrites d'après les données ({…} : trous remplis par la tuile, voir 10-constat.js)
+    constatSujet: 'Le total', constatRef: 'la référence', constatEnHausse: 'en hausse de {v}', constatEnBaisse: 'en baisse de {v}',
+    constatStable: 'stable', constatValeur: '{sujet} : {valeur}{quand}{compare}.', constatQuand: ' en {periode}',
+    constatCompare: ', {evolution} par rapport à {reference}', constatPremier: '{premier} arrive en tête avec {premierValeur}{part}.',
+    constatPart: ' ({p} du total)', constatDernier: '{dernier} ferme la marche avec {dernierValeur}.',
+    constatHausse: 'Plus forte hausse : {hausse} ({hausseVariation}).', constatBaisse: 'Plus forte baisse : {baisse} ({baisseVariation}).',
     // lignes de référence et annotations (graphiques à axes, barres)
     refMoyenne: 'Moyenne', refMediane: 'Médiane', refMin: 'Minimum', refMax: 'Maximum', refTip: 'Référence — {lib}', refZoneNom: 'Zone',
     refZone: '{lib} : de {de} à {a}', annotationTip: '{cle} — {texte}',

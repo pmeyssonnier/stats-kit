@@ -230,6 +230,9 @@ h2 span { font-weight: normal; font-size: var(--taille-2); color: var(--c-texte-
 .champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-content: start; }
 .champs .aide { grid-column: 1 / -1; }
 #fAxesOptions { grid-column: 1 / -1; min-width: 0; }
+/* champ qui prend toute la ligne (phrases d'un constat) */
+.champs .champ-large { grid-column: 1 / -1; }
+.champs .champ-large textarea { width: 100%; box-sizing: border-box; font: inherit; }
 #fAxesOptions summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 #fAxes fieldset { grid-column: auto; min-width: 0; }
 #fAxes input, #fAxes select { width: 100%; min-width: 0; }

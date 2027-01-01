@@ -94,6 +94,7 @@
         $('fMefSens').closest('label').hidden = $('fMefStyle').value !== 'icones';
         $('fMefVal').closest('label').hidden = $('fMefCoul').closest('label').hidden = !$('fMefSi').value;
       }
+      if (type === 'constat') $('fCSens').closest('label').hidden = !$('fCPeriode').value;   // sens : avec une comparaison
       if (type === 'bulles' && !parLigne) $('fEtiq').closest('label').hidden = true;   // une bulle par catégorie : son nom est la catégorie
       $('lblEtiq').textContent = type === 'gantt' ? 'Nom de chaque barre' : 'Nom de chaque point';
       $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
@@ -322,6 +323,19 @@
         vide: function () { $('fJPct').checked = false; $('fJPctTxt').value = ''; },
         lire: function (t) { if ($('fJPct').checked) t.pourcent = $('fJPctTxt').value.trim() || true; },
         ecrire: function (t) { $('fJPct').checked = !!t.pourcent; $('fJPctTxt').value = typeof t.pourcent === 'string' ? t.pourcent : ''; } }, nombre('fJCible', 'cible', 'jauge'), SEUILS,
+      // constat : sujet, classement (dimension facultative), comparaison à la période précédente, phrases (une par ligne)
+      texte('fCSujet', 'sujet', 'constat'),
+      { id: 'fCDim', groupe: 'constat', vide: '',
+        lire: function (t) { if ($('fCDim').value) t.dimension = { champ: $('fCDim').value }; },
+        ecrire: function (t) { choisirValeur('fCDim', t.type === 'constat' && t.dimension ? t.dimension.champ : ''); } },
+      { id: 'fCPeriode', groupe: 'constat', vide: function () { $('fCPeriode').value = ''; $('fCSens').value = ''; },
+        lire: function (t) { if ($('fCPeriode').value) { t.comparer = { periode: $('fCPeriode').value }; if ($('fCSens').value) t.comparer.sens = $('fCSens').value; } },
+        ecrire: function (t) { var cp = t.type === 'constat' && t.comparer || {}, p = typeof cp.periode === 'string' ? cp.periode : cp.periode && cp.periode.champ;
+          choisirValeur('fCPeriode', p || ''); $('fCSens').value = cp.sens === 'baisse' || cp.sens === 'neutre' ? cp.sens : ''; } },
+      { id: 'fCPhrases', groupe: 'constat', vide: '',
+        lire: function (t) { var l = $('fCPhrases').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (l.length) t.phrases = l.length === 1 ? l[0] : l; },
+        ecrire: function (t) { var ph = t.type === 'constat' ? t.phrases : null; $('fCPhrases').value = Array.isArray(ph) ? ph.join('\n') : typeof ph === 'string' ? ph : ''; } },
       { id: 'fDecimales', cle: 'decimales', groupe: 'format', fusion: 'valeur', vide: '',
         lire: function (t) { var d = $('fDecimales').value; if (d !== '') t.decimales = Math.max(0, Math.min(6, parseInt(d, 10) || 0)); },
         ecrire: function (t) { $('fDecimales').value = t.decimales != null ? t.decimales : ''; } },
@@ -475,6 +489,7 @@
       $('kChamp').innerHTML = options(utiles, '—');
       $('kDim').innerHTML = options(utiles, '(aucune : un seul chiffre)');
       $('kTendance').innerHTML = options(utiles, '(aucune)');
+      $('fCDim').innerHTML = options(utiles, '(aucun classement)'); $('fCPeriode').innerHTML = options(utiles, '(aucune)');
     $('kCompPeriode').innerHTML = options(utiles, '(aucune)');
       $('kFiltreChamp').innerHTML = options(utiles.filter(function (c) { return c.distincts <= 500; }), '(toutes les lignes)'); majFiltreVal(null, 'k');
       $('kDistinct').innerHTML = options(utiles, '(chaque ligne)');
@@ -561,6 +576,7 @@
       // Palette : celle du formulaire ; une liste de couleurs (JSON) que le formulaire n'affiche pas est gardée s'il dit « de la page ».
       if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
       if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
+      if (t.type === 'constat') fusionComparaison(orig.type === 'constat' ? orig : {}, t, r);   // comparer : libellé… gardés (même période)
       if (t.infobulle) r.infobulle = t.infobulle; else delete r.infobulle;
       // références : la 1ʳᵉ (si le formulaire l'affichait) remplacée par celle du formulaire (couleur et style gardés) ; les autres gardées
       var oRef = Array.isArray(orig.references) ? orig.references : [], base = refSimple(oRef[0]), reste = base ? oRef.slice(1) : oRef;
@@ -948,6 +964,7 @@
     $('fMefStyle').addEventListener('change', selonType); $('fMefSi').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
     $('fRAxes').addEventListener('change', selonType);
+    $('fCPeriode').addEventListener('change', selonType);
     // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils
     $('fJSeuils').addEventListener('input', function () { if ($('fJSeuils').value.trim() && !$('fJSens').value) $('fJSens').value = 'haut'; });
     $('fJSens').addEventListener('change', function () { if (!$('fJSens').value) $('fJSeuils').value = ''; });

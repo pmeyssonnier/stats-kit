@@ -19,8 +19,8 @@ const { ouvrirDemo } = require('./_demo');
       barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
       zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
   });
-  A(jc.n === 15 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 8,
-    'jeu C : 15 graphiques (8 à axes, dont les bulles et les repères), 6 tuiles KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.n === 16 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 8,
+    'jeu C : 16 graphiques (8 à axes, dont les bulles et les repères ; constat), 6 tuiles KPI, aucun message d’erreur → ' + JSON.stringify(jc));
   A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 744,
     'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 744 points (31 communes × 24 mois)');
   // Clic sur une barre de commune → détail « mois par mois » en lignes
@@ -134,9 +134,9 @@ const { ouvrirDemo } = require('./_demo');
       parNiveau: c[8].querySelectorAll('.sk-axes circle').length, legNiveau: [...c[8].querySelectorAll('.sk-legende .sk-serie')].map(b => b.textContent),
       attendus: new Set(D.filter(r => String(r.annee) === '2025').map(r => r.continent + '|' + r.niveau_revenu)).size };
   });
-  A(jd.n === 16 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
+  A(jd.n === 17 && jd.erreurs === 0 && !jd.invalides.length && jd.kpis[0] === String(jd.nPays) && jd.nPays >= 170 && jd.kpis[1] === '10'
     && ['FIN', 'DNK', 'BOL', 'HND', 'GTM', 'NIC', 'ECU'].every(c => jd.codes.includes(c)),
-    'jeu D : 16 tuiles (dont 2 tables, tableau croisé, jauge, histogramme, matrice, radar), ' + jd.nPays
+    'jeu D : 17 tuiles (dont 2 tables, tableau croisé, jauge, histogramme, matrice, radar, constat), ' + jd.nPays
       + ' pays (Finlande, Danemark, Bolivie, Honduras, Guatemala, Nicaragua, Équateur…) sur 10 années, toutes les tuiles d’origine (A à D) valides → ' + JSON.stringify(jd));
   A(jd.pays === jd.nPays && !jd.hors && jd.capitales === jd.nPays, 'jeu D : carte du monde — chaque code ISO3 trouve son pays, une capitale placée par pays');
   A(jd.bulles === jd.nPays && jd.x0 === '0' && jd.continents === 5 && jd.etiq === 5,

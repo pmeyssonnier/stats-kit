@@ -9,8 +9,8 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/demo-base.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=5ecfe56749">
-<link rel="stylesheet" href="app.css?v=03582590f4">
+<link rel="stylesheet" href="lib/stats-kit.css?v=1bc1bf33aa">
+<link rel="stylesheet" href="app.css?v=8ea619cef4">
 </head>
 <body>
 <header class="bandeau">
@@ -212,6 +212,13 @@
         <label data-champ="jauge" hidden>Objectif (trait) <input id="fJCible" type="number" step="any" placeholder="(aucun)"></label>
         <label data-champ="jauge" hidden>Seuils des couleurs <input id="fJSeuils" type="text" placeholder="(ex. 30 ; 45 ou 50 % ; 80 %)"></label>
         <label data-champ="jauge" hidden>Couleurs des zones <select id="fJSens"><option value="">Aucune (couleur du graphique)</option><option value="haut">Rouge → vert (plus haut = mieux)</option><option value="bas">Vert → rouge (plus bas = mieux)</option></select></label>
+        <label data-champ="constat" hidden>Sujet des phrases <input id="fCSujet" type="text" maxlength="80" placeholder="(ex. Le chiffre d’affaires ; défaut : Le total)"></label>
+        <label data-champ="constat" hidden>Classer les valeurs de (facultatif) <select id="fCDim"></select></label>
+        <label data-champ="constat" hidden>Comparer à la période précédente de <select id="fCPeriode"></select></label>
+        <label data-champ="constat" hidden>Une hausse est <select id="fCSens"><option value="">favorable</option><option value="baisse">défavorable (charges, délais…)</option><option value="neutre">ni l’un ni l’autre</option></select></label>
+        <label data-champ="constat" hidden class="champ-large">Phrases (une par ligne ; vide : écrites automatiquement) <textarea id="fCPhrases" rows="4" maxlength="2400"
+          placeholder="ex. {premier} arrive en tête avec {premierValeur} ({premierPart} du total)."></textarea></label>
+        <p data-champ="constat" hidden class="aide">Trous remplis d’après les données filtrées : {valeur}, {sujet}, {periode}, {reference}, {valeurRef}, {variation}, {ecart}, {evolution} (« en hausse de 12,3 % »), {premier}, {premierValeur}, {premierPart}, {dernier}, {dernierValeur}, {dernierPart}, {nombre}, {hausse}, {hausseVariation}, {baisse}, {baisseVariation}, {lignes}. Une phrase dont un trou n’est pas calculable (pas de période, pas de classement) n’est pas affichée.</p>
         <fieldset class="infobulle indicateurs" id="fAutres" data-champ="table" hidden><legend>Autres mesures de la table (une colonne chacune)</legend>
           <div class="info-lignes"></div>
           <button type="button" class="bouton" data-indic-ajout>＋ Ajouter une mesure</button></fieldset>
@@ -463,7 +470,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=bc60880f5a"></script>
+<script src="lib/stats-kit.js?v=a25d84f7be"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -471,16 +478,16 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=6464b06af3"></script>
 <script src="js/pays.js?v=d508b5916e"></script>
-<script src="js/spec.js?v=b93a625d28"></script>
+<script src="js/spec.js?v=d09237adec"></script>
 <script src="js/auto.js?v=e198048376"></script>
 <script src="js/io.js?v=50c9f0855a"></script>
 <script src="js/tableau.js?v=5d8050bd5e"></script>
-<script src="js/formes.js?v=a0f7d6ed9c"></script>
+<script src="js/formes.js?v=2f702fae2e"></script>
 <script src="js/form-champs.js?v=743203d227"></script>
 <script src="js/form-lignes.js?v=b1a87be937"></script>
 <script src="js/form-axes.js?v=6685c97b69"></script>
 <script src="js/form-detail.js?v=861505197b"></script>
-<script src="js/formulaire.js?v=fb653ce1e3"></script>
+<script src="js/formulaire.js?v=acdb3a6378"></script>
 <script src="js/selecteurs.js?v=ceffe5bdc8"></script>
 <script src="js/dictionnaire.js?v=a943eb2b70"></script>
 <script src="js/colonnes.js?v=310b2a2fac"></script>
@@ -489,9 +496,9 @@
 <script src="js/derivees.js?v=f05689493f"></script>
 <script src="js/importer.js?v=89422a4b3f"></script>
 <script src="js/tuiles.js?v=1a20f1570e"></script>
-<script src="js/filtre-croise.js?v=9bd6ac1139"></script>
+<script src="js/filtre-croise.js?v=0d5293eb37"></script>
 <script src="js/onglet-tableau.js?v=48728f2a26"></script>
-<script src="js/donnees-demo.js?v=2905be0dbd"></script>
-<script src="js/app.js?v=03153ee6a9"></script>
+<script src="js/donnees-demo.js?v=230f00b743"></script>
+<script src="js/app.js?v=5d6f9a9342"></script>
 </body>
 </html>

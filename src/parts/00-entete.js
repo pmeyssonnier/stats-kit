@@ -32,6 +32,7 @@
  *                                             palette les remplace (cf. config.imposerPalette)
  *   types                                   → registre des types de graphique (lecture seule) : { barres: { libelle, famille, parts?,
  *                                             negatif?, large?, champs: [...] }, … } — cf. « Registre des types »
+ *   trousConstat                            → noms des trous {…} des phrases d'un constat (lecture seule)
  *   esc(texte)                              → texte échappé pour HTML / SVG (& < > " ')
  *   PALETTE, PALETTES, TEXTES, encreSur(hex), pctTxt(n, total), version
  *
@@ -39,6 +40,7 @@
  *   type       : 'barres' | 'barres-empilees' | 'barres-empilees100' | 'barres100' | 'histogramme' | 'donut' | 'pyramide' | 'treemap' | 'sankey'
  *                | 'lignes' | 'aires' | 'combine' (barres + ligne) | 'nuage'   (graphiques à axes, valeurs négatives sous l'axe zéro)
  *                | 'heatmap' | 'bulles' | 'carte' | 'gantt' | 'kpi' (indicateur) | 'jauge' | 'table' | 'croise' (tableau croisé)
+ *                | 'constat' (phrases d'après les données)
  *   table      : dimension (ou niveaux: [dimension, …] : une ligne par combinaison) + mesure, ou mesures: [{ libelle, mesure, decimales?,
  *                suffixe?, format?, couleur? }] (une colonne par mesure) ; ligne de total (totaux: false pour la retirer), tri au clic sur
  *                un en-tête, maxLignes (500) ; clic sur une ligne → détail
@@ -57,6 +59,12 @@
  *                seul (une valeur par clé de la dimension, ex. un jour AAAA-MM-JJ ; lignes propres possibles ; cumul = somme courante,
  *                mesure additive) ; forme: 'barres' → mini-barres (une par clé : catégories comparées, pas une évolution), touchables
  *                (clé, valeur et rang dans le repère) ; etiquette : repère sous les barres (« Par enquête » → « Par enquête · 6 »)
+ *   constat    : des phrases qui disent le chiffre clé, recalculées sur les lignes (filtres compris) — mesure (decimales, suffixe,
+ *                format comme un KPI), sujet (« Le chiffre d'affaires »), comparer (comme un KPI : évolution « en hausse de 12,3 % »,
+ *                liseré vert ou rouge selon sens), dimension (classement : premier, dernier ; avec comparer.periode, plus forte hausse
+ *                et baisse) ; phrases : texte, liste ou fonction(valeurs, lignes) avec des trous {valeur}, {periode}, {evolution},
+ *                {premier}, {premierPart}… (liste dans 10-constat.js) ; sans phrases, écrites d'après ce qui est calculable. Une
+ *                phrase dont un trou n'est pas calculable est retirée ; la 1ʳᵉ est mise en avant, les autres en liste ; couleur (liseré)
  *   heatmap    : dimension = lignes, colonnes: { champ, … (comme une dimension) } ; une case par couple, couleur = mesure (toute mesure ;
  *                négatives : échelle divergente) ; clic sur une case → détail sur ses lignes
  *   bulles     : x, y comme le nuage + taille: { champ, libelle? } (surface ∝ valeur) ; ou regrouper: true avec une dimension : une bulle par

@@ -27,7 +27,7 @@
     carte: function (x) { var d = preparerCarte(x.lignes, x.cf, x.C); return { items: d.items, html: htmlCarte(d, x.o) }; },
     sankey: function (x) { var d = preparerSankey(x.lignes, x.cf, x.C); return d.negatif
       ? { refus: x.C.T('negatif') } : { items: [], html: htmlSankey(d, x.o) }; },
-    kpi: dessinKpi, jauge: dessinJauge,
+    kpi: dessinKpi, jauge: dessinJauge, constat: dessinConstat,
     table: function (x) { var d = preparerTable(x.lignes, x.cf, x.C, x.tri); return { items: d.rangs, html: htmlTable(d, x.o, x.tri) }; },
     resultat: dessinResultat, graphe: dessinGraphe,
     croise: function (x) { var c = preparerCroise(x.lignes, x.cf, x.C); return { items: c.concat(c.totL, c.totK, [c.total]), html: htmlCroise(c, x.o) }; },

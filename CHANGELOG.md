@@ -6,6 +6,15 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Tuile « constat »** (`type: 'constat'`) : des phrases qui disent le chiffre clé, recalculées sur les lignes de la tuile
+  (filtres compris). Sans `phrases`, écrites d'après ce qui est calculable : chiffre et évolution par rapport à la période
+  précédente (`comparer`, comme un KPI : `periode`, `valeur`, `lignes`, `sens`, `affichage`), premier et dernier d'une
+  `dimension` (part du total), plus forte hausse et baisse ; `sujet` en début de phrase. `phrases` : texte, liste ou fonction,
+  avec des trous `{valeur}`, `{evolution}`, `{premier}`… (`StatsKit.trousConstat`) ; une phrase au trou incalculable est retirée.
+  Liseré vert ou rouge selon que l'évolution est favorable ; 1ʳᵉ phrase mise en avant, les autres en liste. Textes `constat…`.
+  Démo : type « Constat » du formulaire (sujet, classement, période, sens, phrases), validation JSON (trous inconnus nommés),
+  exemples « À retenir : population » (jeu D) et « Chômage : le point du mois » (jeu C), ajoutés aux tableaux de bord
+  enregistrés ; suit les sélecteurs et le filtrage croisé. Nouvelle suite `demo-constat`.
 - **Filtrage croisé** : un clic sur un élément d'une tuile filtre toutes les autres tuiles de la démo sur ses valeurs (case
   d'une heatmap ou d'un tableau croisé : ses deux valeurs) ; la tuile cliquée garde ses lignes, sa légende et son tri, marque
   l'élément et ouvre son détail ; Ctrl / ⌘ + clic pour plusieurs éléments ; pastille « 🔗 » dans la barre des filtres (✕),

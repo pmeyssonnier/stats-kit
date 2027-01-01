@@ -239,6 +239,10 @@
           Object.assign(t, { type: 'jauge', titre: titre }, reste);
           return '';
         } },
+      // constat : phrases d'après les données ; classement (fCDim) et comparaison dans la table des champs (groupe 'constat')
+      constat: { sansDim: true, reglages: ['sujet', 'phrases', 'comparer'],
+        lire: function (t, v) { lireGroupe(t, t.type, 'constat'); t.titre = v.titre || 'À retenir'; v.det = ''; return ''; },
+        ecrire: function () { return { dim: '', serie: '', detail: '' }; } },
       table: { dim: 'Une ligne par',   // une ligne par valeur de la dimension (et de la 2ᵉ), une colonne par mesure
         lire: function (t, v) {
           var d2 = $('fDim2').value;

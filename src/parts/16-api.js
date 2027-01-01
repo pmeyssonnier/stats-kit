@@ -1,5 +1,6 @@
   root.StatsKit = {
-    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES, esc: esc, sansCouleurs: sansCouleurs,
+    version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES,
+    trousConstat: Object.freeze(CONSTAT_TROUS.slice()), esc: esc, sansCouleurs: sansCouleurs,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
     agreger: function (lignes, cfg) { return agreger(lignes, cfg); },

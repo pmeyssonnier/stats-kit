@@ -19,7 +19,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, esc = StatsKit.esc, SEP = '\u0001';
   // types dont un élément n'est pas une valeur de dimension (flux, points, compte de résultat, jauge d'un seul chiffre)
-  var SANS = ['sankey', 'nuage', 'matrice', 'graphe', 'resultat', 'jauge'];
+  var SANS = ['sankey', 'nuage', 'matrice', 'graphe', 'resultat', 'jauge', 'constat'];
 
   function installer(ctx) {
     var etat = null;   // { tuile, jeu, champs, items: [{ cle, libelle, cles: Set }] }

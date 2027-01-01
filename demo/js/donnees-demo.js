@@ -323,6 +323,12 @@
         references: [{ valeur: 'moyenne' }, { valeur: 8, libelle: 'Objectif', couleur: '#2e7d32', style: 'plein' },
           { de: 9.5, a: 11, libelle: 'Vigilance', couleur: '#ef6c00' }],
         annotations: [{ cle: '2025-03', texte: 'Plan emploi' }, { cle: '2026-01', texte: 'Nouvelle mesure' }] },
+      // Constat à phrases écrites : trous {…} remplis d'après les données ; une baisse du chômage est favorable (liseré vert)
+      { type: 'constat', titre: 'Chômage : le point du mois', mesure: { type: 'moyenne', champ: 'chomage_pct' }, decimales: 1, suffixe: ' %',
+        dimension: { champ: 'province' }, comparer: { periode: 'mois', sens: 'baisse', affichage: 'points' },
+        phrases: ['Chômage moyen en {periode} : {valeur}, {evolution} par rapport à {reference} ({valeurRef}).',
+          'Le plus élevé : {premier} ({premierValeur}) ; le plus bas : {dernier} ({dernierValeur}).',
+          'Plus forte hausse sur un mois : {hausse} ({hausseVariation}).', 'Plus forte baisse sur un mois : {baisse} ({baisseVariation}).'] },
     ],
   };
 
@@ -652,6 +658,9 @@
             miseEnForme: { regles: [{ si: '<', valeur: 80, couleur: 'var(--sk-negatif)', gras: true }, { si: '>=', valeur: 95, fond: '#dcedc8' }] } },
           { libelle: 'CO₂ par habitant', mesure: { type: 'moyenne', champ: 'co2_hab' }, decimales: 1, suffixe: ' t', miseEnForme: { echelle: { couleur: '#6d4c41' } } }],
         detail: { type: 'barres', titre: 'pays (millions)', dimension: { champ: 'pays' }, mesure: { type: 'somme', champ: 'population_m' } } },
+      // Constat : phrases écrites d'après les données (filtres compris) — dernière année comparée à la précédente, classement des continents
+      { type: 'constat', titre: 'À retenir : population', sujet: 'La population des pays retenus', mesure: { type: 'somme', champ: 'population_m' },
+        decimales: 0, suffixe: ' millions', dimension: { champ: 'continent' }, comparer: { periode: 'annee' } },
     ],
   };
   // Carte des zones (reliée au fond par le code ISO3) : chaque code affiché par le nom du pays. L'autre carte du jeu (points,
