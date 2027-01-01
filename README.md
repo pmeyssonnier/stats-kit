@@ -517,6 +517,36 @@ seule couleur par tuile ; elle passe par la variable CSS `--sk-kpi`, qu'une app 
 entrée de `mesures` reste prioritaire. Aussi pour `StatsKit.indicateurs` (par indicateur, ou `options.chiffreEnCouleur`). Dans la
 démo : case « Chiffre en couleur ».
 
+**Variation et objectif** : `comparer` compare le chiffre à une référence, `objectif` le rapporte à une cible.
+
+```js
+// chiffre de la dernière année (2025) comparé à la précédente (2024) ; le CO₂ : une baisse est favorable
+StatsKit.bloc('k', pays, { type: 'kpi', titre: '2025 par rapport à 2024', comparer: { periode: 'annee' }, mesures: [
+  { libelle: 'Espérance de vie', mesure: { type: 'moyenne', champ: 'esperance_vie' }, suffixe: ' ans', comparer: { periode: 'annee', affichage: 'ecart' } },
+  { libelle: 'Accès à internet', mesure: { type: 'moyenne', champ: 'internet_pct' }, suffixe: ' %', objectif: 90 },
+  { libelle: 'CO₂ par habitant', mesure: { type: 'moyenne', champ: 'co2_hab' }, suffixe: ' t', comparer: { periode: 'annee', sens: 'baisse' } }] });
+// → 72,8 ans  ▲ +0,2 ans vs 2024   ·   85 %  ▲ +2,1 % vs 2024  ▬▬▬▬▬▭ Objectif 90 % · 95 %   ·   4,3 t  ▲ +0,1 % vs 2024 (en rouge)
+```
+
+- `comparer` — **une** référence :
+  - `periode: 'annee'` (ou `{ champ, courante?, reference? }`) : le chiffre porte sur la **période courante** (la dernière valeur de la
+    colonne, dans l'ordre numérique ou alphabétique : 2025, « 2025-12 »), la référence sur la **précédente** ; sans période
+    précédente, pas de variation. La mini-courbe (`tendance`) garde toutes les périodes ;
+  - `valeur: 2500` : référence fixe (le chiffre porte sur toutes les lignes) ; `lignes: [...]` : lignes de référence chargées à part.
+- `sens` : `'hausse'` (défaut : une hausse est favorable, en vert), `'baisse'` (charges, délais, émissions : une baisse est
+  favorable), `'neutre'` (sans couleur). La couleur n'est jamais seule : signe, flèche ▲ ▼ et, pour les lecteurs d'écran,
+  « favorable » / « défavorable ».
+- `affichage` : `'pourcent'` (défaut, « +12,5 % »), `'ecart'` (« +25 », au format du chiffre), `'les-deux'` (« +12,5 % (+25) »),
+  `'points'` (défaut d'une mesure `part` : « +2,1 pts »). `libelle` : texte après la variation (défaut « vs 2024 », « vs 2 500 »,
+  « vs référence »). La référence s'ajoute à l'infobulle (« Référence (2024) : 200 »).
+- `objectif: 90` (ou `{ valeur, libelle?, sens? }`) : « Objectif 90 % · 95 % » et une barre de progression ; atteint (≥, ou ≤
+  avec `sens: 'baisse'` : un plafond) : vert et coché ; plafond dépassé : rouge. Un chiffre seul ou chaque entrée de `mesures`.
+- Plusieurs mesures : le `comparer` d'une mesure, sinon celui de la tuile. Un chiffre par valeur (`dimension`) : chacun contre
+  **sa** valeur de la période précédente (ou de `comparer.lignes`). Les items (`api.items`) portent `reference`, `ecart`,
+  `variation` (%), `favorable`, `objectif`, `tauxObjectif`, `atteint`. Aussi pour `StatsKit.indicateurs`.
+- Dans la démo : « Comparer à la période précédente de », « Objectif », « … une hausse est » (favorable / défavorable / ni l'un ni
+  l'autre) et « … variation en » au formulaire d'un indicateur ; tuile « 2025 par rapport à 2024 » du jeu D.
+
 **Texte sous le chiffre et mini-courbe** (0.11.0) :
 
 ```js
@@ -571,7 +601,8 @@ Clés : `total`, `autres`, `vide`, `aucun`, `exporter`, `fermer`, `ariaDonut`, `
 `ariaCarte`, `tailleBulles`, `sansDonnee`, `horsCarte`, `ariaLignes`, `ariaAires`, `ariaCombine`, `ariaNuage`, `ariaMatrice`, `matriceVariables`, `matriceResume`, `matriceVariable`, `matricePaire`, `matriceDefil`, `ariaRadar`, `radarAxes`, `radarVariables`, `radarBornes`, `ariaResultat`, `resPoste`, `resReel`, `resBudget`, `resPrecedent`, `resEcart`, `resEcartPct`, `resEtat`, `resAnnee`, `resMois`, `resPeriode`, `resPeriodeMois`, `resCumul`, `resComparer`, `resNotes`, `resNoteN`, `resPoints`, `resMilliers`, `resMillions`, `resMilliards`, `ariaGraphe`, `grapheChamps`, `grapheCentre`, `grapheTout`, `grapheSauts`, `grapheSaut1`, `grapheSaut2`, `grapheRelation1`, `grapheRelations`, `grapheVoisin1`, `grapheVoisins`, `grapheLien`, `grapheSansType`, `grapheListe`, `grapheTronque`, `echantillon`,
 `horsIntervalles`, `tropIntervalles`, `ariaGantt`, `ariaGanttNoms`, `ganttDefil`, `ganttIgnorees`, `ganttIgnoreesN`, `jours`,
 `avancement`, `aujourdhui`, `lignesMesure`, `totalTable`, `ariaTable`, `ariaCroise`, `trier`, `tableTronquee`, `altDonnees`,
-`altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `ariaJauge`, `cible`, `jaugeBornes`,
+`altPlus`, `ariaTendance`, `ariaTendanceBarres`, `tendanceN`, `tendanceN1`, `kpiVs`, `kpiVsRef`, `kpiReference`, `kpiReference1`,
+`kpiPoints`, `kpiFavorable`, `kpiDefavorable`, `kpiObjectif`, `kpiAtteint`, `ariaJauge`, `cible`, `jaugeBornes`,
 `typeInconnu`.
 `{n}`, `{m}`, `{cle}`, `{total}`, `{t}`, `{pas}`, `{max}`, `{conseil}`, `{liste}`, `{c}`, `{nom}`, `{min}`, `{v0}`, `{v1}`, `{debut}`, `{fin}`, `{v}`, `{types}` y sont remplacés.
 
@@ -763,11 +794,11 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-tuiles` | ✏️ modifier, ✕ supprimer, ⧉ dupliquer, ⠿ déplacer, tuiles KPI et bande de KPI |
 | `demo-import` | import CSV, tuile ajoutée, export Excel → réimport, classeur filtré, choix des feuilles |
 | `demo-multi` | tuiles d'un autre jeu : champ « Données », sélecteurs, rechargement, export avec les jeux lus et réimport (colonne dérivée du jeu lié comprise), source supprimée ; un onglet par tableau |
-| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang |
+| `demo-graphiques` | légende cliquable, orientation, palettes, valeurs négatives, table (tri, niveaux), tableau croisé (totaux, chaleur), jauge (zones, objectif, bornes), validation, bouton « Exporter » seul, tableau paginé, couleurs illisibles retirées à toute profondeur (configuration d'origine intacte), type inconnu, nœuds du Sankey, matrice de nuages (cases, légende, infobulles au survol, valeurs manquantes, résumé accessible, défilement sur tuile étroite, refus, échantillon), radar (profil seul, séries avec case absente, colonnes, légende, détail d’un axe ou d’un polygone, refus, échelle : négatifs, borne dépassée, part), compte de résultat (cumul et mois seul, budget et N-1, charges, ratio, cascade, commentaires, sélecteurs, détail, onglet stock, sans scénario), graphe de connaissances (nœuds, flèches regroupées, boucle, mise en avant des voisins, clavier, détail, « Centrer sur », légende, limite de nœuds, refus), infobulle du nuage coloré, mini-courbe à la couleur du KPI, mots-clés CSS (`inherit`) refusés, texte d'une heatmap sur couleur claire, treemap coloré par rang, KPI : variation et objectif (période précédente, valeur fixe, lignes de référence, sens, affichage, plafond, un chiffre par valeur, plusieurs mesures) |
 | `demo-cartes` | jeux C et D : axes, heatmap, bulles, cartes, détail par niveaux |
 | `demo-selecteurs` | sélecteurs, hiérarchies, portée, export Excel |
 | `demo-formulaire` | formulaire des graphiques : champs selon le type, séries, échelles, détail au clic, réglages |
-| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation), compte de résultat (tuile gardée, ajout, validation), graphe (tuile gardée, colonnes devinées, refus, validation) |
+| `demo-formulaire-kpi` | JSON ↔ formulaire (réglages avancés gardés), KPI (une fois par, valeurs distinctes, libellé, mini-courbe et mini-barres, un chiffre par, plusieurs mesures), titres des axes, unités, jauge, matrice (colonnes cochées, ordre et libellés gardés, validation), radar (axes de la dimension ou colonnes cochées, bornes, refus, validation), compte de résultat (tuile gardée, ajout, validation), graphe (tuile gardée, colonnes devinées, refus, validation), KPI : variation et objectif (formulaire, réglages gardés, validation) |
 | `demo-reglages-axes` | réglages des axes au formulaire (axes indépendants, bornes fixes, mois absents, graduation près d'une borne, axe de droite), réglage JSON avancé gardé à la modification du titre, clé `axes` retirée quand tout est vidé |
 | `demo-aller-retour` | chaque tuile (KPI compris) des jeux A à H : ✏️ puis Enregistrer sans retouche = JSON identique |
 | `demo-acces` | clavier, lecteurs d'écran (alternative textuelle des graphiques), tactile (44 px, jeux A à H), performances (10 000 → 200 000 lignes), écrans 360 → 1280 px, image PNG (styles allégés, cadre de lecture retiré), Tab dans le menu ⋯ d'une tuile |

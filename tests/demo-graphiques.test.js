@@ -1063,5 +1063,69 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       + 'mesure non additive et cible absente refusées ; vide ; sans type : pas de légende, relations écrites → '
       + JSON.stringify([gr.choix, gr.centreV1, gr.labXcentre, gr.centreV2, gr.tout, gr.typeP, gr.filtreA, gr.limite, gr.refusMoy, gr.refusCible, gr.sansType]));
 
+  // ── KPI : variation (comparer) et objectif ──
+  const kv = await p.evaluate(() => {
+    const L = [{ an: 2024, v: 100, reg: 'A', ok: 'o' }, { an: 2024, v: 100, reg: 'B', ok: 'n' }, { an: 2025, v: 150, reg: 'A', ok: 'o' },
+      { an: 2025, v: 75, reg: 'B', ok: 'o' }, { an: 2023, v: 10, reg: 'A', ok: 'n' }];
+    const hote = document.createElement('div'); document.body.appendChild(hote);
+    const mk = cfg => { const d = document.createElement('div'); hote.appendChild(d); return { d, a: StatsKit.bloc(d, L, Object.assign({ type: 'kpi' }, cfg)) }; };
+    const q = (d, s) => (d.querySelector(s) || {}).textContent, cls = (d, s) => (d.querySelector(s) || {}).className, r = {};
+    let k = mk({ titre: 'Ventes', mesure: { type: 'somme', champ: 'v' }, comparer: { periode: 'an' }, objectif: 300, tendance: { dimension: { champ: 'an' } } });
+    const i0 = k.a.items[0];
+    r.simple = [i0.valeur, i0.reference, i0.ecart, i0.variation, i0.favorable, i0.lignes.length, q(k.d, '.sk-kpi-var'), cls(k.d, '.sk-kpi-var'),
+      q(k.d, '.sk-kpi-obj'), k.d.querySelector('.sk-kpi-obj-barre span').style.width, i0.atteint, q(k.d, '.sk-kpi-var .sk-sr'),
+      k.d.querySelector('[data-sk-tip]').getAttribute('data-sk-tip'), k.d.querySelectorAll('svg.sk-tendance polyline').length];
+    k = mk({ titre: 'Charges', mesure: { type: 'somme', champ: 'v' }, comparer: { periode: 'an', sens: 'baisse', affichage: 'les-deux' },
+      objectif: { valeur: 200, libelle: 'Plafond' } });
+    r.baisse = [q(k.d, '.sk-kpi-var'), cls(k.d, '.sk-kpi-var'), q(k.d, '.sk-kpi-obj'), cls(k.d, '.sk-kpi-obj'), k.d.querySelector('.sk-kpi-obj-barre span').style.width];
+    k = mk({ titre: 'Délai', mesure: { type: 'somme', champ: 'v' }, objectif: { valeur: 500, sens: 'baisse' } });   // toutes les lignes : 435
+    r.plafondOk = [q(k.d, '.sk-kpi-obj'), cls(k.d, '.sk-kpi-obj'), !k.d.querySelector('.sk-kpi-var')];
+    k = mk({ titre: 'Part', mesure: { type: 'part', champ: 'ok', valeur: 'o' }, suffixe: ' %', comparer: { periode: 'an' } });
+    r.part = q(k.d, '.sk-kpi-var');
+    k = mk({ titre: 'Fixe', mesure: { type: 'somme', champ: 'v' }, comparer: { valeur: 500 } });
+    r.fixe = [q(k.d, '.sk-kpi-var'), q(k.d, '.sk-kpi-val'), k.a.items[0].infoRef];
+    k = mk({ titre: 'Lignes de réf.', mesure: { type: 'somme', champ: 'v' }, comparer: { lignes: [{ v: 40 }, { v: 60 }], libelle: 'vs plan' } });
+    r.lignesRef = q(k.d, '.sk-kpi-var');
+    k = mk({ titre: 'Neutre', mesure: { type: 'somme', champ: 'v' }, comparer: { periode: 'an', sens: 'neutre', affichage: 'ecart' } });
+    r.neutre = [q(k.d, '.sk-kpi-var'), cls(k.d, '.sk-kpi-var')];
+    k = mk({ titre: 'Par région', mesure: { type: 'somme', champ: 'v' }, dimension: { champ: 'reg' }, comparer: { periode: 'an' }, objectif: 1 });
+    r.dim = [...k.d.querySelectorAll('.sk-kpi-item')].map(e => e.textContent).join(' / ') + ' | obj:' + k.d.querySelectorAll('.sk-kpi-obj').length;
+    k = mk({ titre: 'Multi', comparer: { periode: 'an' }, mesures: [{ libelle: 'Somme', mesure: { type: 'somme', champ: 'v' }, objectif: 250 },
+      { libelle: 'Lignes', mesure: { type: 'compte' }, comparer: { periode: { champ: 'an', courante: 2024 } } }] });
+    r.multi = [...k.d.querySelectorAll('.sk-kpi-item')].map(e => e.textContent).join(' / ');
+    k = mk({ titre: 'Stable', mesure: { type: 'compte' }, comparer: { periode: { champ: 'an', courante: 2025, reference: 2024 } } });
+    r.stable = [q(k.d, '.sk-kpi-var'), cls(k.d, '.sk-kpi-var')];
+    k = mk({ titre: 'Sans réf', mesure: { type: 'compte' }, comparer: { periode: { champ: 'an', courante: 2023 } } });
+    r.sansRef = [!!k.d.querySelector('.sk-kpi-var'), q(k.d, '.sk-kpi-val')];
+    k = mk({ titre: 'Sans', mesure: { type: 'compte' } });
+    r.sans = !k.d.querySelector('.sk-kpi-var, .sk-kpi-obj') && q(k.d, '.sk-kpi-val') === '5';
+    const d2 = document.createElement('div'); hote.appendChild(d2);
+    StatsKit.indicateurs(d2, L, [{ libelle: 'Total', mesure: { type: 'somme', champ: 'v' }, comparer: { periode: 'an' }, objectif: 200 }]);
+    r.indic = d2.textContent;
+    hote.remove();
+    return r;
+  });
+  A(kv.simple.slice(0, 6).join() === '225,200,25,12.5,true,2' && kv.simple[6] === '▲ +12,5 % vs 2024 (favorable)' && kv.simple[7] === 'sk-kpi-var sk-bon'
+    && kv.simple[8] === 'Objectif 300 · 75 %' && kv.simple[9] === '75%' && kv.simple[10] === false && kv.simple[11] === ' (favorable)'
+    && kv.simple[12] === 'Référence (2024) : 200' && kv.simple[13] === 1,
+    'KPI comparer.periode : chiffre de la dernière période (2025 : 225), référence de la précédente (2024 : 200), +12,5 % favorable (vert, '
+      + 'flèche, « favorable » pour les lecteurs d’écran), infobulle, objectif 75 % (barre), mini-courbe sur toutes les périodes → ' + JSON.stringify(kv.simple));
+  A(kv.baisse[0] === '▲ +12,5 % (+25) vs 2024 (défavorable)' && kv.baisse[1] === 'sk-kpi-var sk-mauvais' && kv.baisse[2] === 'Plafond 200 · 113 %'
+    && kv.baisse[3] === 'sk-kpi-obj sk-mauvais' && kv.baisse[4] === '100%'
+    && kv.plafondOk[0] === '✓ Objectif 500 · 87 % (objectif atteint)' && kv.plafondOk[1] === 'sk-kpi-obj sk-bon' && kv.plafondOk[2],
+    'KPI sens « baisse » : hausse défavorable (rouge), « % et écart », plafond dépassé en rouge ; sous le plafond : atteint (vert, coché) → '
+      + JSON.stringify([kv.baisse, kv.plafondOk]));
+  A(kv.part === '▲ +50,0 pts vs 2024 (favorable)' && kv.fixe[0] === '▼ −13,0 % vs 500 (défavorable)' && kv.fixe[1] === '435'
+    && kv.fixe[2] === 'Référence : 500' && kv.lignesRef === '▲ +335 % vs plan (favorable)' && kv.neutre[0] === '▲ +25 vs 2024' && kv.neutre[1] === 'sk-kpi-var'
+    && kv.stable[0] === '= 0,0 % vs 2024' && kv.stable[1] === 'sk-kpi-var',
+    'KPI : part en points, valeur fixe (toutes les lignes), lignes de référence et libellé, sens neutre (sans couleur), stable → '
+      + JSON.stringify([kv.part, kv.fixe, kv.lignesRef, kv.neutre, kv.stable]));
+  A(kv.dim === '150A▲ +50,0 % vs 2024 (favorable) / 75B▼ −25,0 % vs 2024 (défavorable) | obj:0'
+    && kv.multi === '225Somme▲ +12,5 % vs 2024 (favorable)Objectif 250 · 90 % / 2Lignes▲ +100 % vs 2023 (favorable)'
+    && kv.sansRef[0] === false && kv.sansRef[1] === '1' && kv.sans && kv.indic === '225Total▲ +12,5 % vs 2024 (favorable)✓ Objectif 200 · 113 % (objectif atteint)',
+    'KPI : un chiffre par valeur (chacun contre sa valeur de 2024, sans objectif commun), plusieurs mesures (comparer de la tuile ou de la '
+      + 'mesure, période courante choisie), sans période précédente : pas de variation, sans comparer : rien ; StatsKit.indicateurs aussi → '
+      + JSON.stringify([kv.dim, kv.multi, kv.sansRef, kv.indic]));
+
   await fin();
 })();

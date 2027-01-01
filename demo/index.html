@@ -9,7 +9,7 @@
 <!-- Application AUTONOME : tout ce qu'elle charge est dans ce dossier (lib/ = copies de src/stats-kit.js, src/stats-kit.css et SheetJS 0.20.3,
      gardées identiques par tests/demo-base.test.js). Ouvrable en ligne ou en double-clic (file://). Aucune donnée n'est envoyée. -->
 <link rel="icon" href="favicon.svg?v=b3a7bef440" type="image/svg+xml">
-<link rel="stylesheet" href="lib/stats-kit.css?v=da0ec5dcf7">
+<link rel="stylesheet" href="lib/stats-kit.css?v=953b98090d">
 <link rel="stylesheet" href="app.css?v=ddf4f1c130">
 </head>
 <body>
@@ -292,6 +292,13 @@
       <label class="case"><input id="kTendCumul" type="checkbox"> … cumulée</label>
       <label>… en <select id="kTendForme"><option value="">courbe (évolution)</option><option value="barres">barres (une par valeur)</option></select></label>
       <label>… repère <input id="kTendEtiquette" type="text" placeholder="ex. Par enquête"></label>
+      <label title="Le chiffre porte sur la dernière valeur de cette colonne (ex. 2025) et se compare à la précédente (2024)">Comparer à la période précédente de
+        <select id="kCompPeriode"></select></label>
+      <label>Objectif <input id="kObjectif" type="text" inputmode="decimal" autocomplete="off" placeholder="(aucun)"></label>
+      <label>… une hausse est <select id="kCompSens"><option value="">favorable</option><option value="baisse">défavorable (charges, délais)</option>
+        <option value="neutre">ni l’un ni l’autre</option></select></label>
+      <label>… variation en <select id="kCompAff"><option value="">auto (%, points pour une part)</option><option value="pourcent">%</option>
+        <option value="ecart">écart</option><option value="les-deux">% et écart</option><option value="points">points</option></select></label>
       <fieldset class="infobulle indicateurs" id="kAutres"><legend>Autres indicateurs de la tuile (côte à côte, chacun son libellé)</legend>
           <div class="info-lignes"></div>
           <button type="button" class="bouton" data-indic-ajout>＋ Ajouter un indicateur</button></fieldset>
@@ -418,7 +425,7 @@
   </form>
 </dialog>
 
-<script src="lib/stats-kit.js?v=e17c6307fb"></script>
+<script src="lib/stats-kit.js?v=50b9bf446d"></script>
 <!-- SheetJS (930 Ko) : chargé À LA DEMANDE, au premier import ou export Excel (DemoIO.chargerXlsx). Le gabarit n'exécute rien ;
      il garde l'adresse et son empreinte de version (scripts/empreintes.js). -->
 <template id="srcXlsx"><script src="lib/xlsx.full.min.js?v=cc015130aa"></script></template>
@@ -426,7 +433,7 @@
 <template id="srcFonds"><script data-fond="monde" src="fonds/monde.js?v=c6579370a8"></script><script data-fond="belgique" src="fonds/belgique.js?v=8bcfc5e77b"></script></template>
 <script src="js/fonds.js?v=6464b06af3"></script>
 <script src="js/pays.js?v=d508b5916e"></script>
-<script src="js/spec.js?v=29bc6e2429"></script>
+<script src="js/spec.js?v=1942fdbf55"></script>
 <script src="js/auto.js?v=e198048376"></script>
 <script src="js/io.js?v=154a2ef75f"></script>
 <script src="js/tableau.js?v=5d8050bd5e"></script>
@@ -435,7 +442,7 @@
 <script src="js/form-lignes.js?v=b1a87be937"></script>
 <script src="js/form-axes.js?v=6685c97b69"></script>
 <script src="js/form-detail.js?v=861505197b"></script>
-<script src="js/formulaire.js?v=bde869d446"></script>
+<script src="js/formulaire.js?v=79c13d6210"></script>
 <script src="js/selecteurs.js?v=ceffe5bdc8"></script>
 <script src="js/dictionnaire.js?v=a943eb2b70"></script>
 <script src="js/colonnes.js?v=310b2a2fac"></script>
@@ -445,7 +452,7 @@
 <script src="js/importer.js?v=87c5dcde8c"></script>
 <script src="js/tuiles.js?v=0940379fbe"></script>
 <script src="js/onglet-tableau.js?v=95514f246f"></script>
-<script src="js/donnees-demo.js?v=c7bb22a8f1"></script>
+<script src="js/donnees-demo.js?v=ecc0f84bb2"></script>
 <script src="js/app.js?v=ae50d83562"></script>
 </body>
 </html>

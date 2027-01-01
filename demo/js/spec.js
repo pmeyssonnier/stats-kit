@@ -36,6 +36,9 @@
  *     chiffreEnCouleur?: boolean,                                   (kpi : chiffre de la couleur du liseré)
  *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur?, forme?: 'ligne'|'barres', etiquette? }, (kpi à un chiffre : mini-courbe
  *                ou mini-barres sous le chiffre)
+ *     comparer?: { periode: 'col' | { champ, courante?, reference? } | valeur: n | lignes, sens?: 'hausse'|'baisse'|'neutre',
+ *                affichage?: 'pourcent'|'ecart'|'les-deux'|'points', libelle? }, objectif?: n | { valeur, libelle?, sens? }
+ *                                                                  (kpi : variation vs période précédente ou référence ; objectif)
  *     debut?: { champ }, fin?: { champ }, avancement?: { champ }, aujourdhui?: true | 'AAAA-MM-JJ',
  *                                                                  (gantt : une rangée par valeur de la dimension, une barre par ligne ;
  *                                                                  dates « 2026-12-09 », « 09/12/2026 », « 2026-12 »… ; avancement 0–1 ou 0–100)
@@ -308,11 +311,45 @@
     if (d.format != null && !format(d.format)) e.push(ou + ' : format inconnu « ' + d.format + ' » (' + Object.keys(FORMATS).join(', ') + ').');
     if (d.couleur != null && !couleur(d.couleur)) e.push(ou + ' : couleur illisible « ' + d.couleur + ' ».');
   }
+  // Variation d'un KPI : comparer: { periode: 'col' | { champ, courante?, reference? } | valeur: n | lignes: [...], sens?, affichage?, libelle? }.
+  // parValeur : un chiffre par valeur de la dimension (pas de référence fixe commune).
+  function erreursComparer(cp, ou, e, cols, parValeur) {
+    if (!objet(cp)) { e.push(ou + ' : « comparer », { periode: « colonne » } (ou valeur, ou lignes).'); return; }
+    var n = ['periode', 'valeur', 'lignes'].filter(function (k) { return cp[k] != null; });
+    if (n.length !== 1) e.push(ou + ' : « comparer » : une seule référence — periode (période précédente), valeur (fixe) ou lignes.');
+    if (cp.periode != null) {
+      var p = typeof cp.periode === 'string' ? { champ: cp.periode } : cp.periode;
+      if (!objet(p) || !texte(p.champ)) e.push(ou + ' : « comparer.periode », une colonne (« annee ») ou { champ, courante?, reference? }.');
+      else colonne(p.champ, ou + ' (période)', e, cols);
+    }
+    if (cp.valeur != null && typeof cp.valeur !== 'number') e.push(ou + ' : « comparer.valeur », un nombre (référence fixe).');
+    if (cp.valeur != null && parValeur) e.push(ou + ' : un chiffre par valeur se compare à une période (« periode »), pas à une valeur fixe.');
+    if (cp.lignes != null && !Array.isArray(cp.lignes)) e.push(ou + ' : « comparer.lignes », une liste de lignes.');
+    if (cp.sens != null && ['hausse', 'baisse', 'neutre'].indexOf(cp.sens) < 0) e.push(ou + ' : « comparer.sens », « hausse » (défaut), « baisse » ou « neutre ».');
+    if (cp.affichage != null && ['pourcent', 'ecart', 'les-deux', 'points'].indexOf(cp.affichage) < 0) {
+      e.push(ou + ' : « comparer.affichage », « pourcent », « ecart », « les-deux » ou « points ».');
+    }
+    if (cp.libelle != null && typeof cp.libelle !== 'string') e.push(ou + ' : « comparer.libelle », un texte (ex. « vs 2024 »).');
+  }
+  // Objectif d'un KPI : nombre, ou { valeur, libelle?, sens? }
+  function erreursObjectif(ob, ou, e) {
+    var v = objet(ob) ? ob.valeur : ob;
+    if (typeof v !== 'number' || !v) e.push(ou + ' : « objectif », un nombre non nul (ou { valeur, libelle?, sens? }).');
+    if (objet(ob) && ob.libelle != null && typeof ob.libelle !== 'string') e.push(ou + ' : « objectif.libelle », un texte (ex. « Plafond »).');
+    if (objet(ob) && ob.sens != null && ['hausse', 'baisse', 'neutre'].indexOf(ob.sens) < 0) e.push(ou + ' : « objectif.sens », « hausse », « baisse » ou « neutre ».');
+  }
   // Liste « mesures » d'une tuile (KPI : indicateurs côte à côte ; table : une colonne par mesure), à la place de « mesure ».
   function erreursMesures(t, nom, quoi, e, cols) {
     if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push(nom + ' : « mesures » est une liste de 1 à '
       + MAX_MESURES + ' ' + quoi + ' { libelle, mesure }.');
-    else t.mesures.forEach(function (d, i) { erreursIndicateur(d, (quoi === 'indicateurs' ? 'Indicateur ' : 'Mesure ') + (i + 1), e, cols); });
+    else t.mesures.forEach(function (d, i) {
+      var ou = (quoi === 'indicateurs' ? 'Indicateur ' : 'Mesure ') + (i + 1);
+      erreursIndicateur(d, ou, e, cols);
+      if (quoi === 'indicateurs' && objet(d)) {   // KPI : variation et objectif propres à l'indicateur
+        if (d.comparer != null) erreursComparer(d.comparer, ou, e, cols);
+        if (d.objectif != null) erreursObjectif(d.objectif, ou, e);
+      }
+    });
     if (t.mesure != null) e.push(nom + ' : « mesure » ou « mesures », pas les deux.');
   }
   function erreursDimension(d, ou, e, cols) {
@@ -593,6 +630,11 @@
         e.push('KPI : « positionLibelle », « dessus » ou « dessous » (place du libellé par rapport au chiffre).');
       }
       if (t.chiffreEnCouleur != null && typeof t.chiffreEnCouleur !== 'boolean') e.push('KPI : « chiffreEnCouleur », true ou false (chiffre de la couleur du liseré).');
+      if (t.comparer != null) erreursComparer(t.comparer, 'KPI', e, cols, t.dimension != null && t.mesures == null);
+      if (t.objectif != null) {
+        if (t.dimension != null || t.mesures != null) e.push('KPI : « objectif » porte sur un chiffre seul (pour plusieurs mesures : l’objectif de chacune).');
+        else erreursObjectif(t.objectif, 'KPI', e);
+      }
     } else if (t.type === 'table') {   // une ligne par valeur de la dimension (ou par combinaison des niveaux), une colonne par mesure
       if (t.niveaux != null) {
         if (!Array.isArray(t.niveaux) || !t.niveaux.length || t.niveaux.length > 4) e.push('Table : « niveaux » est une liste de 1 à 4 dimensions.');

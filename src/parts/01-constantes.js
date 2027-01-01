@@ -78,6 +78,8 @@
     tableTronquee: '{n} premières lignes sur {total} : triez par une colonne pour voir les autres.',
     altDonnees: 'Données du graphique « {nom} » :', altPlus: '… et {n} autres éléments (au survol du graphique).',
     ariaTendance: 'Évolution : {v0} ({debut}) → {v1} ({fin})',
+    kpiVs: 'vs {ref}', kpiVsRef: 'vs référence', kpiReference: 'Référence ({ref}) : {v}', kpiReference1: 'Référence : {v}', kpiPoints: '{n} pts',
+    kpiFavorable: 'favorable', kpiDefavorable: 'défavorable', kpiObjectif: 'Objectif', kpiAtteint: 'objectif atteint',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     typeInconnu: 'Type de graphique inconnu « {t} » : {types}.',
