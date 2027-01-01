@@ -83,6 +83,8 @@
     // lignes de référence et annotations (graphiques à axes, barres)
     refMoyenne: 'Moyenne', refMediane: 'Médiane', refMin: 'Minimum', refMax: 'Maximum', refTip: 'Référence — {lib}', refZoneNom: 'Zone',
     refZone: '{lib} : de {de} à {a}', annotationTip: '{cle} — {texte}',
+    // mise en forme conditionnelle des tableaux (icônes : texte pour les lecteurs d'écran, légende sous le tableau)
+    mefHaut: 'élevé', mefMoyen: 'moyen', mefBas: 'faible', mefLegende: '{col} : ▲ à partir de {haut} · ● de {bas} à {haut} · ▼ sous {bas}',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
     typeInconnu: 'Type de graphique inconnu « {t} » : {types}.',

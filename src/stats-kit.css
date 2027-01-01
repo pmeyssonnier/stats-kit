@@ -260,6 +260,16 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table .sk-repete { color: var(--sk-encre-3); }
 .sk-table .sk-case-vide { color: var(--sk-encre-3); }
 .sk-table td.sk-fonce { color: #fff; }
+/* Mise en forme conditionnelle : barre de données derrière le chiffre, icônes (couleur ET forme ▲ ● ▼), gras */
+.sk-table td.sk-mef { position: relative; }
+.sk-mef-barre { position: absolute; top: 4px; bottom: 4px; border-radius: 2px; opacity: .32; pointer-events: none; }
+.sk-mef-v { position: relative; }
+.sk-mef-ic { position: relative; margin-right: 5px; font-size: var(--sk-taille-1); }
+.sk-mef-bon { color: var(--sk-positif); }
+.sk-mef-mauvais { color: var(--sk-negatif); }
+.sk-mef-moyen { color: #b26a00; }
+.sk-table td.sk-fonce .sk-mef-ic { color: inherit; }
+.sk-mef-gras { font-weight: bold; }
 /* Navigateur sans color-mix() (fond des cases d'un tableau croisé « chaleur » ignoré) : texte normal, pas blanc sur fond clair */
 @supports not (background: color-mix(in srgb, red 50%, transparent)) { .sk-table td.sk-fonce { color: inherit; } }
 .sk-tri { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: inherit; }

@@ -6,6 +6,13 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 ## [Non publié]
 
 ### Ajouté
+- **Mise en forme conditionnelle des tableaux** (`miseEnForme`) : par colonne de mesure d'une table, ou sur les cases
+  d'un tableau croisé — barres de données (depuis un axe, négatifs d'une autre couleur), échelle de couleur, règles
+  (`si` `<` `<=` `>` `>=` `=` `!=`, couleur, fond, gras ; la 1ʳᵉ vraie s'applique) et icônes ▲ ● ▼ (seuils ou tiers
+  automatiques, `sens: 'baisse'`, forme et couleur, texte pour lecteurs d'écran, légende des seuils). Totaux jamais mis en
+  forme ; avec `chaleur`, l'échelle du croisé est gardée. Démo : champs « Mise en forme » (style, sens, règle) de l'onglet
+  Apparence, validation JSON, tuile d'exemple « Sous-continents en 2025 : repères » (jeu D, ajoutée aux tableaux de bord
+  enregistrés). Textes `mefHaut`, `mefMoyen`, `mefBas`, `mefLegende`.
 - **Lignes de référence et annotations.** `references` trace des lignes (valeur fixe, ou moyenne, médiane, minimum,
   maximum calculés sur les valeurs tracées) et des zones (`de`, `a`), avec libellé, couleur et style (tirets, plein,
   pointillés) ; l'échelle s'étend pour les montrer. `annotations` marque une catégorie de l'axe horizontal (trait et texte

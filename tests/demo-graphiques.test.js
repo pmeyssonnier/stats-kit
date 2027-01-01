@@ -1178,5 +1178,68 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
     'barres horizontales : un trait par piste (échelle étendue à 90), zone, libellés au-dessus ; nuage : lignes y et x, annotation d’un point '
       + '(hors échelle ignorée), liste pour lecteurs d’écran ; sans réglage : rien → ' + JSON.stringify([rf.barres, rf.nuage, rf.sans]));
 
+
+  // ── Mise en forme conditionnelle des tableaux (bibliothèque) ──
+  const mf = await p.evaluate(() => {
+    const L = [['A', 10], ['B', -5], ['C', 20], ['D', 0], ['E', 40]].map(([g, v]) => ({ g, v, h: 'X' }));
+    const hote = document.createElement('div'); hote.style.width = '700px'; document.body.appendChild(hote);
+    const mk = cfg => { const d = document.createElement('div'); hote.appendChild(d); StatsKit.bloc(d, L, cfg); return d; };
+    const S = { type: 'somme', champ: 'v' }, r = {};
+    let d = mk({ type: 'table', dimension: { champ: 'g' }, mesures: [
+      { libelle: 'B', mesure: S, miseEnForme: { barres: true } },
+      { libelle: 'R', mesure: S, miseEnForme: { regles: [{ si: '<', valeur: 0, couleur: '#c62828', gras: true }, { si: '>=', valeur: 20, fond: '#2e7d32' },
+        { si: '??', valeur: 1, couleur: 'red' }] } },
+      { libelle: 'I', mesure: S, miseEnForme: { icones: true } },
+      { libelle: 'J', mesure: S, miseEnForme: { icones: { seuils: [20, 0], sens: 'baisse' } } },
+      { libelle: 'E', mesure: S, miseEnForme: { echelle: true } },
+      { libelle: 'N', mesure: S }] });
+    const rangee = g => [...d.querySelectorAll('tbody tr')].find(tr => tr.querySelector('th').textContent === g).querySelectorAll('td');
+    const barre = td => { const b = td.querySelector('.sk-mef-barre'); return b ? [b.style.left, b.style.width, b.style.background] : null; };
+    r.barres = [barre(rangee('A')[0]), barre(rangee('B')[0]), barre(rangee('D')[0])];
+    r.regles = ['A', 'B', 'C', 'E'].map(g => { const td = rangee(g)[1]; return [td.getAttribute('style') || '', td.classList.contains('sk-mef-gras')]; });
+    r.icones = ['A', 'B', 'C', 'D', 'E'].map(g => { const td = rangee(g)[2], i = td.querySelector('.sk-mef-ic'); return i.textContent + i.className.replace('sk-mef-ic sk-mef-', ':'); });
+    r.sr = rangee('C')[2].textContent;
+    r.baisse = ['B', 'D', 'E'].map(g => { const i = rangee(g)[3].querySelector('.sk-mef-ic'); return i.textContent + i.className.replace('sk-mef-ic sk-mef-', ':'); });
+    r.echelle = [rangee('B')[4].getAttribute('style'), rangee('E')[4].className, rangee('A')[4].className];
+    r.neutre = [rangee('A')[5].className, rangee('A')[5].innerHTML];
+    r.pied = d.querySelectorAll('tfoot .sk-mef, tfoot .sk-mef-ic, tfoot .sk-mef-barre').length;
+    r.notes = [...d.querySelectorAll('.sk-mef-note')].map(e => e.textContent);
+    r.tip = d.querySelector('.sk-sr') ? 'ok' : '';
+    // tableau croisé : règles et icônes sur les cases, jamais sur les totaux ; légende au nom de la mesure
+    d = mk({ type: 'croise', dimension: { champ: 'g' }, colonnes: { champ: 'h' }, mesure: S, libelleMesure: 'Solde',
+      miseEnForme: { icones: true, regles: [{ si: '<', valeur: 0, couleur: '#c62828' }] } });
+    r.croise = [d.querySelectorAll('tbody td.sk-mef').length, d.querySelectorAll('td.sk-total.sk-mef, tfoot .sk-mef-ic').length,
+      (d.querySelector('.sk-mef-note') || {}).textContent, [...d.querySelectorAll('tbody td')].filter(td => /color:#c62828/.test(td.getAttribute('style') || '')).length];
+    // chaleur gardée : une règle avec un fond la remplace dans sa case (texte lisible) ; barres par-dessus
+    d = mk({ type: 'croise', dimension: { champ: 'g' }, colonnes: { champ: 'h' }, mesure: S, chaleur: true, totaux: false,
+      miseEnForme: { echelle: true, barres: true, regles: [{ si: '>=', valeur: 40, fond: '#fff59d' }] } });
+    const cases = [...d.querySelectorAll('tbody td')];
+    r.chaleur = [cases[4].getAttribute('style'), cases[4].classList.contains('sk-fonce'), /color-mix/.test(cases[2].getAttribute('style')),
+      d.querySelectorAll('.sk-mef-barre').length, d.querySelectorAll('.sk-echelle').length];
+    // sans valeur : rien ; miseEnForme vide : aucune classe
+    d = mk({ type: 'table', dimension: { champ: 'g' }, mesure: S, miseEnForme: {} });
+    r.vide = d.querySelectorAll('.sk-mef, .sk-mef-note').length;
+    hote.remove();
+    return r;
+  });
+  A(JSON.stringify(mf.barres[0].slice(0, 2)) === '["11.11%","22.22%"]' && JSON.stringify(mf.barres[1].slice(0, 2)) === '["0%","11.11%"]'
+    && mf.barres[0][2] !== mf.barres[1][2] && mf.barres[2][1] === '0%',
+    'barres de données : depuis l’axe (ici à 11 % : le minimum est négatif), longueur ∝ valeur, couleur négative à gauche → ' + JSON.stringify(mf.barres));
+  A(mf.regles[0][0] === '' && /color:#c62828/.test(mf.regles[1][0]) && mf.regles[1][1] && /background:#2e7d32/.test(mf.regles[2][0])
+    && /color:#fff/.test(mf.regles[2][0]) && !mf.regles[2][1] && /background:#2e7d32/.test(mf.regles[3][0]),
+    'règles : la 1ʳᵉ vraie s’applique (couleur + gras ; fond avec texte lisible), règle inconnue ignorée → ' + JSON.stringify(mf.regles));
+  A(mf.icones.join(' ') === '●:moyen ▼:mauvais ▲:bon ▼:mauvais ▲:bon' && mf.baisse.join(' ') === '▼:bon ●:moyen ▲:mauvais' && /\(élevé\)/.test(mf.sr)
+    && mf.notes[0] === 'I : ▲ à partir de 17 · ● de 3 à 17 · ▼ sous 3' && mf.notes[1] === 'J : ▲ à partir de 20 · ● de 0 à 20 · ▼ sous 0' && mf.notes.length === 2,
+    'icônes : tiers automatiques ou seuils (dans le désordre), sens « baisse » (haut = défavorable), forme ET couleur, texte pour lecteurs d’écran, '
+      + 'légende sous le tableau → ' + JSON.stringify([mf.icones, mf.baisse, mf.sr, mf.notes]));
+  A(/background:color-mix\(in srgb, var\(--sk-negatif\)/.test(mf.echelle[0]) && /sk-fonce/.test(mf.echelle[1]) && !/sk-fonce/.test(mf.echelle[2])
+    && mf.neutre[0] === 'sk-num' && !/sk-mef/.test(mf.neutre[1]) && mf.pied === 0 && mf.vide === 0,
+    'échelle de couleur (négatif d’une autre couleur, texte clair sur case foncée) ; colonne sans réglage et total intacts ; réglage vide : rien → '
+      + JSON.stringify([mf.echelle, mf.neutre, mf.pied, mf.vide]));
+  A(mf.croise[0] === 5 && mf.croise[1] === 0 && mf.croise[2] === 'Solde : ▲ à partir de 16,7 · ● de 3,3 à 16,7 · ▼ sous 3,3' && mf.croise[3] === 1
+    && /background:#fff59d/.test(mf.chaleur[0]) && !/color-mix/.test(mf.chaleur[0]) && !mf.chaleur[1] && mf.chaleur[2] && mf.chaleur[3] === 5 && mf.chaleur[4] === 1,
+    'tableau croisé : règles et icônes sur les cases (pas les totaux), légende au nom de la mesure ; avec chaleur : échelle du croisé gardée, fond '
+      + 'd’une règle prioritaire, barres → ' + JSON.stringify([mf.croise, mf.chaleur]));
+
   await fin();
 })();

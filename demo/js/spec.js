@@ -25,6 +25,9 @@
  *     mesures?: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }],   (table : une colonne par mesure, à la place de mesure ;
  *                                                                  dimension, ou niveaux: [dimension, …] (1 à 4) : une ligne par
  *                                                                  combinaison ; totaux?: false, maxLignes?)
+ *     miseEnForme?: { barres?, echelle?, icones?, regles? },       (table — par mesure : mesures[i].miseEnForme — et croise : barres de
+ *                                                                  données, échelle de couleur, icônes ▲ ● ▼ { seuils?, sens? },
+ *                                                                  regles: [{ si: '<'…, valeur, couleur?, fond?, gras? }] ; hors totaux)
  *     min?, max?, cible?, seuils?: [{ valeur, couleur, libelle? }],  (jauge : une mesure, sans dimension ; seuils : à partir de cette
  *                                                                  valeur, cette couleur ; decimales?, suffixe?, info? comme un KPI ;
  *                                                                  max: { type, champ } : maximum calculé ; seuil { pourcent } : part
@@ -340,6 +343,42 @@
     if (objet(ob) && ob.libelle != null && typeof ob.libelle !== 'string') e.push(ou + ' : « objectif.libelle », un texte (ex. « Plafond »).');
     if (objet(ob) && ob.sens != null && ['hausse', 'baisse', 'neutre'].indexOf(ob.sens) < 0) e.push(ou + ' : « objectif.sens », « hausse », « baisse » ou « neutre ».');
   }
+  // Mise en forme conditionnelle (table, croisé) : { barres?, echelle?, icones?, regles? }
+  var MEF_SI = ['<', '<=', '>', '>=', '=', '!='];
+  function erreursMef(m, ou, e) {
+    ou += ' : « miseEnForme »';
+    if (!objet(m)) { e.push(ou + ', un objet { barres, echelle, icones, regles }.'); return; }
+    var inconnues = Object.keys(m).filter(function (k) { return ['barres', 'echelle', 'icones', 'regles'].indexOf(k) < 0; });
+    if (inconnues.length) e.push(ou + ' : ' + inconnues.join(', ') + ' inconnu (barres, echelle, icones, regles).');
+    ['barres', 'echelle'].forEach(function (k) {
+      var x = m[k]; if (x == null || x === true || x === false) return;
+      if (!objet(x)) { e.push(ou + ' : « ' + k + ' », true ou { couleur, couleurNegative }.'); return; }
+      ['couleur', 'couleurNegative'].forEach(function (c) { if (x[c] != null && !couleur(x[c])) e.push(ou + ' : ' + k + '.' + c + ' illisible « ' + x[c] + ' ».'); });
+    });
+    var ic = m.icones;
+    if (ic != null && ic !== true && ic !== false) {
+      if (!objet(ic)) e.push(ou + ' : « icones », true ou { seuils: [bas, haut], sens }.');
+      else {
+        if (ic.seuils != null && !(Array.isArray(ic.seuils) && ic.seuils.length === 2 && ic.seuils.every(function (n) { return typeof n === 'number' && isFinite(n); })))
+          e.push(ou + ' : « icones.seuils », deux nombres [bas, haut].');
+        if (ic.sens != null && ['hausse', 'baisse'].indexOf(ic.sens) < 0) e.push(ou + ' : « icones.sens », « hausse » (le plus haut est le mieux) ou « baisse ».');
+      }
+    }
+    if (m.regles != null) {
+      if (!Array.isArray(m.regles)) e.push(ou + ' : « regles », une liste [{ si, valeur, couleur?, fond?, gras? }].');
+      else m.regles.forEach(function (r, i) {
+        var q = ou + ', règle ' + (i + 1);
+        if (!objet(r)) { e.push(q + ' : { si, valeur, couleur?, fond?, gras? }.'); return; }
+        if (MEF_SI.indexOf(r.si) < 0) e.push(q + ' : « si », ' + MEF_SI.join(' ') + '.');
+        if (typeof r.valeur !== 'number' || !isFinite(r.valeur)) e.push(q + ' : « valeur », un nombre.');
+        ['couleur', 'fond'].forEach(function (c) { if (r[c] != null && !couleur(r[c])) e.push(q + ' : ' + c + ' illisible « ' + r[c] + ' ».'); });
+        if (r.gras != null && typeof r.gras !== 'boolean') e.push(q + ' : « gras », true ou false.');
+        if (r.couleur == null && r.fond == null && !r.gras) e.push(q + ' : donnez au moins couleur, fond ou gras.');
+      });
+    }
+    if (!['barres', 'echelle', 'icones'].some(function (k) { return m[k]; }) && !(Array.isArray(m.regles) && m.regles.length))
+      e.push(ou + ' : rien à appliquer (barres, echelle, icones ou regles).');
+  }
   // Liste « mesures » d'une tuile (KPI : indicateurs côte à côte ; table : une colonne par mesure), à la place de « mesure ».
   function erreursMesures(t, nom, quoi, e, cols) {
     if (!Array.isArray(t.mesures) || !t.mesures.length || t.mesures.length > MAX_MESURES) e.push(nom + ' : « mesures » est une liste de 1 à '
@@ -351,6 +390,7 @@
         if (d.comparer != null) erreursComparer(d.comparer, ou, e, cols);
         if (d.objectif != null) erreursObjectif(d.objectif, ou, e);
       }
+      if (quoi !== 'indicateurs' && objet(d) && d.miseEnForme != null) erreursMef(d.miseEnForme, ou, e);
     });
     if (t.mesure != null) e.push(nom + ' : « mesure » ou « mesures », pas les deux.');
   }
@@ -714,6 +754,11 @@
       else erreursDimension(t.colonnes, 'Colonnes', e, cols);
     }
     ['totaux', 'chaleur'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'boolean') e.push('« ' + k + ' » : true ou false.'); });
+    if (t.miseEnForme != null) {
+      if (t.type !== 'table' && t.type !== 'croise') e.push('« miseEnForme » : pour une table ou un tableau croisé.');
+      else if (t.mesures) e.push('Table à plusieurs mesures : « miseEnForme » dans chaque mesure (mesures[i].miseEnForme).');
+      else erreursMef(t.miseEnForme, 'Table', e);
+    }
     if (t.type === 'combine') {
       if (t.mesureLigne == null) e.push('Barres + ligne : la mesure de la ligne manque (mesureLigne: { type, champ }).');
       else erreursMesure(t.mesureLigne, 'Mesure de la ligne', e, cols);
