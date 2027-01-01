@@ -5,6 +5,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.17.0] — 2027-01-01
+
+Version mineure, compatible avec la 0.16.0 : quatre types de graphique (`radar`, `resultat`, `graphe`, `constat`) et des
+options (variation et objectif d'un KPI, lignes de référence et annotations, mise en forme conditionnelle des tableaux, source
+et date des données, éléments retenus) s'ajoutent ; rien ne change sans eux. Changement visible sans rien régler : dans les
+barres empilées 100 % horizontales, le pourcentage d'un segment s'affiche en entier ou pas du tout, jamais coupé. À vérifier en
+mettant à jour : une fonction `auClic` qui rend `false` empêche maintenant l'ouverture du détail (valeur ignorée avant).
+
 ### Ajouté
 - **Tuile « constat »** (`type: 'constat'`) : des phrases qui disent le chiffre clé, recalculées sur les lignes de la tuile
   (filtres compris). Sans `phrases`, écrites d'après ce qui est calculable : chiffre et évolution par rapport à la période
@@ -127,9 +135,6 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   vues, jamais rouverte depuis). Une telle configuration croyait déjà vues toutes les tuiles d'origine actuelles, sauf celles de la
   liste des tuiles d'exemple récentes, où la matrice et le radar du jeu D manquaient. Ils y sont ajoutés (et un commentaire rappelle
   d'y ajouter toute future tuile d'exemple d'un jeu existant) ; test de non-régression (`demo-memoire`).
-
-### Corrigé
-
 - Treemap : son SVG porte la classe `sk-treemap` (ses tuiles cliquables, dont la taille est la donnée, sont l'exception
   tactile prévue par l'accessibilité).
 
