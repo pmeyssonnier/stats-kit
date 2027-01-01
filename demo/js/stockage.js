@@ -1,6 +1,7 @@
 /* demo/js/stockage.js — démonstration de StatsKit : jeux IMPORTÉS gardés dans ce navigateur (IndexedDB « statskit-demo »),
  * pour les retrouver après un rechargement de la page. Rien n'est envoyé : tout reste dans le navigateur.
- *   Magasin « jeux »    : { id, n (ordre d'import), nom, renomme, description, config: { tuiles, selecteurs, derivees, champs, retirees, ignorees } }
+ *   Magasin « jeux »    : { id, n (ordre d'import), nom, renomme, description, config: { tuiles, selecteurs, derivees, champs, retirees, ignorees,
+ *                           source } }
  *                         — réécrit à chaque changement (petit).
  *   Magasin « donnees » : { id, colonnes, valeurs: [[valeurs de la colonne 1], …] } — écrit une fois à l'import (colonnes de données
  *                         seulement : les colonnes dérivées sont recalculées, les colonnes retirées gardées avec leurs valeurs).
@@ -45,7 +46,7 @@
   function meta(jeu) {
     return { id: jeu.id, n: jeu.n, nom: jeu.nom, renomme: !!jeu.renomme, lot: jeu.lot || null, description: jeu.description || '',
       config: { tuiles: jeu.tuiles || [], selecteurs: jeu.selecteurs || [], derivees: jeu.derivees || [], champs: jeu.champs || {},
-        retirees: jeu.retirees || [], ignorees: jeu.ignorees || [] } };
+        retirees: jeu.retirees || [], ignorees: jeu.ignorees || [], source: jeu.source || null } };
   }
   // Données d'origine du jeu, par colonne : colonnes de données (dérivées exclues), valeurs des colonnes retirées comprises
   function donnees(jeu) {

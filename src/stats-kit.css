@@ -260,6 +260,10 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 .sk-table .sk-repete { color: var(--sk-encre-3); }
 .sk-table .sk-case-vide { color: var(--sk-encre-3); }
 .sk-table td.sk-fonce { color: #fff; }
+/* Source et date des données (pied de tuile) ; pied: 'image' → seulement dans l'image exportée */
+.sk-pied { margin: 8px 0 0; font-size: var(--sk-taille-1); color: var(--sk-encre-3); line-height: 1.4; overflow-wrap: anywhere; }
+.sk-pied a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sk-pied-image { display: none; }
 /* Mise en forme conditionnelle : barre de données derrière le chiffre, icônes (couleur ET forme ▲ ● ▼), gras */
 .sk-table td.sk-mef { position: relative; }
 .sk-mef-barre { position: absolute; top: 4px; bottom: 4px; border-radius: 2px; opacity: .32; pointer-events: none; }

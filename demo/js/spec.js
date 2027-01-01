@@ -25,6 +25,9 @@
  *     mesures?: [{ libelle, mesure, decimales?, suffixe?, format?, couleur? }],   (table : une colonne par mesure, à la place de mesure ;
  *                                                                  dimension, ou niveaux: [dimension, …] (1 à 4) : une ligne par
  *                                                                  combinaison ; totaux?: false, maxLignes?)
+ *     source?: 'texte' | { texte, lien? } | false, date?: 'AAAA-MM-JJ' | { champ, libelle? }, pied?: 'image' | 'visible'
+ *                                                                  (source et date sous la tuile, à la place de celles du jeu ;
+ *                                                                  false : aucune ; celles du jeu : dans l'image exportée seulement)
  *     miseEnForme?: { barres?, echelle?, icones?, regles? },       (table — par mesure : mesures[i].miseEnForme — et croise : barres de
  *                                                                  données, échelle de couleur, icônes ▲ ● ▼ { seuils?, sens? },
  *                                                                  regles: [{ si: '<'…, valeur, couleur?, fond?, gras? }] ; hors totaux)
@@ -343,6 +346,40 @@
     if (objet(ob) && ob.libelle != null && typeof ob.libelle !== 'string') e.push(ou + ' : « objectif.libelle », un texte (ex. « Plafond »).');
     if (objet(ob) && ob.sens != null && ['hausse', 'baisse', 'neutre'].indexOf(ob.sens) < 0) e.push(ou + ' : « objectif.sens », « hausse », « baisse » ou « neutre ».');
   }
+  // Source et date des données. Date : 'AAAA-MM-JJ', 'AAAA-MM' ou un texte (« T1 2026 »), ou { champ, libelle? } (la valeur la plus
+  // récente de la colonne). Lien : adresse http(s).
+  function erreursDate(d, ou, e, cols) {
+    if (d == null) return;
+    if (typeof d === 'string') { if (!d.trim() || d.length > 80) e.push(ou + ' : « date », un texte court (2026-03-31, 2026-03, T1 2026).'); return; }
+    if (objet(d) && texte(d.champ)) {
+      colonne(d.champ, ou + ' (date)', e, cols);
+      if (d.libelle != null && typeof d.libelle !== 'string') e.push(ou + ' : « date.libelle », un texte (ex. « Statuts au »).');
+      return;
+    }
+    e.push(ou + ' : « date », un texte (2026-03-31, 2026-03, T1 2026) ou { champ } (la valeur la plus récente de la colonne).');
+  }
+  function erreursLien(l, ou, e) { if (l != null && !(typeof l === 'string' && /^https?:\/\/\S+$/i.test(l.trim()))) e.push(ou + ' : « lien », une adresse http(s)://….'); }
+  // Source du jeu (config.source du jeu, onglet Tableau › Source et date) : { texte?, lien?, date? }, ou null
+  function erreursSourceJeu(s, cols) {
+    var e = [], ou = 'Source du jeu';
+    if (s == null) return e;
+    if (!objet(s)) return [ou + ' : un objet { texte, lien, date }.'];
+    var inconnues = Object.keys(s).filter(function (k) { return ['texte', 'lien', 'date'].indexOf(k) < 0; });
+    if (inconnues.length) e.push(ou + ' : ' + inconnues.join(', ') + ' inconnu (texte, lien, date).');
+    if (s.texte != null && (typeof s.texte !== 'string' || s.texte.length > 200)) e.push(ou + ' : « texte », 200 caractères au plus.');
+    erreursLien(s.lien, ou, e); erreursDate(s.date, ou, e, cols);
+    return e;
+  }
+  // Source et date propres à une tuile (à la place de celles du jeu) ; source: false → aucune
+  function erreursSourceTuile(t, e, cols) {
+    var s = t.source;
+    if (s != null && s !== false && typeof s !== 'string' && !(objet(s) && typeof s.texte === 'string'))
+      e.push('« source » : un texte, { texte, lien? }, ou false (ni source ni date sous cette tuile).');
+    if (objet(s)) erreursLien(s.lien, 'Source', e);
+    if (s === false && t.date != null) e.push('« source: false » retire aussi la date : retirez « date ».');
+    erreursDate(t.date, 'Tuile', e, cols);
+    if (t.pied != null && ['image', 'visible'].indexOf(t.pied) < 0) e.push('« pied » : « image » (dans l’image exportée seulement) ou « visible ».');
+  }
   // Mise en forme conditionnelle (table, croisé) : { barres?, echelle?, icones?, regles? }
   var MEF_SI = ['<', '<=', '>', '>=', '=', '!='];
   function erreursMef(m, ou, e) {
@@ -577,6 +614,7 @@
       if (cols === null && cj !== undefined) return ['Jeu de données « ' + t.jeu + ' » introuvable.'];
     }
     if (TYPES.indexOf(t.type) < 0) return ['Type inconnu « ' + t.type + ' » (' + TYPES.join(', ') + ').'];
+    if (!profondeur) erreursSourceTuile(t, e, cols);
     ['hauteur', 'ratio'].forEach(function (k) {   // dimensions du dessin : un nombre > 0 (jamais un texte, qui entrerait dans le SVG)
       if (t[k] != null && !(typeof t[k] === 'number' && isFinite(t[k]) && t[k] > 0 && t[k] <= 10000)) e.push('« ' + k
         + ' » : un nombre plus grand que 0 (10 000 au plus).');
@@ -974,7 +1012,8 @@
   }
 
   root.DemoSpec = { entreeChamp: entreeChamp, champsDuJeu: champsDuJeu, avecChamps: avecChamps, libelleValeur: libelleValeur, nomColonne: nomColonne,
-    erreursChamps: erreursChamps, resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche,
+    erreursChamps: erreursChamps, erreursSourceJeu: erreursSourceJeu,
+    resumeChamp: resumeChamp, DERIVATIONS: DERIVATIONS, partiesDate: partiesDate, deriver: deriver, tranche: tranche,
       jourDe: jourDe, nombre: nombreDe, ordreDerivee: ordreDerivee, classesDepuisBornes: classesDepuisBornes, erreursDerivee: erreursDerivee,
         resumeDerivee: resumeDerivee, TYPES: TYPES, ORIENTABLES: ORIENTABLES, MESURES: MESURES, FORMATS: FORMATS, versConfig: versConfig,
           lignesDe: lignesDe, valide: valide, erreurs: erreurs, depuisKpi: depuisKpi, migrer: migrer, erreursSelecteur: erreursSelecteur,

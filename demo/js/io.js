@@ -122,7 +122,7 @@
   // lienCols(ref) (facultatif) : colonnes du jeu lié « ref » (ligne « lien »), null s'il manque ; sans lienCols, une tuile d'un autre jeu
   // est écartée.
   function lireConfig(ws, colonnes, lienCols) {
-    var kpis = [], tuiles = [], selecteurs = [], derivees = [], champs = {}, ignorees = 0, rangs = [], nomJeu = '', liens = [];
+    var kpis = [], tuiles = [], selecteurs = [], derivees = [], champs = {}, ignorees = 0, rangs = [], nomJeu = '', liens = [], source = null;
     XLSX.utils.sheet_to_json(ws, { defval: '' }).forEach(function (r) {
       var genre = String(r.genre || '').trim(), obj;
       try { obj = JSON.parse(String(r.json || '')); } catch (_e) { ignorees++; return; }
@@ -147,6 +147,7 @@
       var genre = x.genre, obj = x.obj;
       if (genre === 'colonne') return;
       if (genre === 'lien') return;   // lu avant les tuiles
+      if (genre === 'source') { if (!DemoSpec.erreursSourceJeu(obj, colonnes).length && obj) source = obj; else ignorees++; return; }   // source et date du jeu
       if (genre === 'jeu') { if (obj && typeof obj.nom === 'string' && obj.nom.trim()) nomJeu = obj.nom.replace(/\s+/g, ' ').trim().slice(0, 80);
         else ignorees++; return; }
       if (genre === 'champ') {   // dictionnaire du jeu : une ligne par colonne réglée
@@ -164,7 +165,7 @@
       else ignorees++;
     });
     return { tuiles: kpis.concat(tuiles), selecteurs: selecteurs, derivees: derivees, champs: champs, ignorees: ignorees, nomJeu: nomJeu,
-      liens: liens };
+      liens: liens, source: source };
   }
 
   // Vraies cellules de date d'Excel (nombre de jours au format date, ou type « d ») → texte « AAAA-MM-JJ » (« AAAA-MM-JJ HH:MM »
@@ -216,6 +217,7 @@
     var c = lireConfig(wb.Sheets[nc], res.colonnes, lienCols);
     // Feuille présente = configuration voulue, même sans tuile (on les avait tous supprimés) : pas de tuiles automatiques.
     res.config = true; res.tuiles = c.tuiles; res.selecteurs = c.selecteurs; res.derivees = c.derivees; res.champs = c.champs; res.ignorees = c.ignorees;
+    res.source = c.source;
     if (c.nomJeu) res.nomJeu = c.nomJeu;   // jeu renommé avant l'export
     if (c.liens.length) res.liens = c.liens.map(function (ref) { return { ref: ref, res: lies[ref] }; });
     // valeurs des colonnes dérivées : recalculées d'après leur source (la colonne exportée du même nom est retirée)
@@ -339,7 +341,9 @@
       .concat((jeu.selecteurs || []).map(function (s) { return ['selecteur', JSON.stringify(s), resumeSel(s)]; }))
       .concat((jeu.derivees || []).map(function (d) { return ['colonne', JSON.stringify(d), DemoSpec.resumeDerivee(d)]; }))
       .concat(Object.keys(jeu.champs || {}).filter(function (c) { return jeu.colonnes.indexOf(c) >= 0; })
-        .map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }));
+        .map(function (c) { return ['champ', JSON.stringify(Object.assign({ champ: c }, jeu.champs[c])), DemoSpec.resumeChamp(c, jeu.champs[c])]; }))
+      .concat(jeu.source ? [['source', JSON.stringify(jeu.source), 'source et date : ' + [jeu.source.texte, jeu.source.date && (jeu.source.date.champ
+        ? 'la plus récente de « ' + jeu.source.date.champ + ' »' : jeu.source.date)].filter(Boolean).join(' · ')]] : []);
   }
   function feuilleConfig(wb, lignes, nom) {
     var ws = XLSX.utils.aoa_to_sheet([['genre', 'json', 'resume']].concat(lignes)); ws['!cols'] = [{ wch: 10 }, { wch: 100 }, { wch: 60 }];

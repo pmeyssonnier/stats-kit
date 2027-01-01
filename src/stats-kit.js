@@ -101,6 +101,9 @@
  *                axe?: 'y'|'x'|'droite' } | { de, a, libelle?, couleur? }] → lignes de référence et zones (barres, histogramme,
  *                lignes, aires, combine, nuage) ; annotations: [{ cle, texte, couleur? }] (trait sur une catégorie de l'axe x)
  *                ou [{ x, y, texte }] (nuage : point entouré)
+ *   source / date / pied : pied de tuile « Source : … · Données au … » — source: 'texte' | { texte, lien (http(s)) } ; date:
+ *                'AAAA-MM-JJ' | 'AAAA-MM' | Date | texte, ou { champ, libelle? } (la plus récente de la colonne) ; pied: 'image' → dans
+ *                l'image exportée seulement. StatsKit.pied(config, lignes) : le même texte hors d'une tuile.
  *   miseEnForme : { barres?, echelle?, icones?: true | { seuils: [bas, haut], sens?: 'baisse' }, regles?: [{ si, valeur, couleur?,
  *                fond?, gras? }] } → mise en forme conditionnelle d'une colonne de table (mesures[i].miseEnForme, ou la tuile si
  *                une seule mesure) ou des cases d'un tableau croisé ; jamais sur les totaux
@@ -215,6 +218,7 @@
     refMoyenne: 'Moyenne', refMediane: 'Médiane', refMin: 'Minimum', refMax: 'Maximum', refTip: 'Référence — {lib}', refZoneNom: 'Zone',
     refZone: '{lib} : de {de} à {a}', annotationTip: '{cle} — {texte}',
     // mise en forme conditionnelle des tableaux (icônes : texte pour les lecteurs d'écran, légende sous le tableau)
+    piedSource: 'Source : {s}', piedDate: 'Données au {d}', piedPeriode: 'Dernière période : {d}',   // pied de tuile (source, date)
     mefHaut: 'élevé', mefMoyen: 'moyen', mefBas: 'faible', mefLegende: '{col} : ▲ à partir de {haut} · ● de {bas} à {haut} · ▼ sous {bas}',
     ariaTendanceBarres: 'Mini-barres : une valeur par catégorie', tendanceN: '{n} valeurs', tendanceN1: '{n} valeur',
     ariaJauge: 'Jauge : {v} (de {min} à {max})', cible: 'Objectif : {v}', jaugeBornes: 'Jauge : le maximum doit être plus grand que le minimum.',
@@ -3328,6 +3332,12 @@
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
     clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)
+    // source et date réservées à l'image (pied: 'image') : affichées dans le clone ; l'image peut alors dépasser la hauteur du bloc
+    var piedImage = clone.querySelectorAll('.sk-pied-image');
+    piedImage.forEach(function (x) {   // ses parents perdent leur hauteur copiée (nulle : le pied était caché)
+      x.style.display = 'block';
+      for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
+    });
     clone.querySelectorAll('.sk-png, .sk-x, [data-sk-hors-image]').forEach(function (x) {
       for (var a = x.parentElement; a && a !== clone; a = a.parentElement) libres.push(a);
       x.remove();
@@ -3339,7 +3349,7 @@
     hors.setAttribute('style', 'position:absolute;left:-100000px;top:0;width:' + w + 'px;height:auto;display:block');
     hors.appendChild(clone); doc.body.appendChild(hors);
     var hc = Math.ceil(clone.offsetHeight); doc.body.removeChild(hors); hors.removeChild(clone);
-    if (hc > 0 && hc < h) h = hc;
+    if (hc > 0 && (hc < h || piedImage.length)) h = hc;
     var fond = root.getComputedStyle(el).backgroundColor;
     if (!fond || fond === 'rgba(0, 0, 0, 0)' || fond === 'transparent') {   // bloc sans fond propre : celui du premier ancêtre qui en a un
       for (var p = el.parentElement; p; p = p.parentElement) {
@@ -3642,9 +3652,45 @@
 
   // Types dont la légende des séries filtre les lignes avant l'agrégation (les autres : légende simple ou pas de légende).
   var LEGENDE_FILTRE = { lignes: 1, aires: 1, combine: 1, barres: 1, 'barres-empilees': 1, 'barres-empilees100': 1, barres100: 1, histogramme: 1 };
+  // ── Source et date des données (pied de tuile) ──
+  // source : 'texte' | { texte, lien? } (lien http(s) seulement) ; date : 'AAAA-MM-JJ' | 'AAAA-MM' | Date | texte libre (« T1 2026 »)
+  // → « Données au … », ou { champ, libelle? } → la plus récente valeur de la colonne dans les lignes de la tuile (« Dernière période :
+  // mars 2026 », suit les filtres). pied: 'image' → seulement dans l'image exportée (PNG), pas à l'écran.
+  function texteDate(v, C) {
+    var m, f = function (d, o) { try { return d.toLocaleDateString(C.langue, o); } catch (e) { return d.toISOString().slice(0, 10); } };
+    if (v instanceof Date) return isNaN(v) ? '' : f(v, { day: 'numeric', month: 'long', year: 'numeric' });
+    var s = String(v == null ? '' : v).trim();
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(s))) return f(new Date(+m[1], +m[2] - 1, +m[3]), { day: 'numeric', month: 'long', year: 'numeric' });
+    if ((m = /^(\d{4})-(\d{2})$/.exec(s)) && +m[2] >= 1 && +m[2] <= 12) return f(new Date(+m[1], +m[2] - 1, 1), { month: 'long', year: 'numeric' });
+    return s;
+  }
+  function plusRecente(lignes, champ) {
+    var lire = lecteur(champ), best = null, cle = null;
+    (lignes || []).forEach(function (r) {
+      var v = lire(r); if (v == null || v === '') return;
+      var k = v instanceof Date ? v.getTime() : typeof v === 'number' ? v : String(v);
+      if (typeof k === 'number' && isNaN(k)) return;
+      if (cle == null || (typeof k === typeof cle ? k > cle : typeof k === 'string')) { cle = k; best = v; }
+    });
+    return best;
+  }
+  function htmlPied(cfg, lignes, C) {
+    var s = cfg.source, d = cfg.date, parts = [];
+    var texte = typeof s === 'string' ? s : s && typeof s === 'object' && typeof s.texte === 'string' ? s.texte : '';
+    var lien = s && typeof s === 'object' && typeof s.lien === 'string' && /^https?:\/\//i.test(s.lien.trim()) ? s.lien.trim() : '';
+    if (texte.trim()) parts.push(esc(C.T('piedSource', { s: '\u0001' })).replace('\u0001', lien
+      ? '<a href="' + esc(lien) + '" target="_blank" rel="noopener noreferrer">' + esc(texte.trim()) + '</a>' : esc(texte.trim())));
+    if (d != null && d !== false && d !== '') {
+      var parChamp = typeof d === 'object' && !(d instanceof Date), v = parChamp ? (d.champ ? plusRecente(lignes, d.champ) : null) : d;
+      var t = v == null ? '' : texteDate(v, C);
+      if (t) parts.push(esc(parChamp && typeof d.libelle === 'string' && d.libelle ? d.libelle + ' ' + t
+        : C.T(parChamp ? 'piedPeriode' : 'piedDate', { d: t })));
+    }
+    return parts.length ? '<p class="sk-pied' + (cfg.pied === 'image' ? ' sk-pied-image' : '') + '">' + parts.join(' · ') + '</p>' : '';
+  }
   function bloc(el, lignes, config) {
     el = elem(el); if (!el) return null;
-    var cfg = couleursSures(config || {}), C, corps, zoneDetail, actif = null, sous = null;   // couleurs illisibles retirées
+    var cfg = couleursSures(config || {}), C, corps, zoneDetail, zonePied, actif = null, sous = null;   // couleurs illisibles retirées
     var selection = new Set(), seriesLegende = [], tri = null;   // tri : colonne triée d'une table { col, desc }
     var vue = {};   // réglages choisis dans la tuile (compte de résultat : onglet, année, mois, cumul, comparaison ; graphe : centre, sauts)
     var api = { el: el, items: [], config: cfg };
@@ -3665,8 +3711,8 @@
           + (png ? '<button type="button" class="sk-png" title="' + esc(C.T('exporter')) + '" aria-label="' + esc(C.T('exporter'))
             + '">⬇</button>' : '') + '</div>' : '')
         + (cfg.sousTitre ? '<div class="sk-sous-titre">' + esc(cfg.sousTitre) + '</div>' : '')
-        + '<div class="sk-corps"></div><div class="sk-detail"></div>';
-      corps = el.querySelector('.sk-corps'); zoneDetail = el.querySelector('.sk-detail');
+        + '<div class="sk-corps"></div><div class="sk-detail"></div><div class="sk-pied-zone"></div>';
+      corps = el.querySelector('.sk-corps'); zoneDetail = el.querySelector('.sk-detail'); zonePied = el.querySelector('.sk-pied-zone');
       var b = el.querySelector('.sk-png');
       if (b) b.addEventListener('click', function () { api.exporterPng(); });
       var activer = function (e) {
@@ -3721,7 +3767,7 @@
         if (n.hasAttribute('aria-expanded')) n.setAttribute('aria-expanded', oui ? 'true' : 'false');
       });
     }
-    function tracer() { dessin(); alternatives(corps, C); }
+    function tracer() { dessin(); alternatives(corps, C); zonePied.innerHTML = htmlPied(cfg, lignes, C); }
     function dessin() {
       var cf = cfg.imposerPalette ? sansCouleurs(cfg) : cfg;   // configuration dessinée
       var o = optionsRendu(cf, C, corps), legende = '', ls = lignes;
@@ -3874,8 +3920,11 @@
     version: VERSION, PALETTE: PALETTE, PALETTES: PALETTES, TEXTES: TEXTES, types: TYPES, esc: esc, sansCouleurs: sansCouleurs,
     bloc: bloc, indicateurs: indicateurs, dessiner: dessiner,
     intervalles: function (valeurs, opts, langue) { return intervalles(valeurs, opts, langue); },
-    agreger: function (lignes, cfg) { return agreger(lignes, cfg); }, calculer: calculer, nombre: num, additive: additive, compatible: compatible,
-      preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },
+    agreger: function (lignes, cfg) { return agreger(lignes, cfg); },
+    // pied (source, date) d'un ensemble de tuiles, hors d'un bloc : HTML « Source : … · Données au … » (vide sans source ni date)
+    pied: function (cfg, lignes) { cfg = cfg || {}; return htmlPied(Object.assign({}, cfg, { pied: null }), lignes, contexte(cfg)); },
+    calculer: calculer, nombre: num, additive: additive, compatible: compatible,
+    preparerSankey: function (lignes, cfg) { return preparerSankey(lignes, cfg || {}, contexte(cfg)); },
     infoLignes: function (lignes, defs, cfg) { return lignesInfo(lignes, defs, contexte(cfg)); },
     infobulle: infobulle, exporterPng: exporterPng, encreSur: encreSur, pctTxt: pctTxt,
     lireDate: function (v, fin) { var t = lireDate(v, !!fin); return t == null ? null : new Date(t); },

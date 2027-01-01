@@ -56,7 +56,10 @@
             lignes: r.lignes, colonnes: r.colonnes,
         // feuille « configuration » présente : elle fait foi, même vide
         tuiles: r.config ? r.tuiles : prop.tuiles, selecteurs: r.config ? r.selecteurs || [] : [],
-        derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [] };
+        derivees: r.config ? r.derivees || [] : [], champs: r.config ? r.champs || {} : {}, ignorees: [], retirees: [],
+        // source : celle du classeur exporté, sinon le nom du fichier et la date d'import (modifiable : Tableau › Source et date)
+        source: r.config && r.source ? r.source
+          : { texte: 'Fichier « ' + fichier.name + ' », importé le ' + new Date().toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) } };
       ctx.appliquerDerivees(jeu);
       return jeu;
     }
@@ -170,6 +173,7 @@
             && !DemoSpec.erreursChamps(c.champs, jeu.colonnesDonnees.concat(jeu.derivesAppliquees)).length;
           if (!ok) { jeu.derivees = []; jeu.retirees = []; ctx.appliquerDerivees(jeu); jeu.tuiles = DemoAuto.proposer(jeu.lignes).tuiles; garder(jeu, false); }
           else { jeu.tuiles = c.tuiles; jeu.selecteurs = c.selecteurs; jeu.champs = c.champs || {};
+            jeu.source = c.source && !DemoSpec.erreursSourceJeu(c.source, jeu.colonnes).length ? c.source : null;
             jeu.ignorees = Array.isArray(c.ignorees) ? c.ignorees : []; }
           jeux.push(jeu);
           if (ctx.jeuVoulu() === jeu.id) ctx.choisir(jeu);
