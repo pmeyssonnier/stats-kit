@@ -95,6 +95,9 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   `demo-formulaire-kpi` (formulaire, validation).
 
 ### Corrigé
+- **Barres empilées 100 % : pourcentages coupés sur tuile étroite.** Sur un téléphone, le texte d'un segment trop étroit
+  (« 13 % ») passait sur deux lignes et s'affichait coupé. Il reste maintenant sur une ligne et n'est affiché que s'il tient en
+  entier, à toute largeur (l'infobulle garde la valeur) (`demo-graphiques`).
 - Démo : le bouton « Tuiles d'origine » n'existait que dans l'onglet Graphiques ; un jeu modifié depuis l'onglet Tableau
   (colonnes dérivées, libellés, colonnes, source — ex. jeu D) ne pouvait pas y être rétabli. Il est aussi dans l'onglet
   Tableau et dans le menu ⋯ du jeu, affiché dès que le jeu livré est modifié ; le focus va ensuite sur « Annuler ».
