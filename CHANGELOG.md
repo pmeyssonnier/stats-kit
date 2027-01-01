@@ -5,6 +5,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+## [0.17.1] — 2027-01-01
+
+Version corrective, compatible avec la 0.17.0 : deux défauts corrigés, aucune option ajoutée, rien à changer en mettant à jour.
+
 ### Corrigé
 - **Infobulles** : un libellé venu des données (catégorie, série, nom d'un point, d'une barre de Gantt, d'un nœud, d'une zone de
   carte, nom de colonne) s'affiche sur une seule ligne. Un retour à la ligne, une tabulation ou un caractère de contrôle (cellule
