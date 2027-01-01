@@ -396,6 +396,14 @@
   // Le type dessine-t-il des parts d'un total (segments, surfaces) ? Barres : seulement empilées par série.
   function partsDe(type, series) { return !!(PARTS[type] || (series && type === 'barres')); }
   function lecteur(champ) { return typeof champ === 'function' ? champ : function (r) { return r == null ? undefined : r[champ]; }; }
+  // Libellé sur une seule ligne : retours à la ligne, tabulations et caractères de contrôle d'une donnée importée (cellule CSV sur
+  // plusieurs lignes) deviennent une espace ; dans une infobulle, le retour à la ligne sépare les mesures. Les clés ne changent pas.
+  // eslint-disable-next-line no-control-regex -- caractères de contrôle voulus
+  var CONTROLES = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g;
+  function uneLigne(s) {
+    s = String(s);
+    return s.search(CONTROLES) < 0 ? s : s.replace(CONTROLES, ' ').replace(/ {2,}/g, ' ').trim();
+  }
   function estVide(v) { return v == null || v === ''; }
   // Part d'un total en texte (« 12 % » arrondi, « <1 % » pour une part non nulle minuscule).
   function pctTxt(n, total) { var p = total ? n / total * 100 : 0; return (p > 0 && p < 1 ? '<1' : Math.round(p)) + ' %'; }
@@ -483,7 +491,7 @@
       var o = Array.isArray(c) ? { min: c[0], max: c[1], libelle: c[2] } : c;
       var min = o.min == null ? -Infinity : o.min, max = o.max == null ? Infinity : o.max;
       return { min: min, max: max, cle: min + '_' + max,
-        libelle: o.libelle != null ? o.libelle : (max === Infinity ? min + '+' : min === max ? String(min) : min + '–' + max) };
+        libelle: o.libelle != null ? uneLigne(o.libelle) : (max === Infinity ? min + '+' : min === max ? String(min) : min + '–' + max) };
     });
     // Tranches contiguës, sans trou ni double compte : quand la suivante commence à la fin de celle-ci ou plus loin, la tranche va
     // jusqu'au début de la suivante, EXCLU — [0, 49] puis [50, 99] : 49,5 → 1re ; [0, 2.5] puis [2.5, 5] : 2,5 → 2e. La dernière
@@ -533,7 +541,7 @@
     if (!series || !series.valeurs) return null;
     var l = Object.keys(series.valeurs).map(function (k) {
       var d = propre(series.valeurs, k) ? series.valeurs[k] || {} : {};
-      return { cle: k, libelle: d.libelle != null ? d.libelle : k, couleur: d.couleur, unite: d.unite, entete: d.entete };
+      return { cle: k, libelle: uneLigne(d.libelle != null ? d.libelle : k), couleur: d.couleur, unite: d.unite, entete: d.entete };
     });
     if (series.autres) l.push({ cle: CLE_AUTRES, libelle: series.autres.libelle || TEXTES.autres, couleur: series.autres.couleur });
     return l;
@@ -557,7 +565,7 @@
       var g = map.get(cle);
       if (!g) {
         var lib = vide ? C.T('vide') : (typeof dim.libelle === 'function' ? dim.libelle(v, r) : null);
-        g = { cle: cle, libelle: estVide(lib) ? String(v) : String(lib), lignes: [] };
+        g = { cle: cle, libelle: uneLigne(estVide(lib) ? v : lib) || C.T('vide'), lignes: [] };
         map.set(cle, g);
       }
       g.lignes.push(r);
@@ -1103,12 +1111,12 @@
       var t = lt ? num(lt(r)) : null; if (lt && t == null) return;
       var d = estVide(g) ? '' : String(g);
       var k = serieDe ? serieDe(r) : d; if (k == null) return;
-      var p = { x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : String(n) };
+      var p = { x: x, y: y, t: t, g: k, d: d, nom: estVide(n) ? '' : uneLigne(n) };
       if (infos) p.ligne = r;
       pts.push(p);
     });
     var lib = function (g) { var l = dim && typeof dim.libelle === 'function' ? dim.libelle(g) : null;
-      return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+      return uneLigne(estVide(l) ? g : l) || C.T('vide'); };
     if (S) {
       var presentes = new Set(pts.map(function (p) { return p.g; }));
       var gs = S.map(function (s, i) { return { cle: s.cle, libelle: s.libelle, couleur: s.couleur || C.palette[i % C.palette.length] }; })
@@ -1515,7 +1523,7 @@
     xs = xs.concat(bornesRefs(refsX)); ys = ys.concat(bornesRefs(refsY));
     var ex = echelleY(minListe(xs), maxListe(xs), false, 6, axes.x);
     var eY = echelleY(minListe(ys), maxListe(ys), false, 5, axes.y);
-    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
+    var libX = uneLigne((axes.x || {}).titre || o.libX), libY = uneLigne((axes.y || {}).titre || o.libY);
     var r = cadre(o, eY, null, { h: 22, b: 40, titresY: false }), X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
     var coul = dico(); d.groupes.forEach(function (g) { coul[g.cle] = g.couleur; });
     var lib = dico(); d.groupes.forEach(function (g) { lib[g.cle] = g.libelle; });
@@ -1548,7 +1556,7 @@
     return (Array.isArray(cfg.variables) ? cfg.variables : []).map(function (v) {
       var c = typeof v === 'string' ? { champ: v } : v;
       return c && (typeof c.champ === 'string' || typeof c.champ === 'function')
-        ? { champ: c.champ, libelle: c.libelle || (typeof c.champ === 'string' ? c.champ : '') } : null;
+        ? { champ: c.champ, libelle: uneLigne(c.libelle || (typeof c.champ === 'string' ? c.champ : '')) } : null;
     }).filter(Boolean);
   }
   function preparerMatrice(lignes, cfg, C, filtrer, S) {
@@ -1881,7 +1889,7 @@
     var axes = o.axes || {}, px = pad(xs), py = pad(ys);
     var ex = echelleY(px[0], px[1], false, 6, axes.x), eY = echelleY(py[0], py[1], false, 5, axes.y);
     var fmtX = formatAxe(o, axes.x, o.fmtNum), fmtY = formatAxe(o, axes.y, o.fmtNum);
-    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
+    var libX = uneLigne((axes.x || {}).titre || o.libX), libY = uneLigne((axes.y || {}).titre || o.libY);
     // Axes x / y : moyennes de colonnes (chômage, revenu…) ; le format du bloc (format: 'entier', 'euros'…) ne vaut que pour la taille.
     var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40, titresY: false }),
       X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
@@ -1998,7 +2006,7 @@
       var c = cleDe(f), it = choro && c != null ? d.par[c] : null;
       if (choro && !it && o.sansDonnee === false) return;   // seulement les zones renseignées (ex. les pays du continent sélectionné)
       var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
-      var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
+      var nom = uneLigne((f.properties && (f.properties.nom || f.properties.name)) || c || '');
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
         + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
@@ -2078,7 +2086,7 @@
       var g = lg(r), av = la ? num(la(r)) : null;
       if (av != null) av = Math.max(0, Math.min(1, av / sur));
       var e = le ? le(r) : null;
-      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : String(e) });
+      barres.push({ r: r, a: a, b: b, s: k, cle: estVide(g) ? '' : String(g), av: av, e: estVide(e) ? '' : uneLigne(e) });
     });
     var groupes = [];
     if (S) {
@@ -2087,7 +2095,7 @@
         .filter(function (g) { return vues.has(g.cle); });
       if (filtrer) barres = filtrer(groupes, barres, function (x) { return x.s; });
     }
-    var lib = function (g) { var l = typeof dim.libelle === 'function' ? dim.libelle(g) : null; return estVide(l) ? (g === '' ? C.T('vide') : g) : String(l); };
+    var lib = function (g) { var l = typeof dim.libelle === 'function' ? dim.libelle(g) : null; return uneLigne(estVide(l) ? g : l) || C.T('vide'); };
     var rangs = new Map();
     barres.forEach(function (x) { var g = rangs.get(x.cle); if (!g) rangs.set(x.cle, g = []); g.push(x); });
     var items = Array.from(rangs.keys()).map(function (cle) {
@@ -2803,7 +2811,7 @@
     function noeud(nom, type) {
       var n = parNom.get(nom);
       if (!n) {
-        n = { cle: 'n' + noeuds.length, nom: nom, libelle: nom, type: type, valeur: 0, lignes: [], voisins: new Set() };
+        n = { cle: 'n' + noeuds.length, nom: nom, libelle: uneLigne(nom) || C.T('vide'), type: type, valeur: 0, lignes: [], voisins: new Set() };
         noeuds.push(n); parNom.set(nom, n);
       } else if (n.type == null && type != null) n.type = type;
       return n;
@@ -2823,7 +2831,7 @@
       var t = n.type == null ? '' : n.type;
       if (!parType.has(t)) {
         var coul = cf.couleurs && propre(cf.couleurs, t) ? cf.couleurs[t] : null;
-        var T = { cle: t, libelle: t || C.T('grapheSansType'), couleur: coul || null };
+        var T = { cle: t, libelle: uneLigne(t) || C.T('grapheSansType'), couleur: coul || null };
         parType.set(t, T); types.push(T);
       }
     });
@@ -3151,15 +3159,15 @@
       libMesure: cfg.libelleMesure || (m.type && m.type !== 'compte' ? libMesure(m) : C.T('lignesMesure')),
       references: Array.isArray(cfg.references) ? cfg.references : [], annotations: Array.isArray(cfg.annotations) ? cfg.annotations : [],
       couleurLigne: cfg.couleurLigne, fmtLigne: typeof cfg.formatLigne === 'function' ? cfg.formatLigne : null,
-      libBarres: cfg.libelleBarres || libMesure(m), libLigne: cfg.libelleLigne || libMesure(cfg.mesureLigne || {}),
-      libDim: (cfg.dimension || {}).nom || (cfg.dimension || {}).champ || '', libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
+      libBarres: uneLigne(cfg.libelleBarres || libMesure(m)), libLigne: uneLigne(cfg.libelleLigne || libMesure(cfg.mesureLigne || {})),
+      libDim: uneLigne((cfg.dimension || {}).nom || (cfg.dimension || {}).champ || ''), libCol: (cfg.colonnes || {}).nom || (cfg.colonnes || {}).champ || '',
       totaux: cfg.totaux, chaleur: !!cfg.chaleur, maxLignes: positif(cfg.maxLignes),   // table, tableau croisé
       // nom de la catégorie (couleur) d'un nuage / de bulles
-      libSerie: (cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '') || '',
-      libX: (cfg.x || {}).libelle || (cfg.x || {}).champ || 'x', libY: (cfg.y || {}).libelle || (cfg.y || {}).champ || 'y',
+      libSerie: uneLigne((cfg.series || {}).nom || (typeof (cfg.series || {}).champ === 'string' ? cfg.series.champ : '')),
+      libX: uneLigne((cfg.x || {}).libelle || (cfg.x || {}).champ || 'x'), libY: uneLigne((cfg.y || {}).libelle || (cfg.y || {}).champ || 'y'),
       // bulles et carte : libellé de la taille ; cadrage de la carte
       libTx: !!((cfg.taille || {}).libelle || cfg.libelleTaille),
-      libT: (cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m),
+      libT: uneLigne((cfg.taille || {}).libelle || (cfg.taille || {}).champ || cfg.libelleTaille || libMesure(m)),
       cadrage: cfg.cadrage, sansDonnee: cfg.sansDonnee, cleFond: cfg.cleFond,
       cadrageSans: Array.isArray(cfg.cadrageSans) ? cfg.cadrageSans.filter(function (c) { return typeof c === 'string' || typeof c === 'number'; })
         .map(String) : [] };
@@ -3461,6 +3469,21 @@
   }
   function nomSur(s) { return String(s || 'bloc').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '')
     .slice(0, 60) || 'bloc'; }
+  // cloneNode() ne copie pas le dessin d'un <canvas> (contenu ajouté au bloc par la page) : le clone reçoit une image de ce dessin, à
+  // la même place et à la même taille. Canvas illisible (image d'un autre site) ou vide : laissé tel quel. → racine du clone.
+  function figerCanvas(el, clone) {
+    var a = [el].concat([].slice.call(el.querySelectorAll('*'))), b = [clone].concat([].slice.call(clone.querySelectorAll('*')));
+    a.forEach(function (c, i) {
+      if (c.localName !== 'canvas' || !c.width || !c.height || c.closest('[data-sk-hors-image]')) return;
+      var url; try { url = c.toDataURL('image/png'); } catch (err) { return; }
+      var img = doc.createElement('img'), cs = root.getComputedStyle(c);
+      [].forEach.call(b[i].attributes, function (t) { img.setAttribute(t.name, t.value); });
+      img.style.width = cs.width; img.style.height = cs.height;   // taille d'un canvas par défaut (300 × 150) : absente des styles copiés
+      img.alt = ''; img.src = url;
+      if (i) b[i].replaceWith(img); else clone = img;
+    });
+    return clone;
+  }
   // options.auRepli(nomSvg) : appelé quand le navigateur refuse le canvas et que le bloc part en SVG.
   function exporterPng(el, nomFichier, options) {
     el = elem(el); if (!el) return;
@@ -3469,6 +3492,7 @@
     var w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight), nom = nomSur(nomFichier);
     var clone = el.cloneNode(true), defauts = stylesParDefaut();
     try { copierStyles(el, clone, defauts); } finally { if (defauts) defauts.fin(); }
+    clone = figerCanvas(el, clone);
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
     clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)

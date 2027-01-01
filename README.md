@@ -79,7 +79,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 | `additive(mesure)` | la mesure s'additionne-t-elle toujours entre sous-groupes ? | booléen |
 | `compatible(type, mesure, series?)` | le couple graphique / mesure est-il possible ? (contrôle de la configuration ; des barres avec `series` se lisent comme des parts) | booléen |
 | `infobulle.attacher(conteneur)` | active l'infobulle (souris, toucher, focus clavier) sur tout `[data-sk-tip]` | — |
-| `exporterPng(el, nom?, options?)` | image PNG d'un élément ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
+| `exporterPng(el, nom?, options?)` | image PNG d'un élément (dessin de ses `<canvas>` compris) ; `options.auRepli(nomSvg)` appelé si le navigateur impose un SVG | — |
 | `types` | **registre des types** de graphique, en lecture seule : `{ barres: { libelle, famille, parts?, negatif?, large?, champs }, … }`. Familles : `categories`, `axes`, `points`, `flux`, `grille`, `carte`, `temps`, `chiffres` (KPI, jauge), `tableau` (table) ; `champs` : réglages lus par le type (`serie`, `mesure`, `top`, `orientation`, `detail`, `xy`, `taille`, `etiquette`, `ligne`, `dates`, `carte`, `kpi`, `jauge`, `table`, `format`). Sert à construire un formulaire ou valider une configuration | objet gelé |
 | `esc(texte)` | échappement HTML / SVG (`& < > " '`), celui qu'utilise la bibliothèque pour tout texte injecté | texte |
 | `sansCouleurs(config)` | copie de la configuration sans ses couleurs écrites (`couleur`, `couleurLigne`, `couleurs` d'une dimension ou d'un niveau, couleurs des séries) : ce que retire `imposerPalette` | objet |

@@ -66,6 +66,14 @@
   // Le type dessine-t-il des parts d'un total (segments, surfaces) ? Barres : seulement empilées par série.
   function partsDe(type, series) { return !!(PARTS[type] || (series && type === 'barres')); }
   function lecteur(champ) { return typeof champ === 'function' ? champ : function (r) { return r == null ? undefined : r[champ]; }; }
+  // Libellé sur une seule ligne : retours à la ligne, tabulations et caractères de contrôle d'une donnée importée (cellule CSV sur
+  // plusieurs lignes) deviennent une espace ; dans une infobulle, le retour à la ligne sépare les mesures. Les clés ne changent pas.
+  // eslint-disable-next-line no-control-regex -- caractères de contrôle voulus
+  var CONTROLES = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g;
+  function uneLigne(s) {
+    s = String(s);
+    return s.search(CONTROLES) < 0 ? s : s.replace(CONTROLES, ' ').replace(/ {2,}/g, ' ').trim();
+  }
   function estVide(v) { return v == null || v === ''; }
   // Part d'un total en texte (« 12 % » arrondi, « <1 % » pour une part non nulle minuscule).
   function pctTxt(n, total) { var p = total ? n / total * 100 : 0; return (p > 0 && p < 1 ? '<1' : Math.round(p)) + ' %'; }

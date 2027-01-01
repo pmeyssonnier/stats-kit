@@ -5,6 +5,14 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
 
 ## [Non publié]
 
+### Corrigé
+- **Infobulles** : un libellé venu des données (catégorie, série, nom d'un point, d'une barre de Gantt, d'un nœud, d'une zone de
+  carte, nom de colonne) s'affiche sur une seule ligne. Un retour à la ligne, une tabulation ou un caractère de contrôle (cellule
+  CSV sur plusieurs lignes) devient une espace, au lieu de passer pour une mesure de plus. Les clés (`cle`) ne changent pas ; les
+  textes écrits par la configuration (`info`, `infobulle`, annotations) gardent leurs retours à la ligne.
+- **Export PNG** : le dessin d'un `<canvas>` placé dans l'élément exporté figure dans l'image (place vide avant). Un canvas que
+  le navigateur interdit de lire (image d'un autre site) reste vide, sans bloquer l'export.
+
 ## [0.17.0] — 2027-01-01
 
 Version mineure, compatible avec la 0.16.0 : quatre types de graphique (`radar`, `resultat`, `graphe`, `constat`) et des

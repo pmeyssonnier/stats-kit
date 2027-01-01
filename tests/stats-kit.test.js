@@ -258,6 +258,16 @@ A(SK.compatible('histogramme', { type: 'compte' }) && SK.compatible('histogramme
     'top 5 sur 200 000 identifiants : « Autres » réunit 199 995 lignes, sans dépassement de pile' + (err ? ' → ' + err : ''));
 }
 
+// Libellés venus des données : sur une seule ligne (cellule CSV sur plusieurs lignes, caractère de contrôle), clés inchangées
+{
+  const sale = 'Ville\r\nde\t\u0007Liège\u2028', D = [{ v: sale, n: 1 }, { v: '\n', n: 1 }, { v: 'a  b', n: 1 }];
+  const it = SK.agreger(D, { dimension: { champ: 'v' } }), de = c => (it.find(i => i.cle === c) || {}).libelle;
+  const f = SK.agreger(D, { dimension: { champ: 'v', libelle: () => 'x\ny' } }), c = SK.agreger([{ n: 3 }], { dimension: { champ: 'n', classes: [[0, 9, 'p\nq']] } });
+  A(de(sale) === 'Ville de Liège' && de('\n') === SK.TEXTES.vide && de('a  b') === 'a  b' && f[0].libelle === 'x y' && c[0].libelle === 'p q',
+    'libellés sur une ligne : retours, tabulations et contrôles → une espace ; clé brute gardée ; valeur sans texte → « vide » ; le reste inchangé → '
+      + JSON.stringify(it.map(i => i.libelle)));
+}
+
 A(SK.esc('<a href="x">l\'&</a>') === '&lt;a href=&quot;x&quot;&gt;l&#39;&amp;&lt;/a&gt;' && SK.esc(null) === '' && SK.esc(0) === '0',
   'esc : & < > " \' échappés, null → chaîne vide');
 

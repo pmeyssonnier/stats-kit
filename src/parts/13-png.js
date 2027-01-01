@@ -53,6 +53,21 @@
   }
   function nomSur(s) { return String(s || 'bloc').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '')
     .slice(0, 60) || 'bloc'; }
+  // cloneNode() ne copie pas le dessin d'un <canvas> (contenu ajouté au bloc par la page) : le clone reçoit une image de ce dessin, à
+  // la même place et à la même taille. Canvas illisible (image d'un autre site) ou vide : laissé tel quel. → racine du clone.
+  function figerCanvas(el, clone) {
+    var a = [el].concat([].slice.call(el.querySelectorAll('*'))), b = [clone].concat([].slice.call(clone.querySelectorAll('*')));
+    a.forEach(function (c, i) {
+      if (c.localName !== 'canvas' || !c.width || !c.height || c.closest('[data-sk-hors-image]')) return;
+      var url; try { url = c.toDataURL('image/png'); } catch (err) { return; }
+      var img = doc.createElement('img'), cs = root.getComputedStyle(c);
+      [].forEach.call(b[i].attributes, function (t) { img.setAttribute(t.name, t.value); });
+      img.style.width = cs.width; img.style.height = cs.height;   // taille d'un canvas par défaut (300 × 150) : absente des styles copiés
+      img.alt = ''; img.src = url;
+      if (i) b[i].replaceWith(img); else clone = img;
+    });
+    return clone;
+  }
   // options.auRepli(nomSvg) : appelé quand le navigateur refuse le canvas et que le bloc part en SVG.
   function exporterPng(el, nomFichier, options) {
     el = elem(el); if (!el) return;
@@ -61,6 +76,7 @@
     var w = Math.ceil(el.offsetWidth), h = Math.ceil(el.offsetHeight), nom = nomSur(nomFichier);
     var clone = el.cloneNode(true), defauts = stylesParDefaut();
     try { copierStyles(el, clone, defauts); } finally { if (defauts) defauts.fin(); }
+    clone = figerCanvas(el, clone);
     // Boutons : pas dans l'image. Leurs parents (l'en-tête…) et le bloc perdent leur hauteur copiée : sinon la place des boutons reste vide.
     var libres = [clone];
     clone.querySelectorAll('.sk-sr').forEach(function (x) { x.remove(); });   // alternative textuelle : hors de l'image (et hors de la page)

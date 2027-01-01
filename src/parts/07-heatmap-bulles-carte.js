@@ -186,7 +186,7 @@
     var axes = o.axes || {}, px = pad(xs), py = pad(ys);
     var ex = echelleY(px[0], px[1], false, 6, axes.x), eY = echelleY(py[0], py[1], false, 5, axes.y);
     var fmtX = formatAxe(o, axes.x, o.fmtNum), fmtY = formatAxe(o, axes.y, o.fmtNum);
-    var libX = (axes.x || {}).titre || o.libX, libY = (axes.y || {}).titre || o.libY;
+    var libX = uneLigne((axes.x || {}).titre || o.libX), libY = uneLigne((axes.y || {}).titre || o.libY);
     // Axes x / y : moyennes de colonnes (chômage, revenu…) ; le format du bloc (format: 'entier', 'euros'…) ne vaut que pour la taille.
     var r = cadre(Object.assign({}, o, { fmt: o.fmtNum }), eY, null, { h: 22, b: 40, titresY: false }),
       X = function (v) { return r.x0 + (v - ex.min) / (ex.max - ex.min) * (r.x1 - r.x0); };
@@ -303,7 +303,7 @@
       var c = cleDe(f), it = choro && c != null ? d.par[c] : null;
       if (choro && !it && o.sansDonnee === false) return;   // seulement les zones renseignées (ex. les pays du continent sélectionné)
       var e = it ? ech(it.valeur) : null, chm = chemin(f.geometry); if (!chm) return;
-      var nom = (f.properties && (f.properties.nom || f.properties.name)) || c || '';
+      var nom = uneLigne((f.properties && (f.properties.nom || f.properties.name)) || c || '');
       s += '<path d="' + chm + '" class="sk-zone' + (it ? ' sk-zone-ok' + (o.clic ? ' sk-clic' : '') : '') + '"'
         + (e ? ' fill="' + cssCouleur(e.fill) + '" fill-opacity="' + e.op.toFixed(2) + '"' : '')
         + (it ? (vus[c] ? attrClicSouris(o, it) : attrClic(o, it))
