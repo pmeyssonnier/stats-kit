@@ -25,12 +25,14 @@ const COLONNES = `${NOM('a')} AS source, head(labels(a)) AS type_source,
 
 const requeteGraphe = centre => centre
   // Voisinage d'un nœud ; la profondeur ne peut pas être un paramètre Cypher : sauts vaut 1 ou 2 (liste blanche, plus bas)
-  ? sauts => `MATCH (c) WHERE c.name = $centre OR c.nom = $centre
+  // Le centre est cherché avec la même règle que le nom affiché (NOM) : tout nom proposé par /api/noeuds est retrouvé
+  ? sauts => `MATCH (c) WHERE ${NOM('c')} = $centre
       MATCH p = (c)-[*1..${sauts}]-()
       UNWIND relationships(p) AS r
       WITH DISTINCT r, startNode(r) AS a, endNode(r) AS b
       RETURN ${COLONNES} LIMIT $limite`
   : () => `MATCH (a)-[r]->(b) RETURN ${COLONNES} LIMIT $limite`;
+// Suggestions : les nœuds qui ont un nom (NOM sans l'identifiant interne de repli)
 const REQUETE_NOEUDS = `MATCH (n) WITH coalesce(n.name, n.nom, n.title, n.titre) AS nom WHERE nom IS NOT NULL
   RETURN DISTINCT nom ORDER BY nom LIMIT 2000`;
 

@@ -64,6 +64,10 @@ numéros de version [SemVer](https://semver.org/lang/fr/) (`StatsKit.version`).
   `demo-formulaire-kpi` (formulaire, validation).
 
 ### Corrigé
+- Exemple `exemples/neo4j/` : le centre est cherché avec la même règle que le nom affiché et proposé (`name`, `nom`,
+  `title`, `titre`, sinon l'identifiant interne), en Node et en Python : un nœud nommé seulement par `title` ou `titre`
+  n'est plus « introuvable ». Page : une nouvelle demande annule la précédente et seule la dernière réponse est affichée
+  (une réponse lente ne remplace plus le graphe demandé ensuite) ; graphe marqué `aria-busy` pendant le chargement.
 - Démo : la tuile d'exemple « 2025 par rapport à 2024 » (jeu D) n'apparaissait pas dans un tableau de bord gardé par une
   version antérieure aux « vues » : elle manquait à la liste des exemples récents.
 - **Compte de résultat : détail d'une somme.** Ventes 100 et charges 60 : le tableau affichait bien 40 pour la marge, mais son
