@@ -81,6 +81,27 @@ const { ouvrirDemo, tuile, outil } = require('./_demo');
   await pp.click('#btnOrigine'); await pp.reload(); await pp.waitForSelector('#grille .carte:not(.carte-kpi)');
   A(await detail0() === origine && await pp.evaluate(() => document.getElementById('btnOrigine').hidden && !localStorage.getItem('statskit-demo.config')),
     '« ↺ Tuiles d’origine » : configuration d’origine rétablie et effacée du navigateur');
+  // Jeu D modifié depuis l'onglet Tableau (source) : « Tuiles d'origine » aussi dans cet onglet et dans le menu ⋯ du jeu
+  await pp.selectOption('#selJeu', 'D'); await pp.click('#tTableau'); await pp.click('#outilsOnglets [data-outil="source"]');
+  const vis = () => pp.evaluate(() => [!document.getElementById('origineTableau').hidden, !document.getElementById('btnOrigine').hidden]);
+  const v0 = await vis(), src0 = await pp.evaluate(() => JSON.stringify(window.Demo.courant().source));
+  await pp.fill('#srcTexte', 'Source modifiée'); await pp.dispatchEvent('#srcTexte', 'change');
+  const v1 = await vis();
+  await pp.click('#btnMenuJeu'); const menu1 = await pp.isVisible('#mOrigine'); await pp.keyboard.press('Escape');
+  A(!v0[0] && !v0[1] && v1[0] && v1[1] && menu1 && await pp.isVisible('#btnOrigineT'),
+    'jeu D modifié dans l’onglet Tableau : « Tuiles d’origine » affiché dans l’onglet Tableau et le menu ⋯ du jeu → ' + JSON.stringify([v0, v1, menu1]));
+  await pp.click('#btnOrigineT');
+  const r1 = await pp.evaluate(() => ({ src: JSON.stringify(window.Demo.courant().source), cach: document.getElementById('origineTableau').hidden,
+    tab: !document.getElementById('pTableau').hidden, focus: document.activeElement.textContent, conf: localStorage.getItem('statskit-demo.config') }));
+  A(r1.src === src0 && r1.cach && r1.tab && r1.focus === 'Annuler' && !r1.conf,
+    'onglet Tableau, « Tuiles d’origine » : source d’origine rétablie, on reste dans l’onglet, focus sur « Annuler » → ' + JSON.stringify(r1));
+  await pp.click('#tGraphes'); await tuile(pp, 1, 'supprimer'); await pp.click('#confOk');
+  await pp.click('#btnMenuJeu'); await pp.click('#mOrigine');
+  A(await pp.evaluate(() => window.Demo.courant().tuiles.length === JSON.parse(JSON.stringify(DemoDonnees.jeux.find(j => j.id === 'D').tuiles)).length
+    && document.getElementById('btnOrigine').hidden && document.activeElement.textContent === 'Annuler'),
+    'menu ⋯ du jeu, « Tuiles d’origine » : tuile supprimée rétablie, bouton caché, focus sur « Annuler »');
+  await pp.click('#btnMenuJeu'); const menu2 = await pp.isVisible('#mOrigine'); await pp.keyboard.press('Escape');
+  A(!menu2, 'jeu non modifié : « Tuiles d’origine » absent du menu ⋯ du jeu');
   // Tuiles automatiques de chaque jeu : acceptées à la relecture (même validation que l'onglet JSON) → gardées
   const auto = {};
   for (const id of ['A', 'B', 'C', 'D']) {

@@ -877,10 +877,12 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
 - **Liste des jeux** : par ordre alphabétique des noms (accents et majuscules ignorés, « Loyers 2 » avant « Loyers 10 »).
 - **Menu ⋯ du jeu** (à côté de la liste des jeux) : **Renommer** tout jeu (nom non vide et unique, aussitôt dans la liste ;
   il nomme le fichier exporté et, écrit dans la feuille `configuration`, ligne `jeu`, est repris au réimport) ; **Supprimer**
-  (après confirmation, « Annuler » ensuite, qui ne joue qu'une fois ; au moins un jeu reste) ; **Rétablir les jeux de démonstration** retirés.
+  (après confirmation, « Annuler » ensuite, qui ne joue qu'une fois ; au moins un jeu reste) ; **Tuiles d'origine** (jeu livré modifié) ;
+  **Rétablir les jeux de démonstration** retirés.
   Noms et retraits des jeux livrés sont gardés dans le navigateur (`statskit-demo.prefs`) ; un jeu importé supprimé est oublié.
 - **Mémoire du navigateur** : préférences d'affichage (`statskit-demo.prefs`) et tuiles modifiées des jeux livrés
-  (`statskit-demo.config`, bouton « ↺ Tuiles d'origine ») ; **jeux importés** (CSV, Excel) gardés avec leurs données, tuiles,
+  (`statskit-demo.config` ; bouton « Tuiles d'origine » dans l'onglet Graphiques, l'onglet Tableau et le menu ⋯ du jeu,
+  affiché dès qu'un jeu livré est modifié : tuiles, sélecteurs, colonnes, libellés, source) ; **jeux importés** (CSV, Excel) gardés avec leurs données, tuiles,
   sélecteurs, colonnes dérivées ou retirées et leur nom (IndexedDB `statskit-demo`, `demo/js/stockage.js`), jusqu'à leur
   suppression (menu ⋯ › Supprimer). Si le navigateur refuse (navigation privée, place), un message le dit : il faudra
   réimporter le fichier. Aucune donnée n'est envoyée.
@@ -932,7 +934,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-dictionnaire` | bandeau de propositions (appliquer, annuler, ne plus proposer), « Libellés et couleurs » (pastilles, palettes Statbel / sans couleur), tranches et leur modification (✏️), time to do (proposition, KPI avec médiane et nombre de ménages, création à la main), export Excel du dictionnaire |
 | `demo-qualite` | contrôle de qualité : défauts connus d'un CSV (erreurs, alertes, remarques), « Voir les lignes », feuille Excel `qualite` |
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
-| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D) |
+| `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D), « Tuiles d’origine » dans l’onglet Tableau et le menu ⋯ du jeu (jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
 | `demo-filtre-croise` | filtrage croisé : éléments retenus (marqués, estompés, aria-pressed), `retenir` sans redessin, `auClic` qui empêche le détail ; démo : clic, Ctrl + clic, second clic, tri de la tuile source gardé, autre tuile qui remplace le filtre, case d’un tableau croisé, ✕ de la pastille, clavier, sélecteurs en plus, plein écran, tuile exclue, changement de jeu, validation |
 | `demo-source` | source et date des données : pied de tuile (lien sûr, date fixe ou la plus récente d’une colonne, filtres, textes et langue, pied réservé à l’image, export PNG), source du jeu sous le titre, onglet Tableau › Source et date (validation, gardée, « Tuiles d’origine »), case d’une tuile, source propre d’une tuile, export / import du classeur, fichier importé |
