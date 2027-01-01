@@ -36,6 +36,8 @@
  *     chiffreEnCouleur?: boolean,                                   (kpi : chiffre de la couleur du liseré)
  *     tendance?: { dimension, mesure?, cumul?, couleur?, hauteur?, forme?: 'ligne'|'barres', etiquette? }, (kpi à un chiffre : mini-courbe
  *                ou mini-barres sous le chiffre)
+ *     references?: [{ valeur: n | 'moyenne'|'mediane'|'min'|'max', libelle?, couleur?, style?, axe? } | { de, a, libelle? }],
+ *     annotations?: [{ cle, texte, couleur? }] | nuage : [{ x, y, texte }]   (graphiques à axes, barres : lignes de référence, repères)
  *     comparer?: { periode: 'col' | { champ, courante?, reference? } | valeur: n | lignes, sens?: 'hausse'|'baisse'|'neutre',
  *                affichage?: 'pourcent'|'ecart'|'les-deux'|'points', libelle? }, objectif?: n | { valeur, libelle?, sens? }
  *                                                                  (kpi : variation vs période précédente ou référence ; objectif)
@@ -389,6 +391,44 @@
     if (!Array.isArray(l)) { e.push('Infobulle : liste de mesures attendue.'); return; }
     l.forEach(function (m, i) { erreursMesure(m, 'Infobulle, ligne ' + (i + 1), e, cols); });
   }
+  // Lignes de référence et annotations (graphiques à axes, barres)
+  var AVEC_REFS = ['barres', 'barres-empilees', 'histogramme', 'lignes', 'aires', 'combine', 'nuage'];
+  function erreursRefs(t, e) {
+    if (t.references != null) {
+      if (AVEC_REFS.indexOf(t.type) < 0) e.push('« references » ne vaut que pour ' + AVEC_REFS.join(', ') + '.');
+      if (!Array.isArray(t.references)) e.push('Références : une liste [{ valeur, libelle? }] est attendue.');
+      else t.references.forEach(function (f, i) {
+        var ou = 'Référence ' + (i + 1) + ' : ';
+        if (!objet(f)) { e.push(ou + 'un objet { valeur, libelle? } ou { de, a } (zone).'); return; }
+        var zone = f.de != null || f.a != null;
+        if (zone && !(Number.isFinite(f.de) && Number.isFinite(f.a))) e.push(ou + 'une zone demande « de » et « a », deux nombres.');
+        if (zone && f.valeur != null) e.push(ou + '« valeur » ou une zone (« de », « a »), pas les deux.');
+        if (!zone && !(Number.isFinite(f.valeur) || ['moyenne', 'mediane', 'min', 'max'].indexOf(f.valeur) >= 0)) {
+          e.push(ou + '« valeur » : un nombre, « moyenne », « mediane », « min » ou « max ».');
+        }
+        if (f.libelle != null && typeof f.libelle !== 'string') e.push(ou + '« libelle », un texte.');
+        if (f.couleur != null && !couleur(f.couleur)) e.push(ou + 'couleur illisible « ' + f.couleur + ' ».');
+        if (f.style != null && ['tirets', 'plein', 'pointilles'].indexOf(f.style) < 0) e.push(ou + '« style » : « tirets » (défaut), « plein » ou « pointilles ».');
+        var axesOk = t.type === 'nuage' ? ['y', 'x'] : t.type === 'combine' ? ['y', 'droite'] : ['y'];
+        if (f.axe != null && axesOk.indexOf(f.axe) < 0) e.push(ou + '« axe » : ' + axesOk.join(' ou ') + ' pour ce type.');
+      });
+    }
+    if (t.annotations != null) {
+      var avecAnnot = ['barres', 'barres-empilees', 'lignes', 'aires', 'combine', 'nuage'];
+      if (avecAnnot.indexOf(t.type) < 0) e.push('« annotations » ne vaut que pour ' + avecAnnot.join(', ') + '.');
+      else if ((t.type === 'barres' || t.type === 'barres-empilees') && t.orientation !== 'verticale') {
+        e.push('Annotations : des barres verticales (orientation: « verticale »), pas horizontales.');
+      }
+      if (!Array.isArray(t.annotations)) e.push('Annotations : une liste [{ cle, texte }] est attendue.');
+      else t.annotations.forEach(function (a, i) {
+        var ou = 'Annotation ' + (i + 1) + ' : ';
+        if (!objet(a) || !texte(a.texte)) { e.push(ou + 'le texte manque ({ cle, texte }).'); return; }
+        if (t.type === 'nuage' && !(Number.isFinite(a.x) && Number.isFinite(a.y))) e.push(ou + 'sur un nuage, la place du point : { x, y, texte }.');
+        if (t.type !== 'nuage' && (a.cle == null || typeof a.cle === 'object')) e.push(ou + '« cle » : la valeur de l’axe horizontal (ex. « 2024-03 »).');
+        if (a.couleur != null && !couleur(a.couleur)) e.push(ou + 'couleur illisible « ' + a.couleur + ' ».');
+      });
+    }
+  }
   function erreursAxes(axes, e) {
     if (axes == null) return;
     if (!objet(axes)) { e.push('Axes : un objet est attendu.'); return; }
@@ -704,6 +744,7 @@
     }
     erreursInfobulle(t.infobulle, e, cols);
     erreursAxes(t.axes, e);
+    erreursRefs(t, e);
     if (t.couleur != null && !couleur(t.couleur)) e.push('Couleur illisible « ' + t.couleur + ' ».');
     if (t.palette != null) {
       var noms = root.StatsKit ? Object.keys(root.StatsKit.PALETTES) : [];

@@ -19,8 +19,8 @@ const { ouvrirDemo } = require('./_demo');
       barres: cartes[4].querySelectorAll('.sk-axes rect[rx]').length, droit: cartes[4].querySelectorAll('.sk-axe-droit').length,
       zero: cartes[5].querySelectorAll('.sk-axe-zero').length, points: cartes[6].querySelectorAll('.sk-axes circle').length };
   });
-  A(jc.n === 14 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 7,
-    'jeu C : 14 graphiques (7 à axes, dont les bulles), 6 tuiles KPI, aucun message d’erreur → ' + JSON.stringify(jc));
+  A(jc.n === 15 && jc.kpis === 6 && jc.erreurs === 0 && jc.axes === 8,
+    'jeu C : 15 graphiques (8 à axes, dont les bulles et les repères), 6 tuiles KPI, aucun message d’erreur → ' + JSON.stringify(jc));
   A(jc.neg >= 1 && jc.courbes === 3 && jc.leg === 3 && jc.couches >= 3 && jc.barres === 24 && jc.droit >= 3 && jc.zero >= 1 && jc.points === 744,
     'jeu C : barres divergentes, 3 courbes (une par région), aires empilées, 24 barres + axe de droite, aire sous zéro, 744 points (31 communes × 24 mois)');
   // Clic sur une barre de commune → détail « mois par mois » en lignes

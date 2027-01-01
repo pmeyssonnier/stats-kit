@@ -85,6 +85,11 @@
         if (!sansDet) $('lblDetChamp').hidden = !$('fDetMesure').value || $('fDetMesure').value === 'compte';
       }
       $('fFiltreVal').closest('label').hidden = !$('fFiltreChamp').value;
+      // référence : valeur si « valeur fixe », libellé dès qu'une référence est choisie ; annotations : pas sur des barres horizontales
+      if (champs.indexOf('references') >= 0) {
+        $('fRefValeur').closest('label').hidden = $('fRefType').value !== 'valeur'; $('fRefLib').closest('label').hidden = !$('fRefType').value;
+      }
+      if ((type === 'barres' || type === 'barres-empilees') && $('fOrient').value !== 'verticale') $('fAnnot').closest('label').hidden = true;
       if (type === 'bulles' && !parLigne) $('fEtiq').closest('label').hidden = true;   // une bulle par catégorie : son nom est la catégorie
       $('lblEtiq').textContent = type === 'gantt' ? 'Nom de chaque barre' : 'Nom de chaque point';
       $('fCouleur').closest('label').hidden = $('fCouleurMode').value !== 'unique';
@@ -209,6 +214,39 @@
         lire: function (t) { if ($('fPalette').value) t.palette = $('fPalette').value; },
         ecrire: function (t) { $('fPalette').value = paletteConnue(t.palette) ? t.palette : '';
           apercu($('apercuFPalette'), $('fPalette').value); } },
+      // Ligne de référence : la 1ʳᵉ de « references » si le formulaire sait l'écrire (moyenne, médiane, valeur fixe, axe des y) ; les
+      // autres (zones, axe x, 2ᵉ ligne…) restent dans le JSON (fusionner). Annotations : « clé : texte », une par ligne.
+      { id: 'fRefType', cle: 'references', groupe: 'communs', vide: function () { ['fRefType', 'fRefValeur', 'fRefLib'].forEach(function (id) { $(id).value = ''; }); },
+        lire: function (t, type) {
+          var m = $('fRefType').value, v = String($('fRefValeur').value).trim().replace(',', '.');
+          if (!m || !litChamp(type, 'references') || (m === 'valeur' && (v === '' || !isFinite(Number(v))))) return;
+          var f = { valeur: m === 'valeur' ? Number(v) : m }; if ($('fRefLib').value.trim()) f.libelle = $('fRefLib').value.trim();
+          t.references = [f];
+        },
+        ecrire: function (t) {
+          var f = refSimple((t.references || [])[0]);
+          $('fRefType').value = !f ? '' : typeof f.valeur === 'number' ? 'valeur' : f.valeur;
+          $('fRefValeur').value = f && typeof f.valeur === 'number' ? f.valeur : ''; $('fRefLib').value = f && f.libelle || '';
+        } },
+      { id: 'fAnnot', cle: 'annotations', groupe: 'communs', vide: '',
+        lire: function (t, type) {
+          if (!litChamp(type, 'annotations')) return;
+          var l = $('fAnnot').value.split('\n').map(function (x) {
+            var k = x.indexOf(':'); if (k < 0) return null;
+            var cle = x.slice(0, k).trim(), texte = x.slice(k + 1).trim(); if (!cle || !texte) return null;
+            if (type === 'nuage') {
+              var xy = cle.split(';').map(function (n) { return Number(n.trim().replace(',', '.')); });
+              return xy.length === 2 && xy.every(isFinite) ? { x: xy[0], y: xy[1], texte: texte } : null;
+            }
+            return { cle: cle, texte: texte };
+          }).filter(Boolean);
+          if (l.length) t.annotations = l;
+        },
+        ecrire: function (t) {
+          $('fAnnot').value = (Array.isArray(t.annotations) ? t.annotations : []).map(function (a) {
+            return !a || !a.texte ? '' : a.cle != null ? a.cle + ' : ' + a.texte : a.x != null ? a.x + ' ; ' + a.y + ' : ' + a.texte : '';
+          }).filter(Boolean).join('\n');
+        } },
       { id: 'fCadrage', cle: 'cadrage', groupe: 'carte',
         lire: function (t) { if ($('fCadrage').value) t.cadrage = $('fCadrage').value; },
         ecrire: function (t) { $('fCadrage').value = t.cadrage === 'fond' ? 'fond' : ''; } },
@@ -266,6 +304,12 @@
       // Détail au clic : remis à zéro ici ; écrit et lu avec le détail (remplir, construire)
       { id: 'fDetailType', vide: 'auto' }, { id: 'fDetTitre', vide: '' }, { id: 'fDetMesure', vide: '' }, { id: 'fDetChamp', vide: '' },
     ];
+    function litChamp(type, c) { return ((typeInfo(type) || {}).champs || []).indexOf(c) >= 0; }
+    // référence que le formulaire sait écrire : moyenne, médiane ou valeur fixe, sur l'axe des y
+    function refSimple(f) {
+      return f && typeof f === 'object' && (f.axe || 'y') === 'y' && f.de == null && (typeof f.valeur === 'number' || f.valeur === 'moyenne' || f.valeur === 'mediane')
+        ? f : null;
+    }
     function lireGroupe(t, type, groupe) { CHAMPS.forEach(function (c) { if (c.groupe === groupe) c.lire(t, type); }); }
     function cocherVars(vars) {
       var champs = Array.isArray(vars) ? vars.map(function (v) { return typeof v === 'string' ? v : (v || {}).champ; }) : null;
@@ -456,6 +500,18 @@
       if (t.palette) { r.palette = t.palette; delete r.imposerPalette; } else if (!Array.isArray(orig.palette)) { delete r.palette; delete r.imposerPalette; }
       if (t.orientation) r.orientation = t.orientation; else delete r.orientation;
       if (t.infobulle) r.infobulle = t.infobulle; else delete r.infobulle;
+      // références : la 1ʳᵉ (si le formulaire l'affichait) remplacée par celle du formulaire (couleur et style gardés) ; les autres gardées
+      var oRef = Array.isArray(orig.references) ? orig.references : [], base = refSimple(oRef[0]), reste = base ? oRef.slice(1) : oRef;
+      var fRef = t.references ? Object.assign({}, base || {}, t.references[0]) : null;
+      if (fRef && !t.references[0].libelle) delete fRef.libelle;
+      var refs = (fRef ? [fRef] : []).concat(litChamp(t.type, 'references') ? reste : []);
+      if (refs.length) r.references = refs; else delete r.references;
+      // annotations : celles du formulaire ; une annotation inchangée (même clé ou point, même texte) garde sa couleur
+      if (t.annotations) r.annotations = t.annotations.map(function (a) {
+        var o = (Array.isArray(orig.annotations) ? orig.annotations : []).find(function (b) { return b && b.texte === a.texte
+          && (a.cle != null ? String(b.cle) === a.cle : b.x === a.x && b.y === a.y); });
+        return o ? Object.assign({}, o, a) : a;
+      }); else delete r.annotations;
       // Passage barres ↔ histogramme : la dimension du formulaire (tranches « et + » d'un côté, intervalles automatiques de l'autre).
       var basculeHisto = (orig.type === 'histogramme') !== (t.type === 'histogramme');
       if (t.dimension) r.dimension = meme(orig.dimension, t.dimension) && !basculeHisto ? orig.dimension : t.dimension; else delete r.dimension;
@@ -817,6 +873,7 @@
       // Évènements du formulaire et de la fenêtre
     $('fType').addEventListener('change', selonType);
     $('fOrient').addEventListener('change', selonType);
+    $('fRefType').addEventListener('change', selonType);
     $('fTaille').addEventListener('change', selonType);
     $('fRAxes').addEventListener('change', selonType);
     // jauge : des seuils saisis colorent les zones (rouge → vert si rien n'est choisi) ; « Aucune » retire les seuils

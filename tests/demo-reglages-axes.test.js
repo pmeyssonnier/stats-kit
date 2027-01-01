@@ -135,5 +135,66 @@ const { ouvrirDemo, choisirJeu, tuile } = require('./_demo');
   await sauvegarder();
   A(!('axes' in await lire(kLignes)), 'axes : tous les réglages vidés → clé « axes » retirée du JSON (pas de « axes: {} »)');
 
+  // ── Lignes de référence et annotations : formulaire, réglages gardés, validation ──
+  await choisirJeu(p, 'C');
+  const kRep = await p.evaluate(() => window.Demo.courant().tuiles.findIndex(t => t.titre === 'Chômage moyen : repères'));
+  const avRep = await lire(kRep);
+  await tuile(p, kRep, 'modifier'); await p.click('#tApparence');
+  const formRep = [await p.inputValue('#fRefType'), await p.inputValue('#fRefLib'), await p.inputValue('#fAnnot')];
+  await sauvegarder();
+  A(kRep >= 0 && JSON.stringify(await lire(kRep)) === JSON.stringify(avRep) && formRep[0] === 'moyenne' && formRep[1] === ''
+    && formRep[2] === '2025-03 : Plan emploi\n2026-01 : Nouvelle mesure',
+    'tuile « Chômage moyen : repères » (jeu C) : 1ʳᵉ référence (moyenne) et annotations au formulaire ; enregistrée sans retouche, JSON identique → '
+      + JSON.stringify(formRep));
+  // 1ʳᵉ référence changée en valeur fixe + libellé : les deux autres (objectif coloré, zone) gardées ; une annotation ajoutée
+  await tuile(p, kRep, 'modifier'); await p.click('#tApparence');
+  await p.selectOption('#fRefType', 'valeur');
+  const visRef = await p.evaluate(() => ['fRefValeur', 'fRefLib'].map(id => document.getElementById(id).closest('label').hidden));
+  await p.fill('#fRefValeur', '9,5'); await p.fill('#fRefLib', 'Seuil');
+  await p.fill('#fAnnot', '2025-03 : Plan emploi\n2026-01 : Nouvelle mesure\n2026-06 : Bilan');
+  await sauvegarder();
+  const apRep = await lire(kRep);
+  A(JSON.stringify(apRep.references) === JSON.stringify([{ valeur: 9.5, libelle: 'Seuil' }].concat(avRep.references.slice(1)))
+    && apRep.annotations.length === 3 && apRep.annotations[2].cle === '2026-06' && !visRef[0] && !visRef[1]
+    && await p.evaluate(k => [...document.querySelectorAll('#grille .carte[data-k="' + k + '"] .sk-ref-txt, #grille .carte[data-k="' + k + '"] .sk-annot-txt')]
+      .map(e => e.textContent).join('|'), kRep) === 'Seuil : 9,5 %|Objectif : 8,0 %|Vigilance|Plan emploi|Nouvelle mesure|Bilan',
+    'formulaire : « Ligne de référence » valeur fixe 9,5 « Seuil » remplace la moyenne, objectif et zone du JSON gardés ; 3ᵉ annotation → '
+      + JSON.stringify([apRep.references, apRep.annotations]));
+  // plus de référence au formulaire : la 1ʳᵉ retirée, les autres restent ; annotations vidées : retirées
+  await tuile(p, kRep, 'modifier'); await p.click('#tApparence');
+  await p.selectOption('#fRefType', ''); await p.fill('#fAnnot', ''); await sauvegarder();
+  const sansRep = await lire(kRep);
+  A(JSON.stringify(sansRep.references) === JSON.stringify(avRep.references.slice(1)) && !('annotations' in sansRep),
+    'référence « (aucune) » : la 1ʳᵉ retirée (objectif et zone gardés) ; annotations vidées : clé retirée → ' + JSON.stringify(sansRep.references));
+  // nouvelle tuile : barres horizontales → annotations masquées ; verticales → affichées ; nuage : « x ; y : texte »
+  await p.evaluate(() => { document.getElementById('btnAjout').click(); document.getElementById('mAjoutTuile').click(); });
+  await p.selectOption('#fType', 'barres'); await p.click('#tApparence');
+  const annH = await p.isHidden('#fAnnot'); await p.selectOption('#fOrient', 'verticale'); const annV = await p.isHidden('#fAnnot');
+  await p.click('#tDonnees'); await p.selectOption('#fType', 'nuage');
+  await p.selectOption('#fX', 'revenu_median'); await p.selectOption('#fY', 'chomage_pct'); await p.click('#tApparence');
+  await p.selectOption('#fRefType', 'mediane'); await p.fill('#fAnnot', '2600 ; 12 : Cas isolé\nsans deux-points');
+  await p.click('#tDonnees'); await p.fill('#fTitre', 'Nuage repères'); await sauvegarder();
+  const nu = await p.evaluate(() => window.Demo.courant().tuiles.at(-1));
+  A(annH && !annV && JSON.stringify(nu.references) === '[{"valeur":"mediane"}]' && JSON.stringify(nu.annotations) === '[{"x":2600,"y":12,"texte":"Cas isolé"}]',
+    'formulaire : annotations masquées pour des barres horizontales, affichées en vertical ; nuage : médiane et « 2600 ; 12 : Cas isolé » '
+      + '(ligne sans deux-points ignorée) → ' + JSON.stringify([annH, annV, nu.references, nu.annotations]));
+  // validation JSON
+  const vR = await p.evaluate(() => { const c = ['mois', 'v', 'x', 'y'], E = t => DemoSpec.erreurs(Object.assign({ type: 'lignes', titre: 'L',
+    dimension: { champ: 'mois' }, mesure: { type: 'somme', champ: 'v' } }, t), c);
+    return [E({ references: [{ valeur: 'moyenne' }, { valeur: 3, libelle: 'O', couleur: '#123', style: 'plein' }, { de: 1, a: 2 }], annotations: [{ cle: '2024-01', texte: 'A' }] }),
+      E({ references: [{ valeur: 'moyen' }] }), E({ references: [{ de: 1 }] }), E({ references: [{ valeur: 2, style: 'gras', axe: 'x' }] }), E({ references: {} }),
+      E({ annotations: [{ cle: '2024-01' }] }), E({ annotations: [{ texte: 'sans clé' }] }),
+      DemoSpec.erreurs({ type: 'donut', titre: 'D', dimension: { champ: 'mois' }, mesure: { type: 'compte' }, references: [{ valeur: 1 }], annotations: [] }, c),
+      DemoSpec.erreurs({ type: 'barres', titre: 'B', dimension: { champ: 'mois' }, mesure: { type: 'compte' }, annotations: [{ cle: 'a', texte: 'b' }] }, c),
+      DemoSpec.erreurs({ type: 'nuage', titre: 'N', x: { champ: 'x' }, y: { champ: 'y' }, references: [{ valeur: 1, axe: 'x' }], annotations: [{ cle: 'a', texte: 'b' }] }, c)]; });
+  A(vR[0].length === 0 && vR[1].some(e => /un nombre, « moyenne »/.test(e)) && vR[2].some(e => /« de » et « a »/.test(e))
+    && vR[3].some(e => /« style »/.test(e)) && vR[3].some(e => /« axe » : y pour ce type/.test(e)) && vR[4].some(e => /une liste/.test(e))
+    && vR[5].some(e => /le texte manque/.test(e)) && vR[6].some(e => /« cle »/.test(e))
+    && vR[7].some(e => /« references » ne vaut que/.test(e)) && vR[7].some(e => /« annotations » ne vaut que/.test(e))
+    && vR[8].some(e => /barres verticales/.test(e)) && vR[9].length === 1 && /place du point/.test(vR[9][0]),
+    'validation JSON : références (valeur, calcul, zone, libellé, couleur, style) et annotations correctes acceptées ; calcul inconnu, zone '
+      + 'incomplète, style ou axe inconnus, pas une liste, annotation sans texte ou sans clé, type sans axes, barres horizontales, '
+      + 'nuage sans x / y → erreurs → ' + JSON.stringify(vR));
+
   await fin();
 })().catch(err => { console.error(err); process.exit(1); });

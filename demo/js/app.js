@@ -60,7 +60,8 @@
   // Configurations gardées avant les « vues » : seules les tuiles d'exemple ajoutées depuis (PR #56) sont nouvelles. Toute tuile
   // d'exemple ajoutée à un jeu livré existant s'ajoute ICI (sinon une telle configuration la croirait déjà vue et ne l'afficherait pas).
   var EXEMPLES_RECENTS = ['Distribution des âges', 'Canaux par région', 'Revenu médian par mois', 'Espérance de vie des pays en 2025', 'Charge réalisée',
-    'Quatre indicateurs deux à deux (2025)', 'Accès à internet par niveau de revenu (2025)'];   // jeu D : matrice (PR #88), radar (PR #93)
+    'Quatre indicateurs deux à deux (2025)', 'Accès à internet par niveau de revenu (2025)',   // jeu D : matrice (PR #88), radar (PR #93)
+    '2025 par rapport à 2024', 'Chômage moyen : repères'];   // jeu D : KPI variation et objectif (PR #99) ; jeu C : lignes de référence
   function titresOrigine(id) { return JSON.parse(ORIGINE[id]).tuiles.map(function (t) { return t.titre; }).filter(Boolean); }
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
