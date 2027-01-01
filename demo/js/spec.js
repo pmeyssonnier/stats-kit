@@ -339,6 +339,19 @@
     }
     if (cp.libelle != null && typeof cp.libelle !== 'string') e.push(ou + ' : « comparer.libelle », un texte (ex. « vs 2024 »).');
   }
+  // Phrases d'un constat : un texte ou une liste de 1 à 8 textes (300 caractères chacun au plus) ; trous {…} connus de StatsKit.
+  var TROUS = root.StatsKit && root.StatsKit.trousConstat ? root.StatsKit.trousConstat : [];
+  function erreursPhrases(ph, e) {
+    if (ph == null) return;
+    var l = typeof ph === 'string' ? [ph] : ph;
+    if (!Array.isArray(l) || !l.length || l.length > 8 || l.some(function (p) { return typeof p !== 'string' || !p.trim() || p.length > 300; })) {
+      e.push('Constat : « phrases », un texte ou une liste de 1 à 8 textes (300 caractères au plus chacun).'); return;
+    }
+    var inc = [];
+    l.forEach(function (p) { (p.match(/\{\w+\}/g) || []).forEach(function (x) { if (TROUS.indexOf(x.slice(1, -1)) < 0 && inc.indexOf(x) < 0) inc.push(x); }); });
+    if (inc.length) e.push('Constat : ' + inc.join(', ') + ' inconnu' + (inc.length > 1 ? 's' : '') + ' (trous possibles : '
+      + TROUS.map(function (x) { return '{' + x + '}'; }).join(', ') + ').');
+  }
   // Objectif d'un KPI : nombre, ou { valeur, libelle?, sens? }
   function erreursObjectif(ob, ou, e) {
     var v = objet(ob) ? ob.valeur : ob;
@@ -783,8 +796,13 @@
           else if (!couleur(x.couleur)) e.push('Jauge : seuil ' + (i + 1) + ', couleur illisible « ' + x.couleur + ' ».');
         });
       }
+    } else if (t.type === 'constat') {   // phrases d'après les données : classement (dimension facultative), comparaison, trous {…}
+      if (t.dimension != null) erreursDimension(t.dimension, 'Constat (classement)', e, cols);
+      if (t.comparer != null) erreursComparer(t.comparer, 'Constat', e, cols, false);
+      if (t.sujet != null && (typeof t.sujet !== 'string' || t.sujet.length > 80)) e.push('Constat : « sujet », un texte de 80 caractères au plus (ex. « Le chiffre d’affaires »).');
+      erreursPhrases(t.phrases, e);
     } else erreursDimension(t.dimension, 'Dimension', e, cols);
-    if (['kpi', 'jauge', 'table', 'radar', 'resultat'].indexOf(t.type) >= 0) {   // format des chiffres (comme un KPI)
+    if (['kpi', 'jauge', 'table', 'radar', 'resultat', 'constat'].indexOf(t.type) >= 0) {   // format des chiffres (comme un KPI)
       if (t.decimales != null && !(Number.isInteger(t.decimales) && t.decimales >= 0 && t.decimales <= 6)) e.push('Décimales : un entier de 0 à 6.');
       ['suffixe', 'info'].forEach(function (k) { if (t[k] != null && typeof t[k] !== 'string') e.push('« ' + k + ' » : un texte.'); });
     }

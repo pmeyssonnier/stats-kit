@@ -4,7 +4,7 @@
   //   libelle : nom à proposer à l'utilisateur
   //   famille : 'categories' (une valeur par catégorie) | 'axes' (axe x de catégories ordonnées, préparé par preparerAxes) |
   //             'points' (x, y numériques) | 'flux' (Sankey, graphe de connaissances) | 'grille' (heatmap, tableau croisé) | 'carte' | 'temps' (Gantt) |
-  //             'chiffres' (KPI, jauge) | 'tableau' (table)
+  //             'chiffres' (KPI, jauge) | 'tableau' (table) | 'texte' (constat)
   //   parts   : segments ou surfaces d'un total → mesure additive exigée (cf. compatible)
   //   negatif : valeurs négatives dessinées (sous l'axe zéro, de part et d'autre) ; 'sans-serie' : seulement sans série ; sinon refusées
   //   large   : pleine largeur conseillée
@@ -16,7 +16,7 @@
   //             radar (axes : valeurs de la dimension ou variables, 3 à 12 colonnes numériques ; min, max), resultat (compte,
   //             période, scénario réel / budget, lignes ou états du compte de résultat), graphe (source, cible, relation, types
   //             des nœuds ; une ligne = une relation), references (lignes de référence, zones), annotations (repères sur
-  //             une catégorie de l'axe, ou sur un point du nuage)
+  //             une catégorie de l'axe, ou sur un point du nuage), constat (sujet, dimension de classement, comparer, phrases)
   var BARRES_REF = ['serie', 'mesure', 'top', 'orientation', 'detail', 'references', 'annotations'];
   var BARRES = ['serie', 'mesure', 'top', 'orientation', 'detail'], PARTS_CH = ['serie', 'mesure', 'top', 'detail'], SANS_SERIE = ['mesure', 'top', 'detail'];
   var TYPES = gele({
@@ -49,6 +49,8 @@
     resultat: { libelle: 'Compte de résultat (écarts au budget ou à N-1, cascade)', famille: 'tableau', negatif: true, large: true,
       champs: ['mesure', 'detail', 'resultat', 'format'] },
     graphe: { libelle: 'Graphe de connaissances (entités reliées par des relations)', famille: 'flux', large: true, champs: ['mesure', 'detail', 'graphe'] },
+    constat: { libelle: 'Constat (phrases qui disent le chiffre clé, recalculées avec les filtres)', famille: 'texte', negatif: true,
+      champs: ['mesure', 'format', 'constat'] },
   });
   function gele(o) { Object.keys(o).forEach(function (k) { Object.freeze(o[k].champs); Object.freeze(o[k]); }); return Object.freeze(o); }
   function typeDe(t) { return Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : null; }

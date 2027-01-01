@@ -102,7 +102,7 @@ Les **lignes** sont un tableau d'objets (une ligne = un enregistrement). Une col
 
 | Clé | Valeur |
 |---|---|
-| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'radar'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*), `'resultat'` (voir *Compte de résultat*), `'graphe'` (voir *Graphe de connaissances*) |
+| `type` | `'barres'`, `'barres-empilees'`, `'barres-empilees100'`, `'barres100'`, `'histogramme'`, `'donut'`, `'pyramide'`, `'treemap'`, `'sankey'`, `'lignes'`, `'aires'`, `'combine'`, `'nuage'`, `'matrice'`, `'radar'`, `'bulles'`, `'heatmap'`, `'carte'`, `'gantt'`, `'kpi'` (indicateur : voir *Indicateurs (KPI)*), `'jauge'`, `'table'`, `'croise'` (voir *Table, tableau croisé, jauge*), `'resultat'` (voir *Compte de résultat*), `'graphe'` (voir *Graphe de connaissances*), `'constat'` (voir *Constat*) |
 | `orientation` | `'horizontale'` ou `'verticale'` : barres, barres empilées, barres empilées 100 %, barres en %, histogramme (voir *Barres ou histogramme*) |
 | `titre`, `sousTitre` | textes de l'en-tête |
 | `exportPng`, `nomFichier` | bouton ⬇ PNG (oui par défaut s'il y a un titre), nom du fichier |
@@ -656,6 +656,41 @@ StatsKit.indicateurs('kpis', lignes, [
 `info` (texte) ajoute une infobulle à l'indicateur ; `infobulle` (liste de mesures, comme pour un bloc) y ajoute des valeurs calculées sur toutes les lignes.
 `lignes` (tableau, facultatif) : lignes propres à cet indicateur, à la place de celles passées à `indicateurs` (ex. lignes filtrées par un sélecteur qui ne concerne que certains KPI).
 
+## Constat
+
+Une tuile de texte qui dit le chiffre clé en une ou quelques phrases, **recalculées sur les lignes de la tuile** : elles suivent
+les filtres (`maj()`), comme un graphique.
+
+```js
+// phrases écrites d'après ce qui est calculable : chiffre, évolution, premier, dernier, plus forte hausse et baisse
+StatsKit.bloc('retenir', lignes, { type: 'constat', titre: 'À retenir', sujet: 'Le chiffre d’affaires',
+  mesure: { type: 'somme', champ: 'montant' }, suffixe: ' €', dimension: { champ: 'categorie' }, comparer: { periode: 'annee' } });
+// → ▲ Le chiffre d’affaires : 215 € en 2025, en hausse de 19,4 % par rapport à 2024 (180 €).
+//   • Vélos arrive en tête avec 130 € (60 % du total).   • Casques ferme la marche avec 40 €.
+//   • Plus forte hausse : Gants (+50,0 %).               • Plus forte baisse : Casques (−20,0 %).
+
+// phrases à trous : {…} remplis d'après les données ; une baisse du chômage est favorable (liseré vert)
+StatsKit.bloc('chomage', lignes, { type: 'constat', titre: 'Chômage : le point du mois',
+  mesure: { type: 'moyenne', champ: 'chomage_pct' }, decimales: 1, suffixe: ' %', dimension: { champ: 'province' },
+  comparer: { periode: 'mois', sens: 'baisse', affichage: 'points' },
+  phrases: ['Chômage moyen en {periode} : {valeur}, {evolution} par rapport à {reference} ({valeurRef}).',
+    'Le plus élevé : {premier} ({premierValeur}) ; le plus bas : {dernier} ({dernierValeur}).'] });
+```
+
+- **`mesure`**, `decimales`, `suffixe`, `format` : comme un KPI ; **`sujet`** : début de la 1ʳᵉ phrase automatique (défaut « Le total »).
+- **`comparer`** : comme un KPI — `periode` (la dernière valeur de la colonne comparée à la précédente), `valeur` (fixe) ou `lignes` ;
+  `sens` (`'hausse'` favorable par défaut, `'baisse'`, `'neutre'`) colore le liseré et l'évolution ; `affichage: 'points'` ou `'ecart'`.
+- **`dimension`** : classement de ses valeurs (toutes, sans top N) → premier, dernier ; avec `comparer.periode` (ou `lignes`), plus
+  forte hausse et plus forte baisse d'une valeur. Les phrases automatiques de classement demandent au moins deux valeurs.
+- **`phrases`** : un texte, une liste, ou `function (valeurs, lignes)` qui rend l'un ou l'autre (`valeurs` : les textes ci-dessous et
+  `favorable`). Trous (`StatsKit.trousConstat`) : `{valeur}`, `{sujet}`, `{periode}`, `{reference}`, `{valeurRef}`, `{variation}`
+  (« +12,3 % »), `{ecart}`, `{evolution}` (« en hausse de 12,3 % »), `{premier}`, `{premierValeur}`, `{premierPart}`, `{dernier}`,
+  `{dernierValeur}`, `{dernierPart}`, `{nombre}`, `{hausse}`, `{hausseVariation}`, `{baisse}`, `{baisseVariation}`, `{lignes}`.
+  Une phrase dont un trou n'est pas calculable (pas de période, pas de classement, aucune hausse) est retirée ; un nom inconnu reste
+  écrit tel quel. La 1ʳᵉ phrase est mise en avant (flèche ▲ ▼ avec une comparaison), les suivantes en liste ; valeurs en gras.
+- `couleur` : liseré (défaut : vert si l'évolution est favorable, rouge sinon, l'accent sans comparaison). Textes : `constat…`
+  (voir *Textes et langues*). Classes CSS : `.sk-constat`, `.sk-constat-tete`, `.sk-constat-liste`, `.sk-constat-v`.
+
 ## Source et date des données
 
 Un pied sous la tuile dit d'où viennent les chiffres et de quand ils datent ; il est aussi dans l'image exportée (⬇ PNG).
@@ -795,6 +830,9 @@ Après une modification de `src/`, **`npm run demo`** assemble `src/stats-kit.js
   barre des filtres ou un changement de jeu retirent le filtre. Il s'ajoute aux sélecteurs et se rappelle sous le titre des tuiles
   filtrées (🔗). Case « Filtrage croisé » de l'onglet Apparence (`filtreCroise: false`) : la tuile ne filtre pas les autres et ne
   suit pas leurs clics (ex. un total qui doit rester entier). Pas en plein écran ni dans l'onglet Tableau ; pas gardé au rechargement.
+- **Constat** (type « Constat » du formulaire Graphique) : sujet, classement, comparaison à la période précédente (sens favorable),
+  phrases à trous (une par ligne ; vide : automatiques) ; exemples « À retenir : population » (jeu D) et « Chômage : le point du
+  mois » (jeu C). Il suit les sélecteurs et le filtrage croisé, sans en être la source.
 - **Source et date des données** (onglet Tableau › Source et date) : source, lien, date fixe ou la plus récente d'une colonne.
   Affichées sous le titre du tableau de bord et en bas de l'image exportée de chaque tuile (case « Source et date du jeu dans
   l'image exportée » de l'onglet Apparence pour la retirer ; `source` / `date` en JSON pour une source propre, visible sous la
@@ -936,6 +974,7 @@ Chromium : `npx playwright-core install chromium`, ou un Chromium existant via `
 | `demo-colonnes` | colonnes retirées : fenêtre, colonnes protégées, annuler, rechargement, export, ↺, colonne vide |
 | `demo-memoire` | préférences, palette de la page (couleurs des libellés gardées ou non), configuration gardée, colonnes dérivées, nouvelles tuiles d’exemple après des propositions ignorées ou dans une configuration d’avant les « vues », tuiles d’exemple récentes ajoutées aux configurations d’avant les « vues » (KPI du jeu D), « Tuiles d’origine » dans l’onglet Tableau et le menu ⋯ du jeu (jeu D) |
 | `demo-stockage` | jeux importés gardés après rechargement (données, tuiles, nom, colonne retirée, ordre, suppression) |
+| `demo-constat` | constat : phrases automatiques (évolution, premier, dernier, hausse, baisse), phrases à trous, phrase retirée, nom inconnu, fonction, liseré selon le sens, points, écart, échappement, `maj()` ; démo : exemples des jeux C et D, filtrage croisé, formulaire (ajout, modification, réglages gardés), validation |
 | `demo-filtre-croise` | filtrage croisé : éléments retenus (marqués, estompés, aria-pressed), `retenir` sans redessin, `auClic` qui empêche le détail ; démo : clic, Ctrl + clic, second clic, tri de la tuile source gardé, autre tuile qui remplace le filtre, case d’un tableau croisé, ✕ de la pastille, clavier, sélecteurs en plus, plein écran, tuile exclue, changement de jeu, validation |
 | `demo-source` | source et date des données : pied de tuile (lien sûr, date fixe ou la plus récente d’une colonne, filtres, textes et langue, pied réservé à l’image, export PNG), source du jeu sous le titre, onglet Tableau › Source et date (validation, gardée, « Tuiles d’origine »), case d’une tuile, source propre d’une tuile, export / import du classeur, fichier importé |
 | `demo-jeux` | diagramme de Gantt, menu ⋯ du jeu (renommer, supprimer, rétablir, clavier : flèches, Tab, Échap), « Annuler » cliqué deux fois, liste des jeux par ordre alphabétique |

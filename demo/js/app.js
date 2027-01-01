@@ -62,7 +62,8 @@
   var EXEMPLES_RECENTS = ['Distribution des âges', 'Canaux par région', 'Revenu médian par mois', 'Espérance de vie des pays en 2025', 'Charge réalisée',
     'Quatre indicateurs deux à deux (2025)', 'Accès à internet par niveau de revenu (2025)',   // jeu D : matrice (PR #88), radar (PR #93)
     '2025 par rapport à 2024', 'Chômage moyen : repères',   // jeu D : KPI variation et objectif (PR #99) ; jeu C : lignes de référence (PR #100)
-    'Sous-continents en 2025 : repères'];   // jeu D : mise en forme conditionnelle
+    'Sous-continents en 2025 : repères',   // jeu D : mise en forme conditionnelle
+    'À retenir : population', 'Chômage : le point du mois'];   // jeux D et C : constat
   function titresOrigine(id) { return JSON.parse(ORIGINE[id]).tuiles.map(function (t) { return t.titre; }).filter(Boolean); }
   var jeux = DemoDonnees.jeux.map(function (j) {
     var jeu = Object.assign({ colonnes: Object.keys(j.lignes[0] || {}) }, DemoSpec.migrer(j));
