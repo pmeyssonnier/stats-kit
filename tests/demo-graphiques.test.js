@@ -231,6 +231,15 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       textes: [...d.querySelectorAll('.sk-seg-txt')].map(t => t.textContent).join(' ') };
     StatsKit.bloc(d, LS, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' }, series: SE, mesure: { type: 'moyenne', champ: 'n' } });
     r.c100.moy = !!d.querySelector('.sk-erreur');
+    // texte d'un segment (horizontal) : affiché en entier ou pas du tout, selon la largeur de la tuile (sans redessin)
+    const avant = d.style.width, LT = [['X', 54], ['Y', 13], ['Z', 15], ['W', 18]].flatMap(([s, n]) => Array.from({ length: n }, () => ({ c: 'a', s })));
+    StatsKit.bloc(d, LT, { type: 'barres-empilees100', titre: 't', dimension: { champ: 'c' },
+      series: { champ: 's', valeurs: { X: { libelle: 'X' }, Y: { libelle: 'Y' }, Z: { libelle: 'Z' }, W: { libelle: 'W' } } } });
+    const textes100 = px => { d.style.width = px + 'px';
+      return [...d.querySelectorAll('.sk-seg100')].map(b => { const t = b.querySelector('span').getBoundingClientRect(), s = b.getBoundingClientRect();
+        if (t.top >= s.bottom) return '-';
+        return t.top >= s.top - .5 && t.bottom <= s.bottom + .5 && t.left >= s.left - .5 && t.right <= s.right + .5 ? b.textContent : 'coupé'; }).join(' '); };
+    r.c100.large = textes100(600); r.c100.etroit = textes100(260); d.style.width = avant;
     StatsKit.bloc(d, L, { type: 'histogramme', titre: 't', dimension: { champ: 'n' } });
     const hr = [...d.querySelectorAll('.sk-axes rect.sk-col-contigu')];
     r.h = { aria: d.querySelector('.sk-axes').getAttribute('aria-label'), n: hr.length,
@@ -257,6 +266,8 @@ const { ouvrirDemo, importerCsv } = require('./_demo');
       && ori.c100.moy,
     'barres empilées 100 % : chaque barre = 100 % (horizontale et verticale), parts dans l’infobulle et les segments, moyenne refusée → '
       + JSON.stringify(ori.c100));
+  A(ori.c100.large === '54 % 13 % 15 % 18 %' && !/coupé/.test(ori.c100.etroit) && /^54 % -/.test(ori.c100.etroit),
+    'barres empilées 100 % : texte d\'un segment entier ou masqué, jamais coupé (' + ori.c100.large + ' | ' + ori.c100.etroit + ')');
   A(ori.hh === '[0 ; 25[ [25 ; 50]' && ori.moy, 'histogramme horizontal au pas imposé (2 intervalles) ; moyenne → message → ' + ori.hh);
 
   // Palettes : nom (PALETTES) ou liste ; sans imposerPalette, les couleurs écrites gardent la main ; avec, la palette remplace tout

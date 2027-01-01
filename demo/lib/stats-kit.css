@@ -203,8 +203,11 @@ g.sk-actif > .sk-tuile { stroke: var(--sk-encre); stroke-width: 0.7; }
 /* Barres verticales et histogramme : valeur au-dessus de la barre ; barres jointives séparées d'un filet couleur du fond */
 .sk-col-val { fill: var(--sk-encre-2); }
 .sk-col-contigu { stroke: var(--sk-surface); stroke-width: 1; }
-/* Barres empilées 100 % : part de chaque segment écrite dedans quand elle tient */
-.sk-seg100 { display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: var(--sk-taille-1); font-variant-numeric: tabular-nums; }
+/* Barres empilées 100 % : part de chaque segment écrite dedans quand elle tient EN ENTIER. La cale (largeur nulle, toute la hauteur)
+   occupe la 1re ligne : un texte trop large pour le segment passe à la 2e, hors du segment, donc masqué (suit la largeur, sans script) */
+.sk-seg100 { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; justify-content: center; overflow: hidden; font-size: var(--sk-taille-1); font-variant-numeric: tabular-nums; }
+.sk-seg-cale { flex: none; width: 0; height: 100%; }
+.sk-seg100 > span { flex: none; padding: 0 2px; line-height: 1; white-space: nowrap; }
 .sk-seg-txt { font-size: var(--sk-taille-1); font-variant-numeric: tabular-nums; pointer-events: none; }
 /* Heatmap : cases colorées (intensité = valeur), valeur écrite dedans quand elle tient */
 .sk-heatmap, .sk-carte { display: block; width: 100%; height: auto; }

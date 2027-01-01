@@ -83,7 +83,7 @@
         segs = o.series.map(function (S, j) {
           var p = partSerie(it, S), coul = cssCouleur(S.couleur || o.palette[j % o.palette.length]); if (!p) return '';
           return '<div class="sk-barre sk-seg100" style="width:' + p.toFixed(2) + '%;background:' + coul + ';color:' + encreSur(coul) + ';border-radius:0"'
-            + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<span>' + Math.round(p) + ' %</span>' : '') + '</div>';
+            + attrTip(tipSegment(it, S, o)) + '>' + (p >= 12 ? '<i class="sk-seg-cale"></i><span>' + Math.round(p) + ' %</span>' : '') + '</div>';
         }).join('');
         val = o.fmt(it.valeur); tip = texteTip100(it, o);
       } else if (mode === 'empilees') {
